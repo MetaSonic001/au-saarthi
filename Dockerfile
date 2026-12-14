@@ -43,6 +43,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     SAARTHI_MODEL_CACHE_DIR=/models \
     SAARTHI_WIDGET_DIR=/app/widget \
     SAARTHI_DATA_DIR=/data \
+    SAARTHI_DATABASE_URL=sqlite+aiosqlite:////data/saarthi.db \
     HF_HUB_OFFLINE=1
 RUN mkdir -p /data && chown saarthi:saarthi /data
 USER saarthi

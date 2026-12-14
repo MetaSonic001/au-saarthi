@@ -22,7 +22,7 @@ resource "aws_ecr_lifecycle_policy" "api" {
 }
 
 locals {
-  image = "${aws_ecr_repository.api.repository_url}:${var.image_tag}"
+  image             = "${aws_ecr_repository.api.repository_url}:${var.image_tag}"
   db_url_secret_arn = aws_db_instance.main.master_user_secret[0].secret_arn
   common_env = [
     { name = "SAARTHI_ENV", value = var.env },
