@@ -1,0 +1,79 @@
+# Which content Saarthi may learn from. Changes go through the admin config history.
+canonical_host: www.au.bank.in
+# Hosts that are the same site (old domain → new .bank.in domain). Normalised to canonical_host.
+host_aliases: [au.bank.in, www.aubank.in, aubank.in]
+allowed_hosts: [www.au.bank.in]
+robots_url: https://www.au.bank.in/robots.txt
+sitemaps:
+  - https://www.au.bank.in/sitemap-index.xml
+include_blog: true
+
+# Paths never indexed: forms, thank-you pages, consent screens, internal/test pages, checksums.
+exclude_patterns:
+  - "^/404"
+  - "thank-?you"
+  - "^/reset-password"
+  - "^/apply-now"
+  - "^/consent-for-"
+  - "^/aadhar-consent"
+  - "checksum"
+  - "^/system-down"
+  - "^/sample-homepage"
+  - "^/disclaimer1$"
+  - "^/au-downtime-notice"
+  - "^/downtime-communication"
+  - "/login"
+  - "\\.(jpg|jpeg|png|gif|svg|webp|zip|mp4)$"
+
+# Query parameters dropped when normalising URLs.
+drop_params: [utm_source, utm_medium, utm_campaign, utm_term, utm_content, gclid, fbclid, hl, ref, source]
+# AEM internal path prefixes that map to public paths.
+path_rewrites:
+  - ["^/content/aubank/in/en", ""]
+
+# Pages whose facts win when two pages disagree (conflict radar + answer preference).
+authority:
+  - pattern: "^/interest-rates"
+    topics: [interest_rate]
+    weight: 1.0
+  - pattern: "^/personal-banking/interest-rates"
+    topics: [interest_rate]
+    weight: 1.0
+  - pattern: "schedule-of-charges|service-fee"
+    topics: [charge]
+    weight: 1.0
+  - pattern: "^/blog"
+    topics: []
+    weight: -0.5   # blogs are explanatory; product pages win
+
+page_types:
+  - [ "^/blog", blog ]
+  - [ "faq", faq ]
+  - [ "^/support", support ]
+  - [ "interest-rate", rates ]
+  - [ "schedule-of-charges|service-fee|charges", charges ]
+  - [ "\\.pdf$", document ]
+  - [ "^/campaign|^/offer", offer ]
+  - [ "^/investors|^/about-us|^/careers", corporate ]
+  - [ "", product ]
+
+# PDF documents linked from indexed pages (they are not in the sitemap). Customer documents are indexed;
+# investor/stock-exchange filings, superseded copies (/old/, older dated versions) and translations of an
+# English document are not (the English version is cited; the web page links the other languages).
+pdfs:
+  english_only: true
+  newest_only: true
+  max_docs: 1500
+  exclude_patterns:
+    - "stock-exchange-disclosure"
+    - "quaterly-(reports|compliance)|quarterly-(reports|results)"
+    - "press-release|media-release"
+    - "annual-report|/agm|/egm|postal-ballot|shareholding|investor|analyst|earnings|credit-rating"
+    - "regulatory-disclosures|/reporting/|other-reports|basel|pillar-3|brsr|/csr"
+    - "market-insights|research-report|view-points"
+    - "board-of-directors|/careers"
+    - "^/test/"
+
+# Boilerplate blocks shared by more than this share of pages are dropped (menus, footers, "Why AU").
+boilerplate_page_share: 0.25
+boilerplate_min_pages: 5

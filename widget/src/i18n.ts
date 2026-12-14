@@ -1,0 +1,83 @@
+import type { Lang } from "./types";
+
+const S = {
+  title: { en: "AU Saarthi", hi: "AU सारथी", hinglish: "AU Saarthi" },
+  subtitle: { en: "Answers from AU's website, with sources", hi: "AU की वेबसाइट से जवाब, स्रोत सहित", hinglish: "AU ki website se jawab, source ke saath" },
+  placeholder: { en: "Ask about accounts, FDs, cards, loans…", hi: "खाते, FD, कार्ड, लोन के बारे में पूछें…", hinglish: "Accounts, FD, cards, loans ke baare mein poochiye…" },
+  send: { en: "Send", hi: "भेजें", hinglish: "Bhejein" },
+  close: { en: "Close", hi: "बंद करें", hinglish: "Band karein" },
+  open: { en: "Ask AU Saarthi", hi: "AU सारथी से पूछें", hinglish: "AU Saarthi se poochiye" },
+  human: { en: "Talk to a person", hi: "किसी व्यक्ति से बात करें", hinglish: "Kisi insaan se baat karein" },
+  sources: { en: "Sources", hi: "स्रोत", hinglish: "Sources" },
+  showOnPage: { en: "Show on page", hi: "पेज पर दिखाएँ", hinglish: "Page par dikhayein" },
+  openPage: { en: "Open AU page", hi: "AU पेज खोलें", hinglish: "AU page kholein" },
+  notNow: { en: "Not now", hi: "अभी नहीं", hinglish: "Abhi nahi" },
+  explore: { en: "Explore other options", hi: "अन्य विकल्प देखें", hinglish: "Doosre options dekhein" },
+  suggestion: { en: "Suggestion", hi: "सुझाव", hinglish: "Suggestion" },
+  simpler: { en: "Explain simply", hi: "आसान भाषा में", hinglish: "Aasaan bhasha mein" },
+  listen: { en: "Read aloud", hi: "सुनें", hinglish: "Suniye" },
+  stop: { en: "Stop", hi: "रोकें", hinglish: "Rokein" },
+  readAloudOff: { en: "Read replies aloud", hi: "जवाब बोलकर सुनाएँ", hinglish: "Jawab bolkar sunayein" },
+  readAloudOn: { en: "Reading replies aloud · tap to turn off", hi: "जवाब बोलकर सुना रहे हैं · बंद करने के लिए टैप करें", hinglish: "Jawab bolkar suna rahe hain · band karne ke liye tap karein" },
+  helpful: { en: "Helpful", hi: "उपयोगी", hinglish: "Helpful" },
+  notHelpful: { en: "Not helpful", hi: "उपयोगी नहीं", hinglish: "Helpful nahi" },
+  thanks: { en: "Thanks for the feedback", hi: "प्रतिक्रिया के लिए धन्यवाद", hinglish: "Feedback ke liye shukriya" },
+  mic: { en: "Speak your question", hi: "बोलकर पूछें", hinglish: "Bolkar poochiye" },
+  listening: { en: "Listening… tap to stop", hi: "सुन रहा हूँ… रोकने के लिए टैप करें", hinglish: "Sun raha hoon… rokne ke liye tap karein" },
+  related: { en: "You could also ask", hi: "आप यह भी पूछ सकते हैं", hinglish: "Aap ye bhi pooch sakte hain" },
+  closest: { en: "Closest pages", hi: "सबसे करीबी पेज", hinglish: "Sabse kareebi pages" },
+  pagesAbout: { en: "Pages about this", hi: "इस बारे में पेज", hinglish: "Is baare mein pages" },
+  showAll: { en: "Show all", hi: "सभी दिखाएँ", hinglish: "Sab dikhayein" },
+  showFewer: { en: "Show fewer", hi: "कम दिखाएँ", hinglish: "Kam dikhayein" },
+  cited: { en: "Used in answer", hi: "जवाब में इस्तेमाल", hinglish: "Jawab mein use hua" },
+  wrongPage: { en: "Not the right page?", hi: "सही पेज नहीं है?", hinglish: "Sahi page nahi hai?" },
+  pickPage: { en: "Pick the page that fits your question:", hi: "आपके सवाल से मेल खाने वाला पेज चुनें:", hinglish: "Aapke sawal se match karne wala page chuniye:" },
+  thisOne: { en: "This one", hi: "यह वाला", hinglish: "Ye wala" },
+  noneFit: { en: "None of these", hi: "इनमें से कोई नहीं", hinglish: "Inmein se koi nahi" },
+  cancel: { en: "Cancel", hi: "रद्द करें", hinglish: "Cancel" },
+  pickThanks: {
+    en: "Thanks. AU's team will review this page choice; nothing changes until they approve it.",
+    hi: "धन्यवाद। AU की टीम इस पेज चुनाव की समीक्षा करेगी; उनकी मंज़ूरी तक कुछ नहीं बदलेगा।",
+    hinglish: "Shukriya. AU ki team is page choice ko review karegi; approve hone tak kuch nahi badlega.",
+  },
+  updated: { en: "Checked", hi: "जाँचा गया", hinglish: "Check kiya" },
+  pdfDoc: { en: "PDF", hi: "PDF", hinglish: "PDF" },
+  pdfPage: { en: "page", hi: "पृष्ठ", hinglish: "page" },
+  blogPost: { en: "Blog", hi: "ब्लॉग", hinglish: "Blog" },
+  showInPdf: { en: "Open PDF", hi: "PDF खोलें", hinglish: "PDF kholo" },
+  stage_understanding: { en: "Understanding your question…", hi: "सवाल समझ रहा हूँ…", hinglish: "Sawal samajh raha hoon…" },
+  stage_searching: { en: "Searching AU's pages…", hi: "AU के पेज खोज रहा हूँ…", hinglish: "AU ke pages search kar raha hoon…" },
+  stage_checking: { en: "Checking every number against the source…", hi: "हर आँकड़ा स्रोत से मिला रहा हूँ…", hinglish: "Har number source se match kar raha hoon…" },
+  credWarn: {
+    en: "That looks like a confidential number. AU will never ask for OTP, PIN, CVV or passwords — we removed it before sending.",
+    hi: "यह गोपनीय नंबर लगता है। AU कभी OTP, PIN, CVV या पासवर्ड नहीं माँगता — भेजने से पहले हमने इसे हटा दिया।",
+    hinglish: "Ye confidential number lagta hai. AU kabhi OTP, PIN, CVV ya password nahi maangta — bhejne se pehle humne ise hata diya.",
+  },
+  calcAmount: { en: "Amount (₹)", hi: "राशि (₹)", hinglish: "Amount (₹)" },
+  calcYears: { en: "Years", hi: "वर्ष", hinglish: "Saal" },
+  calcMaturity: { en: "Maturity (approx.)", hi: "परिपक्वता राशि (लगभग)", hinglish: "Maturity (lagbhag)" },
+  calcInterest: { en: "Interest earned", hi: "अर्जित ब्याज", hinglish: "Kamaya byaaj" },
+  rateFrom: { en: "Rate from source", hi: "स्रोत से दर", hinglish: "Source se rate" },
+  eligTitle: { en: "Accounts you may be eligible for", hi: "खाते जिनके लिए आप पात्र हो सकते हैं", hinglish: "Accounts jinke liye aap eligible ho sakte hain" },
+  next: { en: "Next", hi: "आगे", hinglish: "Aage" },
+  restart: { en: "Start again", hi: "फिर से शुरू करें", hinglish: "Phir se shuru" },
+  conflict: { en: "AU's pages differ on this", hi: "AU के पेजों में यह अलग है", hinglish: "AU ke pages mein ye alag hai" },
+  searchOnly: { en: "AI answers are paused — showing AU pages", hi: "AI जवाब रुके हैं — AU पेज दिखा रहे हैं", hinglish: "AI answers paused hain — AU pages dikha rahe hain" },
+  retry: { en: "Try again", hi: "फिर कोशिश करें", hinglish: "Phir try karein" },
+  newChat: { en: "New chat", hi: "नई बातचीत", hinglish: "Nayi baat" },
+  expand: { en: "Wider view", hi: "चौड़ा दृश्य", hinglish: "Wide view" },
+  preview: { en: "Source preview", hi: "स्रोत पूर्वावलोकन", hinglish: "Source preview" },
+  aiLabel: { en: "AI · verified against AU pages", hi: "AI · AU पेजों से जाँचा गया", hinglish: "AI · AU pages se verify kiya" },
+} as const;
+
+export type Key = keyof typeof S;
+
+export function t(key: Key, lang: Lang): string {
+  return S[key][lang] ?? S[key].en;
+}
+
+export const LANGS: { id: Lang; label: string }[] = [
+  { id: "en", label: "English" },
+  { id: "hi", label: "हिंदी" },
+  { id: "hinglish", label: "Hinglish" },
+];

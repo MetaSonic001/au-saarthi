@@ -1,0 +1,55 @@
+# Manual, per environment, with a GitHub Environment approval gate for prod.
+# AWS access is short-lived OIDC (no long-lived keys in GitHub).
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: dev | test | prod
+        required: true
+        default: dev
+        type: choice
+        options: [dev, test, prod]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04-arm
+    environment: ${{ inputs.env }}
+    env:
+      AWS_REGION: ap-south-1
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and push image (immutable tag = commit SHA)
+        run: |
+          IMAGE=${{ steps.ecr.outputs.registry }}/au-saarthi:$TAG
+          docker build --platform linux/arm64 -t $IMAGE .
+          docker push $IMAGE
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform apply (ECS rolls out with circuit-breaker rollback)
+        working-directory: infra/terraform
+        run: |
+          terraform init -backend-config=envs/${{ inputs.env }}.backend.hcl
+          terraform apply -auto-approve -var-file=envs/${{ inputs.env }}.tfvars -var image_tag=$TAG
+          echo "BUCKET=$(terraform output -raw widget_bucket)" >> $GITHUB_ENV
+          echo "CDN=$(terraform output -raw widget_cdn_domain)" >> $GITHUB_ENV
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Publish widget (versioned bucket = instant rollback)
+        working-directory: widget
+        run: |
+          npm ci && npm run build
+          aws s3 cp dist/ s3://$BUCKET/ --recursive --exclude "*.map" --exclude "*.html" --cache-control "public,max-age=300"
+          aws s3 cp dist/loader.js s3://$BUCKET/loader.js --cache-control "public,max-age=60"
+          DIST=$(aws cloudfront list-distributions --query "DistributionList.Items[?contains(Aliases.Items || \`[]\`, '$CDN') || DomainName=='$CDN'].Id | [0]" --output text)
+          aws cloudfront create-invalidation --distribution-id $DIST --paths "/loader.js" "/saarthi.js" "/saarthi.es.js"

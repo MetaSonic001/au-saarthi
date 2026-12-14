@@ -1,0 +1,23 @@
+# secrets
+.env
+*.env
+!.env.example
+# runtime data
+backend/var/
+var/
+*.db
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+# node
+node_modules/
+widget/dist/
+# terraform
+.terraform/
+*.tfstate*
+*.tfvars.secret
+extension/dist/

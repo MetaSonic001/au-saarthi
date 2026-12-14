@@ -1,0 +1,17 @@
+env                 = "prod"
+image_tag           = "replace-with-release-sha"
+vpc_cidr            = "10.42.0.0/16"
+api_domain          = "saarthi-api.au.bank.in"
+api_certificate_arn = "arn:aws:acm:ap-south-1:000000000000:certificate/replace-me"
+cdn_domain          = "saarthi-cdn.au.bank.in"
+cdn_certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/replace-me"
+allowed_origins     = ["https://www.au.bank.in"]
+api_cpu             = 2048
+api_memory          = 4096
+api_min_tasks       = 2
+api_max_tasks       = 8
+db_instance_class   = "db.t4g.small"
+db_multi_az         = true
+nat_per_az          = true
+log_retention_days  = 30
+monthly_budget_usd  = 600

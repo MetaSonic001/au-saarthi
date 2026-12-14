@@ -1,0 +1,12 @@
+env                 = "test"
+image_tag           = "latest"
+vpc_cidr            = "10.41.0.0/16"
+api_domain          = "saarthi-api.test.example.internal"
+api_certificate_arn = "arn:aws:acm:ap-south-1:000000000000:certificate/replace-me"
+allowed_origins     = ["https://uat.au.bank.in"]
+api_min_tasks       = 1
+api_max_tasks       = 2
+db_multi_az         = false
+nat_per_az          = false
+monthly_budget_usd  = 150
+interface_endpoints = false

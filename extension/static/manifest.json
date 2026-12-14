@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "AU Saarthi — local demo overlay",
+  "short_name": "Saarthi demo",
+  "version": "1.0.0",
+  "description": "Shows the AU Saarthi assistant on www.au.bank.in pages in this browser only, answering from a Saarthi API you run. Not affiliated with or published by AU Small Finance Bank.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.au.bank.in/*", "http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.au.bank.in/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "action": { "default_title": "AU Saarthi demo", "default_popup": "popup.html" }
+}

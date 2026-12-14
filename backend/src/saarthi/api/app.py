@@ -1,0 +1,123 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import structlog
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+from saarthi.api import admin, public
+from saarthi.api.security import SecurityHeaders
+from saarthi.config import Settings, get_settings
+from saarthi.ops.logging import setup_logging
+from saarthi.ops.maintenance import start_scheduler
+from saarthi.providers.llm import LLM
+from saarthi.rag.engine import Engine
+from saarthi.runtime import Runtime, build_runtime
+
+log = structlog.get_logger(__name__)
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+WIDGET_DIST = Path(os.environ.get("SAARTHI_WIDGET_DIR") or REPO_ROOT / "widget" / "dist")
+
+
+def create_app(settings: Settings | None = None, *, runtime: Runtime | None = None, llm: LLM | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    setup_logging(json_logs=settings.env != "dev")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
+        rt = runtime or await build_runtime(settings, llm=llm)
+        app.state.rt = rt
+        app.state.engine = Engine(rt)
+        app.state.bg = set()
+        await app.state.engine.refresh_conflicts()
+        sched = start_scheduler(rt) if settings.scheduler_enabled else None
+        log.info("api.ready", env=settings.env, llm=rt.llm.name, index=rt.vectors.collection)
+        yield
+        if sched:
+            sched.shutdown(wait=False)
+        for t in list(app.state.bg):
+            t.cancel()
+        if runtime is None:
+            await rt.aclose()
+
+    app = FastAPI(
+        title="AU Saarthi API",
+        version="1.0.0",
+        description="Grounded, cited, multilingual search assistant for AU Small Finance Bank's public website.",
+        lifespan=lifespan,
+        docs_url="/docs" if settings.env != "prod" else None,
+        redoc_url=None,
+    )
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(SecurityHeaders)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_private_network=True,
+        allow_origins=settings.allowed_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["content-type", "x-request-id", "x-admin-key", "x-capture-token", "authorization"],
+        max_age=600,
+    )
+    app.include_router(public.router)
+    app.include_router(admin.router)
+    app.include_router(admin.capture_router)
+
+    @app.exception_handler(Exception)
+    async def unhandled(request: Request, exc: Exception) -> JSONResponse:
+        log.exception("api.unhandled", path=request.url.path)
+        return JSONResponse({"detail": "internal error"}, status_code=500)
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz", include_in_schema=False)
+    async def readyz(request: Request) -> Any:
+        rt: Runtime = request.app.state.rt
+        checks = {"db": False, "vectors": False, "cache": await rt.cache.ping()}
+        try:
+            await asyncio.wait_for(rt.db.count(admin.Page), 2)
+            checks["db"] = True
+        except Exception:
+            pass
+        try:
+            checks["vectors"] = (await asyncio.wait_for(rt.vectors.count(), 2)) >= 0
+        except Exception:
+            pass
+        ok = all(checks.values())
+        return JSONResponse({"ready": ok, **checks}, status_code=200 if ok else 503)
+
+    if settings.expose_metrics:
+
+        @app.get("/metrics", include_in_schema=False)
+        async def metrics() -> PlainTextResponse:
+            return PlainTextResponse(generate_latest().decode(), media_type=CONTENT_TYPE_LATEST)
+
+    if WIDGET_DIST.exists():
+        app.mount("/static", StaticFiles(directory=WIDGET_DIST), name="static")
+
+        @app.get("/", include_in_schema=False)
+        async def root() -> RedirectResponse:
+            return RedirectResponse("/static/demo.html")
+
+        @app.get("/admin", include_in_schema=False)
+        async def admin_ui() -> RedirectResponse:
+            return RedirectResponse("/static/admin.html")
+
+    return app
+
+
+def app_factory() -> FastAPI:  # uvicorn --factory saarthi.api.app:app_factory
+    return create_app()

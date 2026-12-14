@@ -1,0 +1,209 @@
+# Versioned runtime configuration. Admins publish new versions from the console; every version is kept and
+# can be rolled back. Only links listed here can ever appear as buttons. Approve every change with compliance.
+
+features:
+  generation: true        # kill switch: false → search-only mode (no LLM), widget shows source links
+  voice_input: true
+  voice_output: true   # spoken replies in the widget (browser speech synthesis; no audio leaves the device)
+  suggestions: true       # labelled "Suggestion" slot below the answer
+  conversion_buttons: true
+  answer_cache: true
+  auto_breaker: true      # automatic fallback to search-only if errors spike
+
+thresholds:
+  breaker_error_rate: 0.5     # share of failed generations in the window that trips the breaker
+  breaker_window: 20          # last N generations
+  breaker_cooldown_s: 120
+
+disclosure:
+  en: "You're chatting with AU's AI assistant. Answers come only from aubank.in pages and can be wrong — check the linked source. For anything about your account, use official channels."
+  hi: "आप AU के AI सहायक से बात कर रहे हैं। जवाब केवल AU की वेबसाइट से आते हैं और गलत हो सकते हैं — दिए गए स्रोत की जाँच करें।"
+
+# Official channels for secure requests. Numbers and paths must match AU's contact page (verify before launch).
+channels:
+  - id: app_block_card
+    label: "Block card in the AU 0101 app"
+    hint: "Cards › Block card"
+    url: "https://www.au.bank.in/personal-banking/digital-banking/au-0101"
+  - id: helpline
+    label: "Call AU customer care (24x7)"
+    hint: "Number on AU's Contact Us page"
+    url: "https://www.au.bank.in/support/contact-us"
+  - id: report_fraud
+    label: "Report an unauthorised transaction"
+    hint: "Official reporting page"
+    url: "https://www.au.bank.in/report-unauthorised-transactions"
+  - id: netbanking
+    label: "Log in to AU 0101 net banking"
+    hint: "Only on AU's official site"
+    url: "https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking"
+  - id: branch
+    label: "Find a branch"
+    hint: "Branch and ATM locator"
+    url: "https://www.au.bank.in/branch-locator"
+  - id: grievance
+    label: "Raise a complaint"
+    hint: "Grievance redressal"
+    url: "https://www.au.bank.in/support/contact-us"
+  - id: cybercrime
+    label: "National Cyber Crime Helpline 1930"
+    hint: "cybercrime.gov.in"
+    url: "https://cybercrime.gov.in"
+
+# Secure-channel intents: the assistant answers with these channels and never acts itself.
+secure_intents:
+  - id: block_card
+    patterns: ["block (my |the )?(debit |credit |atm )?card", "card\\b.{0,25}\\b(kho|lost|stolen|chori|gum|missing|misplaced)", "(lost|stolen|misplaced|missing) (my |the )?(debit |credit |atm )?card", "card block", "hotlist", "card band", "कार्ड.{0,15}(खो|चोरी|ब्लॉक)"]
+    channels: [app_block_card, helpline, cybercrime]
+    message: "I can't block cards from this chat, and I'll never ask for card details. Block it right away using one of these official options:"
+    message_hi: "मैं इस चैट से कार्ड ब्लॉक नहीं कर सकता, और कभी भी कार्ड की जानकारी नहीं माँगूँगा। इन आधिकारिक तरीकों से तुरंत ब्लॉक करें:"
+    message_hinglish: "Main is chat se card block nahi kar sakta, aur kabhi card details nahi maangunga. Turant in official tareekon se block karein:"
+  - id: fraud
+    patterns: ["fraud", "unauthori[sz]ed (transaction|debit)", "money (deducted|debited|taken|gone|stolen)", "(took|taken|stole|deducted|withdrew) (\\w+ )?(money|funds|rs|₹)", "without (my )?(permission|consent|knowledge)", "shared (my )?(otp|pin|cvv|password)", "(otp|pin|cvv).{0,30}(caller|someone|fraudster)", "scam", "hacked", "dhokha", "paise kat gaye", "galat transaction"]
+    # General questions about fraud are answered from AU's safety pages (the answer still lists the channels).
+    unless: ["^(what|which|why) (is|are)\\b", "^types of", "^how (to|can i|do i|should i) (avoid|prevent|protect|identify|spot|recognise|recognize|stay safe|report)", "\\b(kya hota|kya hai|kaise bache|kaise bachein|kaise report)\\b", "^(.*)\\b(report kaise|kaise report)\\b"]
+    channels: [report_fraud, helpline, cybercrime]
+    message: "If money left your account without your permission, act now through these official channels:"
+    message_hi: "अगर आपकी अनुमति के बिना खाते से पैसे गए हैं, तो तुरंत इन आधिकारिक माध्यमों से संपर्क करें:"
+    message_hinglish: "Agar aapki permission ke bina account se paise gaye hain, to turant in official channels se sampark karein:"
+  - id: account_specific
+    patterns: ["my (account )?balance", "mera balance", "my statement", "change (my )?(registered )?(mobile|email|address|phone)", "update (my )?(registered )?(mobile|kyc|pan|phone)", "reset (my )?(pin|password|mpin)", "transfer (money|funds|rs|₹|\\d)", "transfer .{0,20} to (my|his|her|a) ", "send money to", "pay (my|the) (emi|bill)", "close my account", "account (freeze|frozen|blocked)"]
+    channels: [netbanking, helpline, branch]
+    message: "That needs your login, so I can't do it here. You can do it securely through:"
+    message_hi: "इसके लिए आपका लॉगिन चाहिए, इसलिए मैं यहाँ यह नहीं कर सकता। आप इसे सुरक्षित रूप से यहाँ कर सकते हैं:"
+    message_hinglish: "Iske liye aapka login chahiye, isliye main yahan ye nahi kar sakta. Aap ise surakshit tareeke se yahan kar sakte hain:"
+  - id: complaint
+    patterns: ["complaint", "grievance", "shikayat", "escalate", "ombudsman"]
+    channels: [grievance, helpline, branch]
+    message: "I'm sorry about the trouble. You can raise it with AU here:"
+    message_hi: "असुविधा के लिए खेद है। आप AU के पास अपनी शिकायत यहाँ दर्ज कर सकते हैं:"
+    message_hinglish: "Pareshani ke liye maafi. Aap AU ke paas apni shikayat yahan darj kar sakte hain:"
+
+human_patterns: ["talk to (a |an )?(human|person|agent|someone|executive|representative)", "customer care", "call me", "insaan se baat", "agent se baat", "kisi se baat", "real person", "helpline number"]
+
+# Approved buttons. The model may only pick ids from this list; text and links are fixed here.
+actions:
+  - id: book_fd
+    label: "Go to AU's Fixed Deposit page to book an FD"
+    url: "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits"
+    topics: [fixed deposit, fd, term deposit, senior citizen fd, tax saving fd]
+  - id: video_banking
+    label: "Open AU Video Banking page"
+    url: "https://www.au.bank.in/personal-banking/video-banking"
+    topics: [open account, video kyc, book fd online]
+  - id: fd_rates
+    label: "See all FD interest rates"
+    url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+    topics: [fd rate, interest rate, senior citizen rate]
+  - id: rd_page
+    label: "Go to AU's Recurring Deposit rates"
+    url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+    topics: [recurring deposit, rd]
+  - id: savings_accounts
+    label: "Compare AU savings accounts"
+    url: "https://www.au.bank.in/personal-banking/savings-account"
+    topics: [savings account, zero balance, open account]
+  - id: digital_savings
+    label: "Open the Digital Savings Account page"
+    url: "https://www.au.bank.in/personal-banking/savings-account/digital-savings-account"
+    topics: [digital account, video kyc, zero balance]
+  - id: savings_rates
+    label: "See savings account interest rates"
+    url: "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
+    topics: [savings rate]
+  - id: credit_cards
+    label: "Explore AU credit cards"
+    url: "https://www.au.bank.in/personal-banking/credit-cards"
+    topics: [credit card]
+  - id: home_loan
+    label: "Go to AU's Home Loan page"
+    url: "https://www.au.bank.in/personal-banking/home-loan"
+    topics: [home loan]
+  - id: schedule_of_charges
+    label: "Open the schedule of charges"
+    url: "https://www.au.bank.in/service-fee"
+    topics: [charges, fees, schedule of charges]
+  - id: kyc_documents
+    label: "See officially valid documents for KYC"
+    url: "https://www.au.bank.in/officially-valid-documents-for-kyc"
+    topics: [documents, kyc]
+  - id: branch_locator
+    label: "Find a branch near you"
+    url: "https://www.au.bank.in/branch-locator"
+    topics: [branch, atm]
+  - id: au0101
+    label: "About the AU 0101 app"
+    url: "https://www.au.bank.in/personal-banking/digital-banking/au-0101"
+    topics: [app, mobile banking, netbanking]
+
+# "Accounts you may be eligible for": tags only. Rates and balances shown come from crawled pages (cited).
+eligibility:
+  questions:
+    - id: purpose
+      label: { en: "What do you want the account for?", hi: "खाता किस लिए चाहिए?", hinglish: "Account kis liye chahiye?" }
+      options: [everyday, saving_more, salary, business]
+    - id: age
+      label: { en: "Age group", hi: "आयु वर्ग", hinglish: "Umar" }
+      options: [under_18, "18_59", "60_plus"]
+    - id: balance
+      label: { en: "Balance you can keep", hi: "आप कितना बैलेंस रख सकते हैं", hinglish: "Kitna balance rakh sakte hain" }
+      options: [low_or_zero, medium, high]
+  option_labels:
+    everyday: { en: "Everyday spending", hi: "रोज़ का खर्च", hinglish: "Roz ka kharch" }
+    saving_more: { en: "Saving more", hi: "ज़्यादा बचत", hinglish: "Zyada bachat" }
+    salary: { en: "Salary", hi: "वेतन", hinglish: "Salary" }
+    business: { en: "Business", hi: "व्यवसाय", hinglish: "Business" }
+    under_18: { en: "Under 18", hi: "18 से कम", hinglish: "18 se kam" }
+    "18_59": { en: "18–59", hi: "18–59", hinglish: "18–59" }
+    "60_plus": { en: "60+", hi: "60+", hinglish: "60+" }
+    low_or_zero: { en: "Low or zero", hi: "कम या शून्य", hinglish: "Kam ya zero" }
+    medium: { en: "Medium", hi: "मध्यम", hinglish: "Medium" }
+    high: { en: "High", hi: "अधिक", hinglish: "Zyada" }
+  products:
+    - name: "AU Senior Citizen Savings Account"
+      url: "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+      match: { age: ["60_plus"], purpose: [everyday, saving_more] }
+    - name: "AU Kids Savings Account"
+      url: "https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
+      match: { age: ["under_18"] }
+    - name: "AU Digital Savings Account"
+      url: "https://www.au.bank.in/personal-banking/savings-account/digital-savings-account"
+      match: { age: ["18_59", "60_plus"], purpose: [everyday, saving_more] }
+    - name: "AU Basic Savings Bank Deposit Account (BSBDA)"
+      url: "https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account"
+      match: { balance: ["low_or_zero"], age: ["18_59", "60_plus"] }
+    - name: "AU Women Savings Account"
+      url: "https://www.au.bank.in/personal-banking/savings-account/women-savings-account"
+      match: { age: ["18_59", "60_plus"], purpose: [everyday, saving_more] }
+    - name: "AU Salary Account"
+      url: "https://www.au.bank.in/personal-banking/savings-account/salary-account"
+      match: { purpose: [salary] }
+    - name: "AU Royale Savings Account"
+      url: "https://www.au.bank.in/premium-banking/savings-account/au-royale"
+      match: { balance: [high], age: ["18_59", "60_plus"] }
+    - name: "AU Platinum Savings Account"
+      url: "https://www.au.bank.in/personal-banking/savings-account/au-platinum"
+      match: { balance: [medium, high], age: ["18_59", "60_plus"] }
+    - name: "Current accounts for business"
+      url: "https://www.au.bank.in/personal-banking/current-account"
+      match: { purpose: [business] }
+
+# Inline prompts per page (widget shows them on matching pages; never as a pop-up).
+page_prompts:
+  - pattern: "fixed-deposit|term-deposits"
+    prompts: ["How much extra do senior citizens get on FDs?", "Can I break my FD early?", "FD ya RD, kaunsa better?", "What is sweep-in?"]
+  - pattern: "savings-account"
+    prompts: ["Which savings accounts can I open with low balance?", "Documents needed to open a savings account?", "Savings account interest rate kitna hai?"]
+  - pattern: "credit-card"
+    prompts: ["What are the annual fees?", "How do I block a lost card?", "Card ka bill kaise bharein?"]
+  - pattern: "loan"
+    prompts: ["What documents do I need for a home loan?", "What are the processing charges?", "EMI kaise calculate hoti hai?"]
+  - pattern: ".*"
+    prompts: ["What is the senior citizen FD rate?", "Documents to open an account?", "Where is the schedule of charges?", "Mera card kho gaya, kya karun?"]
+
+# Nudge rules (RBI dark-pattern safeguards).
+nudges:
+  max_buttons: 2
+  suppress_after_not_now: true
+  no_offers_intents: [secure_channel, human, complaint]
+  minors_keywords: ["under 18", "minor", "i am 1[0-7]", "i'm 1[0-7]", "meri umar 1[0-7]", "school student", "kids account", "nabalig"]

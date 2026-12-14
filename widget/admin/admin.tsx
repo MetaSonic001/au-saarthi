@@ -1,0 +1,855 @@
+import { render } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+/** Saarthi admin console. Local: X-Admin-Key. Production: sits behind the bank's SSO (OIDC bearer token). */
+
+const API = (window as any).SAARTHI_API || location.origin;
+
+function useKey(): [string, (k: string) => void] {
+  const [k, setK] = useState(sessionStorage.getItem("saarthi-admin-key") || "");
+  return [k, (v: string) => (sessionStorage.setItem("saarthi-admin-key", v), setK(v))];
+}
+
+// ---- Bank SSO (OIDC authorization code + PKCE). The session holds an ID token; there is no client secret. ----
+const SSO_PREFIX = "sso:";
+
+function b64url(bytes: ArrayBuffer | Uint8Array) {
+  const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function ssoConfig(): Promise<any | null> {
+  try {
+    return (await (await fetch(`${API}/v1/auth/config`)).json()).oidc;
+  } catch {
+    return null;
+  }
+}
+
+async function ssoStart(cfg: any) {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  sessionStorage.setItem("saarthi-pkce", JSON.stringify({ verifier, state }));
+  const u = new URL(cfg.authorization_endpoint);
+  const redirect = location.origin + location.pathname;
+  Object.entries({ response_type: "code", client_id: cfg.client_id, redirect_uri: redirect, scope: cfg.scope, state, code_challenge: challenge, code_challenge_method: "S256" }).forEach(
+    ([k, v]) => u.searchParams.set(k, String(v)),
+  );
+  location.assign(u.toString());
+}
+
+/** Called on load: finishes the redirect from the IdP and returns "sso:<id_token>" for the session. */
+async function ssoFinish(): Promise<string | null> {
+  const q = new URLSearchParams(location.search);
+  const code = q.get("code");
+  if (!code) return null;
+  const saved = JSON.parse(sessionStorage.getItem("saarthi-pkce") || "{}");
+  sessionStorage.removeItem("saarthi-pkce");
+  history.replaceState(null, "", location.pathname);
+  if (!saved.state || saved.state !== q.get("state")) throw new Error("sign-in state mismatch; try again");
+  const cfg = await ssoConfig();
+  if (!cfg) throw new Error("SSO not configured");
+  const body = new URLSearchParams({ grant_type: "authorization_code", client_id: cfg.client_id, code, redirect_uri: location.origin + location.pathname, code_verifier: saved.verifier });
+  const r = await fetch(cfg.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
+  if (!r.ok) throw new Error(`sign-in failed (${r.status})`);
+  const tok = await r.json();
+  return SSO_PREFIX + tok.id_token;
+}
+
+async function call(key: string, path: string, init: RequestInit = {}) {
+  const auth: Record<string, string> = key.startsWith(SSO_PREFIX) ? { authorization: `Bearer ${key.slice(SSO_PREFIX.length)}` } : { "x-admin-key": key };
+  const r = await fetch(`${API}/v1/admin${path}`, { ...init, headers: { "content-type": "application/json", ...auth, ...(init.headers || {}) } });
+  if (r.status === 401) {
+    sessionStorage.removeItem("saarthi-admin-key");
+    location.reload();
+  }
+  if (!r.ok) throw new Error(`${r.status}: ${(await r.text()).slice(0, 300)}`);
+  return r.json();
+}
+
+const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
+
+function Stat({ label, value, tone }: { label: string; value: any; tone?: "ok" | "warn" | "bad" }) {
+  return (
+    <div class={`stat ${tone || ""}`}>
+      <span>{label}</span>
+      <b>{value ?? "—"}</b>
+    </div>
+  );
+}
+
+function Overview({ k, refresh }: { k: string; refresh: number }) {
+  const [o, setO] = useState<any>(null);
+  const [err, setErr] = useState("");
+  const [scope, setScope] = useState("all");
+  const [target, setTarget] = useState("");
+  const [rebuild, setRebuild] = useState(false);
+  const load = () => call(k, "/overview").then(setO).catch((e) => setErr(String(e)));
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 5000);
+    return () => clearInterval(id);
+  }, [refresh]);
+
+  async function crawl() {
+    const body: any = { scope, rebuild };
+    if (scope === "prefix") body.prefix = target;
+    if (scope === "urls") body.urls = target.split(/\s+/).filter(Boolean);
+    try {
+      await call(k, "/crawl", { method: "POST", body: JSON.stringify(body) });
+      load();
+    } catch (e) {
+      alert(e);
+    }
+  }
+  async function kill(on: boolean) {
+    const note = prompt(on ? "Reason for resuming AI answers?" : "Reason for pausing AI answers (kill switch)?");
+    if (!note) return;
+    await call(k, "/features", { method: "POST", body: JSON.stringify({ name: "generation", value: on, note }) });
+    load();
+  }
+  if (err) return <p class="err">{err}</p>;
+  if (!o) return <p>Loading…</p>;
+  const fresh = o.last_successful_crawl && Date.now() - new Date(o.last_successful_crawl).getTime() < 26 * 3600e3;
+  return (
+    <>
+      <section class="kill">
+        <div>
+          <h2>AI answers are {o.generation_enabled ? "ON" : "PAUSED"}</h2>
+          <p>
+            Kill switch: pausing stops all generated answers within seconds. Saarthi then shows search results and official links only. Every change is
+            audited.
+            {o.breaker_open ? <b class="bad"> The automatic breaker is open (high LLM error rate).</b> : null}
+          </p>
+        </div>
+        {o.generation_enabled ? (
+          <button class="danger" onClick={() => kill(false)}>
+            Pause AI answers
+          </button>
+        ) : (
+          <button class="primary" onClick={() => kill(true)}>
+            Resume AI answers
+          </button>
+        )}
+        {o.breaker_open ? <button onClick={() => call(k, "/breaker/reset", { method: "POST" }).then(load)}>Reset breaker</button> : null}
+      </section>
+      <div class="stats">
+        <Stat label="Indexed pages" value={o.pages.ok ?? 0} />
+        <Stat label="Chunks" value={o.chunks} />
+        <Stat label="Last good crawl" value={fmt(o.last_successful_crawl)} tone={fresh ? "ok" : "bad"} />
+        <Stat label="Blocked / errors" value={(o.pages.blocked ?? 0) + (o.pages.error ?? 0)} tone={(o.pages.blocked ?? 0) + (o.pages.error ?? 0) ? "warn" : "ok"} />
+        <Stat label="Duplicates" value={o.pages.duplicate ?? 0} />
+        <Stat label="Quarantined" value={o.pages.quarantined ?? 0} tone={o.pages.quarantined ? "warn" : undefined} />
+        <Stat label="Open conflicts" value={o.open_conflicts} tone={o.open_conflicts ? "warn" : "ok"} />
+        <Stat label="Stale items" value={o.open_stale} tone={o.open_stale ? "warn" : "ok"} />
+        <Stat label="Chats (7 d)" value={o.week.chats} />
+        <Stat label="p50 / p95 latency" value={`${o.week.p50_ms ? Math.round(o.week.p50_ms) : "—"} / ${o.week.p95_ms ? Math.round(o.week.p95_ms) : "—"} ms`} />
+        <Stat label="Avg cost / chat" value={`$${(o.week.avg_cost_usd || 0).toFixed(5)}`} />
+        <Stat label="Index / config" value={`${o.index_version} · v${o.config_version}`} />
+      </div>
+      <section>
+        <h3>Refresh content</h3>
+        <div class="row">
+          <select value={scope} onChange={(e) => setScope((e.target as HTMLSelectElement).value)}>
+            <option value="all">Whole site (sitemap)</option>
+            <option value="prefix">One section (path prefix)</option>
+            <option value="urls">Specific URLs</option>
+          </select>
+          {scope !== "all" ? <input placeholder={scope === "prefix" ? "/personal-banking/term-deposits" : "https://www.au.bank.in/…  (space separated)"} value={target} onInput={(e) => setTarget((e.target as HTMLInputElement).value)} /> : null}
+          <label>
+            <input type="checkbox" checked={rebuild} onChange={(e) => setRebuild((e.target as HTMLInputElement).checked)} /> Full rebuild as new index version
+          </label>
+          <button class="primary" disabled={o.crawl_running} onClick={crawl}>
+            {o.crawl_running ? "Crawl running…" : "Start crawl"}
+          </button>
+        </div>
+        <p class="muted">The nightly job runs automatically (EventBridge Scheduler at 02:00 IST in AWS). Unchanged pages are skipped by sitemap lastmod and HTTP validators.</p>
+      </section>
+      <section>
+        <h3>Recent runs</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Started</th>
+              <th>Trigger</th>
+              <th>Status</th>
+              <th>Discovered</th>
+              <th>Fetched</th>
+              <th>New / changed</th>
+              <th>Blocked</th>
+              <th>Removed</th>
+              <th>Seconds</th>
+            </tr>
+          </thead>
+          <tbody>
+            {o.runs.map((r: any) => (
+              <tr>
+                <td>{r.id}</td>
+                <td>{fmt(r.started_at)}</td>
+                <td>{r.trigger}</td>
+                <td class={r.status === "ok" ? "ok" : r.status === "running" ? "" : "warn"}>{r.status}</td>
+                <td>{r.stats?.discovered}</td>
+                <td>{r.stats?.fetched}</td>
+                <td>
+                  {r.stats?.new} / {r.stats?.changed}
+                </td>
+                <td>{r.stats?.blocked}</td>
+                <td>{r.stats?.removed}</td>
+                <td>{r.stats?.seconds}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {o.runs[0]?.errors?.length ? <pre class="err">{o.runs[0].errors.join("\n")}</pre> : null}
+      </section>
+    </>
+  );
+}
+
+function Radar({ k }: { k: string }) {
+  const [r, setR] = useState<any>(null);
+  const load = () => call(k, "/radar").then(setR);
+  useEffect(() => {
+    load();
+  }, []);
+  if (!r) return <p>Loading…</p>;
+  const set = (id: string, status: string) => call(k, `/conflicts/${id}`, { method: "POST", body: JSON.stringify({ status }) }).then(load);
+  const List = ({ title, items, render: R, note }: any) => (
+    <section>
+      <h3>
+        {title} <span class="count">{items.length}</span>
+      </h3>
+      {note ? <p class="muted">{note}</p> : null}
+      {items.length ? <ul class="list">{items.map(R)}</ul> : <p class="muted">None 🎉</p>}
+    </section>
+  );
+  const cov = r.coverage || {};
+  return (
+    <>
+      <section>
+        <h3>Coverage</h3>
+        <div class="stats">
+          <Stat label="Pages indexed" value={cov.indexed} tone="ok" />
+          <Stat label="Known pages (in scope)" value={cov.known_pages} />
+          <Stat label="Coverage" value={`${cov.coverage_pct ?? 0}%`} tone={(cov.coverage_pct ?? 0) >= 95 ? "ok" : "warn"} />
+          <Stat label="Waiting to be fetched" value={r.pending?.length ?? 0} tone={r.pending?.length ? "warn" : "ok"} />
+        </div>
+        <p class="muted">
+          {Object.entries(cov.pages_by_status || {})
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(" · ")}
+        </p>
+      </section>
+      <List
+        title="Questions the website doesn't answer (last 7 days)"
+        note="Content gaps: customers asked, Saarthi found nothing reliable. Candidates for new FAQs or page updates."
+        items={r.content_gaps || []}
+        render={(x: any) => (
+          <li>
+            <b>{x.count}×</b> {x.question}
+          </li>
+        )}
+      />
+      <List
+        title="Conflicting values"
+        note="The same rate or fee shows different values on different pages. Saarthi answers from the authoritative page and shows both values with sources."
+        items={r.conflicts}
+        render={(c: any) => (
+          <li>
+            <code>{c.key}</code> <span class={c.severity === "high" ? "bad" : "warn"}>{c.severity}</span> · {c.status}
+            <ul>
+              {c.values.map((v: any) => (
+                <li>
+                  <b>{v.value}</b> on{" "}
+                  <a href={v.url} target="_blank">
+                    {v.url}
+                  </a>
+                  <br />
+                  <small>“{v.sentence}”</small>
+                </li>
+              ))}
+            </ul>
+            <button onClick={() => set(c.id, "acknowledged")}>Acknowledge</button> <button onClick={() => set(c.id, "resolved")}>Mark resolved</button>
+          </li>
+        )}
+      />
+      <List
+        title="Stale content (validity date has passed)"
+        note="Never used as evidence for answers. Ask the content team to update or remove it."
+        items={r.stale}
+        render={(x: any) => (
+          <li>
+            <a href={x.url} target="_blank">
+              {x.url}
+            </a>{" "}
+            — ended {x.detail}
+            <br />
+            <small>“{x.sentence}”</small>
+          </li>
+        )}
+      />
+      <List
+        title="Quarantined pages (possible injected instructions)"
+        items={r.quarantined}
+        render={(x: any) => (
+          <li>
+            <a href={x.url} target="_blank">
+              {x.url}
+            </a>{" "}
+            <small>{JSON.stringify(x.flags)}</small>
+          </li>
+        )}
+      />
+      <List
+        title="Removed from the website"
+        note="Gone from the sitemap in two consecutive crawls. Saarthi no longer uses them; check that nothing still links to them."
+        items={r.removed || []}
+        render={(x: any) => <li>{x.url} — last seen {fmt(x.last_crawled)}</li>}
+      />
+      <List
+        title="Thin or script-only pages"
+        note="Little or no readable text (often rendered by JavaScript). Customers and Saarthi can't use them well; ask for server-rendered text."
+        items={r.thin || []}
+        render={(x: any) => (
+          <li>
+            <a href={x.url} target="_blank">
+              {x.url}
+            </a>{" "}
+            — {x.chunks} passage(s)
+          </li>
+        )}
+      />
+      <List
+        title="Same title on different pages"
+        note="Confusing in search results and for customers choosing a page."
+        items={r.duplicate_titles || []}
+        render={(x: any) => (
+          <li>
+            <b>{x.title}</b> ({x.count})<br />
+            <small>{x.urls.join(" · ")}</small>
+          </li>
+        )}
+      />
+      <List title="Failing / blocked pages" items={r.failing} render={(x: any) => <li>{x.url} — {x.status} {x.http || ""} <small>{x.error}</small></li>} />
+      <List title="Not refreshed in 48 hours" items={r.not_refreshed_48h} render={(x: any) => <li>{x.url} — {fmt(x.last_crawled)}</li>} />
+      <List title="Exact duplicates" items={r.duplicates} render={(x: any) => <li>{x.url} → {x.duplicate_of}</li>} />
+      <List title="Near duplicates" items={r.near_duplicates} render={(x: any) => <li>{x.url} ≈ {x.near_duplicate_of}</li>} />
+    </>
+  );
+}
+
+const path = (u?: string | null) => {
+  if (!u) return "—";
+  try {
+    return new URL(u).pathname;
+  } catch {
+    return u;
+  }
+};
+
+const KIND_LABEL: Record<string, string> = {
+  fact_changed: "Rates, fees & limits changed",
+  fact_added: "New values published",
+  fact_removed: "Values no longer on the page",
+  new: "New pages",
+  changed: "Updated pages",
+  removed: "Removed pages",
+};
+
+function Changes({ k }: { k: string }) {
+  const [runs, setRuns] = useState<any[] | null>(null);
+  useEffect(() => {
+    call(k, "/changes?runs=10").then(setRuns);
+  }, []);
+  if (!runs) return <p>Loading…</p>;
+  if (!runs.length) return <p class="muted">No crawls yet.</p>;
+  return (
+    <>
+      <p class="muted">
+        What changed on the website at each crawl. Saarthi answers from the new content as soon as the crawl finishes (cached answers are retired
+        automatically). Value changes are the ones to double-check: a rate that moved should match the bank's rate circular.
+      </p>
+      {runs.map((r) => {
+        const total = Object.values(r.events).reduce((n: number, v: any) => n + v.length, 0) as number;
+        return (
+          <section>
+            <h3>
+              Crawl #{r.run_id} · {fmt(r.started_at)} · {r.trigger} · <span class={r.status === "ok" ? "ok" : "warn"}>{r.status}</span>{" "}
+              <span class="count">{total}</span>
+            </h3>
+            {total === 0 ? <p class="muted">No changes.</p> : null}
+            {["fact_changed", "new", "changed", "removed", "fact_added", "fact_removed"].map((kind) =>
+              r.events[kind]?.length ? (
+                <details open={kind === "fact_changed" || kind === "removed"}>
+                  <summary>
+                    {KIND_LABEL[kind]} ({r.events[kind].length})
+                  </summary>
+                  <ul class="list">
+                    {r.events[kind].slice(0, 200).map((e: any) => (
+                      <li>
+                        <a href={e.url} target="_blank">
+                          {path(e.url)}
+                        </a>
+                        {e.detail ? <div>{kind === "fact_changed" ? <b>{e.detail}</b> : <small>{e.detail}</small>}</div> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null,
+            )}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function Fixes({ k }: { k: string }) {
+  const [status, setStatus] = useState("open");
+  const [r, setR] = useState<any>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = () => call(k, `/fixes?status=${status}`).then(setR).catch((e) => setErr(String(e)));
+  useEffect(() => {
+    setR(null);
+    load();
+  }, [status]);
+  if (!r) return <p>{err || "Loading…"}</p>;
+  const decide = async (id: number, decision: "approve" | "reject", url?: string) => {
+    const note = decision === "approve" ? prompt("Why approve? (kept in the audit log)") : prompt("Why reject? (optional)") ?? "";
+    if (note === null) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await call(k, `/fixes/${id}`, { method: "POST", body: JSON.stringify({ decision, url: url || null, note: note || "" }) });
+      await load();
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const disable = (id: number) => call(k, `/pins/${id}/disable`, { method: "POST" }).then(load);
+  return (
+    <>
+      <section>
+        <h3>
+          Fix suggestions <span class="count">{r.suggestions.length}</span>
+        </h3>
+        <p class="muted">
+          Users who said Saarthi picked the wrong page (and chose another), plus answers the nightly judge scored low. Approving pins the page for
+          questions like this one: it ranks higher, with no change to answer checks. Every decision is audit-logged and pins can be switched off.
+        </p>
+        <div class="row">
+          {["open", "approved", "rejected"].map((s) => (
+            <button class={status === s ? "on" : ""} onClick={() => setStatus(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+        <p>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const j = await call(k, "/judge", { method: "POST", body: JSON.stringify({ days: 1, sample: 10, gap: 3 }) });
+                alert(`Judged ${j.judged} answers, flagged ${j.flagged}, mean score ${j.mean_score ?? "—"}`);
+                await load();
+              } catch (e) {
+                setErr(String(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Run judge on today's answers
+          </button>{" "}
+          <span class="muted">Normally runs nightly on a sample. Uses a different model from the answer model.</span>
+        </p>
+        {err ? <p class="bad">{err}</p> : null}
+        {r.suggestions.length ? (
+          <table>
+            <thead>
+              <tr>
+                <th>Question</th>
+                <th>Saarthi chose</th>
+                <th>Suggested page</th>
+                <th>Signals</th>
+                {status === "open" ? <th></th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {r.suggestions.map((g: any) => (
+                <tr>
+                  <td>
+                    {g.question}
+                    {g.search_query && g.search_query !== g.question ? <div class="muted">searched: {g.search_query}</div> : null}
+                    <div class="muted">{g.lang} · {fmt(g.last_at)}</div>
+                  </td>
+                  <td>
+                    <a href={g.shown_url} target="_blank">
+                      {path(g.shown_url)}
+                    </a>
+                  </td>
+                  <td>
+                    {g.chosen_url ? (
+                      <a href={g.chosen_url} target="_blank">
+                        {path(g.chosen_url)}
+                      </a>
+                    ) : (
+                      <span class="warn">none of the listed pages → content gap?</span>
+                    )}
+                  </td>
+                  <td>
+                    <b>{g.count}×</b> {g.sources.join(" + ")}
+                    {g.min_score != null ? <div class="muted">judge score {g.min_score}</div> : null}
+                    {g.reasons.map((x: string) => (
+                      <div class="muted">
+                        <small>{x}</small>
+                      </div>
+                    ))}
+                  </td>
+                  {status === "open" ? (
+                    <td>
+                      {g.chosen_url ? (
+                        <button class="primary" disabled={busy} onClick={() => decide(g.ids[0], "approve")}>
+                          Approve & pin
+                        </button>
+                      ) : null}{" "}
+                      <button disabled={busy} onClick={() => decide(g.ids[0], "reject")}>
+                        Reject
+                      </button>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p class="muted">Nothing here.</p>
+        )}
+      </section>
+      <section>
+        <h3>
+          Active ranking pins <span class="count">{r.pins.filter((p: any) => p.active).length}</span>
+        </h3>
+        {r.pins.length ? (
+          <ul class="list">
+            {r.pins.map((p: any) => (
+              <li>
+                <b>{p.query}</b> → <a href={p.url} target="_blank">{path(p.url)}</a> <span class="muted">+{p.boost} · by {p.by} · {fmt(p.at)}</span>{" "}
+                {p.active ? <button onClick={() => disable(p.id)}>Switch off</button> : <span class="muted">off</span>}
+                {p.note ? <div class="muted">“{p.note}”</div> : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="muted">No pins yet.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+function Insights({ k }: { k: string }) {
+  const [d, setD] = useState<any>(null);
+  const [rows, setRows] = useState<any[]>([]);
+  useEffect(() => {
+    call(k, "/insights").then(setD);
+    call(k, "/interactions?limit=30").then(setRows);
+  }, []);
+  if (!d) return <p>Loading…</p>;
+  const f = d.funnel;
+  return (
+    <>
+      <div class="stats">
+        <Stat label="Questions (7 d)" value={f.questions} />
+        <Stat label="Answered with sources" value={f.answered_with_citations} />
+        <Stat label="Buttons shown" value={f.buttons_shown} />
+        <Stat label="Buttons clicked" value={f.buttons_clicked} />
+        <Stat label="“Not now”" value={f.not_now} />
+        <Stat label="Blocked attacks" value={d.safety.attack ?? 0} />
+        <Stat label="Secure-channel redirects" value={d.safety.secure_channel ?? 0} />
+        <Stat label="Out of scope" value={d.safety.out_of_scope ?? 0} />
+      </div>
+      <section>
+        <h3>By language</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Language</th>
+              <th>Answered</th>
+              <th>Not found</th>
+              <th>Redirected</th>
+              <th>Refused</th>
+              <th>Feedback (avg, n)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(d.by_language).map(([l, s]: any) => (
+              <tr>
+                <td>{l}</td>
+                <td>{s.answered ?? 0}</td>
+                <td>{s.not_found ?? 0}</td>
+                <td>{s.redirected ?? 0}</td>
+                <td>{s.refused ?? 0}</td>
+                <td>{d.feedback_by_language[l] ? `${d.feedback_by_language[l].avg} (${d.feedback_by_language[l].n})` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h3>Top unanswered questions (content gaps)</h3>
+        <ul class="list">
+          {d.unanswered.map((u: any) => (
+            <li>
+              {u.question} <span class="count">{u.count}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3>Nudge log (shown → clicked)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Slot</th>
+              <th>Shown</th>
+              <th>Clicked</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.nudges.map((n: any) => (
+              <tr>
+                <td>{n.action_id}</td>
+                <td>{n.slot}</td>
+                <td>{n.shown}</td>
+                <td>{n.clicked}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h3>Recent interactions (masked)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Lang</th>
+              <th>Status</th>
+              <th>Question</th>
+              <th>ms</th>
+              <th>$</th>
+              <th>👍/👎</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr title={r.answer}>
+                <td>{fmt(r.at)}</td>
+                <td>{r.lang}</td>
+                <td>{r.status}</td>
+                <td>{r.question}</td>
+                <td>{Math.round(r.latency_ms)}</td>
+                <td>{r.cost_usd?.toFixed(5)}</td>
+                <td>{r.feedback ?? ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </>
+  );
+}
+
+function Versions({ k }: { k: string }) {
+  const [cfg, setCfg] = useState<any>(null);
+  const [idx, setIdx] = useState<any[]>([]);
+  const [audit, setAudit] = useState<any[]>([]);
+  const [bench, setBench] = useState<any>(null);
+  const load = () => {
+    call(k, "/config").then(setCfg);
+    call(k, "/index").then(setIdx);
+    call(k, "/audit?limit=50").then(setAudit);
+    call(k, "/benchmark").then(setBench);
+  };
+  useEffect(load, []);
+  if (!cfg) return <p>Loading…</p>;
+  const feats = cfg.data.features || {};
+  const toggle = async (name: string, value: boolean) => {
+    const note = prompt(`Reason for setting ${name} = ${value}?`);
+    if (note) await call(k, "/features", { method: "POST", body: JSON.stringify({ name, value, note }) }).then(load);
+  };
+  return (
+    <>
+      <section>
+        <h3>Feature flags (config v{cfg.version})</h3>
+        <ul class="list">
+          {Object.entries(feats).map(([n, v]: any) => (
+            <li>
+              <label>
+                <input type="checkbox" checked={!!v} onChange={(e) => toggle(n, (e.target as HTMLInputElement).checked)} /> {n}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3>Config versions</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>When</th>
+              <th>By</th>
+              <th>Note</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {cfg.history.map((h: any) => (
+              <tr>
+                <td>v{h.id}</td>
+                <td>{fmt(h.created_at)}</td>
+                <td>{h.author}</td>
+                <td>{h.note}</td>
+                <td>{h.active ? <b class="ok">active</b> : <button onClick={() => confirm(`Roll back to config v${h.id}?`) && call(k, `/config/${h.id}/rollback`, { method: "POST" }).then(load)}>Roll back</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h3>Index versions</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Created</th>
+              <th>Pages</th>
+              <th>Chunks</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {idx.map((i) => (
+              <tr>
+                <td>{i.name}</td>
+                <td>{fmt(i.created_at)}</td>
+                <td>{i.pages}</td>
+                <td>{i.chunks}</td>
+                <td>{i.active ? <b class="ok">active</b> : <button onClick={() => confirm(`Switch answers to ${i.name}?`) && call(k, `/index/${i.name}/activate`, { method: "POST" }).then(load)}>Activate</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h3>Benchmark</h3>
+        {bench?.available ? <pre>{JSON.stringify(bench.summary ?? bench, null, 2).slice(0, 4000)}</pre> : <p class="muted">Run `saarthi eval` to produce a report.</p>}
+      </section>
+      <section>
+        <h3>Audit log</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Who</th>
+              <th>Action</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {audit.map((a) => (
+              <tr>
+                <td>{fmt(a.at)}</td>
+                <td>{a.actor}</td>
+                <td>{a.action}</td>
+                <td>
+                  <code>{JSON.stringify(a.detail)}</code>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </>
+  );
+}
+
+function Admin() {
+  const [key, setKey] = useKey();
+  const [tab, setTab] = useState("overview");
+  const [draft, setDraft] = useState("");
+  const [sso, setSso] = useState<any>(null);
+  const [ssoErr, setSsoErr] = useState("");
+  useEffect(() => {
+    ssoConfig().then(setSso);
+    ssoFinish()
+      .then((t) => t && setKey(t))
+      .catch((e) => setSsoErr(String(e.message || e)));
+  }, []);
+  if (!key) {
+    return (
+      <form
+        class="login"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setKey(draft);
+        }}
+      >
+        <h1>Saarthi admin</h1>
+        {sso ? (
+          <p>
+            <button type="button" class="primary" onClick={() => ssoStart(sso)}>
+              Sign in with bank SSO
+            </button>
+          </p>
+        ) : null}
+        {ssoErr ? <p class="bad">{ssoErr}</p> : null}
+        <p class="muted">Enter the admin key (local). In production this console sits behind the bank's single sign-on.</p>
+        <input type="password" autoComplete="off" value={draft} onInput={(e) => setDraft((e.target as HTMLInputElement).value)} aria-label="Admin key" />
+        <button class="primary">Sign in</button>
+      </form>
+    );
+  }
+  const tabs: [string, string][] = [
+    ["overview", "Crawl & kill switch"],
+    ["radar", "Content radar"],
+    ["changes", "What changed"],
+    ["fixes", "Fix suggestions"],
+    ["insights", "Quality & funnel"],
+    ["versions", "Config, index & audit"],
+  ];
+  return (
+    <div class="shell">
+      <header>
+        <b>AU Saarthi · Admin</b>
+        <nav>
+          {tabs.map(([id, label]) => (
+            <button class={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button onClick={() => setKey("")}>Sign out</button>
+      </header>
+      <main>
+        {tab === "overview" && <Overview k={key} refresh={0} />}
+        {tab === "radar" && <Radar k={key} />}
+        {tab === "changes" && <Changes k={key} />}
+        {tab === "fixes" && <Fixes k={key} />}
+        {tab === "insights" && <Insights k={key} />}
+        {tab === "versions" && <Versions k={key} />}
+      </main>
+    </div>
+  );
+}
+
+render(<Admin />, document.getElementById("app")!);

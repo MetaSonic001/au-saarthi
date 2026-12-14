@@ -1,0 +1,100 @@
+# AU Saarthi
+
+A grounded, multilingual search assistant for AU Small Finance Bank's public website. It answers in English,
+Hindi and Hinglish (typed or spoken) **only from AU's own pages**. Every fact links to the page and sentence it
+came from, and Saarthi can highlight that sentence or table row on AU's page. It lists every other page on the
+topic, then offers one official next step. A nightly job keeps it in step with the website.
+
+**Start here: [docs/EXPLAINER.md](docs/EXPLAINER.md)**: what was built, how it works, the AWS deployment
+plan, costs, scale and next ideas.
+
+| Folder | What's inside |
+| --- | --- |
+| `backend/` | Python 3.12 API (FastAPI), crawler/indexer, answer engine, admin API, evals, judge. CLI: `saarthi`. |
+| `widget/` | Embeddable widget (Preact, Shadow DOM, ~24 KB gzip), loader (~0.6 KB), admin console, demo page. |
+| `extension/` | Local Chrome/Edge extension to demo the real widget on www.au.bank.in (your browser only). |
+| `infra/terraform/` | AWS ap-south-1: VPC, ECS Fargate (ARM), ALB + WAF, RDS, Valkey, S3, EFS, CloudFront, Cognito, schedulers, alarms, budget. |
+| `evals/` | Benchmark set (327 questions, en / hi / hinglish). |
+| `scripts/` | `share.ps1` / `share.sh` (push code + publish data), `hooks/pre-push` (data reminder). |
+| `docs/` | Explainer, architecture, integration, runbook, compliance mapping. |
+| `.github/workflows/` | CI (lint, tests, builds, Terraform validate, image build + smoke test, scans) and manual deploy. |
+
+## Quick start for teammates (with the shared data: no crawling)
+
+Crawling, OCR and embedding the site took many hours. The result is shared as a **data snapshot** on this
+repository's [Releases page](../../releases) (tags starting `data-`), so you only download it.
+
+Prerequisites: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22, Git, and the
+[GitHub CLI](https://cli.github.com) signed in once with `gh auth login` (the repository is private).
+
+```powershell
+git clone https://github.com/MetaSonic001/au-saarthi.git
+cd au-saarthi\backend
+uv sync
+copy .env.example .env               # then add SAARTHI_LLM_API_KEY (Groq) and an admin key
+uv run saarthi snapshot pull         # downloads the newest data snapshot (~0.6 GB) and installs it in backend\var
+uv run saarthi serve --port 8000
+```
+Open http://127.0.0.1:8000 (demo page) and http://127.0.0.1:8000/static/admin.html (admin).
+The first start downloads the embedding model once (~2 GB), then answers in about a second.
+Build the front end with `cd widget; npm ci; npm run build; npm run build:extension`.
+
+No `gh`? Download the `*.manifest.json` and `*-core.zip*` files of the newest `data-…` release from the
+Releases page into one folder, then run `uv run saarthi snapshot import <that folder>`.
+
+### What is in a data snapshot
+
+| Archive | Size | Contents | Needed for |
+| --- | --- | --- | --- |
+| `…-core.zip` | ~0.6 GB | Database (pages, facts, conflicts, config), the active vector index, cached PDF text and OCR output | Running the API, answering, evals, nightly updates |
+| `…-raw.zip` (only with `--full`) | ~1.7 GB | Every captured page and PDF, as fetched | Rebuilding the index from scratch (`saarthi crawl --rebuild --no-fetch`) without re-capturing |
+| `….manifest.json` | small | Counts, the code commit and embedding model that made it, a SHA-256 for every file | Import checks |
+
+* `saarthi snapshot pull --full` also fetches the raw archive. `pull --tag data-YYYYMMDD-xxxxxxxx` gets an older one.
+* Visitor questions, feedback, admin activity and the browser profile are **never** included.
+* Import moves your existing `backend\var` data to `backend\var\backup-<time>` first (`--no-backup` deletes it
+  instead), checks every checksum, and refuses a snapshot made with a different embedding model. Stop the API before
+  importing.
+* Keys stay out of git and out of snapshots: each person keeps their own `backend\.env`.
+* The data is AU's website content: keep the repository and its releases private.
+
+## Keeping code and data up to date (maintainer)
+
+Code goes through git as usual. Data goes through snapshots, which are created automatically:
+
+1. **Index changes:** after every successful `saarthi crawl` (nightly refresh, re-index, captures) that changed the
+   indexed content, a core snapshot is exported to `backend\var\snapshots` automatically. The last 2 are kept.
+2. **Share both in one go:** from the repository root run
+   ```powershell
+   .\scripts\share.ps1          # git push, then publish the data snapshot as a release if it changed
+   .\scripts\share.ps1 -Full    # same, including the raw captures
+   ```
+   Publishing is skipped when that exact data is already on GitHub, so it is safe to run every time.
+3. **Reminder on push:** enable once per clone with `git config core.hooksPath scripts/hooks`. `git push` then
+   prints a note when the data has changed since the last published snapshot. It never blocks the push.
+4. **Fully automatic (optional):** set `SAARTHI_SNAPSHOT_AUTO_PUBLISH=true` in `backend\.env` and every crawl that
+   changes the index also publishes the release. Add `SAARTHI_SNAPSHOT_AUTO_FULL=true` to include raw captures.
+
+Teammates then run `git pull` for code and `uv run saarthi snapshot pull` for data.
+`uv run saarthi snapshot status --remote` shows whether the published data is current.
+
+| Command (in `backend`) | What it does |
+| --- | --- |
+| `uv run saarthi snapshot export [--full]` | Write a snapshot to `var\snapshots` |
+| `uv run saarthi snapshot publish [--full]` | Export if needed, then upload as a GitHub release `data-<date>-<fingerprint>` |
+| `uv run saarthi snapshot pull [--full] [--tag …]` | Download a release and import it |
+| `uv run saarthi snapshot import <folder>` | Import a downloaded snapshot |
+| `uv run saarthi snapshot status [--remote]` | Current data fingerprint, local snapshots, whether GitHub is up to date |
+
+A release asset must be under 2 GB, so bigger archives are split into `.001`, `.002` parts and rejoined on import.
+
+## Tests and benchmark
+
+Tests: `cd backend; uv run pytest -q` (123, offline) · `cd widget; npm test` (11).
+Benchmark: `uv run saarthi eval --retrieval-only` or `uv run saarthi eval --api http://127.0.0.1:8000 --judge --gap 20`.
+
+## Docs
+
+- [docs/RESULTS.md](docs/RESULTS.md): measured results (benchmark, load, guardrails) and requirements status
+- [Explainer](docs/EXPLAINER.md) · [Architecture](docs/ARCHITECTURE.md) · [Integration](docs/INTEGRATION.md) ·
+  [Runbook](docs/RUNBOOK.md) · [Compliance](docs/COMPLIANCE.md) · [Extension demo](extension/README.md)

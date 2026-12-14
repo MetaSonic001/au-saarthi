@@ -1,0 +1,84 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true }
+      - run: uv sync --frozen
+      - run: uv run ruff check src tests
+      - run: uv run ruff format --check src
+      # Offline: fake LLM + hashing embedder, no network or API keys needed.
+      - run: uv run pytest -q
+      - name: Dependency audit
+        run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev) || echo "::warning::pip-audit reported issues"
+
+  widget:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: widget } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: widget/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:extension
+      - name: Bundle budget (loader < 2 KB, widget < 30 KB gzip)
+        run: |
+          test $(gzip -c dist/loader.js | wc -c) -lt 2048
+          test $(gzip -c dist/saarthi.js | wc -c) -lt 30720
+      - run: npm audit --omit=dev --audit-level=high
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: infra/terraform } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - name: Static security scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with: { scan-type: config, scan-ref: infra/terraform, severity: "HIGH,CRITICAL", exit-code: "0" }
+
+  image:
+    runs-on: ubuntu-24.04-arm # Fargate tasks run on Graviton (ARM64): cheaper per vCPU
+    needs: [backend, widget]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: au-saarthi:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Container smoke test (offline mode)
+        run: |
+          docker run -d --name s -p 8000:8000 -e SAARTHI_LLM_PROVIDER=fake -e SAARTHI_EMBEDDER=hashing -e SAARTHI_RERANKER=none au-saarthi:ci
+          for i in $(seq 1 60); do curl -sf localhost:8000/healthz && break; sleep 2; done
+          curl -sf localhost:8000/healthz
+          docker logs s | tail -20
+      - name: Image vulnerability scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with: { image-ref: au-saarthi:ci, severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "0" }

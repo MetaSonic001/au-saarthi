@@ -1,0 +1,157 @@
+"""Hybrid retrieval: dense + BM25 with RRF per query variant, cross-encoder rerank, authority, page diversity."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import re
+from typing import Any
+
+from saarthi.domain import Chunk, RetrievedChunk
+from saarthi.lang import content_terms
+from saarthi.runtime import Runtime
+
+_RATE_Q = re.compile(r"\b(rates?|interest|roi|yield|returns?|byaj|ब्याज|दर|दरें)\b", re.I)
+# The question is about the blog's own kind of content (tips, how-to, explainers): blogs compete on equal terms.
+_BLOG_Q = re.compile(r"\b(blog|tips?|ideas?|guide|explain|why should|benefits of|difference between|vs\.?|फायदे|टिप्स)\b", re.I)
+_CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", re.I)
+
+
+class Retriever:
+    def __init__(self, rt: Runtime) -> None:
+        self.rt = rt
+        s = rt.settings
+        self.mode = (
+            "fast"
+            if s.reranker == "fast" and s.embedder != "hashing"
+            else ("cross_encoder" if s.reranker in ("cross_encoder", "fastembed") and s.embedder != "hashing" else "lexical")
+        )
+        self.gate = s.min_fast_score if self.mode == "fast" else s.min_rerank_score
+
+    async def search(
+        self, queries: list[str], rerank_query: str, *, k: int | None = None, pages_out: list[dict[str, Any]] | None = None
+    ) -> list[RetrievedChunk]:
+        s = self.rt.settings
+        k = k or s.context_k
+        queries = [q for q in dict.fromkeys(q.strip() for q in queries) if q]
+        emb = self.rt.embedder
+
+        qvecs: dict[str, list[float]] = {}
+
+        async def one(q: str) -> tuple[list[tuple[Chunk, float, list[float] | None]], list[tuple[Chunk, float, list[float] | None]]]:
+            dense = await asyncio.to_thread(emb.embed_query, q)
+            qvecs[q] = dense
+            sparse = await asyncio.to_thread(emb.sparse_query, q)
+            # ~1,900 blog posts outnumber the product pages: a second pass without blogs keeps product pages,
+            # rate tables and documents among the candidates the reranker sees.
+            allr, noblog = await asyncio.gather(
+                self.rt.vectors.hybrid(dense, sparse, s.retrieve_k, with_vectors=self.mode == "fast"),
+                self.rt.vectors.hybrid(dense, sparse, s.retrieve_k // 2, exclude_types=["blog"], with_vectors=self.mode == "fast"),
+            )
+            return allr, noblog
+
+        pairs = await asyncio.gather(*(one(q) for q in queries))
+        per_query = [r for pair in pairs for r in pair]
+        doc_vecs: dict[str, list[float]] = {c.id: v for res in per_query for c, _, v in res if v is not None}
+        # Fuse across query variants with RRF again (rank-based, robust to score scales).
+        fused: dict[str, tuple[Chunk, float]] = {}
+        for results in per_query:
+            for rank, (chunk, _score, _vec) in enumerate(results):
+                prev = fused.get(chunk.id)
+                add = 1.0 / (60 + rank)
+                fused[chunk.id] = (chunk, (prev[1] if prev else 0.0) + add)
+        candidates = sorted(fused.values(), key=lambda x: -x[1])[: s.rerank_k]
+        if not candidates:
+            return []
+
+        if self.mode == "fast":
+            qv = qvecs.get(rerank_query) or next(iter(qvecs.values()))
+            scores = [self._fast_score(qv, doc_vecs.get(c.id), rerank_query, c) for c, _ in candidates]
+        else:
+            docs = [c.embed_text()[:1500] for c, _ in candidates]
+            scores = await asyncio.to_thread(self.rt.reranker.rerank, rerank_query, docs)
+        wants_rate = bool(_RATE_Q.search(rerank_query))
+        wants_charge = bool(_CHARGE_Q.search(rerank_query))
+        wants_blog = bool(_BLOG_Q.search(rerank_query))
+        pinned = self.rt.pins.boosts(rerank_query)
+        ranked: list[RetrievedChunk] = []
+        for (chunk, _fscore), rscore in zip(candidates, scores, strict=True):
+            boost = 0.0
+            _, topics = self.rt.rules.authority_for(chunk.url)
+            if wants_rate and "interest_rate" in topics:
+                boost += 1.0
+            if wants_charge and "charge" in topics:
+                boost += 1.0
+            boost += 0.5 * chunk.authority if chunk.authority < 0 else 0.0
+            if (wants_rate or wants_charge) and "/notice-board-language/" in chunk.url and chunk.url.endswith(".pdf"):
+                boost -= 0.6  # dated notices (e.g. a month's MCLR) are snapshots; the live rates page is current
+            if chunk.page_type == "blog":
+                if wants_rate or wants_charge:
+                    boost -= 1.0  # numbers: blogs are explanatory and age; product pages / documents win
+                elif not wants_blog:
+                    boost -= 0.4  # facts about a product: its own page is the authority
+            if chunk.url in pinned:
+                boost += pinned[chunk.url][0]
+            ranked.append(RetrievedChunk(chunk=chunk, score=rscore + boost, rerank_score=rscore))
+        ranked.sort(key=lambda r: -r.score)
+        if pages_out is not None:
+            pages_out.extend(self.rank_pages(ranked, set(pinned), rerank_query))
+
+        out: list[RetrievedChunk] = []
+        per_page: dict[str, int] = {}
+        for r in ranked:
+            n = per_page.get(r.chunk.page_id, 0)
+            if n >= s.max_chunks_per_page:
+                continue
+            per_page[r.chunk.page_id] = n + 1
+            out.append(r)
+            if len(out) >= k:
+                break
+        return out
+
+    def rank_pages(self, ranked: list[RetrievedChunk], pinned: set[str], query: str = "", limit: int = 8) -> list[dict[str, Any]]:
+        """Every candidate page that is plausibly about the question, best first (one entry per page).
+
+        Pages well below the answer gate are dropped so the list stays about the topic, not every page that
+        shares a word.
+        """
+        floor = self.gate - (1.2 if self.mode == "fast" else 3.0)
+        best: dict[str, RetrievedChunk] = {}
+        for r in ranked:
+            if r.chunk.url not in best and r.score >= floor:
+                best[r.chunk.url] = r
+        out = []
+        for i, r in enumerate(list(best.values())[:limit], start=1):
+            c = r.chunk
+            q = content_terms(query)
+            # The sentence that best matches the question is the snippet and the highlight target.
+            sent = max(c.sentences, key=lambda x: len(q & content_terms(x.text)), default=None)
+            snippet = (sent.text if sent else c.text)[:240]
+            out.append(
+                {
+                    "rank": i,
+                    "url": c.url,
+                    "title": c.title or c.url,
+                    "section": c.section,
+                    "snippet": snippet,
+                    "sentence_id": sent.id if sent else "",
+                    "anchor": (sent.anchor or sent.text) if sent else snippet,
+                    "pdf_page": sent.page if sent else 0,
+                    "score": round(r.score, 3),
+                    "pinned": c.url in pinned,
+                }
+            )
+        return out
+
+    @staticmethod
+    def _fast_score(qv: list[float], dv: list[float] | None, query: str, chunk: Chunk) -> float:
+        """Calibrated cheap relevance: e5 cosine (stored vectors, no re-embedding) + share of query terms covered."""
+        cos = 0.0
+        if dv:
+            dot = sum(a * b for a, b in zip(qv, dv, strict=False))
+            na = math.sqrt(sum(a * a for a in qv)) or 1.0
+            nb = math.sqrt(sum(b * b for b in dv)) or 1.0
+            cos = dot / (na * nb)
+        q = content_terms(query)
+        cov = len(q & content_terms(f"{chunk.title} {chunk.section} {chunk.text}")) / (len(q) or 1)
+        return 8.0 * (cos - 0.78) + 2.5 * cov - 1.0

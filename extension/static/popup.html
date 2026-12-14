@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  body { font: 13px/1.4 system-ui, sans-serif; width: 300px; margin: 12px; color: #222; }
+  h1 { font-size: 15px; margin: 0 0 4px; color: #5b2a86; }
+  p { margin: 4px 0 10px; color: #555; }
+  label { display: block; margin: 8px 0 4px; font-weight: 600; }
+  input[type=url] { width: 100%; box-sizing: border-box; padding: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  button { padding: 6px 12px; border-radius: 6px; border: 1px solid #5b2a86; background: #5b2a86; color: #fff; cursor: pointer; }
+  #status { font-size: 12px; }
+  .ok { color: #1a7f37; } .bad { color: #b42318; }
+</style>
+</head>
+<body>
+  <h1>AU Saarthi · demo overlay</h1>
+  <p>Shows the assistant on www.au.bank.in in this browser only. Answers come from the Saarthi API below, which you run.</p>
+  <div class="row"><input type="checkbox" id="enabled" /><label for="enabled" style="margin:0">Show on AU pages</label></div>
+  <label for="api">Saarthi API</label>
+  <input type="url" id="api" placeholder="http://127.0.0.1:8000" />
+  <div class="row"><input type="checkbox" id="learn" /><label for="learn" style="margin:0">Learn pages as I browse</label></div>
+  <p>Adds each AU page you open to your local Saarthi index (answerable within seconds). Nothing is fetched automatically.</p>
+  <label for="token">Capture token (SAARTHI_CAPTURE_TOKEN from backend/.env)</label>
+  <input type="password" id="token" autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px" />
+  <p id="learned"></p>
+  <div class="row"><button id="save">Save</button><span id="status"></span></div>
+  <script src="popup.js"></script>
+</body>
+</html>

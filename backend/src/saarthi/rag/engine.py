@@ -1,0 +1,738 @@
+"""The answer engine: guard → route → understand → retrieve → generate → verify → compose → log."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import re
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+from urllib.parse import quote
+
+import structlog
+from sqlalchemy import func, select
+
+from saarthi.conversion import cards as conv
+from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
+from saarthi.ingest.facts import stale_dates
+from saarthi.lang import correct_spelling, detect_lang, hinglish_to_english
+from saarthi.ops import metrics as m
+from saarthi.providers.llm import LLMResult, parse_json
+from saarthi.rag import prompts
+from saarthi.rag.messages import msg
+from saarthi.rag.retriever import Retriever
+from saarthi.rag.router import RouteDecision, route
+from saarthi.rag.verify import CITE, verify_answer
+from saarthi.runtime import Runtime
+from saarthi.security import pii
+from saarthi.security.injection import detect
+from saarthi.storage.db import ConflictRow, CrawlEvent, Interaction, NudgeLog
+
+log = structlog.get_logger(__name__)
+
+Emit = Callable[[dict[str, Any]], Awaitable[None]]
+
+
+@dataclass
+class AskRequest:
+    question: str
+    session_id: str = ""
+    lang: str = "auto"  # auto | en | hi | hinglish
+    page_url: str | None = None
+    simple: bool = False
+    channel: str = "widget"
+
+
+@dataclass
+class Usage:
+    prompt: int = 0
+    completion: int = 0
+    cost: float = 0.0
+    calls: list[str] = field(default_factory=list)
+
+    def add(self, r: LLMResult, prices: dict[str, tuple[float, float]]) -> None:
+        self.prompt += r.prompt_tokens
+        self.completion += r.completion_tokens
+        self.cost += m.cost_usd(prices, r.model, r.prompt_tokens, r.completion_tokens)
+        self.calls.append(r.model)
+        m.LLM_TOKENS.labels(r.model, "prompt").inc(r.prompt_tokens)
+        m.LLM_TOKENS.labels(r.model, "completion").inc(r.completion_tokens)
+
+
+def highlight_url(url: str, anchor: str, sentence_id: str, page: int = 0) -> str:
+    """Deep link that highlights the sentence: a W3C text fragment (Chrome, Edge, Safari) plus a
+    `#saarthi=` marker the widget uses to highlight on browsers without text-fragment support.
+    PDFs can't be highlighted by the browser: link to the page instead (`#page=N`, honoured by built-in PDF viewers)."""
+    if url.lower().split("?")[0].endswith(".pdf"):
+        return f"{url}#page={page}" if page else url
+    text = re.sub(r"\s+", " ", anchor).strip()
+    words = text.split(" ")
+
+    def enc(s: str) -> str:
+        return quote(s, safe="").replace("-", "%2D")
+
+    frag = enc(text) if len(words) <= 12 else f"{enc(' '.join(words[:5]))},{enc(' '.join(words[-5:]))}"
+    return f"{url}#saarthi={quote(sentence_id, safe='')}:~:text={frag}"
+
+
+def session_key(session_id: str) -> str:
+    return "sess:" + hashlib.sha256(session_id.encode()).hexdigest()[:32]
+
+
+class Engine:
+    def __init__(self, rt: Runtime) -> None:
+        self.rt = rt
+        self.retriever = Retriever(rt)
+        self.breaker = m.CircuitBreaker()
+        self._conflicts: tuple[float, dict[str, dict[str, Any]]] = (0.0, {})
+        self.content_rev = -1  # last content-changing crawl event; part of the answer-cache key
+        self._synced_at = 0.0
+
+    async def sync(self, force: bool = False) -> None:
+        """Pick up work done by other processes (the nightly crawl task, admin approvals) within a minute.
+
+        When pages were added, changed or removed, cached answers are retired (new cache key) and the
+        conflict list is reloaded, so nobody is served yesterday's rate from cache.
+        """
+        if not force and time.monotonic() - self._synced_at < 60:
+            return
+        self._synced_at = time.monotonic()
+        await self.rt.pins.refresh(self.rt.db)
+        try:
+            async with self.rt.db.session() as s:
+                rev = (
+                    await s.execute(select(func.max(CrawlEvent.id)).where(CrawlEvent.kind.in_(("new", "changed", "removed", "fact_changed", "fact_removed"))))
+                ).scalar_one()
+        except Exception as exc:
+            log.warning("engine.sync_failed", error=repr(exc))
+            return
+        rev = int(rev or 0)
+        if rev != self.content_rev:
+            self.content_rev = rev
+            await self.refresh_conflicts()
+
+    # ------------------------------------------------------------------ public
+    async def ask(self, req: AskRequest, emit: Emit | None = None) -> Answer:
+        t0 = time.perf_counter()
+        timings: dict[str, float] = {}
+        usage = Usage()
+        iid = uuid.uuid4().hex
+        emit = emit or _noop
+
+        masked = pii.mask(req.question[: self.rt.settings.max_question_chars])
+        question = masked.text.strip()
+        version, cfg = await self.rt.config.active()
+        sess = await self._session(req.session_id)
+        lang = Lang(req.lang) if req.lang in ("en", "hi", "hinglish") else detect_lang(question)
+        notices: list[str] = []
+        if masked.has_credentials:
+            notices.append(pii.credential_notice(masked.found, lang.value))
+            m.BLOCKED.labels("credentials").inc()
+
+        decision = route(question, cfg)
+        if decision.minor:
+            sess["minor"] = True
+        await emit({"type": "status", "stage": "understanding"})
+
+        ans: Answer
+        if masked.has_credentials and len(re.sub(r"\[[A-Z ]+ hidden\]|\W", "", question)) < 12:
+            ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.SECURE_CHANNEL, lang=lang, text=msg("credentials_only", lang.value))
+        elif decision.intent == Intent.ATTACK:
+            m.BLOCKED.labels("injection").inc()
+            ans = Answer(
+                status=AnswerStatus.REFUSED,
+                intent=Intent.ATTACK,
+                lang=lang,
+                text=msg("refuse_attack", lang.value),
+                followups=self._default_prompts(cfg, req.page_url)[:3],
+            )
+        elif decision.intent == Intent.SECURE_CHANNEL and decision.secure_intent:
+            card, buttons = conv.channel_card(decision.secure_intent, cfg)
+            ans = Answer(
+                status=AnswerStatus.REDIRECTED,
+                intent=Intent.SECURE_CHANNEL,
+                lang=lang,
+                text=decision.secure_intent.get(f"message_{lang.value}") or decision.secure_intent.get("message", msg("human", lang.value)),
+                cards=[card],
+                actions=buttons,
+            )
+        elif decision.intent == Intent.HUMAN:
+            card, buttons = conv.channel_card({"channels": ["helpline", "branch", "grievance"]}, cfg)
+            ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.HUMAN, lang=lang, text=msg("human", lang.value), cards=[card], actions=buttons)
+        elif decision.intent == Intent.GREETING:
+            ans = Answer(
+                status=AnswerStatus.ANSWERED,
+                intent=Intent.GREETING,
+                lang=lang,
+                text=msg("greeting", lang.value),
+                followups=self._default_prompts(cfg, req.page_url)[:4],
+                verified=True,
+            )
+        elif decision.intent == Intent.OUT_OF_SCOPE:
+            ans = Answer(
+                status=AnswerStatus.REFUSED,
+                intent=Intent.OUT_OF_SCOPE,
+                lang=lang,
+                text=msg("out_of_scope", lang.value),
+                followups=self._default_prompts(cfg, req.page_url)[:3],
+            )
+        elif decision.eligibility and not sess.get("minor"):
+            ans = Answer(
+                status=AnswerStatus.ANSWERED,
+                intent=Intent.INFORMATION,
+                lang=lang,
+                text=msg("eligibility", lang.value),
+                cards=[conv.eligibility_card(cfg, lang.value)],
+                verified=True,
+            )
+        else:
+            ans = await self._information(req, question, lang, decision, cfg, version, sess, usage, timings, emit)
+
+        ans.notices = notices + ans.notices
+        ans.interaction_id = iid
+        ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
+        ans.cost_usd = round(usage.cost, 6)
+        if sess.get("minor") or ans.intent in (Intent.SECURE_CHANNEL, Intent.HUMAN):
+            ans.suggestion = None
+            ans.actions = [a for a in ans.actions if a.kind == "channel"]
+        await self._remember(req.session_id, sess, question, ans)
+        await self._log(iid, req, question, ans, usage, masked.found + decision.labels)
+        m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
+        m.LATENCY.observe(ans.timings_ms["total"] / 1000)
+        return ans
+
+    async def _understand(self, req, question, lang, history, usage, generation_on) -> tuple[str, list[str], str, Lang]:  # type: ignore[no-untyped-def]
+        """Rewrite the question into an English search query (+ sub-questions, topic); may upgrade EN to Hinglish."""
+        search_query, subs, topic = question, [], ""
+        # The understand call (rewrite, follow-up resolution, splitting) is skipped for short, self-contained
+        # English questions: rules handle them, saving ~0.5 s and tokens.
+        needs_llm = bool(history) or lang != Lang.EN or len(question.split()) > 14 or bool(_MULTI.search(question))
+        if not needs_llm:
+            search_query = correct_spelling(question)
+        elif generation_on and not self.breaker.is_open:
+            try:
+                r = await self.rt.llm.chat(
+                    prompts.understand_messages(question, history), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=220, timeout=6
+                )
+                usage.add(r, self.rt.settings.llm_prices)
+                u = parse_json(r.text)
+                search_query = str(u.get("search_query") or question)[:300]
+                subs = [str(s)[:200] for s in (u.get("sub_questions") or [])][:3]
+                topic = str(u.get("topic") or "")[:60]
+                # Script detection decides Hindi (Devanagari) vs Roman text; the model may only upgrade
+                # Roman text that looked English to Hinglish.
+                if req.lang == "auto" and lang == Lang.EN and u.get("language") == "hinglish":
+                    lang = Lang.HINGLISH
+            except Exception as exc:
+                m.LLM_ERRORS.labels(self.rt.settings.llm_model_fast).inc()
+                log.warning("understand.failed", error=repr(exc))
+        if search_query == question and lang in (Lang.HINGLISH, Lang.HI):
+            search_query = hinglish_to_english(question)
+        return search_query, subs, topic, lang
+
+    async def probe(self, question: str, session_id: str = "") -> dict[str, Any]:
+        """Everything up to generation (mask → route → understand → retrieve → gate), for the retrieval benchmark."""
+        q = pii.mask(question[: self.rt.settings.max_question_chars]).text.strip()
+        _, cfg = await self.rt.config.active()
+        lang = detect_lang(q)
+        decision = route(q, cfg)
+        out: dict[str, Any] = {"intent": decision.intent.value, "lang": lang.value}
+        if decision.intent != Intent.INFORMATION or decision.eligibility:
+            status = {"attack": "refused", "out_of_scope": "refused", "secure_channel": "redirected", "human": "redirected"}.get(
+                decision.intent.value, "answered"
+            )
+            return {**out, "status": status, "urls": [], "top": None}
+        sess = await self._session(session_id)
+        usage = Usage()
+        sq, subs, _, lang = await self._understand(AskRequest(question=q, session_id=session_id), q, lang, sess.get("turns", [])[-3:], usage, True)
+        if detect(sq).is_attack:
+            return {**out, "status": "refused", "urls": [], "top": None}
+        queries = [sq, *subs] + ([q] if q.lower() != sq.lower() else [])
+        chunks = await self.retriever.search(queries, sq, k=self.rt.settings.context_k + (2 if subs else 0))
+        best = max((c.rerank_score or -99 for c in chunks), default=-99)
+        passes = bool(chunks) and best >= self.retriever.gate
+        return {
+            **out,
+            "lang": lang.value,
+            "search_query": sq,
+            "status": "answered" if passes else "not_found",
+            "urls": [c.chunk.url for c in chunks],
+            "top": round(best, 3),
+            "cost_usd": usage.cost,
+        }
+
+    # ------------------------------------------------------------------ information path
+    async def _information(self, req, question, lang, decision: RouteDecision, cfg, version, sess, usage, timings, emit) -> Answer:  # type: ignore[no-untyped-def]
+        features = cfg.get("features", {})
+        generation_on = features.get("generation", True) and not self.rt.settings.kill_switch
+        m.KILL.set(1 if generation_on else 0)
+        history = sess.get("turns", [])[-3:]
+        await self.sync()
+
+        cache_key = None
+        if features.get("answer_cache", True) and not history and not req.simple:
+            norm = re.sub(r"\W+", " ", question.lower()).strip()
+            cache_key = (
+                "ans:"
+                + hashlib.sha256(f"{version}|{self.rt.vectors.collection}|{self.content_rev}|{self.rt.pins.revision}|{lang.value}|{norm}".encode()).hexdigest()[
+                    :40
+                ]
+            )
+            if generation_on and (cached := await self.rt.cache.get(cache_key)):
+                m.CACHE_HITS.inc()
+                a = Answer.model_validate(cached)
+                a.notices = []
+                return a
+
+        # 1. understand
+        t = time.perf_counter()
+        search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on)
+        if detect(search_query).is_attack:
+            m.BLOCKED.labels("injection_rewrite").inc()
+            return Answer(status=AnswerStatus.REFUSED, intent=Intent.ATTACK, lang=lang, text=msg("refuse_attack", lang.value))
+        sess["_last_search"] = search_query
+        timings["understand"] = round((time.perf_counter() - t) * 1000, 1)
+        m.STAGE.labels("understand").observe(timings["understand"] / 1000)
+
+        # 2. retrieve
+        await emit({"type": "status", "stage": "searching"})
+        t = time.perf_counter()
+        queries = [search_query, *subs]
+        if question.lower() != search_query.lower():
+            queries.append(question)
+        ranked_pages: list[dict[str, Any]] = []
+        chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs else 0), pages_out=ranked_pages)
+
+        def done(a: Answer) -> Answer:
+            a.pages = _page_hits(ranked_pages, a)
+            a.search_query = search_query
+            return a
+
+        timings["retrieve"] = round((time.perf_counter() - t) * 1000, 1)
+        m.STAGE.labels("retrieve").observe(timings["retrieve"] / 1000)
+
+        if not generation_on or self.breaker.is_open:
+            return done(self._search_only(chunks, lang, "search_only"))
+        best = max((c.rerank_score or -99 for c in chunks), default=-99)
+        if not chunks or best < self.retriever.gate:
+            return done(self._not_found(chunks, lang))
+
+        # 3. generate + verify (one regeneration on failure)
+        await emit({"type": "status", "stage": "checking"})
+        sources, sid_map, neighbours = self._sources(chunks)
+        allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
+        t = time.perf_counter()
+        feedback = None
+        data: dict[str, Any] | None = None
+        vres = None
+        for attempt in range(2):
+            msgs = prompts.answer_messages(
+                question=question,
+                search_query=search_query,
+                lang=lang.value,
+                sources=sources,
+                allowed_actions=allowed,
+                history=history,
+                feedback=feedback,
+                simple=req.simple,
+            )
+            try:
+                r = await self._generate(msgs)
+            except Exception as exc:
+                log.warning("generate.failed", error=repr(exc))
+                self._breaker(False, cfg)
+                return done(self._search_only(chunks, lang, "busy"))
+            usage.add(r, self.rt.settings.llm_prices)
+            try:
+                data = parse_json(r.text)
+            except Exception:
+                feedback, data = "output was not valid JSON", None
+                m.VERIFY_FAIL.labels("bad_json").inc()
+                continue
+            if not data.get("answerable"):
+                break
+            for fld in ("answer", "simple"):
+                if isinstance(data.get(fld), str):
+                    data[fld] = normalize_citations(data[fld])
+            card_text = _card_text(data.get("card"))
+            extra = [str(data.get("simple") or ""), card_text]
+            lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
+            vres = verify_answer(
+                str(data.get("answer", "")),
+                extra_texts=extra,
+                sources={k: v["text"] for k, v in sid_map.items()},
+                neighbours=neighbours,
+                question=question,
+                trusted_link=self.rt.rules.is_trusted_link,
+            )
+            if lang_problem:
+                vres.problems.append(lang_problem)
+            if vres.ok and not lang_problem:
+                break
+            log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
+            for p in vres.problems:
+                m.VERIFY_FAIL.labels(p.split(":")[0].split(" ")[0][:24]).inc()
+            feedback = "; ".join(vres.problems)
+            data = None if attempt == 1 else data
+        timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
+        m.STAGE.labels("generate").observe(timings["generate"] / 1000)
+        self._breaker(True, cfg)
+
+        if not data or not data.get("answerable") or not vres or vres.problems:
+            return done(self._not_found(chunks, lang))
+
+        ans = done(self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision))
+        if cache_key and ans.status == AnswerStatus.ANSWERED:
+            await self.rt.cache.set(cache_key, ans.model_dump(mode="json"), self.rt.settings.answer_cache_ttl_s)
+        return ans
+
+    async def _generate(self, msgs: list[dict[str, str]]) -> LLMResult:
+        s = self.rt.settings
+        try:
+            return await self.rt.llm.chat(msgs, model=s.llm_model_answer, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s)
+        except Exception as exc:
+            m.LLM_ERRORS.labels(s.llm_model_answer).inc()
+            log.warning("generate.primary_failed", error=repr(exc), fallback=s.llm_model_fallback)
+            return await self.rt.llm.chat(msgs, model=s.llm_model_fallback, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s)
+
+    def _breaker(self, ok: bool, cfg: dict[str, Any]) -> None:
+        if not cfg.get("features", {}).get("auto_breaker", True):
+            return
+        th = cfg.get("thresholds", {})
+        self.breaker.record(
+            ok,
+            window=int(th.get("breaker_window", 20)),
+            threshold=float(th.get("breaker_error_rate", 0.5)),
+            cooldown_s=float(th.get("breaker_cooldown_s", 120)),
+        )
+
+    # ------------------------------------------------------------------ composition
+    def _sources(self, chunks: list[RetrievedChunk]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, list[str]]]:
+        sources, sid_map, neighbours = [], {}, {}
+        n = 0
+        for rc in chunks:
+            c = rc.chunk
+            _, topics = self.rt.rules.authority_for(c.url)
+            ids = []
+            # Offers whose validity date has passed are never used as evidence (they stay visible to admins
+            # in the content radar); answering from them would quote an expired rate as current.
+            expired = {x["sentence_id"] for x in stale_dates(c, date.today())}
+            for s in c.sentences:
+                if s.id in expired:
+                    continue
+                n += 1
+                sid = f"S{n}"
+                ids.append(sid)
+                sid_map[sid] = {"text": s.text, "sentence": s, "chunk": c}
+            # Prose may spread one fact over adjacent sentences, so their figures count as support. A table row
+            # is a complete fact on its own: the next row's rate must never back up a claim about this one.
+            for sid in ids:
+                neighbours[sid] = [sid_map[x]["text"] for x in ids if x != sid and not _is_table_row(sid_map[x]["text"])]
+            sources.append(
+                {
+                    "page": c.title,
+                    "section": c.section,
+                    "url": c.url,
+                    "authoritative": bool(topics),
+                    "type": {"blog": "blog post", "pdf": "PDF document"}.get(source_kind(c.url), "web page"),
+                    "updated": c.last_modified.date().isoformat() if c.last_modified else None,
+                    "sentences": [{"id": sid, "text": sid_map[sid]["text"]} for sid in ids],
+                }
+            )
+        # Flatten for the offline responder too (it reads SOURCES[*].text).
+        flat = [{"id": sid, "text": v["text"], "page": v["chunk"].title} for sid, v in sid_map.items()]
+        return (sources if not self.rt.llm_is_fake else flat), sid_map, neighbours
+
+    def _compose(self, data, sid_map, lang, question, search_query, topic, cfg, sess, decision) -> Answer:  # type: ignore[no-untyped-def]
+        answer = str(data.get("answer", "")).strip()
+        order: dict[str, int] = {}
+        for sid in CITE.findall(answer + " " + _card_text(data.get("card"))):
+            if sid in sid_map and sid not in order:
+                order[sid] = len(order) + 1
+        citations = []
+        for sid, n in order.items():
+            s, c = sid_map[sid]["sentence"], sid_map[sid]["chunk"]
+            citations.append(
+                Citation(
+                    n=n,
+                    sentence_id=s.id,
+                    url=c.url,
+                    title=c.title,
+                    section=c.section,
+                    quote=s.text,
+                    last_crawled=c.crawled_at,
+                    highlight_url=highlight_url(c.url, s.anchor or s.text, s.id, s.page),
+                    kind=source_kind(c.url),
+                    pdf_page=s.page,
+                    published=c.last_modified if source_kind(c.url) == "blog" else None,
+                )
+            )
+        text = CITE.sub(lambda mt: f"[{order[mt.group(1)]}]" if mt.group(1) in order else "", answer)
+        text = re.sub(r"(\[\d+\])(\s*\1)+", r"\1", text)
+
+        cards: list[Card] = []
+        card = data.get("card")
+        if isinstance(card, dict) and card.get("type") in ("comparison", "checklist", "steps"):
+            cards.append(Card(type=card["type"], title=str(card.get("title") or ""), data=_renumber_card(card, order)))
+        fd = conv.fd_calculator_card(question, search_query, citations)
+        if fd:
+            cards.append(fd)
+
+        features = cfg.get("features", {})
+        minor = bool(sess.get("minor"))
+        suppressed = set(sess.get("not_now", []))
+        max_buttons = int(cfg.get("nudges", {}).get("max_buttons", 2))
+        actions: list[ActionButton] = []
+        if features.get("conversion_buttons", True) and not minor:
+            actions = conv.pick_actions([str(i) for i in data.get("action_ids") or []], cfg, suppressed=suppressed, limit=max_buttons)
+        suggestion = None
+        if features.get("suggestions", True) and not minor:
+            suggestion = conv.suggestion_for(topic, f"{question} {search_query}", {a.id for a in actions} | suppressed, cfg)
+
+        notices = []
+        if decision.wants_advice:
+            notices.append(msg("advice_note", lang.value))
+        conflicts = self._conflicts_for([c.sentence_id for c in citations])
+        if conflicts:
+            notices.append(msg("conflict_note", lang.value))
+
+        followups = [str(f)[:120] for f in (data.get("followups") or [])][:3]
+        return Answer(
+            status=AnswerStatus.ANSWERED,
+            intent=Intent.INFORMATION,
+            lang=lang,
+            text=text,
+            simple=(str(data["simple"]) if data.get("simple") else None),
+            citations=citations,
+            cards=cards,
+            actions=actions,
+            suggestion=suggestion,
+            followups=followups,
+            notices=notices,
+            conflicts=conflicts,
+            verified=True,
+        )
+
+    def _closest(self, chunks: list[RetrievedChunk], limit: int = 4) -> list[dict[str, str]]:
+        seen, out = set(), []
+        for rc in chunks:
+            c = rc.chunk
+            if c.url in seen:
+                continue
+            seen.add(c.url)
+            snippet = c.sentences[0].text if c.sentences else c.text[:200]
+            out.append(
+                {
+                    "title": c.title or c.url,
+                    "url": c.url,
+                    "snippet": snippet[:240],
+                    "section": c.section,
+                    "highlight_url": highlight_url(c.url, c.sentences[0].anchor or snippet, c.sentences[0].id, c.sentences[0].page) if c.sentences else c.url,
+                }
+            )
+            if len(out) >= limit:
+                break
+        return out
+
+    def _not_found(self, chunks: list[RetrievedChunk], lang: Lang) -> Answer:
+        return Answer(
+            status=AnswerStatus.NOT_FOUND,
+            intent=Intent.INFORMATION,
+            lang=lang,
+            text=msg("not_found", lang.value),
+            search_results=self._closest(chunks),
+            actions=[ActionButton(id="helpline", label="Talk to a person", url="https://www.au.bank.in/support/contact-us", kind="channel")],
+        )
+
+    def _search_only(self, chunks: list[RetrievedChunk], lang: Lang, key: str) -> Answer:
+        return Answer(status=AnswerStatus.SEARCH_ONLY, intent=Intent.INFORMATION, lang=lang, text=msg(key, lang.value), search_results=self._closest(chunks, 5))
+
+    def _default_prompts(self, cfg: dict[str, Any], page_url: str | None) -> list[str]:
+        for p in cfg.get("page_prompts", []):
+            if page_url and re.search(p["pattern"], page_url, re.I):
+                return p["prompts"]
+        return cfg.get("page_prompts", [{}])[-1].get("prompts", []) if cfg.get("page_prompts") else []
+
+    def _conflicts_for(self, sentence_ids: list[str]) -> list[dict[str, Any]]:
+        _, by_sid = self._conflicts
+        out = []
+        for sid in sentence_ids:
+            if sid in by_sid and by_sid[sid] not in out:
+                out.append(by_sid[sid])
+        return out
+
+    async def refresh_conflicts(self) -> None:
+        async with self.rt.db.session() as s:
+            rows = (await s.execute(select(ConflictRow).where(ConflictRow.status == "open"))).scalars().all()
+        by_sid: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            item = {"id": r.id, "key": r.key, "values": r.values}
+            for v in r.values:
+                by_sid[v["sentence_id"]] = item
+        self._conflicts = (time.monotonic(), by_sid)
+
+    # ------------------------------------------------------------------ session + logging
+    async def _session(self, session_id: str) -> dict[str, Any]:
+        if not session_id:
+            return {}
+        return await self.rt.cache.get(session_key(session_id)) or {}
+
+    async def _remember(self, session_id: str, sess: dict[str, Any], question: str, ans: Answer) -> None:
+        if not session_id:
+            return
+        turns = sess.get("turns", [])
+        turns.append(
+            {
+                "q": question[:300],
+                "search": str(sess.pop("_last_search", question))[:300],
+                "a": re.sub(r"\[\d+\]", "", ans.text)[:400],
+                "status": ans.status.value,
+            }
+        )
+        sess["turns"] = turns[-6:]
+        await self.rt.cache.set(session_key(session_id), sess, self.rt.settings.session_ttl_s)
+
+    async def not_now(self, session_id: str, action_id: str, interaction_id: str | None) -> None:
+        sess = await self._session(session_id)
+        sess.setdefault("not_now", [])
+        if action_id not in sess["not_now"]:
+            sess["not_now"].append(action_id)
+        await self.rt.cache.set(session_key(session_id), sess, self.rt.settings.session_ttl_s)
+
+    async def _log(self, iid: str, req: AskRequest, question: str, ans: Answer, usage: Usage, flags: list[str]) -> None:
+        try:
+            async with self.rt.db.session() as s:
+                s.add(
+                    Interaction(
+                        id=iid,
+                        session_hash=hashlib.sha256((req.session_id or iid).encode()).hexdigest()[:32],
+                        lang=ans.lang.value,
+                        intent=ans.intent.value,
+                        status=ans.status.value,
+                        question_masked=pii.mask(question).text[:1000],
+                        answer_text=pii.mask(ans.text).text[:4000],
+                        citations=[c.url for c in ans.citations],
+                        actions=[a.id for a in ans.actions],
+                        flags=sorted(set(flags)),
+                        latency_ms=ans.timings_ms.get("total", 0),
+                        cost_usd=usage.cost,
+                        tokens={"prompt": usage.prompt, "completion": usage.completion, "models": usage.calls},
+                        verified=ans.verified,
+                        page_url=(req.page_url or "")[:1000] or None,
+                        search_query=(pii.mask(ans.search_query).text[:500] if ans.search_query else None),
+                        pages=[{"rank": p.rank, "url": p.url, "title": p.title, "snippet": p.snippet, "cited": p.cited} for p in ans.pages],
+                        evidence=[{"n": c.n, "url": c.url, "quote": c.quote} for c in ans.citations],
+                    )
+                )
+                slot_rows = [(a.id, "channel" if a.kind == "channel" else "primary") for a in ans.actions]
+                if ans.suggestion and ans.suggestion.action:
+                    slot_rows.append((ans.suggestion.action.id, "suggestion"))
+                for aid, slot in slot_rows:
+                    s.add(NudgeLog(interaction_id=iid, action_id=aid, slot=slot, trigger=ans.intent.value, lang=ans.lang.value))
+        except Exception as exc:
+            log.warning("interaction.log_failed", error=repr(exc))
+
+
+_MULTI = re.compile(r"\b(compare|comparison|vs\.?|versus|difference|both|and also|as well as)\b|\?.+\?", re.I)
+
+
+_ROW = re.compile(r"^[^|]{1,160}:\s*[^|]+(\s\|\s[^|]{1,160}:\s*[^|]+)+$")
+
+
+def _page_hits(ranked: list[dict[str, Any]], ans: Answer) -> list[PageHit]:
+    """Ranked pages for the answer. Cited pages go first (in citation order), then the rest by score."""
+    cited = list(dict.fromkeys(c.url for c in ans.citations))
+    order = {u: i for i, u in enumerate(cited)}
+    rows = sorted(ranked, key=lambda p: (0, order[p["url"]]) if p["url"] in order else (1, p["rank"]))
+    hits = []
+    for i, p in enumerate(rows, start=1):
+        cite = next((c for c in ans.citations if c.url == p["url"]), None)
+        hits.append(
+            PageHit(
+                rank=i,
+                url=p["url"],
+                title=p["title"],
+                section=cite.section if cite else p["section"],
+                snippet=cite.quote if cite else p["snippet"],
+                sentence_id=cite.sentence_id if cite else p["sentence_id"],
+                highlight_url=cite.highlight_url
+                if cite
+                else highlight_url(p["url"], p["anchor"], p["sentence_id"], p.get("pdf_page", 0))
+                if p["sentence_id"]
+                else p["url"],
+                score=p["score"],
+                cited=cite is not None,
+                pinned=p["pinned"],
+                kind=source_kind(p["url"]),
+                pdf_page=cite.pdf_page if cite else p.get("pdf_page", 0),
+            )
+        )
+    return hits
+
+
+def _is_table_row(text: str) -> bool:
+    """Rows from the extractor look like "Tenure: 1 year | Rate: 7.25%"."""
+    return bool(_ROW.match(text.strip()))
+
+
+def normalize_citations(text: str) -> str:
+    """Models sometimes write [ S2 ], [S1, S2], [S1;S2] or 【S1】; normalise to [S1][S2] before checking."""
+    text = re.sub(r"[【〔]\s*(S\d+)\s*[】〕]", r"[\1]", text)
+    return re.sub(r"\[\s*(S\d+(?:\s*[,;/&]\s*S\d+)*)\s*\]", lambda m: "".join(f"[{x}]" for x in re.findall(r"S\d+", m.group(1))), text)
+
+
+def _language_problem(text: str, lang: Lang, *, strict: bool = True) -> str | None:
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < 12:
+        return None
+    deva = sum(1 for c in letters if "\u0900" <= c <= "\u097f") / len(letters)
+    if lang == Lang.HI and deva < 0.3:
+        return "the answer must be written in Hindi (Devanagari script), keeping product names and numbers as in the sources"
+    if lang != Lang.HI and deva > 0.2:
+        return "the answer must be written in Roman letters" + (" (Hinglish)" if lang == Lang.HINGLISH else " (English)")
+    if strict and lang == Lang.HINGLISH and len(text.split()) >= 8 and len(_HINGLISH_WORDS.findall(text)) < 2:
+        return "the user wrote in Hinglish: answer in Hinglish (Hindi in Roman letters, e.g. 'aapko ... milega'), not English"
+    return None
+
+
+_HINGLISH_WORDS = re.compile(
+    r"\b(hai|hain|ho|hota|hoti|hote|ka|ki|ke|ko|se|mein|me|par|pe|aap|aapka|aapki|aapke|apna|apne|kya|kitna|kitni|"
+    r"milega|milegi|milta|milti|sakte|sakta|sakti|nahi|nahin|aur|ya|lekin|agar|toh|to|jaise|liye|wala|wali|karna|karein|kare)\b",
+    re.I,
+)
+
+
+def _card_text(card: Any) -> str:
+    if not isinstance(card, dict):
+        return ""
+    parts = []
+    for row in card.get("rows") or []:
+        for cell in row.get("cells") or []:
+            parts.append(f"{cell.get('text', '')} [{cell.get('cite', '')}]")
+    for item in card.get("items") or []:
+        parts.append(f"{item.get('text', '')} [{item.get('cite', '')}]")
+    return " ".join(parts)
+
+
+def _renumber_card(card: dict[str, Any], order: dict[str, int]) -> dict[str, Any]:
+    def n(cite: str) -> int | None:
+        return order.get(str(cite))
+
+    data: dict[str, Any] = {}
+    if card.get("type") == "comparison":
+        data["columns"] = [str(c) for c in card.get("columns") or []]
+        data["rows"] = [
+            {"label": str(r.get("label", "")), "cells": [{"text": str(c.get("text", "")), "cite": n(c.get("cite", ""))} for c in r.get("cells") or []]}
+            for r in card.get("rows") or []
+        ]
+    else:
+        data["items"] = [{"text": str(i.get("text", "")), "cite": n(i.get("cite", ""))} for i in card.get("items") or []]
+    return data
+
+
+async def _noop(_: dict[str, Any]) -> None:
+    await asyncio.sleep(0)

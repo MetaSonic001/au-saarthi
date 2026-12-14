@@ -1,0 +1,62 @@
+# Production-like stack on one machine: API + Qdrant + Valkey + PostgreSQL.
+#   cp backend/.env.example backend/.env   (fill in the LLM key)
+#   docker compose up --build
+#   docker compose run --rm crawl          # the nightly job, on demand
+services:
+  api:
+    build: .
+    image: au-saarthi:local
+    env_file: backend/.env
+    environment:
+      SAARTHI_DATABASE_URL: postgresql+asyncpg://saarthi:saarthi@postgres:5432/saarthi
+      SAARTHI_QDRANT_URL: http://qdrant:6333
+      SAARTHI_REDIS_URL: redis://valkey:6379/0
+      SAARTHI_DATA_DIR: /data
+    ports: ["8000:8000"]
+    volumes: ["saarthi-data:/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_started }
+      valkey: { condition: service_started }
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+  crawl:
+    image: au-saarthi:local
+    profiles: ["jobs"]
+    env_file: backend/.env
+    environment:
+      SAARTHI_DATABASE_URL: postgresql+asyncpg://saarthi:saarthi@postgres:5432/saarthi
+      SAARTHI_QDRANT_URL: http://qdrant:6333
+      SAARTHI_REDIS_URL: redis://valkey:6379/0
+      SAARTHI_DATA_DIR: /data
+    volumes: ["saarthi-data:/data"]
+    command: ["saarthi", "crawl", "--trigger", "schedule"]
+    depends_on: [api]
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.4
+    volumes: ["qdrant-data:/qdrant/storage"]
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: saarthi
+      POSTGRES_PASSWORD: saarthi
+      POSTGRES_DB: saarthi
+    volumes: ["pg-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saarthi"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  saarthi-data:
+  qdrant-data:
+  pg-data:

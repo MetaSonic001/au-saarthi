@@ -1,0 +1,151 @@
+"""Runtime configuration. Every external dependency is chosen here, so code never hard-wires a vendor."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
+
+from pydantic import Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+DATA_DIR = PACKAGE_DIR / "data"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="SAARTHI_", env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "staging", "prod"] = "dev"
+    data_dir: Path = Path("./var")
+
+    # ---- LLM (any OpenAI-compatible endpoint: GroqCloud locally, OpenAI GPT Luna in prod) ----
+    llm_provider: Literal["openai_compat", "bedrock", "fake"] = "openai_compat"
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_api_key: SecretStr | None = None
+    llm_model_answer: str = "openai/gpt-oss-120b"
+    llm_model_fallback: str = "openai/gpt-oss-20b"
+    llm_model_fast: str = "openai/gpt-oss-20b"
+    # Offline judge: a different model family from the answer model (no self-grading). Empty → llm_model_fast.
+    llm_model_judge: str | None = "qwen/qwen3.8-27b"
+    llm_model_guard: str | None = "meta-llama/llama-prompt-guard-2-86m"
+    llm_timeout_s: float = 20.0
+    llm_max_concurrency: int = 16
+    bedrock_region: str = "ap-south-1"
+    # USD per 1M tokens, (input, output); used for cost-per-interaction estimates.
+    llm_prices: dict[str, tuple[float, float]] = Field(
+        default_factory=lambda: {
+            "openai/gpt-oss-120b": (0.15, 0.60),
+            "openai/gpt-oss-20b": (0.075, 0.30),
+            "llama-3.1-8b-instant": (0.05, 0.08),
+            "gpt-luna": (0.10, 0.80),
+        }
+    )
+
+    # ---- Speech to text ----
+    stt_provider: Literal["openai_compat", "disabled"] = "openai_compat"
+    stt_base_url: str | None = None  # defaults to llm_base_url
+    stt_api_key: SecretStr | None = None  # defaults to llm_api_key
+    stt_model: str = "whisper-large-v3-turbo"
+    stt_max_bytes: int = 4_000_000
+
+    # ---- Retrieval models ----
+    embedder: Literal["fastembed", "hashing"] = "fastembed"
+    dense_model: str = "intfloat/multilingual-e5-large"
+    sparse_model: str = "Qdrant/bm25"
+    # fast: stored e5 vectors + lexical coverage (~1 ms, CPU-friendly default).
+    # cross_encoder: bge-reranker-v2-m3 (most accurate; ~3-7 s on 2 vCPU, use with more CPU or a GPU endpoint).
+    # lexical: token overlap only (tests).
+    reranker: Literal["fast", "cross_encoder", "lexical", "fastembed", "none"] = "fast"
+    rerank_model: str = "BAAI/bge-reranker-v2-m3-int8"
+    model_cache_dir: Path | None = None
+    # Where to run the local models: auto = CUDA GPU if the GPU runtime (onnxruntime-gpu) and a GPU are present, else CPU.
+    embed_device: Literal["auto", "cuda", "cpu"] = "auto"
+    embed_batch: int = 32
+    retrieve_k: int = 40
+    rerank_k: int = 24
+    context_k: int = 6
+    max_chunks_per_page: int = 3
+    min_rerank_score: float = -4.0  # cross-encoder gate: best chunk below this → "not found" without calling the LLM
+    min_fast_score: float = 1.0  # calibrated on 35 live AU pages: answerable >= 1.21, off-site <= 0.85 (scripts/calibrate_gate.py)
+    min_hybrid_score: float = 0.0
+
+    # ---- Storage ----
+    database_url: str = "sqlite+aiosqlite:///./var/saarthi.db"
+    # On AWS the URL is assembled from parts so the RDS-managed (rotated) password never sits in a URL env var.
+    db_host: str | None = None
+    db_port: int = 5432
+    db_name: str = "saarthi"
+    db_user: str | None = None
+    db_password: SecretStr | None = None
+    db_ssl: str = "require"
+    qdrant_url: str | None = None  # None → embedded Qdrant in data_dir/qdrant
+    qdrant_api_key: SecretStr | None = None
+    redis_url: str | None = None  # None → in-process cache
+    blob_store: Literal["local", "s3"] = "local"
+    s3_bucket: str | None = None
+
+    # ---- Crawl ----
+    site_config: Path = DATA_DIR / "site.yaml"
+    crawl_concurrency: int = 4
+    crawl_delay_s: float = 0.5
+    crawl_timeout_s: float = 30.0
+    crawl_user_agent: str = "AU-Saarthi-Indexer/1.0 (+https://www.au.bank.in; contact: digital@aubank.in)"
+    crawl_max_pages: int = 5000
+    # ---- PDFs ----
+    pdf_enabled: bool = True
+    pdf_max_mb: float = 60.0
+    pdf_max_pages: int = 60  # longer documents are usually annual reports / filings, not customer documents
+    # OCR for PDF pages whose text layer is missing or unreadable: auto = rapidocr if installed, else none.
+    ocr_backend: Literal["auto", "rapidocr", "vlm", "textract", "none"] = "auto"
+    ocr_vlm_model: str = "gpt-luna-vision"
+    ocr_vlm_base_url: str | None = None  # defaults to llm_base_url
+    ocr_vlm_api_key: SecretStr | None = None  # defaults to llm_api_key
+    ocr_max_pages_per_run: int = 300  # cost / time guard
+    aws_region: str = "ap-south-1"
+    crawl_schedule_cron: str = "30 20 * * *"  # 02:00 IST daily
+
+    # ---- API & security ----
+    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173", "http://localhost:8000"])
+    admin_api_key: SecretStr | None = None  # local; prod uses OIDC
+    admin_oidc_issuer: str | None = None
+    admin_oidc_audience: str | None = None
+    rate_limit_per_minute: int = 20
+    max_question_chars: int = 1000
+    session_ttl_s: int = 1800
+    answer_cache_ttl_s: int = 6 * 3600
+    log_retention_days: int = 30
+    request_timeout_s: float = 45.0
+
+    # ---- Feature flags (runtime values live in the versioned config; these are boot defaults) ----
+    kill_switch: bool = False
+    capture_token: SecretStr | None = None  # narrow token: may only upload browser captures (local corpus building)
+    # ---- Data snapshots (share the corpus with teammates; see `saarthi snapshot`) ----
+    snapshot_auto_export: bool = True  # after a crawl that changed the index (embedded Qdrant only)
+    snapshot_auto_full: bool = False  # include raw captures in the automatic export (~1.6 GB more)
+    snapshot_auto_publish: bool = False  # also upload it as a GitHub release (needs `gh auth login`)
+    snapshot_keep: int = 2  # local snapshots kept in data_dir/snapshots
+    scheduler_enabled: bool = False  # in-process nightly crawl (dev); AWS uses EventBridge → ECS task
+    expose_metrics: bool = True
+    trusted_proxies: int = 1  # number of proxies (ALB/CloudFront) in front, for client IP
+
+    @model_validator(mode="after")
+    def _db_from_parts(self) -> Settings:
+        if self.db_host and self.db_user and self.db_password:
+            pw = quote(self.db_password.get_secret_value(), safe="")
+            self.database_url = f"postgresql+asyncpg://{quote(self.db_user, safe='')}:{pw}@{self.db_host}:{self.db_port}/{self.db_name}?ssl={self.db_ssl}"
+        return self
+
+    @property
+    def raw_dir(self) -> Path:
+        return self.data_dir / "raw"
+
+    @property
+    def qdrant_path(self) -> Path:
+        return self.data_dir / "qdrant"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

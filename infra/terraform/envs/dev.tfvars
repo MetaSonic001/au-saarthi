@@ -1,0 +1,14 @@
+env                 = "dev"
+image_tag           = "latest"
+api_domain          = "saarthi-api.dev.example.internal"
+api_certificate_arn = "arn:aws:acm:ap-south-1:000000000000:certificate/replace-me"
+allowed_origins     = ["http://localhost:8000"]
+api_cpu             = 2048
+api_memory          = 4096
+api_min_tasks       = 1
+api_max_tasks       = 2
+db_instance_class   = "db.t4g.micro"
+db_multi_az         = false
+nat_per_az          = false
+monthly_budget_usd  = 120
+interface_endpoints = false

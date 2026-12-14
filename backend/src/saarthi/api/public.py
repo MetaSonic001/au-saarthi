@@ -1,0 +1,315 @@
+"""Public, versioned API used by the widget: /v1/chat, /v1/chat/stream, voice, feedback, events, sources."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from typing import Any, Literal
+
+import structlog
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+
+from saarthi.api.security import rate_limit
+from saarthi.conversion.cards import match_eligibility
+from saarthi.domain import Answer
+from saarthi.rag.engine import AskRequest, Engine, session_key
+from saarthi.runtime import Runtime
+from saarthi.security import pii
+from saarthi.storage.db import FactRow, Interaction, NudgeLog, PageFeedback, utcnow
+
+log = structlog.get_logger(__name__)
+router = APIRouter(prefix="/v1", tags=["public"])
+
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    session_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_\-]*$")
+    lang: Literal["auto", "en", "hi", "hinglish"] = "auto"
+    page_url: str | None = Field(default=None, max_length=1000)
+    simple: bool = False
+
+
+class FeedbackIn(BaseModel):
+    interaction_id: str = Field(max_length=40)
+    rating: Literal[-1, 1]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class PageFeedbackIn(BaseModel):
+    interaction_id: str = Field(max_length=40, pattern=r"^[a-f0-9]+$")
+    chosen_url: str | None = Field(default=None, max_length=1000)  # None = "none of these pages"
+
+
+class EventIn(BaseModel):
+    type: Literal["click", "not_now", "citation_open", "highlight"]
+    interaction_id: str = Field(max_length=40)
+    action_id: str | None = Field(default=None, max_length=64)
+    session_id: str = Field(default="", max_length=64)
+
+
+class EligibilityIn(BaseModel):
+    answers: dict[str, str]
+    lang: Literal["en", "hi", "hinglish"] = "en"
+    session_id: str = Field(default="", max_length=64)
+
+
+def _rt(request: Request) -> Runtime:
+    return request.app.state.rt
+
+
+def _engine(request: Request) -> Engine:
+    return request.app.state.engine
+
+
+def _req(body: ChatIn) -> AskRequest:
+    return AskRequest(question=body.question, session_id=body.session_id, lang=body.lang, page_url=body.page_url, simple=body.simple)
+
+
+@router.post("/chat", response_model=Answer)
+async def chat(body: ChatIn, request: Request) -> Answer:
+    rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, body.session_id)
+    try:
+        return await asyncio.wait_for(_engine(request).ask(_req(body)), timeout=rt.settings.request_timeout_s)
+    except TimeoutError as exc:
+        raise HTTPException(504, "The answer took too long. Please try again.") from exc
+
+
+@router.post("/chat/stream")
+async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
+    """Server-sent events: status updates while working, then one verified answer."""
+    rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, body.session_id)
+    queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+    async def emit(ev: dict[str, Any]) -> None:
+        await queue.put(ev)
+
+    async def run() -> None:
+        try:
+            ans = await asyncio.wait_for(_engine(request).ask(_req(body), emit), timeout=rt.settings.request_timeout_s)
+            await queue.put({"type": "answer", "answer": ans.model_dump(mode="json")})
+        except Exception as exc:
+            log.exception("stream.failed")
+            await queue.put(
+                {"type": "error", "message": "Something went wrong. Please try again." if not isinstance(exc, TimeoutError) else "The answer took too long."}
+            )
+        finally:
+            await queue.put(None)
+
+    async def gen():  # type: ignore[no-untyped-def]
+        task = asyncio.create_task(run())
+        try:
+            while True:
+                ev = await queue.get()
+                if ev is None:
+                    break
+                yield f"event: {ev['type']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
+
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+
+
+_OIDC_CACHE: dict[str, Any] = {}
+
+
+@router.get("/auth/config")
+async def auth_config(request: Request) -> dict[str, Any]:
+    """Public sign-in settings for the admin console (no secrets): OIDC endpoints from the IdP's discovery document."""
+    s = _rt(request).settings
+    if not (s.admin_oidc_issuer and s.admin_oidc_audience):
+        return {"oidc": None}
+    if s.admin_oidc_issuer not in _OIDC_CACHE:
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(timeout=5) as c:
+                d = (await c.get(f"{s.admin_oidc_issuer.rstrip('/')}/.well-known/openid-configuration")).json()
+            _OIDC_CACHE[s.admin_oidc_issuer] = {
+                "authorization_endpoint": d["authorization_endpoint"],
+                "token_endpoint": d["token_endpoint"],
+                "end_session_endpoint": d.get("end_session_endpoint"),
+            }
+        except Exception as exc:
+            log.warning("oidc.discovery_failed", error=repr(exc))
+            return {"oidc": None}
+    return {"oidc": {**_OIDC_CACHE[s.admin_oidc_issuer], "client_id": s.admin_oidc_audience, "scope": "openid email"}}
+
+
+@router.get("/widget/config")
+async def widget_config(request: Request, page_url: str | None = None) -> dict[str, Any]:
+    rt = _rt(request)
+    version, cfg = await rt.config.active()
+    prompts: list[str] = []
+    for p in cfg.get("page_prompts", []):
+        if re.search(p["pattern"], page_url or "", re.I):
+            prompts = p["prompts"]
+            break
+    f = cfg.get("features", {})
+    gen = f.get("generation", True) and not rt.settings.kill_switch and not request.app.state.engine.breaker.is_open
+    return {
+        "config_version": version,
+        "api_version": "v1",
+        "generation": gen,
+        "voice_input": bool(f.get("voice_input", True)),
+        "voice_output": bool(f.get("voice_output", True)),
+        "server_stt": rt.stt.enabled,
+        "disclosure": cfg.get("disclosure", {}),
+        "prompts": prompts,
+        "human": {"label": "Talk to a person", "url": "https://www.au.bank.in/support/contact-us"},
+    }
+
+
+@router.post("/voice/transcribe")
+async def transcribe(request: Request, audio: UploadFile = File(...), lang: str = Form("auto"), session_id: str = Form("")) -> dict[str, Any]:
+    rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, session_id)
+    _, cfg = await rt.config.active()
+    if not cfg.get("features", {}).get("voice_input", True) or not rt.stt.enabled:
+        raise HTTPException(503, "voice input is not available")
+    data = await audio.read(rt.settings.stt_max_bytes + 1)
+    if len(data) > rt.settings.stt_max_bytes:
+        raise HTTPException(413, "audio too long (max ~60 s)")
+    ctype = (audio.content_type or "audio/webm").split(";")[0]
+    if ctype not in ("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/m4a", "audio/aac"):
+        raise HTTPException(415, "unsupported audio type")
+    try:
+        text = await rt.stt.transcribe(data, audio.filename or "speech.webm", ctype, lang)
+    except Exception as exc:
+        log.warning("stt.failed", error=repr(exc))
+        raise HTTPException(502, "could not transcribe audio") from exc
+    masked = pii.mask(text)  # audio is never stored; the transcript is masked before it goes anywhere
+    return {"text": masked.text, "masked": masked.found}
+
+
+@router.post("/feedback")
+async def feedback(body: FeedbackIn, request: Request) -> dict[str, bool]:
+    rt = _rt(request)
+    async with rt.db.session() as s:
+        await s.execute(
+            update(Interaction).where(Interaction.id == body.interaction_id).values(feedback=body.rating, feedback_note=pii.mask(body.note or "").text or None)
+        )
+    return {"ok": True}
+
+
+@router.post("/feedback/page")
+async def page_feedback(body: PageFeedbackIn, request: Request) -> dict[str, Any]:
+    """User says the page we chose was wrong and picks another (or none). Queued for admin review only."""
+    rt = _rt(request)
+    async with rt.db.session() as s:
+        it = (await s.execute(select(Interaction).where(Interaction.id == body.interaction_id))).scalar_one_or_none()
+        if it is None:
+            raise HTTPException(404, "unknown interaction")
+        pages = it.pages or []
+        urls = [p.get("url") for p in pages]
+        # Only pages we actually showed can be chosen: no free-form URLs from the browser.
+        if body.chosen_url is not None and body.chosen_url not in urls:
+            raise HTTPException(422, "chosen page was not offered")
+        shown = (it.citations or [None])[0] or (urls[0] if urls else None)
+        if body.chosen_url is not None and body.chosen_url == shown:
+            return {"ok": True, "queued": False}
+        row = (
+            await s.execute(select(PageFeedback).where(PageFeedback.interaction_id == it.id, PageFeedback.source == "user"))
+        ).scalar_one_or_none() or PageFeedback(interaction_id=it.id, source="user")
+        row.question_masked = it.question_masked
+        row.search_query = it.search_query or it.question_masked
+        row.lang = it.lang
+        row.shown_url = shown
+        row.chosen_url = body.chosen_url
+        row.chosen_rank = urls.index(body.chosen_url) + 1 if body.chosen_url else None
+        row.reason = "user picked another page" if body.chosen_url else "user: none of these pages"
+        row.status = "open"
+        s.add(row)
+        it.feedback = -1
+    return {"ok": True, "queued": True}
+
+
+@router.post("/events")
+async def events(body: EventIn, request: Request) -> dict[str, bool]:
+    rt = _rt(request)
+    if body.type in ("click", "not_now") and body.action_id:
+        async with rt.db.session() as s:
+            row = (
+                await s.execute(select(NudgeLog).where(NudgeLog.interaction_id == body.interaction_id, NudgeLog.action_id == body.action_id).limit(1))
+            ).scalar_one_or_none()
+            if row:
+                row.outcome = "clicked" if body.type == "click" else "not_now"
+                row.clicked_at = utcnow() if body.type == "click" else None
+        if body.type == "not_now" and body.session_id:
+            await _engine(request).not_now(body.session_id, body.action_id, body.interaction_id)
+    return {"ok": True}
+
+
+@router.post("/eligibility")
+async def eligibility(body: EligibilityIn, request: Request) -> dict[str, Any]:
+    rt = _rt(request)
+    _, cfg = await rt.config.active()
+    valid = {q["id"]: set(q["options"]) for q in cfg.get("eligibility", {}).get("questions", [])}
+    if any(k not in valid or v not in valid[k] for k, v in body.answers.items()):
+        raise HTTPException(422, "unknown eligibility answer")
+    sess = await _engine(request)._session(body.session_id)
+    if body.answers.get("age") == "under_18" and body.session_id:
+        sess["minor"] = True  # minors mode: product buttons and suggestions switch off for this session
+        await rt.cache.set(session_key(body.session_id), sess, rt.settings.session_ttl_s)
+    products = match_eligibility(cfg, body.answers)
+    async with rt.db.session() as s:
+        for p in products:
+            url = rt.rules.normalize(p["url"])
+            facts = (await s.execute(select(FactRow).where(FactRow.url == url).limit(40))).scalars().all()
+            bal = next((f for f in facts if f.attribute == "min_balance"), None)
+            rate = next((f for f in facts if f.attribute == "interest_rate" and f.unit == "%"), None)
+            p["facts"] = [
+                {"label": "Minimum balance", "value": bal.value, "quote": bal.sentence, "url": url} if bal else None,
+                {"label": "Interest rate", "value": rate.value, "quote": rate.sentence, "url": url} if rate else None,
+            ]
+            p["facts"] = [f for f in p["facts"] if f]
+    note = {
+        "en": "General information, not personalised advice. Final eligibility is decided by AU when you apply.",
+        "hi": "यह सामान्य जानकारी है, व्यक्तिगत सलाह नहीं। अंतिम पात्रता आवेदन के समय AU तय करता है।",
+        "hinglish": "Ye general information hai, personal advice nahi. Final eligibility apply karne par AU decide karta hai.",
+    }[body.lang]
+    return {"products": products, "note": note, "minor_mode": bool(sess.get("minor"))}
+
+
+@router.get("/sources/{sentence_id}")
+async def source_context(sentence_id: str, request: Request) -> dict[str, Any]:
+    """Reader view for the citation drawer: the cited sentence with its surrounding text."""
+    if not re.fullmatch(r"[a-f0-9]{20}:\d{1,4}", sentence_id):
+        raise HTTPException(400, "bad id")
+    rt = _rt(request)
+    chunk = await rt.vectors.get_chunk(sentence_id.split(":")[0])
+    if chunk is None:
+        raise HTTPException(404, "source not found (the page may have changed since)")
+    return {
+        "url": chunk.url,
+        "title": chunk.title,
+        "section": chunk.section,
+        "crawled_at": chunk.crawled_at,
+        "sentences": [{"id": s.id, "text": s.text, "cited": s.id == sentence_id} for s in chunk.sentences],
+    }
+
+
+@router.get("/pages/view")
+async def page_view(url: str, request: Request) -> dict[str, Any]:
+    """Reader view of an indexed page (text as indexed, in order). Used by the demo host page and for
+    previews on sites where the widget is not installed. Only pages in the index are served."""
+    rt = _rt(request)
+    norm = rt.rules.normalize(url)
+    ok, _ = rt.rules.is_allowed(norm)
+    if not ok:
+        raise HTTPException(400, "not an AU page")
+    from saarthi.ingest.pipeline import page_id
+
+    chunks = await rt.vectors.scroll_page(page_id(norm))
+    if not chunks:
+        raise HTTPException(404, "page not indexed")
+    sections: list[dict[str, Any]] = []
+    for c in sorted(chunks, key=lambda c: c.position):
+        sections.append({"section": c.section, "sentences": [{"id": s.id, "text": s.text} for s in c.sentences]})
+    return {"url": norm, "title": chunks[0].title, "crawled_at": chunks[0].crawled_at, "sections": sections}

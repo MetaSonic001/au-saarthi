@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Reminder only (never blocks a push): the indexed data changed since the last published data snapshot.
+# Enable once per clone: git config core.hooksPath scripts/hooks
+cd "$(git rev-parse --show-toplevel)/backend" 2>/dev/null || exit 0
+[ -f var/saarthi.db ] || exit 0
+command -v uv >/dev/null 2>&1 || exit 0
+out=$(uv run --no-sync saarthi snapshot status --remote 2>/dev/null); code=$?
+if [ "$code" = "3" ]; then
+  echo "note: the data index changed since the last published snapshot. Share it with: scripts/share.ps1 (or: cd backend; uv run saarthi snapshot publish)" >&2
+fi
+exit 0
