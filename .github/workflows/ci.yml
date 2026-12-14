@@ -55,7 +55,7 @@ jobs:
       - run: terraform init -backend=false
       - run: terraform validate
       - name: Static security scan
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { scan-type: config, scan-ref: infra/terraform, severity: "HIGH,CRITICAL", exit-code: "0" }
 
   image:
@@ -80,5 +80,5 @@ jobs:
           curl -sf localhost:8000/healthz
           docker logs s | tail -20
       - name: Image vulnerability scan
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: au-saarthi:ci, severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "0" }
