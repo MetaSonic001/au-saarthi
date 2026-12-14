@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: hashicorp/setup-terraform@v3
-      - run: terraform fmt -check -recursive
+      - run: terraform fmt -check -recursive -diff
       - run: terraform init -backend=false
       - run: terraform validate
       - name: Static security scan
@@ -75,10 +75,10 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Container smoke test (offline mode)
         run: |
-          docker run -d --name s -p 8000:8000 -e SAARTHI_LLM_PROVIDER=fake -e SAARTHI_EMBEDDER=hashing -e SAARTHI_RERANKER=none au-saarthi:ci
+          docker run -d --name saarthi-smoke -p 8000:8000 -e SAARTHI_LLM_PROVIDER=fake -e SAARTHI_EMBEDDER=hashing -e SAARTHI_RERANKER=none au-saarthi:ci
           for i in $(seq 1 60); do curl -sf localhost:8000/healthz && break; sleep 2; done
           curl -sf localhost:8000/healthz
-          docker logs s | tail -20
+          docker logs saarthi-smoke | tail -20
       - name: Image vulnerability scan
         uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: au-saarthi:ci, severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "0" }
