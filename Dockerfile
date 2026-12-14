@@ -15,7 +15,8 @@ RUN npm run build
 # ---------- python dependencies ----------
 FROM python:3.12-slim-bookworm AS build
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+# The venv lives at its runtime path (/app/.venv): console scripts hard-code their interpreter path.
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock backend/README.md ./
 RUN uv sync --frozen --no-dev --extra aws --no-install-project
@@ -24,7 +25,7 @@ RUN uv sync --frozen --no-dev --extra aws --no-editable
 
 # Pre-download the ONNX models (multilingual-e5-large, BM25; the optional cross-encoder is fetched only if enabled).
 ENV SAARTHI_MODEL_CACHE_DIR=/models
-RUN /app/backend/.venv/bin/python -c "\
+RUN /app/.venv/bin/python -c "\
 from fastembed import TextEmbedding, SparseTextEmbedding; \
 TextEmbedding('intfloat/multilingual-e5-large', cache_dir='/models'); \
 SparseTextEmbedding('Qdrant/bm25', cache_dir='/models')"
@@ -34,7 +35,7 @@ FROM python:3.12-slim-bookworm
 RUN groupadd --system --gid 10001 saarthi && useradd --system --uid 10001 --gid saarthi --home /app saarthi \
  && apt-get update && apt-get install -y --no-install-recommends ca-certificates tini && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build --chown=saarthi:saarthi /app/backend/.venv /app/.venv
+COPY --from=build --chown=saarthi:saarthi /app/.venv /app/.venv
 COPY --from=build --chown=saarthi:saarthi /models /models
 COPY --from=widget --chown=saarthi:saarthi /w/dist /app/widget
 ENV PATH=/app/.venv/bin:$PATH \
