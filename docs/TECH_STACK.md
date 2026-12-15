@@ -28,7 +28,7 @@ locked in `backend/uv.lock` and `widget/package-lock.json` at the time of writin
 | Resilience | tenacity retries, timeouts, circuit breaker → search-only mode | Apache-2.0 | Graceful failure when the LLM is slow or rate-limited |
 | Logging / metrics | structlog (JSON), Prometheus client (`/metrics`), CloudWatch on AWS | MIT-Apache / Apache-2.0 | Cost and latency per answer, alarms |
 | Admin auth | Admin API key (local); Cognito JWT with MFA (AWS) via PyJWT | MIT | SSO for AU staff in production |
-| Widget | **Preact** 10 web component in a Shadow DOM, built with **Vite** 7 and **TypeScript** 5.9; ~24 KB gzip, loader 0.6 KB | MIT / MIT / Apache-2.0 | Tiny, framework-agnostic, AU's CSS can't leak in; script tag or npm |
+| Widget | **Preact** 10 web component in a Shadow DOM, built with **Vite** 7 and **TypeScript** 5.9; ~26 KB gzip, loader 0.6 KB | MIT / MIT / Apache-2.0 | Tiny, framework-agnostic, AU's CSS can't leak in; script tag or npm |
 | Demo extension | Chrome/Edge Manifest V3 extension (content script + background worker) | — | Shows the real widget on www.au.bank.in without changing AU's site |
 | Browser capture | Playwright 1.66 driving installed Chrome (optional) | Apache-2.0 | Polite capture where the CDN blocks plain HTTP clients |
 | Tests | pytest (offline: fake LLM + hashing embedder), Vitest + happy-dom, ruff | MIT | Whole suite runs offline in CI |

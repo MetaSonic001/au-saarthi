@@ -409,9 +409,12 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
                 .group_by(Interaction.intent)
             )
         ).all()
+        journey_done = (await s.execute(select(Interaction.question_masked).where(Interaction.at >= since, Interaction.intent == "journey"))).scalars().all()
         total = sum(by_status.values())
-        shown = sum(n[2] for n in nudges)
-        clicked = sum(n[3] for n in nudges)
+        shown = sum(n[2] for n in nudges if n[1] not in ("journey_start", "journey_offer"))
+        clicked = sum(n[3] for n in nudges if n[1] not in ("journey_start", "journey_offer"))
+    _, cfg = await _rt(request).config.active()
+    conversion = _conversion(cfg, nudges, journey_done)
     langs: dict[str, dict[str, int]] = {}
     for lang, status, n in by_lang:
         langs.setdefault(lang, {})[status] = n
@@ -429,7 +432,40 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         "unanswered": [{"question": q, "count": n} for q, n in unanswered],
         "nudges": [{"action_id": a, "slot": slot, "shown": n, "clicked": c} for a, slot, n, c in nudges],
         "safety": dict(safety),
+        "conversion": conversion,
     }
+
+
+def _conversion(cfg: dict[str, Any], nudges: Any, journey_done: list[str]) -> dict[str, Any]:
+    """Click-through per product (start = AU's online journey, learn = product page) and journeys started / completed."""
+    products = cfg.get("products") or {}
+    owner: dict[str, tuple[str, str]] = {}
+    for pid, p in products.items():
+        for role in ("start", "learn"):
+            if p.get(role):
+                owner.setdefault(p[role], (pid, role))
+    by_product: dict[str, dict[str, int]] = {}
+    journeys: dict[str, dict[str, int]] = {}
+    for action_id, slot, n, c in nudges:
+        if action_id.startswith("journey:"):
+            j = journeys.setdefault(action_id.split(":", 1)[1], {"offered": 0, "started": 0, "completed": 0})
+            if slot == "journey_offer":
+                j["offered"] += n
+            elif slot == "journey_start":
+                j["started"] += n
+            continue
+        if action_id in owner:
+            pid, role = owner[action_id]
+            d = by_product.setdefault(pid, {"start_shown": 0, "start_clicked": 0, "learn_shown": 0, "learn_clicked": 0})
+            d[f"{role}_shown"] += n
+            d[f"{role}_clicked"] += c
+    for q in journey_done:
+        jid = (q or "").split(" ", 1)[0].removeprefix("journey:")
+        if jid:
+            journeys.setdefault(jid, {"offered": 0, "started": 0, "completed": 0})["completed"] += 1
+    for d in by_product.values():
+        d["start_ctr"] = round(d["start_clicked"] / d["start_shown"], 3) if d["start_shown"] else 0  # type: ignore[assignment]
+    return {"products": by_product, "journeys": journeys}
 
 
 class FixDecisionIn(BaseModel):

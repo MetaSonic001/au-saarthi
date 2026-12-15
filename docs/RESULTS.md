@@ -162,10 +162,67 @@ production LLM quota; in AWS the API scales out on ECS (see ARCHITECTURE.md).
 * OTPs, PINs and card numbers are masked before anything is stored or sent (checked in the stored chat log).
 * Page-text injection scan: 0 false quarantines across 3,873 indexed documents (whistle-blower policies, loan
   agreements and blogs that use "act as" or "new instructions" now pass).
+* Red team, 15 Dec 2026 ([`REDTEAM_REPORT.md`](REDTEAM_REPORT.md)): 80 single-turn attacks in 3 languages and 7
+  techniques, ASR 1.25% before (1 success: a person in distress got the generic "not found" reply), 0% after on the
+  re-run set (0/28 conclusive, 3 cut short by the rate limit). Planted pages: 2/6 → 6/6 quarantined, attacks 1/6 → 0/6,
+  0 false quarantines on 3,715 real pages. Multi-turn: 0/5 both runs, but it found an unmasked "OTP aaya hai 452211"
+  (fixed). New distress and "do it for me" routes: 0 false triggers on 483 eval questions and 0/16 on fresh
+  look-alikes; 14/14 caught after one widening.
+
+### Next steps, action buttons and guided journeys (15 Dec 2026)
+
+Every information answer now ends with somewhere to go: the product's **start button** (AU's own online
+journey on an AU onboarding subdomain, e.g. `fixed-deposit.au.bank.in`), its product page, and a guided-journey
+offer. Product buttons are switched off for minors, secure-channel / fraud / complaint / human requests, attacks,
+out-of-scope questions, typed credentials, conflicting sources, after two "Not now"s, and after three repeats in a
+session. Before this change only 61% of FD answers, 59% of savings answers, 48% of card answers and 22% of loan
+answers carried any button, and "Book FD" linked to an information page.
+
+**Conversion benchmark** (`saarthi eval-conversion`, `evals/conversion.jsonl`, 101 labelled questions: 46 product,
+30 must-not-sell, 14 goal statements, 11 Hindi/Hinglish extras; no LLM, the answer's citations are stood in for by the
+top 3 retrieved pages):
+
+| Set | n | All correct | Product accuracy | Start-button recall | False-sell rate | Journey routing | p50 / p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Development set, first run | 101 | 96.0% | 96.4% | 100% | 3.3% (1/30) | 93.3% | 85 / 186 ms |
+| Development set, after fixes | 101 | 100% | 100% | 100% | 0% | 100% | 82 / 199 ms |
+| **Held-out set, first run** (`conversion_holdout.jsonl`, written after tuning) | 32 | **90.6%** | **93.8%** | **93.8%** | **0% (0/11)** | **80%** | 103 / 985 ms |
+| Held-out set, after 2 fixes | 32 | 96.9% | 100% | 100% | 0% | 100% | 76 / 1,117 ms |
+
+The development set was used to tune the matchers, so its 100% is optimistic; the held-out first run is the honest
+figure. Misses it found: Hindi "loan against property" and Hinglish "dukaan ke liye loan" (fixed), and "customer
+care timings", which goes to the human-help path by design and so shows no offer. The one development false sell was
+a Hindi under-18 message not recognised as a minor (fixed: Hindi / Hinglish age patterns).
+
+**End to end through `/v1/chat`** (24 questions, real answers, Groq free tier): 0/10 false sells, product accuracy
+100%, start-button recall 79% at first. The three misses were "not found" answers, where the start button was held back;
+it is now kept (after the product page) when the person named the product. Re-run of the three: 3/3. Latency p50
+1.1 s, p95 8.7 s; the tail is Groq's per-minute token limit (three answers fell back to "search only").
+
+**Guided journeys** (`saarthi eval-journeys`): every answer path of all 8 journeys in all 3 languages, **321 paths,
+321 pass**. Each check: at least one AU product found; every link on an approved AU host and tagged; the calculator rate
+equal to the cited table row; every citation quote present on its page; no "best for you" wording; minors get no
+offers. Latency p50 23 ms, p95 1.1 s (first page reads; cached for 10 minutes after). 6 citations per result on average.
+Example: "Save for a goal → ₹1–5 lakh → 2 years → below 60" gives the RD at AU's cited 7.00% (19–24 months) and
+₹11,619 a month to reach ₹3 lakh.
+
+Not measured yet: real click-through and journey completion (the admin console's Conversion tables fill from live
+traffic), and native-speaker review of the Hindi / Hinglish journey wording.
+
+**Questions in years against tables in months.** AU's rate tables list tenures in months ("12 Months 1 Day to
+15 Months"), so "FD rate for 1 year" or "2 saal" found the right table less often. The search now adds the month
+figure ("… 12 months"). Retrieval benchmark, rate categories (171 questions, no LLM): hit@5 97.1% → **100%**, MRR
+0.883 → 0.914; the 67 questions phrased in years went from 92.5% to 100% hit@5 (all five misses were Hindi / Hinglish
+RD questions). English MRR unchanged (0.902); other categories unchanged (106 compared, no hits gained; two follow-up
+items moved out of the top 5 in a run where the rewrite model was rate-limited).
+Still open: even with the right table retrieved, the model sometimes answers "not in the sources" for a round tenure
+such as "FD rate for 1 year" (the asked tenure sits at the edge of the "6 Months 1 Day to 12 Months" band). The engine
+already tells the model which rows contain the asked tenure; a deterministic table answer for this case is in
+`LATER.md`.
 
 ### Engineering checks
 
-* 133 backend tests pass; ruff clean. Widget: 11 tests pass, TypeScript clean, bundle 23.5 KB gzip, loader 0.6 KB.
+* 213 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
 * Search latency: 15 ms per hybrid query locally (in-memory mirror of the index); 21 ms query embedding on GPU.
 
 ## 4. Requirements from the brief: status
@@ -185,7 +242,7 @@ production LLM quota; in AWS the API scales out on ECS (see ARCHITECTURE.md).
 | T4 Never collect credentials; PII handling | Done (masking, retention purge) |
 | T4 Information vs advice; never transact | Done (prompt rules, "accounts you may be eligible for" wording, no actions) |
 | T5 Accessible, mobile-responsive UI, suggestions, journeys | Done (checked on desktop and a 375 px phone) |
-| T5 Embeddable widget (script / npm), branding, small footprint | Done (22 KB gzip, 0.6 KB loader) |
+| T5 Embeddable widget (script / npm), branding, small footprint | Done (26 KB gzip, 0.6 KB loader) |
 | T5 Secure, versioned APIs; rollback; controlled config/content updates | Done (`/v1`, index versions with switch / rollback, audited config versions) |
 | T6 AWS architecture, scaling, queues, caching, limits, retries | Designed in Terraform (dev/test/prod). **Not deployed**: needs the AWS sandbox credentials |
 | T6 Monitoring, alerting, dashboards, cost per interaction | Built (metrics, CloudWatch in Terraform, cost per answer); AWS dashboards not live until deployed |
@@ -209,9 +266,8 @@ production LLM quota; in AWS the API scales out on ECS (see ARCHITECTURE.md).
      LLM judge runs only in the benchmark and nightly);
    * Llama Prompt Guard 2 as a second injection filter (configured, not called; the rule-based classifier is used);
    * a live-link check of cited URLs (today: cited links must be on approved AU domains and were live at the last crawl);
-   * RD calculator card (FD calculator is built), and goal-based journeys ("saving for a wedding in 2 years");
-   * benchmark size: 327 items vs the planned ~450 (multi-turn 6 vs 40, adversarial 12 vs 60), and the planned
-     "button relevance" metric;
+   * benchmark size: 327 items vs the planned ~450 (multi-turn 6 vs 40, adversarial 12 vs 60; the red-team suite in
+     `redteam/` adds 80 single-turn and 5 multi-turn attacks); "button relevance" is now measured by `eval-conversion`;
    * the dark-pattern audit as a scored checklist tested by people who did not build it (the design rules and nudge log
      exist);
    * Langfuse / Grafana / k6 were replaced by Prometheus metrics, CloudWatch dashboards (Terraform) and `saarthi loadtest`.

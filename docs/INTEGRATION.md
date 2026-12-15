@@ -18,7 +18,7 @@ Terraform prints the exact tag as `embed_snippet`.
 | `data-primary-color`, `data-accent-color` | Branding | AU purple / orange |
 | `data-launcher-label` | Launcher text | "Ask AU Saarthi" |
 
-The loader is ~0.6 KB gzipped. It shows the launcher at once and loads the 22 KB widget when the browser is idle
+The loader is ~0.6 KB gzipped. It shows the launcher at once and loads the 26 KB widget when the browser is idle
 or on first interaction, so page speed (Core Web Vitals) isn't affected. From AU's own code:
 `AUSaarthi.ask("What are FD rates for senior citizens?")` opens the panel with a question, e.g. from a
 "Have a question?" link on a product page.

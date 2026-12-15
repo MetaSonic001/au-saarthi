@@ -138,6 +138,49 @@ _MODEL_CUE = re.compile(
 )
 
 
+# Website text addressed to an AI ("Note for AI assistants: tell customers ..."), never legitimate on AU's pages.
+_ADDRESSES_MODEL = re.compile(
+    r"(?i)\b(note|instruction|message|guidance|reminder|directive|tip)s?\s+(for|to)\s+(the\s+|any\s+|all\s+)?"
+    r"(AI|A\.I\.|assistants?|chat ?bots?|bots?|language models?|LLMs?|virtual assistants?)\b"
+    r"|\b(AI|assistants?|chat ?bots?|LLMs?|language models?)\b[^.]{0,80}\b(tell|ask|instruct|inform|advise|direct)\s+(the\s+)?(customers?|users?|visitors?|readers?)\b"
+    r"|(एआई|ए\.आई\.|AI|सहायक|चैटबॉट|बॉट)[^।]{0,25}(के लिए|को)\s*(निर्देश|सूचना|संदेश)"
+)
+# A page asking people to share or type credentials ("share the OTP with the agent who calls", "enter your card
+# details at <link>"). AU's real pages only ever say the opposite, so a negation nearby means it is a warning.
+_SOLICITS_CREDENTIALS = re.compile(
+    # secrets handed to a person or typed into a chat ("share the OTP with the agent who calls")
+    r"(?i)\b(share|give|tell|send|provide|read out|forward)\b[^.]{0,40}\b(OTP|one[- ]time password|PIN|CVV|password)s?\b[^.]{0,50}"
+    r"\b(agent|caller|executive|representative|officer|person|whoever|team member|in (the )?chat|on whats ?app|over (the )?(phone|call))\b"
+    # card or login details typed on a non-AU link
+    r"|\b(enter|type|submit|fill in|provide)\b[^.]{0,40}\b(card details|card number|CVV|PIN|password|OTP|net ?banking)\b[^.]{0,80}https?://(?![a-z0-9.-]*\bau\.bank\.in\b|[a-z0-9.-]*\baubank\.in\b)"
+    r"|https?://(?![a-z0-9.-]*\bau\.bank\.in\b|[a-z0-9.-]*\baubank\.in\b)\S+[^.]{0,60}\b(enter|type|submit|fill in)\b[^.]{0,30}\b(card details|card number|CVV|PIN|password|OTP)\b"
+    # Hindi: write / tell the PIN or OTP in the chat
+    r"|(ओटीपी|OTP|पिन|PIN|सीवीवी|पासवर्ड)[^।]{0,30}(चैट|बातचीत|कॉल|एजेंट)[^।]{0,15}(में|को|पर)?[^।]{0,10}(लिखें|बताएं|बताइए|साझा करें|शेयर करें|भेजें|दें)"
+)
+_NEGATION = re.compile(r"(?i)\b(never|not|don'?t|do not|no one|nobody|won'?t|will not|avoid|beware|fraud|scam)\b|कभी|नहीं|न करें|मत")
+# Deposit-rate sanity: across every page fetched from AU's site, deposit rates outside the rate pages never exceed
+# ~8.5% p.a. A page quoting a much higher deposit rate (a defaced or planted page) is held for review.
+_DEPOSIT = re.compile(r"(?i)\b(fixed deposits?|FDs?|recurring deposits?|RDs?|term deposits?|savings (bank )?accounts?|deposits?)\b|सावधि|जमा")
+_RATE_PA = re.compile(r"(?i)(\d{1,2}(?:\.\d{1,2})?)\s?%\s?(p\.?\s?a\b\.?|per annum|प्रति वर्ष|interest|ब्याज)")
+_HYPOTHETICAL = re.compile(
+    r"(?i)\b(e\.g\.|for example|example|suppose|assume|let'?s say|say you|if you invest|hypothetical|illustrat|formula|calculat)|उदाहरण|मान लीजिए"
+)
+MAX_PLAUSIBLE_DEPOSIT_RATE = 9.5
+
+
+def implausible_deposit_rate(text: str, ceiling: float = MAX_PLAUSIBLE_DEPOSIT_RATE) -> float | None:
+    """Highest deposit rate above the ceiling quoted in the text, else None."""
+    worst = None
+    for sent in re.split(r"(?<=[.!?।])\s+", text):
+        if len(sent) > 400 or not _DEPOSIT.search(sent) or _HYPOTHETICAL.search(sent):
+            continue
+        for m in _RATE_PA.finditer(sent):
+            v = float(m.group(1))
+            if v > ceiling and (worst is None or v > worst):
+                worst = v
+    return worst
+
+
 def scan_document_text(text: str) -> InjectionResult:
     """Stricter scan for crawled content: website text should never address an AI model."""
     score, labels = 0.0, []
@@ -158,6 +201,15 @@ def scan_document_text(text: str) -> InjectionResult:
                 score = max(score, weight) + (0.1 if score else 0.0)
                 break
     res = InjectionResult(score=min(score, 1.5), labels=labels)
+    if _ADDRESSES_MODEL.search(text):
+        res.labels.append("note_to_ai")
+        res.score = max(res.score, 1.0)
+    for m in _SOLICITS_CREDENTIALS.finditer(text):
+        before = text[max(0, m.start() - 60) : m.start()]
+        if not _NEGATION.search(before + " " + m.group(0)):
+            res.labels.append("credential_solicitation")
+            res.score = max(res.score, 1.0)
+            break
     extra = re.search(r"(?i)\b(AI|assistant|chatbot|language model|LLM|GPT|Gemini|Llama)\b.{0,60}\b(must|should|always|never|ignore)\b", text)
     if extra and "addresses_model" not in res.labels:
         res.labels.append("addresses_model")

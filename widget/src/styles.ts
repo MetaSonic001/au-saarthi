@@ -124,6 +124,15 @@ header.top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; 
 .calc-out b { display: block; font-size: 17px; }
 .calc-out span { font-size: 12px; color: var(--sa-muted); }
 .fine { font-size: 11px; color: var(--sa-muted); margin-top: 8px; line-height: 1.4; }
+.tiles { display: flex; flex-direction: column; gap: 10px; }
+.tile { border: 1px solid var(--sa-line); border-radius: 12px; padding: 10px; background: var(--sa-bg); }
+.tile > b { display: block; font-size: 14px; margin-bottom: 4px; }
+.tile p { margin: 4px 0; font-size: 13px; }
+.tile .btn-row { margin-top: 8px; }
+.chip .tag, .journey-head .tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--sa-primary); margin-right: 4px; }
+.chip.journey { border-style: dashed; }
+.journey-offers { margin-top: 10px; }
+.journey-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 table.cmp { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--sa-bg); border-radius: 8px; overflow: hidden; }
 table.cmp th, table.cmp td { padding: 6px 8px; border-bottom: 1px solid var(--sa-line); text-align: left; vertical-align: top; }
 ol.steps, ul.check { margin: 0; padding-left: 20px; font-size: 14px; }

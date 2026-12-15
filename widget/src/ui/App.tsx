@@ -3,7 +3,7 @@ import { ApiError, SaarthiApi } from "../api";
 import { maskCredentials } from "../firewall";
 import { highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
-import type { Citation, Lang, Turn, WidgetConfig } from "../types";
+import type { Answer, Card, Citation, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
 import { IChat, IClose, IExpand, IMic, INew, ISend, ISpeaker } from "./icons";
 import { stopSpeaking, ttsSupported } from "../voice";
@@ -139,6 +139,52 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     } finally {
       setBusy(false);
     }
+  }
+
+  /** A reply built in the browser (journey steps, journey list): no model call, nothing to verify. */
+  function localAnswer(card: Card, text: string): Answer {
+    return {
+      status: "answered",
+      intent: "journey_steps",
+      lang,
+      text,
+      simple: null,
+      citations: [],
+      cards: [card],
+      actions: [],
+      suggestion: null,
+      followups: [],
+      notices: [],
+      search_results: [],
+      conflicts: [],
+      interaction_id: "",
+      verified: false,
+      timings_ms: {},
+    };
+  }
+
+  const journeyItems = (cfg?.journeys ?? []).map((j) => ({ id: j.id, title: typeof j.title === "string" ? j.title : j.title[lang] ?? j.title.en }));
+
+  async function startJourney(id: string) {
+    if (busy) return;
+    stopSpeaking();
+    const rid = Math.random().toString(36).slice(2);
+    if (id === "goals") {
+      const card: Card = { type: "journeys", title: t("journeysTitle", lang), data: { items: journeyItems } };
+      setTurns((ts) => [...ts, { id: rid, role: "assistant", text: "", answer: localAnswer(card, "") }]);
+      return;
+    }
+    api.event("journey_start", "", sessionId, id);
+    try {
+      const card = await api.journeyCard(id, lang);
+      setTurns((ts) => [...ts, { id: rid + "u", role: "user", text: card.title }, { id: rid, role: "assistant", text: "", answer: localAnswer(card, card.data.intro || "") }]);
+    } catch (e) {
+      setTurns((ts) => [...ts, { id: rid, role: "assistant", text: "", error: (e as Error).message }]);
+    }
+  }
+
+  function journeyResult(a: Answer) {
+    setTurns((ts) => [...ts, { id: Math.random().toString(36).slice(2), role: "assistant", text: a.text, answer: a }]);
   }
 
   async function openPreview(c: Citation) {
@@ -291,6 +337,23 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
                 </button>
               ))}
             </div>
+            {journeyItems.length ? (
+              <>
+                <h3 class="section-h">{t("journeysTitle", lang)}</h3>
+                <div class="prompts">
+                  {journeyItems.slice(0, 4).map((j) => (
+                    <button class="chip prompt journey" onClick={() => startJourney(j.id)}>
+                      <span class="tag">{t("guided", lang)}</span> {j.title}
+                    </button>
+                  ))}
+                  {journeyItems.length > 4 ? (
+                    <button class="chip prompt journey" onClick={() => startJourney("goals")}>
+                      {t("showAll", lang)} ({journeyItems.length})
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
           </div>
         ) : null}
         {turns.map((tr) =>
@@ -306,7 +369,21 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               <div class="notice">{tr.error}</div>
             </div>
           ) : tr.answer ? (
-            <Message answer={tr.answer} lang={lang} api={api} sessionId={sessionId} onAsk={ask} onPreview={openPreview} humanUrl={human.url} pageUrl={pageUrl} readerBase={readerBase} voiceOut={voiceOut} autoSpeak={tr.speak} />
+            <Message
+              answer={tr.answer}
+              lang={lang}
+              api={api}
+              sessionId={sessionId}
+              onAsk={ask}
+              onPreview={openPreview}
+              humanUrl={human.url}
+              pageUrl={pageUrl}
+              readerBase={readerBase}
+              voiceOut={voiceOut}
+              autoSpeak={tr.speak}
+              onJourney={startJourney}
+              onJourneyResult={journeyResult}
+            />
           ) : null,
         )}
       </div>

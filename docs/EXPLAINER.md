@@ -86,7 +86,7 @@ with typos, voice input (Whisper), "explain simply", read-aloud, number / citati
 one retry, circuit breaker (falls back to search-only if the LLM provider fails), answer cache, kill switch.
 
 ### 3.3 The widget (what customers see)
-- One script tag; Shadow DOM so AU's CSS and Saarthi's never clash; ~22 KB gzipped; loader 0.6 KB.
+- One script tag; Shadow DOM so AU's CSS and Saarthi's never clash; ~26 KB gzipped; loader 0.6 KB.
 - Accessible (keyboard, screen reader labels, focus handling), mobile-friendly, AU branding via CSS variables.
 - **Show on page**: highlights the exact sentence, or for tables the exact **row** (it matches every cell, so it
   picks the senior-citizen table, not the regular one with the same tenure). Works across pages via `#saarthi=`.

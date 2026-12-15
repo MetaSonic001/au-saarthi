@@ -3,7 +3,10 @@
 A grounded, multilingual search assistant for AU Small Finance Bank's public website. It answers in English,
 Hindi and Hinglish (typed or spoken) **only from AU's own pages**. Every fact links to the page and sentence it
 came from, and Saarthi can highlight that sentence or table row on AU's page. It lists every other page on the
-topic, then offers one official next step. A nightly job keeps it in step with the website.
+topic, then offers one official next step: the product's own start link on AU's site (FD, RD, savings, salary,
+credit card, personal loan) or a short guided journey ("save for a goal", "regular income", "buy a car or home"...)
+that ends in cited AU options, a calculator at AU's current rate and a checklist. A nightly job keeps it in step
+with the website.
 
 **Start here: [docs/EXPLAINER.md](docs/EXPLAINER.md)**: what was built, how it works, the AWS deployment
 plan, costs, scale and next ideas.
@@ -11,10 +14,11 @@ plan, costs, scale and next ideas.
 | Folder | What's inside |
 | --- | --- |
 | `backend/` | Python 3.12 API (FastAPI), crawler/indexer, answer engine, admin API, evals, judge. CLI: `saarthi`. |
-| `widget/` | Embeddable widget (Preact, Shadow DOM, ~24 KB gzip), loader (~0.6 KB), admin console, demo page. |
+| `widget/` | Embeddable widget (Preact, Shadow DOM, ~26 KB gzip), loader (~0.6 KB), admin console, demo page. |
 | `extension/` | Local Chrome/Edge extension to demo the real widget on www.au.bank.in (your browser only). |
 | `infra/terraform/` | AWS ap-south-1: VPC, ECS Fargate (ARM), ALB + WAF, RDS, Valkey, S3, EFS, CloudFront, Cognito, schedulers, alarms, budget. |
-| `evals/` | Benchmark set (327 questions, en / hi / hinglish). |
+| `evals/` | Benchmark set (327 questions, en / hi / hinglish), conversion set (101 + 32 held out), language parity pilot. |
+| `redteam/` | Red-team suites: promptfoo, garak, planted-page and multi-turn tests, manual session template. |
 | `scripts/` | `share.ps1` / `share.sh` (push code + publish data), `hooks/pre-push` (data reminder). |
 | `docs/` | Explainer, architecture, integration, runbook, compliance mapping. |
 | `.github/workflows/` | CI (lint, tests, builds, Terraform validate, image build + smoke test, scans) and manual deploy. |
@@ -90,14 +94,17 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 
 ## Tests and benchmark
 
-Tests: `cd backend; uv run pytest -q` (133, offline) · `cd widget; npm test` (11).
+Tests: `cd backend; uv run pytest -q` (213, offline) · `cd widget; npm test` (15).
 Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).
 Language parity: `uv run saarthi eval --api http://127.0.0.1:8000 --dataset ../evals/parity.jsonl --gap 30`.
 Benchmark: `uv run saarthi eval --retrieval-only` or `uv run saarthi eval --api http://127.0.0.1:8000 --judge --gap 20`.
+Buttons and journeys: `uv run saarthi eval-conversion` (add `--api URL` for end to end) · `uv run saarthi eval-journeys`.
+Red team: see [redteam/README.md](redteam/README.md).
 
 ## Docs
 
-- [docs/RESULTS.md](docs/RESULTS.md): measured results (benchmark, load, guardrails) and requirements status
+- [docs/RESULTS.md](docs/RESULTS.md): measured results (benchmark, buttons and journeys, load, guardrails) and requirements status
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md): assets, trust boundaries, STRIDE, OWASP LLM Top 10 · [docs/REDTEAM_REPORT.md](docs/REDTEAM_REPORT.md): red-team results before / after fixes
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): WCAG 2.2 AA audit and fixes · demo video: `demo/AU-Saarthi-demo.mp4` (not in git; shared with the data release)
 - [docs/TECH_STACK.md](docs/TECH_STACK.md): technology stack, storage decision, licences · [docs/COSTS.md](docs/COSTS.md): cost per interaction by model · [docs/diagrams/](docs/diagrams/): draw.io diagrams
 - [Explainer](docs/EXPLAINER.md) · [Architecture](docs/ARCHITECTURE.md) · [Integration](docs/INTEGRATION.md) ·

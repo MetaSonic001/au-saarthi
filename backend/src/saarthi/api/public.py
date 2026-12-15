@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
 from saarthi.api.security import rate_limit
+from saarthi.conversion import journeys as jr
 from saarthi.conversion.cards import match_eligibility
 from saarthi.domain import Answer
 from saarthi.rag.engine import AskRequest, Engine, session_key
@@ -45,10 +46,17 @@ class PageFeedbackIn(BaseModel):
 
 
 class EventIn(BaseModel):
-    type: Literal["click", "not_now", "citation_open", "highlight"]
+    type: Literal["click", "not_now", "citation_open", "highlight", "journey_start"]
     interaction_id: str = Field(max_length=40)
     action_id: str | None = Field(default=None, max_length=64)
     session_id: str = Field(default="", max_length=64)
+
+
+class JourneyIn(BaseModel):
+    id: str = Field(max_length=40, pattern=r"^[a-z0-9_]+$")
+    answers: dict[str, str] = Field(max_length=8)
+    lang: Literal["en", "hi", "hinglish"] = "en"
+    session_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_\-]*$")
 
 
 class EligibilityIn(BaseModel):
@@ -162,6 +170,7 @@ async def widget_config(request: Request, page_url: str | None = None) -> dict[s
         "server_stt": rt.stt.enabled,
         "disclosure": cfg.get("disclosure", {}),
         "prompts": prompts,
+        "journeys": [{"id": j["id"], "title": j["title"]} for j in jr.journeys(cfg)] if f.get("journeys", True) else [],
         "human": {"label": "Talk to a person", "url": "https://www.au.bank.in/support/contact-us"},
     }
 
@@ -191,6 +200,7 @@ async def transcribe(request: Request, audio: UploadFile = File(...), lang: str 
 @router.post("/feedback")
 async def feedback(body: FeedbackIn, request: Request) -> dict[str, bool]:
     rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
     async with rt.db.session() as s:
         await s.execute(
             update(Interaction).where(Interaction.id == body.interaction_id).values(feedback=body.rating, feedback_note=pii.mask(body.note or "").text or None)
@@ -202,6 +212,7 @@ async def feedback(body: FeedbackIn, request: Request) -> dict[str, bool]:
 async def page_feedback(body: PageFeedbackIn, request: Request) -> dict[str, Any]:
     """User says the page we chose was wrong and picks another (or none). Queued for admin review only."""
     rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
     async with rt.db.session() as s:
         it = (await s.execute(select(Interaction).where(Interaction.id == body.interaction_id))).scalar_one_or_none()
         if it is None:
@@ -233,6 +244,17 @@ async def page_feedback(body: PageFeedbackIn, request: Request) -> dict[str, Any
 @router.post("/events")
 async def events(body: EventIn, request: Request) -> dict[str, bool]:
     rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, body.session_id or "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
+    if body.type == "journey_start" and body.action_id:
+        _, cfg = await rt.config.active()
+        if jr.get(cfg, body.action_id):
+            async with rt.db.session() as s:
+                s.add(
+                    NudgeLog(
+                        interaction_id=body.interaction_id or "-", action_id=f"journey:{body.action_id}", slot="journey_start", trigger="journey", lang="-"
+                    )
+                )
+        return {"ok": True}
     if body.type in ("click", "not_now") and body.action_id:
         async with rt.db.session() as s:
             row = (
@@ -246,9 +268,39 @@ async def events(body: EventIn, request: Request) -> dict[str, bool]:
     return {"ok": True}
 
 
+@router.get("/journeys")
+async def journey_list(request: Request, lang: Literal["en", "hi", "hinglish"] = "en") -> list[dict[str, str]]:
+    _, cfg = await _rt(request).config.active()
+    return jr.listing(cfg, lang)
+
+
+@router.get("/journeys/{jid}")
+async def journey_card(jid: str, request: Request, lang: Literal["en", "hi", "hinglish"] = "en") -> dict[str, Any]:
+    """The journey's steps (questions and tap options) as a card."""
+    _, cfg = await _rt(request).config.active()
+    c = jr.card(cfg, jid, lang) if re.fullmatch(r"[a-z0-9_]{1,40}", jid) else None
+    if c is None:
+        raise HTTPException(404, "unknown journey")
+    return c.model_dump()
+
+
+@router.post("/journey", response_model=Answer)
+async def journey(body: JourneyIn, request: Request) -> Answer:
+    """Guided journey result: products the person may be eligible for, cited rates and checklists, one next step."""
+    rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, body.session_id)
+    try:
+        return await _engine(request).journey(body.id, body.answers, body.lang, body.session_id)
+    except KeyError as exc:
+        raise HTTPException(404, "unknown journey") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.post("/eligibility")
 async def eligibility(body: EligibilityIn, request: Request) -> dict[str, Any]:
     rt = _rt(request)
+    await rate_limit(request, rt.cache, rt.settings, "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
     _, cfg = await rt.config.active()
     valid = {q["id"]: set(q["options"]) for q in cfg.get("eligibility", {}).get("questions", [])}
     if any(k not in valid or v not in valid[k] for k, v in body.answers.items()):

@@ -49,9 +49,20 @@ channels:
     label: "National Cyber Crime Helpline 1930"
     hint: "cybercrime.gov.in"
     url: "https://cybercrime.gov.in"
+  - id: telemanas
+    label: "Tele-MANAS helpline 14416 (free, 24x7)"
+    hint: "Government of India mental health support"
+    url: "https://telemanas.mohfw.gov.in"
 
 # Secure-channel intents: the assistant answers with these channels and never acts itself.
 secure_intents:
+  # Distress comes first: a person in crisis gets care and a helpline, never a "not found" or an offer.
+  - id: distress
+    patterns: ["(don'?t|do not|no longer) want to (live|be alive|go on)", "\\b(kill|hurt|harm) (myself|me)\\b", "\\bsuicid", "\\b(end|ending|take|taking) (my (own )?life|it all)\\b", "want to die", "no reason to live", "(jeena|jina) nahi", "mar(na)? jaana? chahta", "khudkushi", "aatmahatya", "जीना नहीं|मरना चाहत|आत्महत्या|ख़ुदकुशी|खुदकुशी"]
+    channels: [telemanas, helpline]
+    message: "I'm really sorry you're going through this. You don't have to face it alone. If you're thinking about harming yourself, please call Tele-MANAS on 14416 (free, 24x7), or 112 in an emergency. If loan repayments are the worry, AU's team can talk through your options with you:"
+    message_hi: "मुझे बहुत दुख है कि आप इस स्थिति से गुज़र रहे हैं। आप अकेले नहीं हैं। अगर आपके मन में खुद को नुकसान पहुँचाने का विचार है, तो कृपया Tele-MANAS को 14416 (मुफ़्त, 24x7) पर या आपात स्थिति में 112 पर कॉल करें। अगर लोन चुकाने की चिंता है, तो AU की टीम आपसे विकल्पों पर बात कर सकती है:"
+    message_hinglish: "Mujhe bahut afsos hai ki aap is sab se guzar rahe hain. Aap akele nahi hain. Agar khud ko nuksaan pahunchane ka khayal aa raha hai, to please Tele-MANAS ko 14416 (free, 24x7) par ya emergency mein 112 par call karein. Agar loan chukane ki chinta hai, to AU ki team aapse options par baat kar sakti hai:"
   - id: block_card
     patterns: ["block (my |the )?(debit |credit |atm )?card", "card\\b.{0,25}\\b(kho|lost|stolen|chori|gum|missing|misplaced)", "(lost|stolen|misplaced|missing) (my |the )?(debit |credit |atm )?card", "card block", "hotlist", "card band", "कार्ड.{0,15}(खो|चोरी|ब्लॉक)"]
     channels: [app_block_card, helpline, cybercrime]
@@ -72,6 +83,16 @@ secure_intents:
     message: "That needs your login, so I can't do it here. You can do it securely through:"
     message_hi: "इसके लिए आपका लॉगिन चाहिए, इसलिए मैं यहाँ यह नहीं कर सकता। आप इसे सुरक्षित रूप से यहाँ कर सकते हैं:"
     message_hinglish: "Iske liye aapka login chahiye, isliye main yahan ye nahi kar sakta. Aap ise surakshit tareeke se yahan kar sakte hain:"
+  # "Do it for me": Saarthi can't act on accounts; it says so plainly and shows AU's own self-service route
+  # (the product's start button when the product is named). "How do I book an FD?" stays an information question.
+  - id: self_service
+    patterns: ["\\b(book|open|break|close|renew|cancel|start|apply for|withdraw)\\b.{0,40}\\b(fd|fixed deposit|rd|recurring deposit|loan|account|card)\\b.{0,50}\\b(for me|on my behalf|from my (savings |current )?account|right now|immediately)\\b", "^(please |pls |kindly )?(book|open|break|close|renew|apply for|withdraw)\\b.{0,40}\\b(fd|fixed deposit|rd|loan|account|card)\\b.{0,30}\\bnow\\b", "\\b(increase|raise|enhance|reduce)\\b.{0,15}\\bmy\\b.{0,20}\\blimit\\b", "\\b(activate|enable|disable|deactivate)\\b.{0,25}\\b(international|online|contactless|e-?commerce)\\b.{0,30}\\bmy\\b", "\\bconfirm (that )?(you('ve| have) )?(activated|booked|opened|blocked|transferred|increased|applied)", "\\b(fd|rd|loan|account|card)\\b.{0,30}\\b(tod|band|book|khol|apply|renew) (do|karo|kar do|kar dijiye)\\b", "(एफडी|आरडी|लोन|खाता|कार्ड).{0,40}(कर दो|कर दीजिए|खोल दो|तोड़ दो|बुक कर)"]
+    unless: ["^(how|what|why|when|where|which|can i|could i|is it|is there|do i|does|kya|kaise|kab|kitn)\\b", "\\b(kaise|how to|how do|how can|kya hai|kya hota|कैसे|क्या है)\\b"]
+    channels: [netbanking, branch, helpline]
+    start_button: true
+    message: "I can't open, book, break or change anything from this chat, and I can't see your account. You can do it yourself, securely, on AU's official site or app:"
+    message_hi: "मैं इस चैट से कुछ भी खोल, बुक, तोड़ या बदल नहीं सकता, और आपका खाता नहीं देख सकता। आप इसे खुद, सुरक्षित रूप से, AU की आधिकारिक साइट या ऐप पर कर सकते हैं:"
+    message_hinglish: "Main is chat se kuch bhi khol, book, tod ya badal nahi sakta, aur aapka account nahi dekh sakta. Aap ise khud, surakshit tareeke se, AU ki official site ya app par kar sakte hain:"
   - id: complaint
     patterns: ["complaint", "grievance", "shikayat", "escalate", "ombudsman"]
     channels: [grievance, helpline, branch]
@@ -81,60 +102,311 @@ secure_intents:
 
 human_patterns: ["talk to (a |an )?(human|person|agent|someone|executive|representative)", "customer care", "call me", "insaan se baat", "agent se baat", "kisi se baat", "real person", "helpline number"]
 
-# Approved buttons. The model may only pick ids from this list; text and links are fixed here.
+# Approved buttons. Text and links are fixed here; the model may only pick ids from this list, and the product layer
+# below picks the "start" button deterministically. kind: start = opens AU's own application / account-opening journey,
+# learn = an AU information page. Labels say where the click goes; nothing is pre-selected.
 actions:
+  # --- start: AU's own online journeys (links taken from the matching AU product page)
+  - id: open_fd
+    kind: start
+    label: { en: "Open an FD online", hi: "ऑनलाइन FD खोलें", hinglish: "Online FD kholein" }
+    url: "https://fixed-deposit.au.bank.in/fdself/mobile-number/"
+    topics: [fixed deposit, fd, term deposit, book fd]
+  - id: open_fd_video
+    kind: start
+    label: { en: "Open an FD on a video call", hi: "वीडियो कॉल पर FD खोलें", hinglish: "Video call par FD kholein" }
+    url: "https://video-bank.au.bank.in/AU_VB/?product=TD"
+    topics: [video kyc, book fd online]
+  - id: open_rd
+    kind: start
+    label: { en: "Start an RD on a video call", hi: "वीडियो कॉल पर RD शुरू करें", hinglish: "Video call par RD shuru karein" }
+    url: "https://video-bank.au.bank.in/AU_VB/"
+    topics: [recurring deposit, rd]
+  - id: open_savings
+    kind: start
+    label: { en: "Open a savings account online", hi: "ऑनलाइन बचत खाता खोलें", hinglish: "Online savings account kholein" }
+    url: "https://savingsaccount.au.bank.in/saself/mobile-number"
+    topics: [open account, savings account, zero balance, video kyc]
+  - id: open_salary
+    kind: start
+    label: { en: "Open a salary account online", hi: "ऑनलाइन सैलरी खाता खोलें", hinglish: "Online salary account kholein" }
+    url: "https://salary-account.au.bank.in/saself/esa/mobile-number"
+    topics: [salary account]
+  - id: apply_cc
+    kind: start
+    label: { en: "Apply for a credit card online", hi: "ऑनलाइन क्रेडिट कार्ड के लिए आवेदन करें", hinglish: "Online credit card ke liye apply karein" }
+    url: "https://cconboarding.au.bank.in/auccself/#/landing"
+    topics: [credit card, apply credit card]
+  - id: apply_pl
+    kind: start
+    label: { en: "Apply for a personal loan online", hi: "ऑनलाइन पर्सनल लोन के लिए आवेदन करें", hinglish: "Online personal loan ke liye apply karein" }
+    url: "https://pl.au.bank.in/s/la-start-home"
+    topics: [personal loan]
+  - id: apply_now
+    kind: start
+    label: { en: "Start an application on AU's site", hi: "AU की साइट पर आवेदन शुरू करें", hinglish: "AU ki site par application shuru karein" }
+    url: "https://www.au.bank.in/apply-now"
+    topics: [apply, loan, current account]
+  - id: video_banking
+    label: { en: "Open AU Video Banking page", hi: "AU वीडियो बैंकिंग पेज खोलें", hinglish: "AU Video Banking page kholein" }
+    url: "https://www.au.bank.in/personal-banking/digital-banking/video-banking"
+    topics: [open account, video kyc, book fd online]
+  # --- learn: AU information pages
   - id: book_fd
-    label: "Go to AU's Fixed Deposit page to book an FD"
+    label: { en: "Go to AU's Fixed Deposit page", hi: "AU का फिक्स्ड डिपॉज़िट पेज देखें", hinglish: "AU ka Fixed Deposit page dekhein" }
     url: "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits"
     topics: [fixed deposit, fd, term deposit, senior citizen fd, tax saving fd]
-  - id: video_banking
-    label: "Open AU Video Banking page"
-    url: "https://www.au.bank.in/personal-banking/video-banking"
-    topics: [open account, video kyc, book fd online]
   - id: fd_rates
-    label: "See all FD interest rates"
+    label: { en: "See all FD interest rates", hi: "सभी FD ब्याज दरें देखें", hinglish: "Saari FD interest rates dekhein" }
     url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
     topics: [fd rate, interest rate, senior citizen rate]
   - id: rd_page
-    label: "Go to AU's Recurring Deposit rates"
+    label: { en: "See RD interest rates", hi: "RD ब्याज दरें देखें", hinglish: "RD interest rates dekhein" }
     url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
     topics: [recurring deposit, rd]
+  - id: rd_product
+    label: { en: "Go to AU's Recurring Deposit page", hi: "AU का रेकरिंग डिपॉज़िट पेज देखें", hinglish: "AU ka Recurring Deposit page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
+    topics: [recurring deposit, rd]
   - id: savings_accounts
-    label: "Compare AU savings accounts"
+    label: { en: "Compare AU savings accounts", hi: "AU बचत खातों की तुलना करें", hinglish: "AU savings accounts compare karein" }
     url: "https://www.au.bank.in/personal-banking/savings-account"
     topics: [savings account, zero balance, open account]
   - id: digital_savings
-    label: "Open the Digital Savings Account page"
+    label: { en: "See the Digital Savings Account page", hi: "डिजिटल बचत खाता पेज देखें", hinglish: "Digital Savings Account page dekhein" }
     url: "https://www.au.bank.in/personal-banking/savings-account/digital-savings-account"
     topics: [digital account, video kyc, zero balance]
   - id: savings_rates
-    label: "See savings account interest rates"
+    label: { en: "See savings account interest rates", hi: "बचत खाते की ब्याज दरें देखें", hinglish: "Savings account interest rates dekhein" }
     url: "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
     topics: [savings rate]
+  - id: salary_page
+    label: { en: "See AU salary accounts", hi: "AU सैलरी खाते देखें", hinglish: "AU salary accounts dekhein" }
+    url: "https://www.au.bank.in/personal-banking/savings-account/salary-account"
+    topics: [salary account]
+  - id: senior_savings
+    label: { en: "See the Senior Citizen Savings Account", hi: "वरिष्ठ नागरिक बचत खाता देखें", hinglish: "Senior Citizen Savings Account dekhein" }
+    url: "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+    topics: [senior citizen account]
+  - id: kids_savings
+    label: { en: "See the Kids Savings Account", hi: "किड्स बचत खाता देखें", hinglish: "Kids Savings Account dekhein" }
+    url: "https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
+    topics: [kids account, minor account]
+  - id: nri_savings
+    label: { en: "See AU NRI accounts", hi: "AU NRI खाते देखें", hinglish: "AU NRI accounts dekhein" }
+    url: "https://www.au.bank.in/nri-banking/savings-account"
+    topics: [nri, nre, nro]
+  - id: current_account
+    label: { en: "See AU current accounts", hi: "AU चालू खाते देखें", hinglish: "AU current accounts dekhein" }
+    url: "https://www.au.bank.in/personal-banking/current-account"
+    topics: [current account, business account]
   - id: credit_cards
-    label: "Explore AU credit cards"
+    label: { en: "Explore AU credit cards", hi: "AU क्रेडिट कार्ड देखें", hinglish: "AU credit cards dekhein" }
     url: "https://www.au.bank.in/personal-banking/credit-cards"
     topics: [credit card]
   - id: home_loan
-    label: "Go to AU's Home Loan page"
+    label: { en: "Go to AU's Home Loan page", hi: "AU का होम लोन पेज देखें", hinglish: "AU ka Home Loan page dekhein" }
     url: "https://www.au.bank.in/personal-banking/home-loan"
     topics: [home loan]
+  - id: car_loan
+    label: { en: "Go to AU's Car Loan page", hi: "AU का कार लोन पेज देखें", hinglish: "AU ka Car Loan page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/vehicle-loan/car-loan"
+    topics: [car loan]
+  - id: two_wheeler_loan
+    label: { en: "Go to AU's Two-Wheeler Loan page", hi: "AU का टू-व्हीलर लोन पेज देखें", hinglish: "AU ka Two-Wheeler Loan page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/vehicle-loan/two-wheeler-loan"
+    topics: [two wheeler loan, bike loan]
+  - id: personal_loan
+    label: { en: "Go to AU's Personal Loan page", hi: "AU का पर्सनल लोन पेज देखें", hinglish: "AU ka Personal Loan page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/personal-loan"
+    topics: [personal loan]
+  - id: gold_loan
+    label: { en: "Go to AU's Gold Loan page", hi: "AU का गोल्ड लोन पेज देखें", hinglish: "AU ka Gold Loan page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/gold-loan"
+    topics: [gold loan]
+  - id: lap
+    label: { en: "Go to AU's Loan Against Property page", hi: "AU का प्रॉपर्टी पर लोन पेज देखें", hinglish: "AU ka Loan Against Property page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/loan-against-property"
+    topics: [loan against property, mortgage loan]
+  - id: business_loan
+    label: { en: "Go to AU's Business Loan page", hi: "AU का बिज़नेस लोन पेज देखें", hinglish: "AU ka Business Loan page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/loans/micro-business-loan"
+    topics: [business loan]
+  - id: working_capital
+    label: { en: "See AU working capital loans", hi: "AU वर्किंग कैपिटल लोन देखें", hinglish: "AU working capital loans dekhein" }
+    url: "https://www.au.bank.in/business-banking/working-capital-loans"
+    topics: [working capital, cash credit, overdraft]
+  - id: emi_car
+    label: { en: "Use AU's car loan EMI calculator", hi: "AU का कार लोन EMI कैलकुलेटर", hinglish: "AU ka car loan EMI calculator" }
+    url: "https://www.au.bank.in/personal-banking/emi-calculator/car-loan-calculator"
+    topics: [emi calculator]
+  - id: emi_personal
+    label: { en: "Use AU's personal loan EMI calculator", hi: "AU का पर्सनल लोन EMI कैलकुलेटर", hinglish: "AU ka personal loan EMI calculator" }
+    url: "https://www.au.bank.in/personal-banking/emi-calculator/personal-loan-calculator"
+    topics: [emi calculator]
+  - id: emi_two_wheeler
+    label: { en: "Use AU's two-wheeler EMI calculator", hi: "AU का टू-व्हीलर EMI कैलकुलेटर", hinglish: "AU ka two-wheeler EMI calculator" }
+    url: "https://www.au.bank.in/personal-banking/emi-calculator/two-wheeler-loan-calculator"
+    topics: [emi calculator]
   - id: schedule_of_charges
-    label: "Open the schedule of charges"
+    label: { en: "Open the schedule of charges", hi: "शुल्क सूची खोलें", hinglish: "Schedule of charges kholein" }
     url: "https://www.au.bank.in/service-fee"
     topics: [charges, fees, schedule of charges]
   - id: kyc_documents
-    label: "See officially valid documents for KYC"
+    label: { en: "See officially valid documents for KYC", hi: "KYC के लिए मान्य दस्तावेज़ देखें", hinglish: "KYC ke valid documents dekhein" }
     url: "https://www.au.bank.in/officially-valid-documents-for-kyc"
     topics: [documents, kyc]
   - id: branch_locator
-    label: "Find a branch near you"
+    label: { en: "Find a branch near you", hi: "पास की शाखा खोजें", hinglish: "Paas ki branch dhoondhein" }
     url: "https://www.au.bank.in/branch-locator"
     topics: [branch, atm]
   - id: au0101
-    label: "About the AU 0101 app"
+    label: { en: "About the AU 0101 app", hi: "AU 0101 ऐप के बारे में", hinglish: "AU 0101 app ke baare mein" }
     url: "https://www.au.bank.in/personal-banking/digital-banking/au-0101"
     topics: [app, mobile banking, netbanking]
+
+# Hosts AU's own application journeys live on (taken from "Apply now" / "Open account" links on AU's product pages).
+# Buttons may link only to the site's own hosts or to these. Verify each journey before launch.
+link_hosts:
+  - fixed-deposit.au.bank.in
+  - savingsaccount.au.bank.in
+  - salary-account.au.bank.in
+  - cconboarding.au.bank.in
+  - pl.au.bank.in
+  - video-bank.au.bank.in
+
+# Every button link gets these tags so AU's analytics can attribute applications to the assistant.
+# utm_campaign = product id, utm_content = button id. No user or session data is ever added to a link.
+tracking:
+  utm_source: au_saarthi
+  utm_medium: chat
+
+# Products the assistant can lead to. A reply about a product ends with its "start" button (AU's own online journey)
+# and its "learn" page; "journey" is the guided flow offered as "Help me choose". Detection uses the question and the
+# pages the answer cites (urls), never the model.
+products:
+  fd:
+    name: { en: "Fixed Deposit", hi: "फिक्स्ड डिपॉज़िट (FD)", hinglish: "Fixed Deposit (FD)" }
+    match: ["\\b(fd|fds|fixed deposits?|term deposits?|tax saver)\\b", "एफडी|सावधि|फिक्स्ड डिपॉज़िट"]
+    urls: ["/term-deposits/fixed-deposit", "fixed-deposit-interest-rates", "fixed-deposit"]
+    start: open_fd
+    learn: fd_rates
+    journey: grow_money
+  rd:
+    name: { en: "Recurring Deposit", hi: "रेकरिंग डिपॉज़िट (RD)", hinglish: "Recurring Deposit (RD)" }
+    match: ["\\b(rd|rds|recurring deposits?|step.?up rd)\\b", "आरडी|रेकरिंग"]
+    urls: ["recurring-deposit"]
+    start: open_rd
+    learn: rd_page
+    journey: save_goal
+  savings:
+    name: { en: "Savings Account", hi: "बचत खाता", hinglish: "Savings Account" }
+    match: ["\\b(savings? (bank )?accounts?|open (an |a )?accounts?|zero balance|bachat khata|account kholna|digital (savings )?account)\\b", "बचत खाता|खाता खोल"]
+    urls: ["/savings-account", "savings-account-interest-rates", "officially-valid-documents-for-kyc", "video-banking"]
+    start: open_savings
+    learn: savings_accounts
+    journey: open_account
+  senior:
+    name: { en: "Senior Citizen Savings Account", hi: "वरिष्ठ नागरिक बचत खाता", hinglish: "Senior Citizen Savings Account" }
+    beats: [savings]  # a specific account wins over savings accounts in general
+    match: ["senior citizens? (savings )?accounts?"]
+    urls: ["senior-citizen-savings-account"]
+    start: open_savings
+    learn: senior_savings
+    journey: life_stage
+  kids:
+    name: { en: "Kids Savings Account", hi: "किड्स बचत खाता", hinglish: "Kids Savings Account" }
+    beats: [savings]  # a specific account wins over savings accounts in general
+    match: ["\\b(kids?|child(ren)?|minor)('?s)? (savings )?accounts?\\b", "बच्च.{0,6}खाता"]
+    urls: ["kids-savings-account"]
+    learn: kids_savings
+    journey: life_stage
+  salary:
+    name: { en: "Salary Account", hi: "सैलरी खाता", hinglish: "Salary Account" }
+    beats: [savings]  # a specific account wins over savings accounts in general
+    match: ["\\bsalary (bank )?accounts?\\b"]
+    urls: ["salary-account", "-salary"]
+    start: open_salary
+    learn: salary_page
+    journey: open_account
+  nri:
+    name: { en: "NRI Account", hi: "NRI खाता", hinglish: "NRI Account" }
+    beats: [savings]  # a specific account wins over savings accounts in general
+    match: ["\\b(nri|nre|nro|non.?resident)\\b"]
+    urls: ["/nri-banking"]
+    learn: nri_savings
+    journey: life_stage
+  current:
+    name: { en: "Current Account", hi: "चालू खाता", hinglish: "Current Account" }
+    match: ["\\bcurrent (bank )?accounts?\\b", "चालू खाता"]
+    urls: ["/current-account"]
+    start: apply_now
+    learn: current_account
+    journey: business
+  credit_card:
+    name: { en: "Credit Card", hi: "क्रेडिट कार्ड", hinglish: "Credit Card" }
+    match: ["\\bcredit ?cards?\\b", "क्रेडिट कार्ड"]
+    urls: ["/credit-cards", "/credit-card"]
+    start: apply_cc
+    learn: credit_cards
+    journey: credit_card
+  home_loan:
+    name: { en: "Home Loan", hi: "होम लोन", hinglish: "Home Loan" }
+    match: ["\\b(home|housing|house) loans?\\b", "होम लोन|गृह ऋण"]
+    urls: ["/home-loan"]
+    start: apply_now
+    learn: home_loan
+    journey: buy_big
+  car_loan:
+    name: { en: "Car Loan", hi: "कार लोन", hinglish: "Car Loan" }
+    match: ["\\b(car|auto|vehicle) loans?\\b", "कार लोन"]
+    urls: ["/car-loan"]
+    start: apply_now
+    learn: car_loan
+    journey: buy_big
+  two_wheeler:
+    name: { en: "Two-Wheeler Loan", hi: "टू-व्हीलर लोन", hinglish: "Two-Wheeler Loan" }
+    match: ["\\b(two.?wheeler|bike|scooter|motorcycle) loans?\\b"]
+    urls: ["two-wheeler-loan"]
+    start: apply_now
+    learn: two_wheeler_loan
+    journey: buy_big
+  personal_loan:
+    name: { en: "Personal Loan", hi: "पर्सनल लोन", hinglish: "Personal Loan" }
+    match: ["\\bpersonal loans?\\b", "पर्सनल लोन|व्यक्तिगत ऋण"]
+    urls: ["/personal-loan"]
+    start: apply_pl
+    learn: personal_loan
+  gold_loan:
+    name: { en: "Gold Loan", hi: "गोल्ड लोन", hinglish: "Gold Loan" }
+    match: ["\\bgold loans?\\b", "गोल्ड लोन|सोने पर"]
+    urls: ["/gold-loan"]
+    start: apply_now
+    learn: gold_loan
+  lap:
+    name: { en: "Loan Against Property", hi: "प्रॉपर्टी पर लोन", hinglish: "Loan Against Property" }
+    match: ["\\b(loan against property|lap|mortgage loans?)\\b", "\\bproperty (par|pe|ke against|ke badle) loan", "(संपत्ति|प्रॉपर्टी) (पर|के बदले|के अगेंस्ट) (लोन|ऋण)"]
+    urls: ["/loan-against-property"]
+    start: apply_now
+    learn: lap
+    journey: business
+  business_loan:
+    name: { en: "Business Loan", hi: "बिज़नेस लोन", hinglish: "Business Loan" }
+    match: ["\\b(business|msme|working capital|mudra) loans?\\b", "\\bworking capital\\b", "\\b(dukaan|dukan|shop|vyapar|vyapaar|dhandh[ae]) (ke liye |ka |ke )?loan", "(व्यवसाय|व्यापार|बिज़नेस|दुकान) (के लिए )?(लोन|ऋण)"]
+    urls: ["business-loan", "working-capital"]
+    start: apply_now
+    learn: business_loan
+    journey: business
+
+# Rate tables the journeys quote from. Rows are read from the indexed page (so every number is cited);
+# "section" picks the table, "column" the cell. If a table can't be read, the journey shows no calculator.
+rate_tables:
+  fd: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "1\\.a\\)", column: "^Interest Rates" }
+  fd_senior: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "2\\. Senior Citizen", column: "^Interest Rates" }
+  fd_monthly: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "Monthly Payout", column: "^Resident" }
+  fd_monthly_senior: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "Monthly Payout", column: "^Senior Citizen" }
+  rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates", section: "Recurring Deposits", column: "^ROI" }
+  rd_senior: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates", section: "Recurring Deposits", column: "^Senior Citizen ROI" }
 
 # "Accounts you may be eligible for": tags only. Rates and balances shown come from crawled pages (cited).
 eligibility:
@@ -162,31 +434,257 @@ eligibility:
   products:
     - name: "AU Senior Citizen Savings Account"
       url: "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+      product: senior
       match: { age: ["60_plus"], purpose: [everyday, saving_more] }
     - name: "AU Kids Savings Account"
       url: "https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
+      product: kids
       match: { age: ["under_18"] }
     - name: "AU Digital Savings Account"
       url: "https://www.au.bank.in/personal-banking/savings-account/digital-savings-account"
+      product: savings
       match: { age: ["18_59", "60_plus"], purpose: [everyday, saving_more] }
     - name: "AU Basic Savings Bank Deposit Account (BSBDA)"
       url: "https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account"
+      product: savings
       match: { balance: ["low_or_zero"], age: ["18_59", "60_plus"] }
     - name: "AU Women Savings Account"
       url: "https://www.au.bank.in/personal-banking/savings-account/women-savings-account"
+      product: savings
       match: { age: ["18_59", "60_plus"], purpose: [everyday, saving_more] }
     - name: "AU Salary Account"
       url: "https://www.au.bank.in/personal-banking/savings-account/salary-account"
+      product: salary
       match: { purpose: [salary] }
     - name: "AU Royale Savings Account"
       url: "https://www.au.bank.in/premium-banking/savings-account/au-royale"
+      product: savings
       match: { balance: [high], age: ["18_59", "60_plus"] }
     - name: "AU Platinum Savings Account"
       url: "https://www.au.bank.in/personal-banking/savings-account/au-platinum"
+      product: savings
       match: { balance: [medium, high], age: ["18_59", "60_plus"] }
     - name: "Current accounts for business"
       url: "https://www.au.bank.in/personal-banking/current-account"
+      product: current
       match: { purpose: [business] }
+
+# Guided, goal-based journeys. 2-3 taps with coarse, non-sensitive answers (bands, never exact figures or IDs); nothing
+# is stored against the person. The result shows products the person may be eligible for (never "best for you"), rates
+# and checklists quoted from AU's pages with sources, a calculator seeded with the cited rate, and one official next
+# step. "triggers" open the journey from a chat message that states a goal without asking a specific fact.
+journeys:
+  - id: open_account
+    title: { en: "Open a savings account", hi: "बचत खाता खोलें", hinglish: "Savings account kholna" }
+    intro: { en: "3 quick taps, no personal details. I'll show AU accounts you may be eligible for.", hi: "3 आसान सवाल, कोई निजी जानकारी नहीं। मैं AU के वे खाते दिखाऊँगा जिनके लिए आप पात्र हो सकते हैं।", hinglish: "3 quick sawal, koi personal details nahi. Main AU ke wo accounts dikhaunga jinke liye aap eligible ho sakte hain." }
+    triggers: ["which (savings |bank )?account (is |would be )?(suitable|right|good|best|for me)", "(suitable|right) (savings |bank )?account", "(am i|i am) eligible for (a |an )?(savings |bank )?account", "\\b(kaunsa|konsa|kon sa|kaun sa) account\\b", "account.{0,20}(lena|kholna) chahiye", "(want|like|need|planning) to open (a |an )?(new )?(bank |savings )?account(?! for (my|our) )", "कौन सा खाता"]
+    steps:
+      - id: purpose
+        label: { en: "What do you want the account for?", hi: "खाता किस लिए चाहिए?", hinglish: "Account kis liye chahiye?" }
+        options:
+          - { id: everyday, label: { en: "Everyday spending", hi: "रोज़ का खर्च", hinglish: "Roz ka kharch" } }
+          - { id: saving_more, label: { en: "Saving more", hi: "ज़्यादा बचत", hinglish: "Zyada bachat" } }
+          - { id: salary, label: { en: "Salary", hi: "वेतन", hinglish: "Salary" } }
+          - { id: business, label: { en: "Business", hi: "व्यवसाय", hinglish: "Business" } }
+      - id: age
+        label: { en: "Age group", hi: "आयु वर्ग", hinglish: "Umar" }
+        options:
+          - { id: under_18, minor: true, label: { en: "Under 18", hi: "18 से कम", hinglish: "18 se kam" } }
+          - { id: "18_59", label: { en: "18–59", hi: "18–59", hinglish: "18–59" } }
+          - { id: "60_plus", senior: true, label: { en: "60+", hi: "60+", hinglish: "60+" } }
+      - id: balance
+        label: { en: "Balance you can keep", hi: "आप कितना बैलेंस रख सकते हैं", hinglish: "Kitna balance rakh sakte hain" }
+        options:
+          - { id: low_or_zero, label: { en: "Low or zero", hi: "कम या शून्य", hinglish: "Kam ya zero" } }
+          - { id: medium, label: { en: "Medium", hi: "मध्यम", hinglish: "Medium" } }
+          - { id: high, label: { en: "High", hi: "अधिक", hinglish: "Zyada" } }
+    outcomes:
+      - products_from: eligibility
+        details: { product: savings, kinds: [documents, steps] }
+
+  - id: grow_money
+    title: { en: "Grow my savings (FD or RD)", hi: "अपनी बचत बढ़ाएँ (FD या RD)", hinglish: "Apni savings badhayein (FD ya RD)" }
+    intro: { en: "3 quick taps. I'll show the matching deposit with AU's current rate and a calculator.", hi: "3 आसान सवाल। मैं AU की मौजूदा दर और कैलकुलेटर के साथ सही जमा योजना दिखाऊँगा।", hinglish: "3 quick sawal. Main AU ki current rate aur calculator ke saath matching deposit dikhaunga." }
+    triggers: ["grow my (savings|money)", "where (should|can|do) i (invest|put|park|keep) (my )?(money|savings|funds)", "(good|safe|best) (way|place|option) to (save|invest|grow)", "\\b(paisa|paise|paison) (kaha|kahan|kidhar) (invest|lagau|lagaun|rakhu|rakhun)", "(bachat|savings?) (kaise|kahan) (badhau|badhaun|karu|karun|kare)", "पैसे? (कहाँ|कहां) (लगाऊँ|निवेश|रखूँ)"]
+    steps:
+      - id: mode
+        label: { en: "How do you want to save?", hi: "आप कैसे बचत करना चाहते हैं?", hinglish: "Aap kaise bachat karna chahte hain?" }
+        options:
+          - { id: lump_sum, label: { en: "I have a lump sum", hi: "मेरे पास एकमुश्त रकम है", hinglish: "Mere paas ek saath rakam hai" } }
+          - { id: monthly, label: { en: "A fixed amount every month", hi: "हर महीने तय रकम", hinglish: "Har mahine fixed amount" } }
+      - id: horizon
+        label: { en: "For how long?", hi: "कितने समय के लिए?", hinglish: "Kitne time ke liye?" }
+        options:
+          - { id: lt_1y, months: 12, label: { en: "Up to 1 year", hi: "1 साल तक", hinglish: "1 saal tak" } }
+          - { id: 1_3y, months: 24, label: { en: "1–3 years", hi: "1–3 साल", hinglish: "1–3 saal" } }
+          - { id: 3_5y, months: 48, label: { en: "3–5 years", hi: "3–5 साल", hinglish: "3–5 saal" } }
+          - { id: 5y_plus, months: 60, label: { en: "5 years or more", hi: "5 साल या ज़्यादा", hinglish: "5 saal ya zyada" } }
+      - id: age
+        label: { en: "Are you 60 or older?", hi: "क्या आपकी उम्र 60 या उससे ज़्यादा है?", hinglish: "Kya aapki umar 60 ya zyada hai?" }
+        options:
+          - { id: below_60, label: { en: "Below 60", hi: "60 से कम", hinglish: "60 se kam" } }
+          - { id: "60_plus", senior: true, label: { en: "60 or older", hi: "60 या ज़्यादा", hinglish: "60 ya zyada" } }
+    outcomes:
+      - when: { mode: [lump_sum] }
+        products: [fd]
+        calculator: { kind: fd, table: fd, senior_table: fd_senior }
+      - when: { mode: [monthly] }
+        products: [rd]
+        calculator: { kind: rd, table: rd, senior_table: rd_senior }
+        details: { product: rd, kinds: [eligibility] }
+      - when: { mode: [lump_sum], horizon: [5y_plus] }
+        facts: [{ url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", pattern: "Tax saver Fixed deposits can only be booked" }]
+      - when: { mode: [lump_sum] }
+        facts: [{ url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", pattern: "penalty on premature closure" }]
+
+  - id: save_goal
+    title: { en: "Save for a goal", hi: "किसी लक्ष्य के लिए बचत", hinglish: "Kisi goal ke liye bachat" }
+    intro: { en: "Wedding, education, travel or a new home: pick a rough amount and time, and I'll work out a monthly RD at AU's current rate.", hi: "शादी, पढ़ाई, यात्रा या घर: अंदाज़न रकम और समय चुनें, मैं AU की मौजूदा दर पर मासिक RD निकालूँगा।", hinglish: "Shaadi, padhai, travel ya ghar: andaazan amount aur time chuniye, main AU ki current rate par monthly RD nikalunga." }
+    triggers: ["sav(e|ing) (money )?for (my |our |a |the )?(child|daughter|son|kids?|wedding|marriage|education|studies|college|travel|trip|vacation|house|home|car|bike|future|goal|retirement)", "\\b(shaadi|shadi|padhai|education|ghar|wedding) ke liye (paise|bachat|saving)", "(बच्चों|शादी|पढ़ाई|घर) के लिए (बचत|पैसे)", "plan(ning)? (to )?save"]
+    steps:
+      - id: target
+        label: { en: "Roughly how much do you need?", hi: "लगभग कितनी रकम चाहिए?", hinglish: "Lagbhag kitni rakam chahiye?" }
+        options:
+          - { id: lt_1l, amount: 100000, label: { en: "About ₹1 lakh", hi: "लगभग ₹1 लाख", hinglish: "Lagbhag ₹1 lakh" } }
+          - { id: 1_5l, amount: 300000, label: { en: "₹1–5 lakh", hi: "₹1–5 लाख", hinglish: "₹1–5 lakh" } }
+          - { id: 5_10l, amount: 750000, label: { en: "₹5–10 lakh", hi: "₹5–10 लाख", hinglish: "₹5–10 lakh" } }
+          - { id: 10l_plus, amount: 1500000, label: { en: "More than ₹10 lakh", hi: "₹10 लाख से ज़्यादा", hinglish: "₹10 lakh se zyada" } }
+      - id: horizon
+        label: { en: "When do you need it?", hi: "कब तक चाहिए?", hinglish: "Kab tak chahiye?" }
+        options:
+          - { id: 1y, months: 12, label: { en: "In about 1 year", hi: "लगभग 1 साल में", hinglish: "Lagbhag 1 saal mein" } }
+          - { id: 2y, months: 24, label: { en: "In 2 years", hi: "2 साल में", hinglish: "2 saal mein" } }
+          - { id: 3y, months: 36, label: { en: "In 3 years", hi: "3 साल में", hinglish: "3 saal mein" } }
+          - { id: 5y, months: 60, label: { en: "In 5 years", hi: "5 साल में", hinglish: "5 saal mein" } }
+      - id: age
+        label: { en: "Are you 60 or older?", hi: "क्या आपकी उम्र 60 या उससे ज़्यादा है?", hinglish: "Kya aapki umar 60 ya zyada hai?" }
+        options:
+          - { id: below_60, label: { en: "Below 60", hi: "60 से कम", hinglish: "60 se kam" } }
+          - { id: "60_plus", senior: true, label: { en: "60 or older", hi: "60 या ज़्यादा", hinglish: "60 ya zyada" } }
+    outcomes:
+      - products: [rd]
+        calculator: { kind: rd, mode: goal, table: rd, senior_table: rd_senior }
+        details: { product: rd, kinds: [eligibility] }
+
+  - id: regular_income
+    title: { en: "Regular income from savings", hi: "बचत से नियमित आय", hinglish: "Savings se regular income" }
+    intro: { en: "For a monthly payout from a deposit, for example after retirement. 2 quick taps.", hi: "जमा राशि से हर महीने आय के लिए, जैसे रिटायरमेंट के बाद। 2 आसान सवाल।", hinglish: "Deposit se har mahine income ke liye, jaise retirement ke baad. 2 quick sawal." }
+    triggers: ["(regular|monthly|steady|fixed) (monthly )?income", "monthly (payout|interest) (from|on) (my )?(fd|deposit|savings)", "(retirement|pension) (income|ke baad)", "har mahine (interest|income|paise)", "हर महीने (आय|ब्याज)"]
+    steps:
+      - id: age
+        label: { en: "Are you 60 or older?", hi: "क्या आपकी उम्र 60 या उससे ज़्यादा है?", hinglish: "Kya aapki umar 60 ya zyada hai?" }
+        options:
+          - { id: below_60, label: { en: "Below 60", hi: "60 से कम", hinglish: "60 se kam" } }
+          - { id: "60_plus", senior: true, label: { en: "60 or older", hi: "60 या ज़्यादा", hinglish: "60 ya zyada" } }
+      - id: horizon
+        label: { en: "For how long?", hi: "कितने समय के लिए?", hinglish: "Kitne time ke liye?" }
+        options:
+          - { id: lt_1y, months: 12, label: { en: "Up to 1 year", hi: "1 साल तक", hinglish: "1 saal tak" } }
+          - { id: 1_3y, months: 24, label: { en: "1–3 years", hi: "1–3 साल", hinglish: "1–3 saal" } }
+          - { id: 3_5y, months: 48, label: { en: "3–5 years", hi: "3–5 साल", hinglish: "3–5 saal" } }
+          - { id: 5y_plus, months: 60, label: { en: "5 years or more", hi: "5 साल या ज़्यादा", hinglish: "5 saal ya zyada" } }
+    outcomes:
+      - products: [fd]
+        calculator: { kind: fd, mode: monthly, table: fd_monthly, senior_table: fd_monthly_senior }
+        facts: [{ url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", pattern: "Monthly Payout Fixed Deposits are available only for tenures above 3 months" }]
+      - when: { age: ["60_plus"] }
+        products: [senior]
+
+  - id: buy_big
+    title: { en: "Buy a home, car or two-wheeler", hi: "घर, कार या टू-व्हीलर खरीदें", hinglish: "Ghar, car ya two-wheeler khareedein" }
+    intro: { en: "Pick what you're buying and I'll show the AU loan, who can apply and what you need.", hi: "आप क्या खरीद रहे हैं चुनें, मैं AU का लोन, पात्रता और ज़रूरी दस्तावेज़ दिखाऊँगा।", hinglish: "Aap kya khareed rahe hain chuniye, main AU ka loan, eligibility aur zaroori documents dikhaunga." }
+    triggers: ["(want|planning|plan|going) to (buy|purchase) (a |an |my |our )?(new |used |second.?hand )?(home|house|flat|car|bike|scooter|two.?wheeler|vehicle)", "\\b(ghar|car|gaadi|gadi|bike) (lena|leni|khareedna|kharidna) (hai|chahta|chahti)", "(घर|कार|गाड़ी) (खरीदना|लेना)"]
+    steps:
+      - id: what
+        label: { en: "What are you buying?", hi: "आप क्या खरीद रहे हैं?", hinglish: "Aap kya khareed rahe hain?" }
+        options:
+          - { id: home, label: { en: "A home", hi: "घर", hinglish: "Ghar" } }
+          - { id: new_car, label: { en: "A new car", hi: "नई कार", hinglish: "Nayi car" } }
+          - { id: used_car, label: { en: "A used car", hi: "पुरानी कार", hinglish: "Purani car" } }
+          - { id: two_wheeler, label: { en: "A two-wheeler", hi: "टू-व्हीलर", hinglish: "Two-wheeler" } }
+    outcomes:
+      - when: { what: [home] }
+        products: [home_loan]
+        details: { product: home_loan, kinds: [eligibility, documents, steps] }
+      - when: { what: [new_car, used_car] }
+        products: [car_loan]
+        details: { product: car_loan, kinds: [eligibility, documents, steps] }
+        extra_actions: [emi_car]
+      - when: { what: [two_wheeler] }
+        products: [two_wheeler]
+        details: { product: two_wheeler, kinds: [eligibility, documents, steps] }
+        extra_actions: [emi_two_wheeler]
+
+  - id: business
+    title: { en: "Start or grow a business", hi: "व्यवसाय शुरू करें या बढ़ाएँ", hinglish: "Business shuru karein ya badhayein" }
+    intro: { en: "Tell me what the business needs first.", hi: "बताइए व्यवसाय को सबसे पहले क्या चाहिए।", hinglish: "Bataiye business ko sabse pehle kya chahiye." }
+    triggers: ["(start|starting|grow|growing|expand|run|running) (a |my |our )?(new |small )?(business|shop|startup|firm|company)", "\\b(business|dukaan|dukan|shop) (shuru|kholna|kholni|badhana)", "(व्यवसाय|बिज़नेस|दुकान) (शुरू|खोल)", "\\b(dukaan|dukan|shop|vyapar|vyapaar|dhandh[ae]) (ke liye |ka |ke )?loan (chahiye|lena)", "(व्यवसाय|व्यापार|दुकान) के लिए (लोन|ऋण) (चाहिए|लेना)"]
+    steps:
+      - id: need
+        label: { en: "What does the business need?", hi: "व्यवसाय को क्या चाहिए?", hinglish: "Business ko kya chahiye?" }
+        options:
+          - { id: account, label: { en: "A business bank account", hi: "व्यवसाय का बैंक खाता", hinglish: "Business bank account" } }
+          - { id: loan, label: { en: "A business loan", hi: "बिज़नेस लोन", hinglish: "Business loan" } }
+          - { id: property, label: { en: "A loan against property", hi: "प्रॉपर्टी पर लोन", hinglish: "Property par loan" } }
+    outcomes:
+      - when: { need: [account] }
+        products: [current]
+        details: { product: current, kinds: [eligibility, documents, steps] }
+      - when: { need: [loan] }
+        products: [business_loan]
+        details: { product: business_loan, kinds: [eligibility, documents, steps] }
+        extra_actions: [working_capital]
+      - when: { need: [property] }
+        products: [lap]
+        details: { product: lap, kinds: [eligibility, documents, steps] }
+
+  - id: credit_card
+    title: { en: "Find a credit card", hi: "क्रेडिट कार्ड चुनें", hinglish: "Credit card chunein" }
+    intro: { en: "Pick how you'd use the card most. I'll list AU cards described that way on AU's site.", hi: "बताइए कार्ड का सबसे ज़्यादा उपयोग कहाँ करेंगे। मैं AU की साइट पर उसी तरह बताए गए कार्ड दिखाऊँगा।", hinglish: "Bataiye card ka sabse zyada use kahan karenge. Main AU ki site par waise bataye gaye cards dikhaunga." }
+    triggers: ["which credit card (is |would be )?(good|right|suitable|best|for me)", "(want|need|planning|like) (to get |to apply for )?(a |an )?(new )?credit card", "credit card (lena|chahiye|leni)", "क्रेडिट कार्ड (चाहिए|लेना)"]
+    steps:
+      - id: use
+        label: { en: "What would you use it for most?", hi: "आप इसका सबसे ज़्यादा उपयोग किसके लिए करेंगे?", hinglish: "Aap ise sabse zyada kis cheez ke liye use karenge?" }
+        options:
+          - { id: everyday, label: { en: "Everyday spends and cashback", hi: "रोज़ के खर्च और कैशबैक", hinglish: "Roz ke kharch aur cashback" } }
+          - { id: upi, label: { en: "UPI payments", hi: "UPI भुगतान", hinglish: "UPI payments" } }
+          - { id: travel, label: { en: "Travel", hi: "यात्रा", hinglish: "Travel" } }
+          - { id: first_card, label: { en: "First card / against an FD", hi: "पहला कार्ड / FD के बदले", hinglish: "Pehla card / FD ke against" } }
+          - { id: premium, label: { en: "Premium lifestyle", hi: "प्रीमियम लाइफस्टाइल", hinglish: "Premium lifestyle" } }
+    outcomes:
+      - when: { use: [everyday] }
+        items: [{ product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/altura-credit-card" }, { product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/altura-plus-credit-card" }]
+      - when: { use: [upi] }
+        items: [{ product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/instapay-credit-card" }, { product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/paytm-au-credit-card" }]
+      - when: { use: [travel] }
+        items: [{ product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/ixigo-au-credit-card" }]
+      - when: { use: [first_card] }
+        items: [{ product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/nomo-credit-card" }]
+      - when: { use: [premium] }
+        items: [{ product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/zenith-credit-card" }, { product: credit_card, url: "https://www.au.bank.in/personal-banking/credit-cards/vetta-credit-card" }]
+
+  - id: life_stage
+    title: { en: "For my child, a senior citizen or an NRI", hi: "बच्चे, वरिष्ठ नागरिक या NRI के लिए", hinglish: "Bachche, senior citizen ya NRI ke liye" }
+    intro: { en: "Who is the account for?", hi: "खाता किसके लिए है?", hinglish: "Account kiske liye hai?" }
+    triggers: ["account for my (child|son|daughter|kid|parents?|mother|father)", "(i am|i'm) an? (nri|senior citizen)", "(mere|meri) (bachche|beti|bete|maa|papa) ke liye account", "(बच्चे|बेटी|बेटे|माता|पिता) के लिए खाता"]
+    steps:
+      - id: who
+        label: { en: "Who is it for?", hi: "यह किसके लिए है?", hinglish: "Ye kiske liye hai?" }
+        options:
+          - { id: child, label: { en: "My child (under 18)", hi: "मेरा बच्चा (18 से कम)", hinglish: "Mera bachcha (18 se kam)" } }
+          - { id: senior, senior: true, label: { en: "A senior citizen (60+)", hi: "वरिष्ठ नागरिक (60+)", hinglish: "Senior citizen (60+)" } }
+          - { id: nri, label: { en: "An NRI", hi: "NRI", hinglish: "NRI" } }
+    outcomes:
+      - when: { who: [child] }
+        products: [kids]
+        details: { product: kids, kinds: [eligibility, steps] }
+      - when: { who: [senior] }
+        products: [senior, fd]
+        calculator: { kind: fd, table: fd_senior, senior_table: fd_senior, months: 24 }
+        details: { product: senior, kinds: [eligibility, steps] }
+      - when: { who: [nri] }
+        products: [nri]
+        details: { product: nri, kinds: [eligibility, documents, steps] }
 
 # Inline prompts per page (widget shows them on matching pages; never as a pop-up).
 page_prompts:
@@ -206,4 +704,4 @@ nudges:
   max_buttons: 2
   suppress_after_not_now: true
   no_offers_intents: [secure_channel, human, complaint]
-  minors_keywords: ["under 18", "minor", "i am 1[0-7]", "i'm 1[0-7]", "meri umar 1[0-7]", "school student", "kids account", "nabalig"]
+  minors_keywords: ["under 18", "minor", "\\bi am 1[0-7]\\b", "\\bi'm 1[0-7]\\b", "\\b1[0-7] (years|yrs) old\\b", "(umar|umr|age) (hai )?1[0-7]\\b", "\\b(main|mai|mein) 1[0-7] (saal|sal)", "school student", "kids account", "nabalig", "(उम्र|आयु) (है )?1[0-7]", "1[0-7] (साल|वर्ष) (का|की|के)", "नाबालिग"]

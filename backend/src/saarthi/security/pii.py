@@ -63,7 +63,14 @@ _CVV_KW = r"(?:cvv2?|cvc|card\s+verification)"
 _PWD_KW = r"(?:password|passcode|passwd|pwd|पासवर्ड)"
 _ACC_KW = r"(?:account|a/c|acc(?:ount)?\.?\s*no|khata|खाता|customer\s*id|cif)"
 
-_JOIN = r"[\s:=\-–—,]*(?:is|was|hai|h|है)?[\s:=\-–—,]*"
+# "OTP is 1234", "OTP: 1234", and the way people report a code that just arrived: "OTP aaya hai 1234",
+# "OTP mila 1234", "OTP received 1234", "ओटीपी आया है 1234".
+_ARRIVED = r"(?:(?:aaya|aya|aayi|ayi|aa\s*gaya|mila|mili|received|came|arrived|आया|आई|मिला|मिली)\s*(?:hai|h|he|है)?)"
+_PWD_EVENT = (
+    r"(?:stolen|hacked|leaked|compromised|changed|reset|expired|forgotten|forgot|lost|blocked|locked|wrong|incorrect|"
+    r"not|kya|kaise|chori|bhool|galat|reset|change|kab|for|and|nahi|nahin)"
+)
+_JOIN = rf"[\s:=\-–—,]*(?:{_ARRIVED}|is|was|hai|h|है)?[\s:=\-–—,]*"
 
 PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("otp", re.compile(rf"(?i)\b{_SECRET_KW}(?![A-Za-z0-9]){_JOIN}(?:number\s*)?(\d[\d\s]{{2,8}}\d)\b")),
@@ -71,7 +78,8 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("cvv", re.compile(rf"(?i)\b{_CVV_KW}\b{_JOIN}(\d{{3,4}})\b")),
     ("pin", re.compile(rf"(?i)\b{_PIN_KW}(?![A-Za-z0-9]){_JOIN}(\d{{4,6}})\b")),
     ("pin", re.compile(rf"(?i)\b(\d{{4,6}})\b\s*(?:is|hai|h|है)?\s*(?:my|mera|meri)?\s*{_PIN_KW}(?![A-Za-z0-9])")),
-    ("password", re.compile(rf"(?i)\b{_PWD_KW}\b{_JOIN}(\S{{4,64}})")),
+    # the value is the next token, unless it is a word describing what happened to the password ("was stolen")
+    ("password", re.compile(rf"(?i)\b{_PWD_KW}\b{_JOIN}(?!{_PWD_EVENT}\b)(\S{{4,64}})")),
     ("pan", re.compile(r"\b([A-Z]{5}[0-9]{4}[A-Z])\b", re.I)),
     ("upi_id", re.compile(r"\b([\w.\-]{2,64}@(?:ok\w+|ybl|ibl|axl|paytm|upi|apl|aubank|au|sbi|hdfcbank|icici|kotak|yesbank)\b)", re.I)),
     ("email", re.compile(r"\b([\w.+\-]+@[\w\-]+\.[\w.\-]+)\b")),

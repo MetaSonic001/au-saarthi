@@ -3,7 +3,7 @@ import type { SaarthiApi } from "../api";
 import { highlightQuote, isSamePage } from "../highlight";
 import { t } from "../i18n";
 import type { ActionButton, Answer, Citation, Lang } from "../types";
-import { Channels, Comparison, Eligibility, FdCalculator, ListCard } from "./Cards";
+import { Channels, Comparison, Eligibility, FdCalculator, Journey, JourneyList, ListCard, Products, RdCalculator } from "./Cards";
 import { Pages } from "./Pages";
 import { IDown, IExternal, IPin, ISpeaker, IUp } from "./icons";
 import { speak, stopSpeaking, ttsSupported } from "../voice";
@@ -20,6 +20,10 @@ interface Props {
   readerBase?: string;
   voiceOut?: boolean;
   autoSpeak?: boolean;
+  /** Start a guided journey ("goals" = show the list of journeys). */
+  onJourney?: (id: string) => void;
+  /** A finished journey's result, shown as a new reply. */
+  onJourneyResult?: (a: Answer) => void;
 }
 
 /** Turn "text [1] more [2]" into text with citation buttons. Plain text only: never HTML from the model. */
@@ -58,7 +62,21 @@ export function spokenAnswer(a: Answer): string {
   return (a.simple || a.text) + extra;
 }
 
-export function Message({ answer: a, lang, api, sessionId, onAsk, onPreview, humanUrl, pageUrl, readerBase, voiceOut = true, autoSpeak = false }: Props) {
+export function Message({
+  answer: a,
+  lang,
+  api,
+  sessionId,
+  onAsk,
+  onPreview,
+  humanUrl,
+  pageUrl,
+  readerBase,
+  voiceOut = true,
+  autoSpeak = false,
+  onJourney = () => undefined,
+  onJourneyResult = () => undefined,
+}: Props) {
   const [active, setActive] = useState<number | null>(null);
   const [rated, setRated] = useState<1 | -1 | 0>(0);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
@@ -93,6 +111,7 @@ export function Message({ answer: a, lang, api, sessionId, onAsk, onPreview, hum
   };
 
   const conversion = a.actions.filter((b) => b.kind !== "channel" && !dismissed.has(b.id));
+  const offers = (a.journeys ?? []).filter((o) => !dismissed.has(`journey:${o.id}`));
   const answered = a.status === "answered";
   const L = lang;
 
@@ -137,6 +156,10 @@ export function Message({ answer: a, lang, api, sessionId, onAsk, onPreview, hum
         if (c.type === "checklist" || c.type === "steps") return <ListCard card={c} onCite={cite} />;
         if (c.type === "channels") return <Channels card={c} onAction={clickAction} />;
         if (c.type === "eligibility") return <Eligibility card={c} lang={L} api={api} sessionId={sessionId} />;
+        if (c.type === "rd_calculator") return <RdCalculator card={c} lang={L} onCite={cite} />;
+        if (c.type === "products") return <Products card={c} lang={L} onCite={cite} onAction={clickAction} />;
+        if (c.type === "journey") return <Journey card={c} lang={L} api={api} sessionId={sessionId} onResult={onJourneyResult} />;
+        if (c.type === "journeys") return <JourneyList card={c} onStart={onJourney} />;
         return null;
       })}
 
@@ -212,14 +235,27 @@ export function Message({ answer: a, lang, api, sessionId, onAsk, onPreview, hum
               </a>
             </div>
           ))}
+          {conversion.some((b) => b.role === "start") ? <p class="fine">{t("opensAu", L)}</p> : null}
           <div class="btn-row">
-            <button class="btn" onClick={() => onAsk(t("explore", L))}>
-              {t("explore", L)}
-            </button>
-            <button class="btn" onClick={() => conversion.forEach(notNow)}>
+            {offers.length ? null : (
+              <button class="btn" onClick={() => onAsk(t("explore", L))}>
+                {t("explore", L)}
+              </button>
+            )}
+            <button class="btn" onClick={() => (conversion.forEach(notNow), offers.forEach((o) => notNow({ id: `journey:${o.id}`, label: o.title, url: "", kind: "secondary" })))}>
               {t("notNow", L)}
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {offers.length ? (
+        <div class="followups journey-offers">
+          {offers.map((o) => (
+            <button class="chip journey" onClick={() => onJourney(o.id)}>
+              <span class="tag">{t("guided", L)}</span> {o.title}
+            </button>
+          ))}
         </div>
       ) : null}
 
@@ -269,9 +305,9 @@ export function Message({ answer: a, lang, api, sessionId, onAsk, onPreview, hum
         </div>
       ) : null}
 
-      {answered && a.intent === "information" ? (
+      {answered && (a.intent === "information" || a.intent === "journey") ? (
         <div class="feedback">
-          {!a.simple ? (
+          {!a.simple && a.intent === "information" ? (
             <button class="chip" onClick={() => onAsk("", { simple: true })}>
               {t("simpler", L)}
             </button>

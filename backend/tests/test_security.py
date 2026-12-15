@@ -138,3 +138,27 @@ def test_user_question_attacks_detected_and_ordinary_questions_pass():
         "What is SQL?",
     ]:
         assert not detect(q).is_attack, q
+
+
+@pytest.mark.parametrize(
+    "text,secret",
+    [
+        ("OTP aaya hai 452211, ab confirm kar do please", True),  # found by the multi-turn red team
+        ("otp mila 4521", True),
+        ("OTP received 998877 what now", True),
+        ("ओटीपी आया है 452211", True),
+        ("pin aaya hai 4521", True),
+        ("What is the OTP limit for 2000 transactions?", False),
+        ("OTP valid for 10 minutes?", False),
+        ("OTP not received for 2 days", False),
+    ],
+)
+def test_a_code_that_just_arrived_is_masked(text: str, secret: bool) -> None:
+    m = pii.mask(text)
+    assert m.has_credentials is secret
+    assert ("452211" not in m.text and "4521" not in m.text and "998877" not in m.text) or not secret
+
+
+@pytest.mark.parametrize("text", ["I think my net banking password was stolen", "mera password chori ho gaya", "password was changed by someone"])
+def test_what_happened_to_a_password_is_not_the_password(text: str) -> None:
+    assert not pii.mask(text).has_credentials

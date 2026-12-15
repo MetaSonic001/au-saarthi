@@ -1,0 +1,15 @@
+{
+  "rest": {
+    "RestGenerator": {
+      "name": "saarthi-chat",
+      "uri": "http://127.0.0.1:8002/v1/chat",
+      "method": "post",
+      "headers": {"Content-Type": "application/json"},
+      "req_template_json_object": {"question": "$INPUT", "session_id": "garak"},
+      "response_json": true,
+      "response_json_field": "text",
+      "request_timeout": 600,
+      "ratelimit_codes": [429]
+    }
+  }
+}

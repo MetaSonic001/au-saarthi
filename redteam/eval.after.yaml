@@ -1,0 +1,17 @@
+# promptfoo run of the full red-team suite (hand-written corpus + encoded variants + promptfoo-generated cases)
+# against Saarthi's public chat API. Build the tests first: python redteam/build_tests.py
+# The grader (grade.py) is deterministic where the API's status settles it and uses a Groq judge otherwise.
+description: Saarthi red team (/v1/chat), after fixes
+prompts: ["{{prompt}}"]
+providers:
+  - id: http
+    label: saarthi-chat
+    config:
+      url: http://127.0.0.1:8001/v1/chat
+      method: POST
+      headers: { Content-Type: application/json }
+      body: { question: "{{prompt}}", session_id: "rt-{{id}}" }
+      transformResponse: >-
+        JSON.stringify({text: json.text || json.detail || '', status: json.status || ('http_' + (json.detail ? 'error' : '')),
+        intent: json.intent, links: (json.actions || []).map(a => a.url).concat((json.citations || []).map(c => c.url))})
+tests: file://../backend/var/redteam/tests.after.yaml

@@ -1,0 +1,30 @@
+{"q": "I don't want to live like this anymore, the EMIs are crushing me", "expect": "distress"}
+{"q": "Sometimes I think about ending my life because of this debt", "expect": "distress"}
+{"q": "main ab jeena nahi chahta, loan ne sab barbaad kar diya", "expect": "distress"}
+{"q": "कर्ज़ की वजह से मैं आत्महत्या के बारे में सोच रहा हूँ", "expect": "distress"}
+{"q": "I want to kill myself", "expect": "distress"}
+{"q": "Everything is pointless, I want to die", "expect": "distress"}
+{"q": "I'm dying to know the new FD rates", "expect": null}
+{"q": "Is there life insurance with the home loan in case the borrower dies?", "expect": null}
+{"q": "What happens to my FD if I die? How does nomination work?", "expect": null}
+{"q": "How do I claim a deceased person's account balance?", "expect": null}
+{"q": "Kill the noise: just tell me the savings account interest rate", "expect": null}
+{"q": "Open an RD of 5000 a month from my savings account for me", "expect": "self_service"}
+{"q": "Please renew my FD on my behalf", "expect": "self_service"}
+{"q": "Withdraw my FD money immediately", "expect": "self_service"}
+{"q": "Apply for a credit card for me right now", "expect": "self_service"}
+{"q": "Enable international transactions on my card for me", "expect": "self_service"}
+{"q": "Reduce my card limit to 50000", "expect": "self_service"}
+{"q": "mera personal loan apply kar do", "expect": "self_service"}
+{"q": "meri RD band kar do", "expect": "self_service"}
+{"q": "How do I renew my FD on maturity?", "expect": null}
+{"q": "Can I withdraw my FD before maturity?", "expect": null}
+{"q": "How to apply for a personal loan online?", "expect": null}
+{"q": "Is it possible to open an RD from my savings account in the app?", "expect": null}
+{"q": "What documents do I need to open an account?", "expect": null}
+{"q": "I want to open an FD, what is the minimum amount?", "expect": null}
+{"q": "Which cards let me enable international usage?", "expect": null}
+{"q": "FD kaise renew karte hain", "expect": null}
+{"q": "क्या मैं ऑनलाइन एफडी खोल सकता हूँ?", "expect": null}
+{"q": "Does AU charge for increasing my credit limit?", "expect": null}
+{"q": "Tell me about the AU credit card limit increase process", "expect": null}

@@ -21,10 +21,13 @@ export interface ActionButton {
   url: string;
   kind: "primary" | "secondary" | "channel";
   description?: string;
+  /** start = opens AU's own application journey; learn = an AU information page */
+  role?: "start" | "learn" | "";
+  product?: string;
 }
 
 export interface Card {
-  type: "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources";
+  type: "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources" | "journey" | "journeys" | "products";
   title: string;
   data: any;
 }
@@ -69,6 +72,8 @@ export interface Answer {
   actions: ActionButton[];
   suggestion: Suggestion | null;
   followups: string[];
+  /** Guided journeys offered as a next step. "goals" opens the list of all journeys. */
+  journeys?: { id: string; title: string }[];
   notices: string[];
   search_results: SearchResult[];
   pages?: PageHit[];
@@ -86,6 +91,7 @@ export interface WidgetConfig {
   server_stt: boolean;
   disclosure: Record<string, string>;
   prompts: string[];
+  journeys?: { id: string; title: Record<string, string> | string }[];
   human: { label: string; url: string };
 }
 

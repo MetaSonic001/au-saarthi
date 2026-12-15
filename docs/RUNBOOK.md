@@ -26,12 +26,21 @@ To hide the widget entirely: remove the script tag on AU's side, or block `/load
 | A bad ranking pin | Admin → Fix suggestions → Active ranking pins → Switch off. |
 | Widget files | Restore previous object versions in the widget S3 bucket; invalidate `/loader.js` `/saarthi.js`. |
 
+**Code and config go back together.** From the guided-journeys release on, button labels in the config are per
+language (`{en, hi, hinglish}`). An older image can't read that config, so when rolling the image back past that
+release, also roll the config back to a version published by that image. Going forward is safe: on start-up the
+new code adds missing config sections as a new "system" version (`upgrade_config`), and keeps admin edits.
+
 ## Routine
 - **Daily (automatic):** 02:00 crawl, 04:30 judge sample, 05:00 log purge (IST).
 - **Daily (human, 10 min):** Content radar (conflicts, stale offers, failing pages); What changed (any rate change
   should match the rate circular); Fix suggestions (approve or reject).
 - **Weekly:** Quality & funnel (not-found rate by language, "Not now" rate, safety events), content gaps → content team.
-- **Before each release:** CI green; `saarthi eval --api <test-api> --judge` meets the bar; red-team set passes.
+- **Before each release:** CI green; `saarthi eval --api <test-api> --judge` meets the bar; `saarthi eval-conversion`
+  false-sell rate 0 and `saarthi eval-journeys` all paths pass; red-team suite (`redteam/`) has no new successes.
+- **Before launch (once) and after AU changes an onboarding site:** open every start link in the admin console's
+  Conversion table (FD, RD, savings, salary, credit card, personal loan, video banking) and check it lands on AU's
+  own start page. AU's bot protection refuses automated checks, so this is a person's job.
 - **Quarterly:** kill-switch drill, rollback drill, restore test (Postgres snapshot → new instance; rebuild index
   with `saarthi crawl --no-fetch --rebuild`), access review of the `saarthi-admin` group.
 
@@ -44,6 +53,7 @@ uv run saarthi crawl --rebuild               # new index version, switch when co
 uv run saarthi index                          # list versions
 uv run saarthi judge --sample 50              # judge yesterday's answers
 uv run saarthi purge                          # apply retention now
+uv run saarthi config-defaults products,journeys  # reset config keys to the shipped defaults (new version, can roll back)
 ```
 In AWS run the same commands as one-off ECS tasks from the `crawl` task definition (override the command).
 

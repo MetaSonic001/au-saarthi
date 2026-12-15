@@ -11,18 +11,20 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
-from urllib.parse import quote
 
 import structlog
 from sqlalchemy import func, select
 
 from saarthi.conversion import cards as conv
+from saarthi.conversion import journeys as jr
+from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
 from saarthi.ingest.facts import stale_dates
 from saarthi.lang import correct_spelling, detect_lang, hinglish_to_english
 from saarthi.ops import metrics as m
 from saarthi.providers.llm import LLMResult, parse_json
 from saarthi.rag import prompts
+from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import Retriever
 from saarthi.rag.router import RouteDecision, route
@@ -31,7 +33,7 @@ from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security import pii
 from saarthi.security.injection import detect
-from saarthi.storage.db import ConflictRow, CrawlEvent, Interaction, NudgeLog
+from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog
 
 log = structlog.get_logger(__name__)
 
@@ -64,22 +66,6 @@ class Usage:
         m.LLM_TOKENS.labels(r.model, "completion").inc(r.completion_tokens)
 
 
-def highlight_url(url: str, anchor: str, sentence_id: str, page: int = 0) -> str:
-    """Deep link that highlights the sentence: a W3C text fragment (Chrome, Edge, Safari) plus a
-    `#saarthi=` marker the widget uses to highlight on browsers without text-fragment support.
-    PDFs can't be highlighted by the browser: link to the page instead (`#page=N`, honoured by built-in PDF viewers)."""
-    if url.lower().split("?")[0].endswith(".pdf"):
-        return f"{url}#page={page}" if page else url
-    text = re.sub(r"\s+", " ", anchor).strip()
-    words = text.split(" ")
-
-    def enc(s: str) -> str:
-        return quote(s, safe="").replace("-", "%2D")
-
-    frag = enc(text) if len(words) <= 12 else f"{enc(' '.join(words[:5]))},{enc(' '.join(words[-5:]))}"
-    return f"{url}#saarthi={quote(sentence_id, safe='')}:~:text={frag}"
-
-
 def session_key(session_id: str) -> str:
     return "sess:" + hashlib.sha256(session_id.encode()).hexdigest()[:32]
 
@@ -91,6 +77,7 @@ class Engine:
         self.breaker = m.CircuitBreaker()
         self._conflicts: tuple[float, dict[str, dict[str, Any]]] = (0.0, {})
         self.content_rev = -1  # last content-changing crawl event; part of the answer-cache key
+        self.pages = jr.PageReader(rt)  # page sections and rate tables for journeys
         self._synced_at = 0.0
 
     async def sync(self, force: bool = False) -> None:
@@ -114,6 +101,7 @@ class Engine:
         rev = int(rev or 0)
         if rev != self.content_rev:
             self.content_rev = rev
+            self.pages.clear()
             await self.refresh_conflicts()
 
     # ------------------------------------------------------------------ public
@@ -153,6 +141,10 @@ class Engine:
             )
         elif decision.intent == Intent.SECURE_CHANNEL and decision.secure_intent:
             card, buttons = conv.channel_card(decision.secure_intent, cfg)
+            if decision.secure_intent.get("start_button") and not sess.get("minor"):
+                # "Book an FD for me": the product's own self-service start page, ahead of the channels
+                pid = prod.first_named_product(cfg, question)
+                buttons = prod.next_steps(cfg, pid, lang.value, suppressed=set(sess.get("not_now", [])), limit=1) + buttons
             ans = Answer(
                 status=AnswerStatus.REDIRECTED,
                 intent=Intent.SECURE_CHANNEL,
@@ -170,6 +162,7 @@ class Engine:
                 intent=Intent.GREETING,
                 lang=lang,
                 text=msg("greeting", lang.value),
+                cards=[jr.list_card(cfg, lang.value)] if self._journeys_on(cfg) and jr.journeys(cfg) and not sess.get("minor") else [],
                 followups=self._default_prompts(cfg, req.page_url)[:4],
                 verified=True,
             )
@@ -181,7 +174,15 @@ class Engine:
                 text=msg("out_of_scope", lang.value),
                 followups=self._default_prompts(cfg, req.page_url)[:3],
             )
-        elif decision.eligibility and not sess.get("minor"):
+        elif (
+            decision.journey
+            and decision.journey_only
+            and not sess.get("minor")
+            and self._journeys_on(cfg)
+            and (jc := jr.card(cfg, decision.journey, lang.value))
+        ):
+            ans = Answer(status=AnswerStatus.ANSWERED, intent=Intent.JOURNEY, lang=lang, text=jc.data.get("intro") or jc.title, cards=[jc], verified=True)
+        elif decision.eligibility and not sess.get("minor") and not self._journeys_on(cfg):
             ans = Answer(
                 status=AnswerStatus.ANSWERED,
                 intent=Intent.INFORMATION,
@@ -194,6 +195,7 @@ class Engine:
             ans = await self._information(req, question, lang, decision, cfg, version, sess, usage, timings, emit)
 
         ans.notices = notices + ans.notices
+        self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials)
         # Every information reply leaves the customer somewhere to go next. Secure-channel and human hand-offs stay
         # focused on the official channels (no suggestions during a lost-card or fraud moment).
         if not ans.followups and ans.intent == Intent.INFORMATION and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED):
@@ -201,9 +203,11 @@ class Engine:
         ans.interaction_id = iid
         ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
         ans.cost_usd = round(usage.cost, 6)
-        if sess.get("minor") or ans.intent in (Intent.SECURE_CHANNEL, Intent.HUMAN):
+        if sess.get("minor") or ans.intent in (Intent.SECURE_CHANNEL, Intent.HUMAN, Intent.ATTACK, Intent.OUT_OF_SCOPE):
             ans.suggestion = None
-            ans.actions = [a for a in ans.actions if a.kind == "channel"]
+            ans.journeys = []
+            self_service = bool(decision.secure_intent and decision.secure_intent.get("start_button")) and not sess.get("minor")
+            ans.actions = [a for a in ans.actions if a.kind == "channel" or (self_service and a.role == "start")]
         await self._remember(req.session_id, sess, question, ans)
         await self._log(iid, req, question, ans, usage, masked.found + decision.labels)
         m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
@@ -237,6 +241,11 @@ class Engine:
                 log.warning("understand.failed", error=repr(exc))
         if search_query == question and lang in (Lang.HINGLISH, Lang.HI):
             search_query = hinglish_to_english(question)
+        # AU's rate tables list tenures in months ("12 Months 1 Day to 15 Months"); a question in years ("1 year",
+        # "2 saal") is matched far better when the search also carries the month figure.
+        months = asked_tenure(question, search_query)
+        if months and months >= 12 and months == int(months) and not re.search(r"\bmonths?\b", search_query, re.I):
+            search_query = f"{search_query} {int(months)} months"
         return search_query, subs, topic, lang
 
     async def probe(self, question: str, session_id: str = "") -> dict[str, Any]:
@@ -246,7 +255,7 @@ class Engine:
         lang = detect_lang(q)
         decision = route(q, cfg)
         out: dict[str, Any] = {"intent": decision.intent.value, "lang": lang.value}
-        if decision.intent != Intent.INFORMATION or decision.eligibility:
+        if decision.intent != Intent.INFORMATION or (decision.journey_only and self._journeys_on(cfg)):
             status = {"attack": "refused", "out_of_scope": "refused", "secure_channel": "redirected", "human": "redirected"}.get(
                 decision.intent.value, "answered"
             )
@@ -503,10 +512,10 @@ class Engine:
         max_buttons = int(cfg.get("nudges", {}).get("max_buttons", 2))
         actions: list[ActionButton] = []
         if features.get("conversion_buttons", True) and not minor:
-            actions = conv.pick_actions([str(i) for i in data.get("action_ids") or []], cfg, suppressed=suppressed, limit=max_buttons)
+            actions = conv.pick_actions([str(i) for i in data.get("action_ids") or []], cfg, suppressed=suppressed, limit=max_buttons, lang=lang.value)
         suggestion = None
         if features.get("suggestions", True) and not minor:
-            suggestion = conv.suggestion_for(topic, f"{question} {search_query}", {a.id for a in actions} | suppressed, cfg)
+            suggestion = conv.suggestion_for(topic, f"{question} {search_query}", {a.id for a in actions} | suppressed, cfg, lang=lang.value)
 
         notices = []
         if decision.wants_advice:
@@ -531,6 +540,91 @@ class Engine:
             conflicts=conflicts,
             verified=True,
         )
+
+    @staticmethod
+    def _journeys_on(cfg: dict[str, Any]) -> bool:
+        return bool(cfg.get("features", {}).get("journeys", True))
+
+    def _next_steps(self, ans: Answer, question: str, decision: RouteDecision, cfg: dict[str, Any], sess: dict[str, Any], *, quiet: bool = False) -> None:
+        """Every information reply ends with somewhere to go: the product's start button (AU's own online journey)
+        and its page, and a guided journey. Product buttons are left out for minors, when the answer failed,
+        when AU's pages disagree, after the person said "Not now", and after a few repeats in one session. When the
+        answer was not found, the start button stays only if the person named the product themself, after its page."""
+        if ans.intent != Intent.INFORMATION or ans.status not in (AnswerStatus.ANSWERED, AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY):
+            return
+        features = cfg.get("features", {})
+        channels = [a for a in ans.actions if a.kind == "channel"]
+        picked = [a for a in ans.actions if a.kind != "channel"]
+        if sess.get("minor") or not features.get("conversion_buttons", True):
+            ans.actions, ans.journeys = channels, []
+            return
+        lang = ans.lang.value
+        urls = [c.url for c in ans.citations] or [r["url"] for r in ans.search_results] or [p.url for p in ans.pages]
+        pid, _ = prod.detect_product(cfg, question, ans.search_query or "", urls)
+        not_found = ans.status == AnswerStatus.NOT_FOUND
+        named = bool(pid) and prod.detect_product(cfg, question)[0] == pid
+        nud = cfg.get("nudges", {})
+        suppressed = set(sess.get("not_now", []))
+        declined = len(suppressed) >= int(nud.get("max_not_now", 2))
+        shown: dict[str, int] = sess.setdefault("start_shown", {})
+        start_id = ((cfg.get("products") or {}).get(pid or "") or {}).get("start")
+        allow_start = (
+            not quiet  # the person just typed an OTP / PIN / card number: safety message only, no offers
+            and (not not_found or named)
+            and not ans.conflicts
+            and not declined
+            and shown.get(start_id or "", 0) < int(nud.get("max_start_repeats", 3))
+        )
+        ans.actions = (
+            prod.next_steps(
+                cfg, pid, lang, suppressed=suppressed, allow_start=allow_start, picked=picked, limit=int(nud.get("max_buttons", 2)), learn_first=not_found
+            )
+            + channels
+        )
+        for a in ans.actions:
+            if a.role == "start":
+                shown[a.id] = shown.get(a.id, 0) + 1
+        if ans.suggestion and ans.suggestion.action and (ans.suggestion.action.id in suppressed or any(a.id == ans.suggestion.action.id for a in ans.actions)):
+            ans.suggestion = None
+        if self._journeys_on(cfg) and not declined and not quiet and jr.journeys(cfg):
+            jid = decision.journey or ((cfg.get("products") or {}).get(pid or "") or {}).get("journey")
+            offer = prod.journey_offer(cfg, jid, lang) if jid else {"id": "goals", "title": prod.GOALS_TITLE.get(lang, prod.GOALS_TITLE["en"])}
+            if offer and f"journey:{offer['id']}" not in suppressed:
+                ans.journeys = [offer]
+
+    async def journey(self, jid: str, answers: dict[str, str], lang: str, session_id: str = "") -> Answer:
+        """Result of a guided journey (deterministic, cited). Raises KeyError for an unknown journey, ValueError for bad answers."""
+        t0 = time.perf_counter()
+        _, cfg = await self.rt.config.active()
+        await self.sync()
+        j = jr.get(cfg, jid)
+        if j is None:
+            raise KeyError(jid)
+        err = jr.validate(j, answers)
+        if err:
+            raise ValueError(err)
+        sess = await self._session(session_id)
+        if jid == "open_account" and jr.flags(j, answers)["minor"]:
+            sess["minor"] = True  # minors mode: product buttons and suggestions switch off for this session
+
+        async def facts_for(url: str) -> list[Any]:
+            async with self.rt.db.session() as s:
+                return list((await s.execute(select(FactRow).where(FactRow.url == self.rt.rules.normalize(url)).limit(40))).scalars().all())
+
+        ans = await jr.resolve(cfg, self.pages, facts_for, jid, answers, lang, minor_session=bool(sess.get("minor")))
+        suppressed = set(sess.get("not_now", []))
+        ans.actions = [a for a in ans.actions if a.id not in suppressed]
+        iid = uuid.uuid4().hex
+        ans.interaction_id = iid
+        ans.timings_ms = {"total": round((time.perf_counter() - t0) * 1000, 1)}
+        title = prod.localize(j["title"], "en")
+        summary = f"journey:{jid} " + " ".join(f"{k}={v}" for k, v in sorted(answers.items()))
+        await self._remember(session_id, sess, f"(guided journey: {title}; {summary})", ans)
+        tile_starts = [it["start"]["id"] for c in ans.cards if c.type == "products" for it in c.data.get("items", []) if it.get("start")]
+        await self._log(iid, AskRequest(question=summary, session_id=session_id, lang=lang), summary, ans, Usage(), ["journey"], extra_slots=tile_starts)
+        m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
+        m.LATENCY.observe(ans.timings_ms["total"] / 1000)
+        return ans
 
     def _closest(self, chunks: list[RetrievedChunk], limit: int = 4) -> list[dict[str, str]]:
         seen, out = set(), []
@@ -628,7 +722,7 @@ class Engine:
             sess["not_now"].append(action_id)
         await self.rt.cache.set(session_key(session_id), sess, self.rt.settings.session_ttl_s)
 
-    async def _log(self, iid: str, req: AskRequest, question: str, ans: Answer, usage: Usage, flags: list[str]) -> None:
+    async def _log(self, iid: str, req: AskRequest, question: str, ans: Answer, usage: Usage, flags: list[str], extra_slots: list[str] | None = None) -> None:
         try:
             async with self.rt.db.session() as s:
                 s.add(
@@ -656,6 +750,11 @@ class Engine:
                 slot_rows = [(a.id, "channel" if a.kind == "channel" else "primary") for a in ans.actions]
                 if ans.suggestion and ans.suggestion.action:
                     slot_rows.append((ans.suggestion.action.id, "suggestion"))
+                for o in ans.journeys:
+                    slot_rows.append((f"journey:{o['id']}", "journey_offer"))
+                for aid in extra_slots or []:
+                    if not any(r[0] == aid for r in slot_rows):
+                        slot_rows.append((aid, "primary"))
                 for aid, slot in slot_rows:
                     s.add(NudgeLog(interaction_id=iid, action_id=aid, slot=slot, trigger=ans.intent.value, lang=ans.lang.value))
         except Exception as exc:

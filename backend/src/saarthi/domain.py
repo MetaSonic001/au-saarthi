@@ -22,6 +22,7 @@ class Intent(StrEnum):
     OUT_OF_SCOPE = "out_of_scope"
     ATTACK = "attack"  # prompt injection, jailbreak, data exfiltration
     GREETING = "greeting"
+    JOURNEY = "journey"  # guided, goal-based flow (deterministic; no model call)
 
 
 class Block(BaseModel):
@@ -97,10 +98,12 @@ class ActionButton(BaseModel):
     url: str
     kind: Literal["primary", "secondary", "channel"] = "primary"
     description: str = ""
+    role: Literal["start", "learn", ""] = ""  # start = opens AU's own application journey; learn = an AU information page
+    product: str = ""  # product id the button leads to (for click-through by product)
 
 
 class Card(BaseModel):
-    type: Literal["fd_calculator", "rd_calculator", "comparison", "checklist", "steps", "channels", "eligibility", "sources"]
+    type: Literal["fd_calculator", "rd_calculator", "comparison", "checklist", "steps", "channels", "eligibility", "sources", "journey", "journeys", "products"]
     title: str = ""
     data: dict[str, Any] = Field(default_factory=dict)
 
@@ -147,6 +150,7 @@ class Answer(BaseModel):
     actions: list[ActionButton] = Field(default_factory=list)
     suggestion: Suggestion | None = None
     followups: list[str] = Field(default_factory=list)
+    journeys: list[dict[str, str]] = Field(default_factory=list)  # guided journeys offered as a next step: {id, title}
     notices: list[str] = Field(default_factory=list)  # e.g. masked-credential warning
     search_results: list[dict[str, str]] = Field(default_factory=list)
     pages: list[PageHit] = Field(default_factory=list)

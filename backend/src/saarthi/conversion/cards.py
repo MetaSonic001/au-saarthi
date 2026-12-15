@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from saarthi.conversion.products import button, localize
 from saarthi.domain import ActionButton, Card, Citation, Suggestion
 
 _FD_Q = re.compile(r"\b(fd|fixed deposit|term deposit|एफडी|सावधि)\b", re.I)
@@ -17,14 +18,14 @@ _RD_Q = re.compile(r"\b(rd|recurring deposit)\b", re.I)
 _RATE = re.compile(r"(\d{1,2}(?:\.\d{1,2})?)\s*%")
 
 
-def pick_actions(ids: list[str], cfg: dict[str, Any], *, suppressed: set[str], limit: int) -> list[ActionButton]:
-    by_id = {a["id"]: a for a in cfg.get("actions", [])}
-    out = []
+def pick_actions(ids: list[str], cfg: dict[str, Any], *, suppressed: set[str], limit: int, lang: str = "en", product: str | None = None) -> list[ActionButton]:
+    out: list[ActionButton] = []
     for i in ids:
-        a = by_id.get(i)
-        if not a or i in suppressed or any(b.id == i for b in out):
+        if i in suppressed or any(b.id == i for b in out):
             continue
-        out.append(ActionButton(id=i, label=a["label"], url=a["url"], kind="primary" if not out else "secondary"))
+        b = button(cfg, i, lang, kind="primary" if not out else "secondary", product=product)
+        if b:
+            out.append(b)
         if len(out) >= limit:
             break
     return out
@@ -36,11 +37,12 @@ def candidate_actions(query: str, topic: str, cfg: dict[str, Any], limit: int = 
     scored = []
     for a in cfg.get("actions", []):
         score = sum(1 for t in a.get("topics", []) if t in text)
-        score += sum(0.3 for w in re.findall(r"\w+", a["label"].lower()) if len(w) > 3 and w in text)
+        label = localize(a["label"], "en")
+        score += sum(0.3 for w in re.findall(r"\w+", label.lower()) if len(w) > 3 and w in text)
         if score > 0:
             scored.append((score, a))
     scored.sort(key=lambda x: -x[0])
-    return [{"id": a["id"], "label": a["label"]} for _, a in scored[:limit]]
+    return [{"id": a["id"], "label": localize(a["label"], "en")} for _, a in scored[:limit]]
 
 
 def channel_card(secure_intent: dict[str, Any], cfg: dict[str, Any]) -> tuple[Card, list[ActionButton]]:
@@ -134,17 +136,41 @@ def match_eligibility(cfg: dict[str, Any], answers: dict[str, str]) -> list[dict
     return out
 
 
-def suggestion_for(topic: str, question: str, shown: set[str], cfg: dict[str, Any]) -> Suggestion | None:
+def suggestion_for(topic: str, question: str, shown: set[str], cfg: dict[str, Any], lang: str = "en") -> Suggestion | None:
     """A labelled, optional related idea below the answer. Never above it, never pre-selected."""
     t = f"{topic} {question}".lower()
     rules = [
-        (r"\b(fd|fixed deposit)\b", "Saving a fixed amount every month instead? You can compare with a Recurring Deposit.", "rd_page"),
-        (r"\b(rd|recurring)\b", "Have a lump sum to park? You can also look at Fixed Deposits.", "book_fd"),
-        (r"\bsavings? account\b", "Want to open one without visiting a branch? AU offers video KYC.", "video_banking"),
+        (
+            r"\b(fd|fixed deposit)\b",
+            {
+                "en": "Saving a fixed amount every month instead? You can compare with a Recurring Deposit.",
+                "hi": "हर महीने तय रकम बचाना चाहते हैं? आप रेकरिंग डिपॉज़िट से तुलना कर सकते हैं।",
+                "hinglish": "Har mahine fixed amount bachana hai? Aap Recurring Deposit se compare kar sakte hain.",
+            },
+            "rd_page",
+        ),
+        (
+            r"\b(rd|recurring)\b",
+            {
+                "en": "Have a lump sum to park? You can also look at Fixed Deposits.",
+                "hi": "एकमुश्त रकम है? आप फिक्स्ड डिपॉज़िट भी देख सकते हैं।",
+                "hinglish": "Ek saath rakam hai? Aap Fixed Deposits bhi dekh sakte hain.",
+            },
+            "book_fd",
+        ),
+        (
+            r"\bsavings? account\b",
+            {
+                "en": "Want to open one without visiting a branch? AU offers video KYC.",
+                "hi": "शाखा गए बिना खाता खोलना चाहते हैं? AU वीडियो KYC देता है।",
+                "hinglish": "Branch gaye bina account kholna hai? AU video KYC deta hai.",
+            },
+            "video_banking",
+        ),
     ]
-    by_id = {a["id"]: a for a in cfg.get("actions", [])}
     for pat, text, aid in rules:
-        if re.search(pat, t) and aid not in shown and aid in by_id:
-            a = by_id[aid]
-            return Suggestion(text=text, action=ActionButton(id=aid, label=a["label"], url=a["url"], kind="secondary"))
+        if re.search(pat, t) and aid not in shown:
+            b = button(cfg, aid, lang, kind="secondary", product="rd" if aid == "rd_page" else "fd" if aid == "book_fd" else "savings")
+            if b:
+                return Suggestion(text=text.get(lang) or text["en"], action=b)
     return None

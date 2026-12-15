@@ -110,12 +110,15 @@ def _idp_origin(request: Request) -> str:
     return f"{u.scheme}://{u.netloc}"
 
 
-async def rate_limit(request: Request, cache: Any, settings: Settings, session_id: str = "") -> None:
+async def rate_limit(request: Request, cache: Any, settings: Settings, session_id: str = "", *, bucket: str = "", per_minute: int | None = None) -> None:
+    """Per-session and (5x wider) per-IP windows. `bucket` keeps cheap writes (clicks, feedback) apart from
+    questions, so they neither eat the chat allowance nor go unlimited."""
+    limit = per_minute or settings.rate_limit_per_minute
     ip = client_ip(request, settings.trusted_proxies)
     ip_key = hashlib.sha256(ip.encode()).hexdigest()[:24]
-    n_ip = await cache.incr_window(f"ip:{ip_key}", 60)
-    n_sess = await cache.incr_window(f"s:{session_id[:64]}", 60) if session_id else 0
+    n_ip = await cache.incr_window(f"{bucket}ip:{ip_key}", 60)
+    n_sess = await cache.incr_window(f"{bucket}s:{session_id[:64]}", 60) if session_id else 0
     # Per-IP allowance is wider: offices and mobile carriers put many customers behind one address.
-    if n_ip > settings.rate_limit_per_minute * 5 or n_sess > settings.rate_limit_per_minute:
+    if n_ip > limit * 5 or n_sess > limit:
         RATE_LIMITED.inc()
         raise HTTPException(429, "Too many requests. Please wait a moment.", headers={"retry-after": "30"})

@@ -1,4 +1,4 @@
-import type { Answer, Lang, WidgetConfig } from "./types";
+import type { Answer, Card, Lang, WidgetConfig } from "./types";
 
 export interface AskOptions {
   question: string;
@@ -75,8 +75,20 @@ export class SaarthiApi {
     await this.post("/v1/feedback", { interaction_id: interactionId, rating, note });
   }
 
-  async event(type: "click" | "not_now" | "citation_open" | "highlight", interactionId: string, sessionId: string, actionId?: string) {
+  async event(type: "click" | "not_now" | "citation_open" | "highlight" | "journey_start", interactionId: string, sessionId: string, actionId?: string) {
     await this.post("/v1/events", { type, interaction_id: interactionId, action_id: actionId, session_id: sessionId }).catch(() => undefined);
+  }
+
+  /** The steps (questions and tap options) of a guided journey. */
+  async journeyCard(id: string, lang: Lang): Promise<Card> {
+    const r = await this.fetch(this.url(`/v1/journeys/${encodeURIComponent(id)}?lang=${lang}`), { credentials: "omit" });
+    if (!r.ok) throw new ApiError("This guided journey isn't available right now.", r.status);
+    return r.json();
+  }
+
+  /** Result of a guided journey: a regular answer with product, calculator and checklist cards. */
+  async journey(id: string, answers: Record<string, string>, lang: Lang, sessionId: string): Promise<Answer> {
+    return this.post("/v1/journey", { id, answers, lang, session_id: sessionId });
   }
 
   async eligibility(answers: Record<string, string>, lang: Lang, sessionId: string) {

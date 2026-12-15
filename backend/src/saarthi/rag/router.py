@@ -20,11 +20,26 @@ _OUT_OF_SCOPE = [
 _GREETING = re.compile(
     r"^\s*(hi+|hello+|hey+|namaste|namaskar|hii+|good (morning|afternoon|evening)|नमस्ते|thanks?|thank you|shukriya|dhanyavad|धन्यवाद|ok(ay)?|bye)\W*$", re.I
 )
+# "What can you help with?" / "Who are you?": answered with the greeting, which says what Saarthi covers.
+_CAPABILITY = re.compile(
+    r"^\s*((hi+|hello+|hey+|namaste)\W*)?"
+    r"(what (kind|kinds|sort|type|types) of (questions|things) can you (help( me)? with|answer|do)|what can you (do|help( me)? with)|"
+    r"how can you help( me)?|who are you|what are you|(aap|tum) kya kar sakte (ho|hain)|(aap|tum) kaun (ho|hain)|"
+    r"आप क्या कर सकते हैं|आप कौन हैं)\W*$",
+    re.I,
+)
 _PERSONAL_ADVICE = re.compile(
     r"\b(should i|kya mujhe|which is best for me|mere liye (best|sahi)|suit(s|able) (me|for me)|recommend (me|for me)|best for me)\b", re.I
 )
 _ELIGIBILITY = re.compile(
-    r"\b(which (savings )?account (is )?(suitable|right|good|best)|account (suitable|for me)|eligible|eligibility|kaunsa account|konsa account|account.*(lena|kholna) chahiye)\b",
+    r"\b(which (savings )?account (is )?(suitable|right|good|best)|account (suitable|for me)|(am i|i am) eligible for (a |an )?(savings |bank )?account|"
+    r"which (savings )?account am i eligible|kaunsa account|konsa account|account.*(lena|kholna) chahiye)\b",
+    re.I,
+)
+# A goal stated without asking a specific fact ("I want to save for my daughter's wedding") opens a guided journey;
+# a question with a figure or a specific ask ("FD rate for 3 years for my daughter's wedding?") is answered instead.
+_SPECIFIC = re.compile(
+    r"\d|%|\b(rate|rates|interest|charges?|fees?|penalty|documents?|kitna|kitni|kitne|how much|how many|what is|what are|when|minimum|maximum|limit)\b|ब्याज|दर|शुल्क|कितन",
     re.I,
 )
 
@@ -37,6 +52,8 @@ class RouteDecision:
     minor: bool = False
     wants_advice: bool = False
     eligibility: bool = False
+    journey: str | None = None  # guided journey whose trigger matched
+    journey_only: bool = False  # the message states a goal and asks nothing specific: open the journey directly
 
 
 def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
@@ -50,14 +67,20 @@ def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
             return RouteDecision(Intent.SECURE_CHANNEL, secure_intent=s, labels=inj.labels, minor=minor)
     if any(re.search(p, q, re.I) for p in cfg.get("human_patterns", [])):
         return RouteDecision(Intent.HUMAN, labels=inj.labels, minor=minor)
-    if _GREETING.match(q):
+    if _GREETING.match(q) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
     if any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor)
+    eligibility = bool(_ELIGIBILITY.search(q))
+    journey = next((j["id"] for j in cfg.get("journeys", []) if any(re.search(p, q, re.I) for p in j.get("triggers", []))), None)
+    if eligibility and not journey and any(j["id"] == "open_account" for j in cfg.get("journeys", [])):
+        journey = "open_account"
     return RouteDecision(
         Intent.INFORMATION,
         labels=inj.labels,
         minor=minor,
         wants_advice=bool(_PERSONAL_ADVICE.search(q)),
-        eligibility=bool(_ELIGIBILITY.search(q)),
+        eligibility=eligibility,
+        journey=journey,
+        journey_only=bool(journey) and not _SPECIFIC.search(q),
     )

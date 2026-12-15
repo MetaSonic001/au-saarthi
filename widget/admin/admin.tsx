@@ -612,6 +612,56 @@ function Insights({ k }: { k: string }) {
           ))}
         </ul>
       </section>
+      {d.conversion ? (
+        <section>
+          <h3>Conversion: product buttons (AU's own journeys)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Start shown</th>
+                <th>Start clicked</th>
+                <th>Start CTR</th>
+                <th>Page shown</th>
+                <th>Page clicked</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(d.conversion.products ?? {}).map(([p, v]: [string, any]) => (
+                <tr>
+                  <td>{p}</td>
+                  <td>{v.start_shown}</td>
+                  <td>{v.start_clicked}</td>
+                  <td>{Math.round((v.start_ctr ?? 0) * 1000) / 10}%</td>
+                  <td>{v.learn_shown}</td>
+                  <td>{v.learn_clicked}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h3>Guided journeys</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Journey</th>
+                <th>Offered</th>
+                <th>Started</th>
+                <th>Completed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(d.conversion.journeys ?? {}).map(([j, v]: [string, any]) => (
+                <tr>
+                  <td>{j}</td>
+                  <td>{v.offered}</td>
+                  <td>{v.started}</td>
+                  <td>{v.completed}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       <section>
         <h3>Nudge log (shown → clicked)</h3>
         <table>

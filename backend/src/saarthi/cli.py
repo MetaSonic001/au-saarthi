@@ -253,6 +253,36 @@ async def _judge(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _config_defaults(args: argparse.Namespace) -> int:
+    import copy
+
+    from saarthi.ops.config_store import default_config, validate_config
+    from saarthi.runtime import build_runtime
+
+    rt = await build_runtime()
+    try:
+        version, cfg = await rt.config.active()
+        cfg, defaults = copy.deepcopy(cfg), default_config()
+        for key in [k.strip() for k in args.keys.split(",") if k.strip()]:
+            *parents, leaf = key.split(".")
+            src, dst = defaults, cfg
+            for part in parents:
+                src, dst = src[part], dst.setdefault(part, {})
+            if leaf not in src:
+                print(f"unknown key {key}")
+                return 2
+            dst[leaf] = copy.deepcopy(src[leaf])
+        errors = validate_config(cfg, rt.rules.is_trusted_link)
+        if errors:
+            print("not published:", *errors, sep="\n  ")
+            return 1
+        new = await rt.config.publish(cfg, "system", f"reset to defaults: {args.keys}")
+        print(f"published config version {new} (was {version}); roll back from the admin console if needed")
+        return 0
+    finally:
+        await rt.aclose()
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="saarthi")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -330,7 +360,28 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--seed", type=int, default=7)
     e.add_argument("--judge", action="store_true", help="add an LLM-as-judge score (different model family) for answered items")
 
+    ec = sub.add_parser("eval-conversion", help="benchmark product buttons, no-sell safeguards and journey routing (evals/conversion.jsonl)")
+    ec.add_argument("--dataset", default=None)
+    ec.add_argument("--api", help="run end to end against a running server, e.g. http://127.0.0.1:8000 (uses LLM calls)")
+    ec.add_argument("--category", help="comma-separated categories")
+    ec.add_argument("--limit", type=int)
+    ec.add_argument("--gap", type=float, default=0.0, help="seconds between questions in --api mode")
+
+    ej = sub.add_parser("eval-journeys", help="run every path of every guided journey against the index and check the results")
+    ej.add_argument("--lang", help="comma-separated: en,hi,hinglish")
+
+    cd = sub.add_parser("config-defaults", help="reset chosen runtime-config keys to the shipped defaults (publishes a new, reversible version)")
+    cd.add_argument("keys", help="comma-separated top-level or dotted keys, e.g. products,journeys,nudges.minors_keywords")
+
     args = p.parse_args(argv)
+    if args.cmd == "eval-conversion":
+        from saarthi.evals.conversion import run_conversion
+
+        return asyncio.run(run_conversion(args))
+    if args.cmd == "eval-journeys":
+        from saarthi.evals.conversion import run_journeys
+
+        return asyncio.run(run_journeys(args))
     if args.cmd == "serve":
         import uvicorn
 
@@ -341,6 +392,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return asyncio.run(run_cli(args))
     fn = {
+        "config-defaults": _config_defaults,
         "crawl": _crawl,
         "browser-crawl": _browser_crawl,
         "loadtest": _loadtest,

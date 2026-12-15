@@ -28,7 +28,7 @@ from saarthi.ingest.extract import extract
 from saarthi.ingest.facts import extract_facts, find_conflicts, product_of, stale_dates
 from saarthi.ingest.pdf import PdfPolicy, extract_pdf, pdf_links_of, select_pdfs
 from saarthi.runtime import Runtime
-from saarthi.security.injection import scan_document_text
+from saarthi.security.injection import implausible_deposit_rate, scan_document_text
 from saarthi.storage.blobs import key_for
 from saarthi.storage.db import ConflictRow, CrawlEvent, CrawlRun, FactRow, IndexVersion, Page, StaleItem, utcnow
 from saarthi.storage.vectors import PREFIX
@@ -548,9 +548,16 @@ class IngestPipeline:
                 for c in chunks:
                     c.crawled_at = p.last_crawled if p else utcnow()
                     c.last_modified = p.sitemap_lastmod if p else None
-                bad = [c for c in chunks if scan_document_text(c.text).is_attack]
+                # Planted instructions, credential requests and implausible deposit rates (outside AU's rate
+                # pages) are held back from the index and flagged for review.
+                rate_page = "interest-rates" in url
+                flagged = {
+                    c.id: scan_document_text(c.text).labels + ([] if rate_page or implausible_deposit_rate(c.text) is None else ["implausible_deposit_rate"])
+                    for c in chunks
+                }
+                bad = [c for c in chunks if scan_document_text(c.text).is_attack or "implausible_deposit_rate" in flagged[c.id]]
                 if bad:
-                    labels = sorted({lab for c in bad for lab in scan_document_text(c.text).labels})
+                    labels = sorted({lab for c in bad for lab in flagged[c.id]})
                     quarantined.append(url)
                     await self._upsert_page(url, status="quarantined", flags=labels)
                     await self._event(run_id, url, "quarantined", ", ".join(labels))

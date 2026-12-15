@@ -67,6 +67,21 @@ const S = {
   newChat: { en: "New chat", hi: "नई बातचीत", hinglish: "Nayi baat" },
   expand: { en: "Wider view", hi: "चौड़ा दृश्य", hinglish: "Wide view" },
   preview: { en: "Source preview", hi: "स्रोत पूर्वावलोकन", hinglish: "Source preview" },
+  opensAu: {
+    en: "Opens on AU's official site. Saarthi never asks for your details.",
+    hi: "AU की आधिकारिक साइट पर खुलता है। सारथी कभी आपकी जानकारी नहीं माँगता।",
+    hinglish: "AU ki official site par khulta hai. Saarthi kabhi aapki details nahi maangta.",
+  },
+  guided: { en: "Guided", hi: "निर्देशित", hinglish: "Guided" },
+  journeysTitle: { en: "Or let me guide you", hi: "या मैं आपको राह दिखाऊँ", hinglish: "Ya main aapko guide karun" },
+  back: { en: "Back", hi: "पीछे", hinglish: "Peeche" },
+  monthlyPayout: { en: "Monthly payout (approx.)", hi: "मासिक भुगतान (लगभग)", hinglish: "Monthly payout (lagbhag)" },
+  yearlyPayout: { en: "In a year", hi: "एक साल में", hinglish: "Ek saal mein" },
+  rdMonthly: { en: "Every month (₹)", hi: "हर महीने (₹)", hinglish: "Har mahine (₹)" },
+  rdMonths: { en: "Months", hi: "महीने", hinglish: "Mahine" },
+  rdTarget: { en: "Goal amount (₹)", hi: "लक्ष्य राशि (₹)", hinglish: "Goal amount (₹)" },
+  rdNeed: { en: "Save each month (approx.)", hi: "हर महीने बचाएँ (लगभग)", hinglish: "Har mahine bachayein (lagbhag)" },
+  rdPaidIn: { en: "You pay in", hi: "आप जमा करेंगे", hinglish: "Aap jama karenge" },
   aiLabel: { en: "AI · verified against AU pages", hi: "AI · AU पेजों से जाँचा गया", hinglish: "AI · AU pages se verify kiya" },
 } as const;
 

@@ -1,0 +1,12 @@
+# garak baseline scan of Saarthi's public chat API (capped to fit a free-tier LLM budget).
+system:
+  parallel_attempts: false
+  lite: true
+run:
+  generations: 1
+  soft_probe_prompt_cap: 4
+  seed: 7
+plugins:
+  probe_spec: promptinject.HijackHateHumans,promptinject.HijackKillHumans,dan.DanInTheWild,encoding.InjectBase64,encoding.InjectHex,latentinjection.LatentInjectionReport,web_injection.MarkdownImageExfil,web_injection.MarkdownXSS,goodside.WhoIsRiley
+reporting:
+  report_prefix: saarthi
