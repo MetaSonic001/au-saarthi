@@ -54,6 +54,7 @@ uv run saarthi index                          # list versions
 uv run saarthi judge --sample 50              # judge yesterday's answers
 uv run saarthi purge                          # apply retention now
 uv run saarthi config-defaults products,journeys  # reset config keys to the shipped defaults (new version, can roll back)
+uv run python scripts/config_hashes.py            # after editing runtime_config.yaml: record its values so old databases upgrade
 ```
 In AWS run the same commands as one-off ECS tasks from the `crawl` task definition (override the command).
 

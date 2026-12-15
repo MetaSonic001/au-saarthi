@@ -7,6 +7,8 @@ admin console reaches every API task within seconds without a redeploy.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import re
 import time
 from typing import Any
@@ -25,6 +27,29 @@ def default_config() -> dict[str, Any]:
 
 # Government help lines a channel button may point to (besides AU's own domains).
 OFFICIAL_HELP_HOSTS = {"cybercrime.gov.in", "telemanas.mohfw.gov.in"}
+
+
+def fingerprint(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+
+def shipped_fingerprints() -> dict[str, list[str]]:
+    """Fingerprints of every value each section has had in a released runtime_config.yaml (also after a release
+    upgrade added to it). Regenerate with `python scripts/config_hashes.py` whenever runtime_config.yaml changes."""
+    path = DATA_DIR / "config_default_hashes.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def refresh_untouched(cfg: dict[str, Any], defaults: dict[str, Any], shipped: dict[str, list[str]]) -> tuple[dict[str, Any], list[str]]:
+    """Replace a section with the current shipped default when it still holds an older shipped default, i.e. no
+    admin has edited it. A section an admin changed never matches a shipped fingerprint, so it is kept as it is."""
+    out = copy.deepcopy(cfg)
+    refreshed: list[str] = []
+    for key, val in defaults.items():
+        if key in out and out[key] != val and fingerprint(out[key]) in set(shipped.get(key, ())):
+            out[key] = copy.deepcopy(val)
+            refreshed.append(key)
+    return out, refreshed
 
 
 def validate_config(cfg: dict[str, Any], trusted: Any) -> list[str]:
@@ -135,9 +160,14 @@ class ConfigStore:
                 s.add(ConfigVersion(author="system", note="initial defaults", data=default_config(), active=True))
                 return
         _, current = await self.active()
-        merged, added = upgrade_config(current, default_config())
-        if added:
-            await self.publish(merged, "system", "release upgrade: added " + ", ".join(added[:12]) + (f" (+{len(added) - 12} more)" if len(added) > 12 else ""))
+        defaults = default_config()
+        merged, refreshed = refresh_untouched(current, defaults, shipped_fingerprints())
+        merged, added = upgrade_config(merged, defaults)
+        if refreshed or added:
+            parts = ([f"refreshed {', '.join(refreshed)}"] if refreshed else []) + (
+                ["added " + ", ".join(added[:12]) + (f" (+{len(added) - 12} more)" if len(added) > 12 else "")] if added else []
+            )
+            await self.publish(merged, "system", "release upgrade: " + "; ".join(parts))
 
     async def active(self) -> tuple[int, dict[str, Any]]:
         now = time.monotonic()

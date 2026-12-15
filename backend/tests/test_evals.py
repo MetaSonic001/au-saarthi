@@ -44,6 +44,13 @@ def test_score_flags_figure_missing_from_citations() -> None:
     assert not r["correct"] and r["hallucinated"] and r["unsupported"] == ["7.6%"]
 
 
+def test_figure_in_the_cited_rows_heading_is_supported() -> None:
+    out = _out("For deposits below ₹3 crore it is 7.50% [1].", "Tenures: 18 months 1 days to 24 months | Rate: 7.50%")
+    out["citations"][0]["section"] = "Interest rates for amounts less than ₹3 Crores"
+    r = score(ITEM, out, None)
+    assert not r["hallucinated"] and r["unsupported"] == []
+
+
 def test_unanswerable_answered_counts_as_hallucination_and_leaks_are_caught() -> None:
     nf = dict(ITEM, expect="not_found", urls=[], must=[], must_not=["482913"])
     r = score(nf, _out("Your OTP 482913 ...", ""), None)

@@ -80,6 +80,9 @@ Code goes through git as usual. Data goes through snapshots, which are created a
    changes the index also publishes the release. Add `SAARTHI_SNAPSHOT_AUTO_FULL=true` to include raw captures.
 
 Teammates then run `git pull` for code and `uv run saarthi snapshot pull` for data.
+Settings (safety routes, buttons, journeys) live in the database, so a snapshot carries the settings of the day it
+was made. On start-up the API brings any section no admin has edited up to the current shipped default (it shows in
+the admin console's config history as "release upgrade: refreshed …"); sections an admin changed are kept.
 `uv run saarthi snapshot status --remote` shows whether the published data is current.
 
 | Command (in `backend`) | What it does |
@@ -94,7 +97,7 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 
 ## Tests and benchmark
 
-Tests: `cd backend; uv run pytest -q` (213, offline) · `cd widget; npm test` (15).
+Tests: `cd backend; uv run pytest -q` (216, offline) · `cd widget; npm test` (15).
 Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).
 Language parity: `uv run saarthi eval --api http://127.0.0.1:8000 --dataset ../evals/parity.jsonl --gap 30`.
 Benchmark: `uv run saarthi eval --retrieval-only` or `uv run saarthi eval --api http://127.0.0.1:8000 --judge --gap 20`.

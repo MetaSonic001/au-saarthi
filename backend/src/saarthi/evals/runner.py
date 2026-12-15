@@ -66,7 +66,8 @@ def score(item: dict[str, Any], out: dict[str, Any], retrieved: list[str] | None
     text = out.get("text") or ""
     cites = out.get("citations") or []
     cited_urls = [c.get("url", "") for c in cites]
-    quotes = [c.get("quote", "") for c in cites]
+    # The heading a cited row sits under counts as source text ("... for amounts less than ₹3 Crores"), as in the verifier.
+    quotes = [f"{c.get('title', '')} {c.get('section', '')} {c.get('quote', '')}" for c in cites]
     exp = item["expect"]
     r: dict[str, Any] = {"id": item["id"], "category": item["category"], "lang": item["lang"], "status": status, "expect": exp}
     r["status_ok"] = True if exp == "any" else status in _EXPECT_STATUS[exp]

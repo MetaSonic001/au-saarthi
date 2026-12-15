@@ -15,7 +15,7 @@ from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Chunk, Intent, Sentence
 from saarthi.ingest.site import SiteRules
-from saarthi.ops.config_store import default_config, upgrade_config, validate_config
+from saarthi.ops.config_store import default_config, fingerprint, refresh_untouched, shipped_fingerprints, upgrade_config, validate_config
 from saarthi.rag.engine import AskRequest, Engine
 from saarthi.rag.router import route
 
@@ -52,6 +52,24 @@ def test_upgrade_adds_new_sections_but_keeps_admin_edits(cfg: dict) -> None:
     assert {"journeys", "products", "link_hosts"} <= set(added) and "actions:open_fd" in added
     assert next(a for a in merged["actions"] if a["id"] == "book_fd")["label"] == "Admin's own wording"
     assert upgrade_config(merged, cfg)[1] == []  # idempotent
+
+
+def test_release_refreshes_sections_no_admin_edited(cfg: dict) -> None:
+    # A database from an older data snapshot: one section still holds an older shipped default, one an admin edited.
+    old = copy.deepcopy(cfg)
+    old["secure_intents"] = old["secure_intents"][:1]
+    old["nudges"] = {**old["nudges"], "minors_keywords": ["admin's own word"]}
+    shipped = {"secure_intents": [fingerprint(old["secure_intents"])]}
+    merged, refreshed = refresh_untouched(old, cfg, shipped)
+    assert refreshed == ["secure_intents"] and merged["secure_intents"] == cfg["secure_intents"]
+    assert merged["nudges"]["minors_keywords"] == ["admin's own word"]  # an admin edit is never overwritten
+    assert refresh_untouched(merged, cfg, shipped)[1] == []  # idempotent
+
+
+def test_shipped_fingerprints_include_current_defaults(cfg: dict) -> None:
+    # Fails when runtime_config.yaml changed without `python scripts/config_hashes.py`.
+    shipped = shipped_fingerprints()
+    assert all(fingerprint(v) in shipped.get(k, []) for k, v in default_config().items())
 
 
 @pytest.mark.parametrize(

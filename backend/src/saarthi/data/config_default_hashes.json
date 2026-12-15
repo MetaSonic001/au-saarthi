@@ -1,0 +1,53 @@
+{
+ "actions": [
+  "6eb15ee5e7c53733",
+  "c3b021a1c3939ef5",
+  "d828083a0194544d"
+ ],
+ "channels": [
+  "dc75854b92dff4ef",
+  "e3322beaa5a0bf6d"
+ ],
+ "disclosure": [
+  "04306ffe7bd48eb7"
+ ],
+ "eligibility": [
+  "cc2dcb2a3f1258c9",
+  "f6ef9e617e2fe2c6"
+ ],
+ "features": [
+  "b24d126c4bca5241"
+ ],
+ "human_patterns": [
+  "59ecf2afe01285a1"
+ ],
+ "journeys": [
+  "524a0971f2e15ae1"
+ ],
+ "link_hosts": [
+  "3b035a98fb84e8d3"
+ ],
+ "nudges": [
+  "96d0e2f564c2c1f9",
+  "ea6bd39da9eaa907"
+ ],
+ "page_prompts": [
+  "c356bbd05f68118f"
+ ],
+ "products": [
+  "80348e77d192a052"
+ ],
+ "rate_tables": [
+  "76bf6d6647f8c7fc"
+ ],
+ "secure_intents": [
+  "cce202299e89a5b4",
+  "d0133a5708920689"
+ ],
+ "thresholds": [
+  "c849f9640bd0fa84"
+ ],
+ "tracking": [
+  "81e6be1f884c3771"
+ ]
+}

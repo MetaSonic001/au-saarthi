@@ -222,7 +222,7 @@ already tells the model which rows contain the asked tenure; a deterministic tab
 
 ### Engineering checks
 
-* 213 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
+* 216 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
 * Search latency: 15 ms per hybrid query locally (in-memory mirror of the index); 21 ms query embedding on GPU.
 
 ## 4. Requirements from the brief: status
