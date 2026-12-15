@@ -29,6 +29,42 @@ _POLICY: list[tuple[str, str]] = [
 ]
 
 
+# "boat loan", "gold loan": the loan the customer named. The answer must come from sources about that loan, never
+# from a neighbouring one (a two-wheeler rate given for a boat loan). Words before "loan" that are not a loan type
+# (verbs, articles, Hinglish particles) are ignored.
+_LOAN_Q = re.compile(r"\b([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)\s+loans?\b", re.I)
+_NOT_A_TYPE = set(
+    "a an the my your any this that which what of for ka ki ke ko on in is are bank au new existing take taking get getting "
+    "apply applying avail about kya mera meri mujhe to do can i how much eligible eligibility interest rate rates emi "
+    "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own".split()
+)
+_SYNONYMS = {
+    "home": ("home", "housing"),
+    "housing": ("home", "housing"),
+    "car": ("car", "vehicle", "auto", "four wheeler", "four-wheeler"),
+    "vehicle": ("car", "vehicle", "auto", "wheeler"),
+    "bike": ("bike", "two wheeler", "two-wheeler", "2 wheeler"),
+    "two wheeler": ("two wheeler", "two-wheeler", "2 wheeler", "bike"),
+    "two-wheeler": ("two wheeler", "two-wheeler", "2 wheeler", "bike"),
+    "business": ("business", "msme", "sme", "enterprise"),
+    "education": ("education", "student", "study"),
+    "property": ("property", "lap", "mortgage"),
+}
+
+
+def product_mismatch(question: str, haystack: str) -> str | None:
+    """The loan type named in the question, if the cited text never mentions it."""
+    hay = haystack.lower()
+    for m in _LOAN_Q.finditer(question):
+        words = [w for w in m.group(1).lower().split() if w not in _NOT_A_TYPE]
+        if not words:
+            continue
+        name = " ".join(words)
+        if not any(n in hay for n in _SYNONYMS.get(name, _SYNONYMS.get(words[-1], (name,)))):
+            return f"{name} loan"
+    return None
+
+
 @dataclass
 class VerifyResult:
     ok: bool
@@ -74,6 +110,9 @@ def verify_answer(
     question: str,
     trusted_link,
     require_citation: bool = True,
+    context: dict[str, str] | None = None,
+    tenure_rows: list[str] | None = None,
+    asked_months: float | None = None,
 ) -> VerifyResult:
     res = VerifyResult(ok=True)
     ids = CITE.findall(answer)
@@ -88,7 +127,9 @@ def verify_answer(
     q_pct, q_inr, q_plain = number_values(question)
     cited_text = " ".join(sources[i] for i in res.used_ids if i in sources)
     near_text = " ".join(t for i in res.used_ids for t in neighbours.get(i, []))
-    s_pct, s_inr, s_plain = number_values(cited_text + " " + near_text)
+    # The heading a cited table row sits under is part of that source ("... for amounts less than ₹3 Crores"); URLs are not.
+    head_text = " ".join(_URL.sub(" ", (context or {}).get(i, "")) for i in res.used_ids)
+    s_pct, s_inr, s_plain = number_values(cited_text + " " + near_text + " " + head_text)
     all_src = s_pct | s_inr | s_plain
     for text in [answer, *extra_texts]:
         body = _strip_citations(text)
@@ -106,6 +147,28 @@ def verify_answer(
             res.unsupported_numbers.append(f"{v:g}")
     if res.unsupported_numbers:
         res.problems.append(f"numbers not in cited sources: {sorted(set(res.unsupported_numbers))}")
+
+    # The cited rows must be the ones whose tenure band contains the asked tenure (computed, not left to the model).
+    # Also when no retrieved row matches: quoting the nearest band is a wrong rate, so it must fail (then "not found").
+    if tenure_rows or asked_months is not None:
+        from saarthi.rag.tenure import row_band
+
+        def fits(i: str) -> bool:
+            if tenure_rows and i in tenure_rows:
+                return True
+            band = row_band(sources[i])
+            return asked_months is not None and band is not None and band[0] - 1e-6 <= asked_months <= band[1] + 1e-6
+
+        cited_rows = [i for i in res.used_ids if i in sources and row_band(sources[i])]
+        wrong = [i for i in cited_rows if not fits(i)]
+        if wrong and not any(fits(i) for i in cited_rows):
+            hint = f"use {tenure_rows}" if tenure_rows else "no retrieved row covers it: say it was not found"
+            res.problems.append(f"cited tenure rows {wrong} do not contain the asked tenure; {hint}")
+
+    ctx = context or {}
+    hay = " ".join(sources[i] + " " + ctx.get(i, "") for i in res.used_ids if i in sources)
+    if res.used_ids and (missing := product_mismatch(question, hay)):
+        res.problems.append(f"the question asks about '{missing}' but the cited sources are about other products: say it is not covered")
 
     for url in _URL.findall(" ".join([answer, *extra_texts])):
         if not trusted_link(url):

@@ -34,7 +34,10 @@ Answer the QUESTION using ONLY the SOURCES. Rules:
    (2 years = 24 months, which is inside "18 months 1 day to 24 months", not "24 months 1 day to 30 months";
    1 year = 12 months, inside "6 months 1 day to 12 months", not "12 months 1 day to 15 months"),
    take the value from the right column, and cite that exact row. The section tells you which table a row is in
-   (e.g. senior citizen vs regular).
+   (e.g. senior citizen vs regular). When TENURE_ROWS is given, those are the rows whose band contains the asked
+   tenure (worked out for you): answer from them.
+10. Answer only about the product the customer named. If the sources are about a different product (asked about a
+   boat loan, sources cover two-wheeler or gold loans), return "answerable": false.
 Output JSON only:
 {"answerable": bool,
  "answer": string,
@@ -64,6 +67,7 @@ def answer_messages(
     history: list[dict[str, str]],
     feedback: str | None = None,
     simple: bool = False,
+    tenure_rows: list[str] | None = None,
 ) -> list[dict[str, str]]:
     payload = {
         "LANGUAGE": lang,
@@ -74,6 +78,8 @@ def answer_messages(
         "ALLOWED_ACTIONS": allowed_actions,
         "EXPLAIN_SIMPLY": simple,
     }
+    if tenure_rows:
+        payload["TENURE_ROWS"] = tenure_rows
     msgs = [
         {"role": "system", "content": ANSWER_SYSTEM},
         {"role": "user", "content": f"<payload>{json.dumps(payload, ensure_ascii=False, default=str)}</payload>"},

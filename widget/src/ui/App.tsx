@@ -45,6 +45,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const recRef = useRef<MediaRecorder | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -83,6 +85,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   useEffect(() => {
     if (open && mode === "panel") setTimeout(() => inputRef.current?.focus(), 50);
     if (!open) stopSpeaking();
+    // Closing returns focus to the launcher, so keyboard and screen-reader users keep their place (WCAG 2.4.3).
+    if (!open && wasOpen.current) setTimeout(() => launcherRef.current?.focus(), 0);
+    wasOpen.current = open;
   }, [open]);
   useEffect(() => () => stopSpeaking(), []);
 
@@ -215,7 +220,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
 
   if (!open) {
     return (
-      <button class="launcher" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button class="launcher" ref={launcherRef} onClick={() => setOpen(true)} aria-haspopup="dialog">
         <IChat />
         {launcherLabel || t("open", lang)}
       </button>

@@ -21,3 +21,6 @@ widget/dist/
 *.tfstate*
 *.tfvars.secret
 extension/dist/
+
+# demo recordings (large; shared via release assets)
+demo/*.mp4

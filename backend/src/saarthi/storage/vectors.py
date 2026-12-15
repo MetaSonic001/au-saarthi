@@ -7,6 +7,7 @@ version in place (upsert changed chunks, delete removed ones).
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import structlog
@@ -31,6 +32,7 @@ class VectorStore:
         # an in-memory numpy/scipy mirror instead. A Qdrant server (every deployed environment) is used directly.
         self._local = not url
         self._mirror: _Mirror | None = None
+        self._mirror_lock = asyncio.Lock()
 
     async def ensure_collection(self, name: str, dim: int) -> None:
         if await self.client.collection_exists(name):
@@ -101,13 +103,20 @@ class VectorStore:
         except Exception:
             return 0
 
+    async def warm(self) -> None:
+        """Build the in-memory mirror (embedded mode) once; concurrent first requests wait for the same build."""
+        if not self._local:
+            return
+        async with self._mirror_lock:
+            if self._mirror is None or self._mirror.collection != self._col(None):
+                self._mirror = await _Mirror.build(self.client, self._col(None))
+
     async def hybrid(
         self, dense: list[float], sparse: SparseVec, k: int, exclude_types: list[str] | None = None, with_vectors: bool = False
     ) -> list[tuple[Chunk, float, list[float] | None]]:
         if self._local:
-            if self._mirror is None or self._mirror.collection != self._col(None):
-                self._mirror = await _Mirror.build(self.client, self._col(None))
-            return self._mirror.hybrid(dense, sparse, k, exclude_types, with_vectors)
+            await self.warm()
+            return self._mirror.hybrid(dense, sparse, k, exclude_types, with_vectors)  # type: ignore[union-attr]
         flt = None
         if exclude_types:
             flt = models.Filter(must_not=[models.FieldCondition(key="page_type", match=models.MatchAny(any=exclude_types))])

@@ -11,7 +11,8 @@ from saarthi.domain import Chunk, RetrievedChunk
 from saarthi.lang import content_terms
 from saarthi.runtime import Runtime
 
-_RATE_Q = re.compile(r"\b(rates?|interest|roi|yield|returns?|byaj|ब्याज|दर|दरें)\b", re.I)
+_CROSS_SELL = re.compile(r"(?:^|›)\s*(more from the world of au|you may also like|related products)\b", re.I)
+_RATE_Q = re.compile(r"\b(rates?|interest|roi|yield|returns?|mclr|ebl?r|repo|base rate|benchmark|byaj|ब्याज|दर|दरें)\b", re.I)
 # The question is about the blog's own kind of content (tips, how-to, explainers): blogs compete on equal terms.
 _BLOG_Q = re.compile(r"\b(blog|tips?|ideas?|guide|explain|why should|benefits of|difference between|vs\.?|फायदे|टिप्स)\b", re.I)
 _CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", re.I)
@@ -90,6 +91,8 @@ class Retriever:
                     boost -= 1.0  # numbers: blogs are explanatory and age; product pages / documents win
                 elif not wants_blog:
                     boost -= 0.4  # facts about a product: its own page is the authority
+            if _CROSS_SELL.search(chunk.section or ""):
+                boost -= 0.6  # "More from the world of AU" boxes name other products; that product's own page is the answer
             if chunk.url in pinned:
                 boost += pinned[chunk.url][0]
             ranked.append(RetrievedChunk(chunk=chunk, score=rscore + boost, rerank_score=rscore))

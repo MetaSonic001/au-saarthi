@@ -1,0 +1,39 @@
+{
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "runs": {
+    "desktop 1280x800": {
+      "violations": [],
+      "passes": 20,
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": 6
+        }
+      ]
+    },
+    "phone 375x812": {
+      "violations": [],
+      "passes": 20,
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": 6
+        }
+      ]
+    }
+  },
+  "keyboard": {
+    "launcher reachable by Tab": true,
+    "Enter opens panel, focus moves inside": true,
+    "Escape closes panel": true,
+    "focus returns to launcher": true
+  }
+}

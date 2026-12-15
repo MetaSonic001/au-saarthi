@@ -18,6 +18,11 @@ M: dict[str, dict[str, str]] = {
         "hi": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
         "hinglish": "Mujhe ye jaankari AU ki website par reliably nahi mili, isliye main guess nahi karunga. Ye pages sabse kareeb hain, ya aap AU ki team se baat kar sakte hain.",
     },
+    "navigate": {
+        "en": "You can find this on AU's official pages below. Open a page to see the latest version.",
+        "hi": "यह जानकारी नीचे दिए गए AU के आधिकारिक पेजों पर मिलेगी। नवीनतम संस्करण देखने के लिए पेज खोलें।",
+        "hinglish": "Ye jaankari neeche diye gaye AU ke official pages par milegi. Latest version dekhne ke liye page kholiye.",
+    },
     "search_only": {
         "en": "AI answers are paused right now. Here are the most relevant AU pages for your question.",
         "hi": "AI जवाब अभी रोके गए हैं। आपके सवाल से जुड़े AU के सबसे प्रासंगिक पेज ये हैं।",

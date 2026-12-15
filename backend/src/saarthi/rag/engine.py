@@ -26,6 +26,7 @@ from saarthi.rag import prompts
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import Retriever
 from saarthi.rag.router import RouteDecision, route
+from saarthi.rag.tenure import asked_tenure, matching_rows
 from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security import pii
@@ -193,6 +194,10 @@ class Engine:
             ans = await self._information(req, question, lang, decision, cfg, version, sess, usage, timings, emit)
 
         ans.notices = notices + ans.notices
+        # Every information reply leaves the customer somewhere to go next. Secure-channel and human hand-offs stay
+        # focused on the official channels (no suggestions during a lost-card or fraud moment).
+        if not ans.followups and ans.intent == Intent.INFORMATION and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED):
+            ans.followups = self._default_prompts(cfg, req.page_url)[:3]
         ans.interaction_id = iid
         ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
         ans.cost_usd = round(usage.cost, 6)
@@ -319,6 +324,10 @@ class Engine:
             return done(self._search_only(chunks, lang, "search_only"))
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
         if not chunks or best < self.retriever.gate:
+            # "Where can I find X?" asks for a page, not a fact: no sentence answers it, but a strong official page
+            # match (authority boosts included) does. Point to those pages; nothing is generated.
+            if chunks and _NAV.search(question) and max(c.score for c in chunks) >= self.retriever.gate:
+                return done(self._navigate(chunks, lang))
             return done(self._not_found(chunks, lang))
 
         # 3. generate + verify (one regeneration on failure)
@@ -329,6 +338,8 @@ class Engine:
         feedback = None
         data: dict[str, Any] | None = None
         vres = None
+        rows = matching_rows(question, search_query, {k: v["text"] for k, v in sid_map.items()})
+        context = {k: f"{v['chunk'].title} {v['chunk'].section} {v['chunk'].url}" for k, v in sid_map.items()}
         for attempt in range(2):
             msgs = prompts.answer_messages(
                 question=question,
@@ -339,6 +350,7 @@ class Engine:
                 history=history,
                 feedback=feedback,
                 simple=req.simple,
+                tenure_rows=rows,
             )
             try:
                 r = await self._generate(msgs)
@@ -368,6 +380,9 @@ class Engine:
                 neighbours=neighbours,
                 question=question,
                 trusted_link=self.rt.rules.is_trusted_link,
+                context=context,
+                tenure_rows=rows,
+                asked_months=asked_tenure(question, search_query),
             )
             if lang_problem:
                 vres.problems.append(lang_problem)
@@ -548,6 +563,16 @@ class Engine:
             actions=[ActionButton(id="helpline", label="Talk to a person", url="https://www.au.bank.in/support/contact-us", kind="channel")],
         )
 
+    def _navigate(self, chunks: list[RetrievedChunk], lang: Lang) -> Answer:
+        return Answer(
+            status=AnswerStatus.ANSWERED,
+            intent=Intent.INFORMATION,
+            lang=lang,
+            text=msg("navigate", lang.value),
+            search_results=self._closest(chunks),
+            verified=True,
+        )
+
     def _search_only(self, chunks: list[RetrievedChunk], lang: Lang, key: str) -> Answer:
         return Answer(status=AnswerStatus.SEARCH_ONLY, intent=Intent.INFORMATION, lang=lang, text=msg(key, lang.value), search_results=self._closest(chunks, 5))
 
@@ -637,6 +662,12 @@ class Engine:
             log.warning("interaction.log_failed", error=repr(exc))
 
 
+_NAV = re.compile(
+    r"\b(where (can|do|should|will) i (find|get|see|check|download|read)|where is (the|your)|link (to|for)|which page)\b"
+    r"|\b(kahan|kaha|kidhar)\b.*\b(milega|milegi|milenge|dekh|mil sakta|mil sakti)"
+    r"|कहाँ.*(मिलेगा|मिलेगी|मिलेंगे|देख)",
+    re.I,
+)
 _MULTI = re.compile(r"\b(compare|comparison|vs\.?|versus|difference|both|and also|as well as)\b|\?.+\?", re.I)
 
 

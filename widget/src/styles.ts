@@ -19,10 +19,10 @@ export const CSS = `
   font-family: var(--sa-font);
   color: var(--sa-ink);
 }
-* { box-sizing: border-box; font-family: inherit; }
+* { box-sizing: border-box; font-family: var(--sa-font); } /* not inherit: host pages may restyle the host element */
 button { font: inherit; cursor: pointer; }
 a { color: var(--sa-primary); }
-:focus-visible { outline: 3px solid var(--sa-accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--sa-focus, #e0601a); outline-offset: 2px; } /* >= 3:1 on white and surface (WCAG 1.4.11) */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .launcher {

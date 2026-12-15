@@ -42,6 +42,8 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
         app.state.engine = Engine(rt)
         app.state.bg = set()
         await app.state.engine.refresh_conflicts()
+        # Embedded mode builds its in-memory search mirror now (~40 s for 44k passages), not on the first customer's question.
+        await rt.vectors.warm()
         sched = start_scheduler(rt) if settings.scheduler_enabled else None
         log.info("api.ready", env=settings.env, llm=rt.llm.name, index=rt.vectors.collection)
         yield

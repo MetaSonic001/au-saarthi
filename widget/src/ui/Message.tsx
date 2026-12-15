@@ -188,7 +188,7 @@ export function Message({ answer: a, lang, api, sessionId, onAsk, onPreview, hum
           api={api}
           pageUrl={pageUrl}
           readerBase={readerBase}
-          expanded={!answered}
+          expanded={!answered || !a.citations.length}
           canCorrect={answered || a.status === "not_found"}
         />
       ) : a.search_results.length ? (

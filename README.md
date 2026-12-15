@@ -90,11 +90,15 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 
 ## Tests and benchmark
 
-Tests: `cd backend; uv run pytest -q` (123, offline) · `cd widget; npm test` (11).
+Tests: `cd backend; uv run pytest -q` (133, offline) · `cd widget; npm test` (11).
+Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).
+Language parity: `uv run saarthi eval --api http://127.0.0.1:8000 --dataset ../evals/parity.jsonl --gap 30`.
 Benchmark: `uv run saarthi eval --retrieval-only` or `uv run saarthi eval --api http://127.0.0.1:8000 --judge --gap 20`.
 
 ## Docs
 
 - [docs/RESULTS.md](docs/RESULTS.md): measured results (benchmark, load, guardrails) and requirements status
+- [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): WCAG 2.2 AA audit and fixes · demo video: `demo/AU-Saarthi-demo.mp4` (not in git; shared with the data release)
+- [docs/TECH_STACK.md](docs/TECH_STACK.md): technology stack, storage decision, licences · [docs/COSTS.md](docs/COSTS.md): cost per interaction by model · [docs/diagrams/](docs/diagrams/): draw.io diagrams
 - [Explainer](docs/EXPLAINER.md) · [Architecture](docs/ARCHITECTURE.md) · [Integration](docs/INTEGRATION.md) ·
   [Runbook](docs/RUNBOOK.md) · [Compliance](docs/COMPLIANCE.md) · [Extension demo](extension/README.md)
