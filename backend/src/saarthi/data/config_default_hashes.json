@@ -18,6 +18,9 @@
  "features": [
   "b24d126c4bca5241"
  ],
+ "fixed_answers": [
+  "aed5bbeccd8ce01c"
+ ],
  "human_patterns": [
   "59ecf2afe01285a1"
  ],
@@ -32,6 +35,7 @@
   "ea6bd39da9eaa907"
  ],
  "page_prompts": [
+  "93fca04a67c0d617",
   "c356bbd05f68118f"
  ],
  "products": [
@@ -41,6 +45,7 @@
   "76bf6d6647f8c7fc"
  ],
  "secure_intents": [
+  "3e0ef53f29711e63",
   "cce202299e89a5b4",
   "d0133a5708920689"
  ],

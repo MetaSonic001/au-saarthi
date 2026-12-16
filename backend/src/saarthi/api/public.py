@@ -155,9 +155,11 @@ async def widget_config(request: Request, page_url: str | None = None) -> dict[s
     rt = _rt(request)
     version, cfg = await rt.config.active()
     prompts: list[str] = []
+    by_lang: dict[str, list[str]] = {}
     for p in cfg.get("page_prompts", []):
         if re.search(p["pattern"], page_url or "", re.I):
             prompts = p["prompts"]
+            by_lang = {lg: p.get(f"prompts_{lg}") or p["prompts"] for lg in ("en", "hi", "hinglish")}
             break
     f = cfg.get("features", {})
     gen = f.get("generation", True) and not rt.settings.kill_switch and not request.app.state.engine.breaker.is_open
@@ -170,6 +172,7 @@ async def widget_config(request: Request, page_url: str | None = None) -> dict[s
         "server_stt": rt.stt.enabled,
         "disclosure": cfg.get("disclosure", {}),
         "prompts": prompts,
+        "prompts_by_lang": by_lang,
         "journeys": [{"id": j["id"], "title": j["title"]} for j in jr.journeys(cfg)] if f.get("journeys", True) else [],
         "human": {"label": "Talk to a person", "url": "https://www.au.bank.in/support/contact-us"},
     }
@@ -200,6 +203,7 @@ async def transcribe(request: Request, audio: UploadFile = File(...), lang: str 
 @router.post("/feedback")
 async def feedback(body: FeedbackIn, request: Request) -> dict[str, bool]:
     rt = _rt(request)
+    await rt.drain()  # the answer's log row is written after the reply
     await rate_limit(request, rt.cache, rt.settings, "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
     async with rt.db.session() as s:
         await s.execute(
@@ -212,6 +216,7 @@ async def feedback(body: FeedbackIn, request: Request) -> dict[str, bool]:
 async def page_feedback(body: PageFeedbackIn, request: Request) -> dict[str, Any]:
     """User says the page we chose was wrong and picks another (or none). Queued for admin review only."""
     rt = _rt(request)
+    await rt.drain()
     await rate_limit(request, rt.cache, rt.settings, "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
     async with rt.db.session() as s:
         it = (await s.execute(select(Interaction).where(Interaction.id == body.interaction_id))).scalar_one_or_none()
@@ -244,6 +249,7 @@ async def page_feedback(body: PageFeedbackIn, request: Request) -> dict[str, Any
 @router.post("/events")
 async def events(body: EventIn, request: Request) -> dict[str, bool]:
     rt = _rt(request)
+    await rt.drain()  # the answer's log row is written after the reply
     await rate_limit(request, rt.cache, rt.settings, body.session_id or "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
     if body.type == "journey_start" and body.action_id:
         _, cfg = await rt.config.active()

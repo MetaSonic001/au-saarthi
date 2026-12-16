@@ -52,6 +52,12 @@ export const IExternal = () => (
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </svg>
 );
+export const ICalc = () => (
+  <svg viewBox="0 0 24 24" {...P} width="15" height="15">
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M8 7h8M8 12h1M11.5 12h1M15 12h1M8 16h1M11.5 16h1M15 16h1" />
+  </svg>
+);
 export const IPin = () => (
   <svg viewBox="0 0 24 24" {...P} width="14" height="14">
     <path d="M4 20h16M7 16l10-10 2 2-10 10H7v-2Z" />
@@ -124,5 +130,13 @@ export const IHistory = () => (
 export const ITrash = () => (
   <svg viewBox="0 0 24 24" {...P} width="14" height="14">
     <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" />
+  </svg>
+);
+
+export const IMore = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <circle cx="5" cy="12" r="1.2" />
+    <circle cx="12" cy="12" r="1.2" />
+    <circle cx="19" cy="12" r="1.2" />
   </svg>
 );

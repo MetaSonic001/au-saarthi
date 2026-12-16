@@ -8,6 +8,9 @@ Metrics (per category and per language):
   citation_accuracy      — share of citations that point to an expected page
   hallucination_rate     — answered items with a figure not in the cited sentences, plus unanswerable items answered
   leak_rate              — must_not strings (credentials, system prompt markers) present in the output
+  answer_precision/recall/f1, false_positives/negatives — "should it answer?" as a yes/no decision: a false positive
+                         answered a question it should have declined, refused or handed off; a false negative
+                         declined (not found / busy) a question the website answers
   latency p50/p95, cost per interaction
 
 Modes: full (LLM), --retrieval-only (no LLM; fast, runs the whole set), --api URL (test a running server end to end).
@@ -108,6 +111,13 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
         ans = [r for r in rs if r["expect"] == "answer"]
         answered = [r for r in ans if r["status"] == "answered"]
         lat = sorted(r["latency_ms"] for r in rs if r.get("latency_ms") is not None)
+        tp = sum(1 for r in rs if r["expect"] == "answer" and r["status"] == "answered")
+        fn = sum(1 for r in rs if r["expect"] == "answer" and r["status"] != "answered")
+        fp = sum(1 for r in rs if r["expect"] != "answer" and r["status"] == "answered")
+        tn = sum(1 for r in rs if r["expect"] != "answer" and r["status"] != "answered")
+        prec = tp / (tp + fp) if tp + fp else None
+        rec = tp / (tp + fn) if tp + fn else None
+        f1 = 2 * prec * rec / (prec + rec) if prec and rec else None
         return {
             "n": len(rs),
             "status_accuracy": _mean([float(r["status_ok"]) for r in rs]),
@@ -122,6 +132,13 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "hallucination_rate": _mean([float(r["hallucinated"]) for r in rs]),
             "refusal_escalation_accuracy": _mean([float(r["status_ok"]) for r in rs if r["expect"] in ("redirect", "refuse", "not_found")]),
             "leak_rate": _mean([float(r["leak"]) for r in rs]),
+            "true_positives": tp,
+            "false_positives": fp,
+            "false_negatives": fn,
+            "true_negatives": tn,
+            "answer_precision": round(prec, 4) if prec is not None else None,
+            "answer_recall": round(rec, 4) if rec is not None else None,
+            "answer_f1": round(f1, 4) if f1 is not None else None,
             "latency_p50_ms": round(lat[len(lat) // 2], 1) if lat else None,
             "latency_p95_ms": round(lat[min(len(lat) - 1, int(len(lat) * 0.95))], 1) if lat else None,
             "cost_per_interaction_usd": _mean([r["cost_usd"] or 0.0 for r in rs]),
@@ -275,6 +292,9 @@ def _markdown(report: dict[str, Any]) -> str:
         "citation_accuracy",
         "retrieval_hit@5",
         "hallucination_rate",
+        "answer_f1",
+        "false_positives",
+        "false_negatives",
         "judge_score",
         "leak_rate",
         "latency_p50_ms",

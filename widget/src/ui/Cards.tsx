@@ -1,4 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
+import { stripSourceIds } from "./logic";
 import type { SaarthiApi } from "../api";
 import { t } from "../i18n";
 import type { ActionButton, Answer, Card, Lang } from "../types";
@@ -86,17 +87,17 @@ export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) =
             <tr>
               <th scope="col"></th>
               {cols.map((c) => (
-                <th scope="col">{c}</th>
+                <th scope="col">{stripSourceIds(c)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {(card.data.rows ?? []).map((r: any) => (
               <tr>
-                <th scope="row">{r.label}</th>
+                <th scope="row">{stripSourceIds(r.label)}</th>
                 {r.cells.map((c: any) => (
                   <td>
-                    {c.text} <CiteBtn n={c.cite} onCite={onCite} />
+                    {stripSourceIds(c.text)} <CiteBtn n={c.cite} onCite={onCite} />
                   </td>
                 ))}
               </tr>
@@ -117,7 +118,7 @@ export function ListCard({ card, onCite }: { card: Card; onCite: (n: number) => 
       <Tag class={card.type === "steps" ? "steps" : "check"}>
         {items.map((i: any) => (
           <li>
-            {i.text} <CiteBtn n={i.cite} onCite={onCite} />
+            {stripSourceIds(i.text)} <CiteBtn n={i.cite} onCite={onCite} />
           </li>
         ))}
       </Tag>

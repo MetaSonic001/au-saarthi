@@ -8,13 +8,19 @@ credit card, personal loan) or a short guided journey ("save for a goal", "regul
 that ends in cited AU options, a calculator at AU's current rate and a checklist. A nightly job keeps it in step
 with the website.
 
+Broad rate questions ("What are the FD interest rates?") are answered straight from AU's rate tables: highest and
+lowest rate for regular customers and senior citizens, a small table of common tenures and the key terms, every
+figure cited. Answers lead with a one-line answer and short bullets, then two buttons (e.g. "Open an FD online" and
+"FD calculator") and a one-line Sources strip. Nothing about a conversation is stored in the browser; only a
+per-tab session id.
+
 **Start here: [docs/EXPLAINER.md](docs/EXPLAINER.md)**: what was built, how it works, the AWS deployment
 plan, costs, scale and next ideas.
 
 | Folder | What's inside |
 | --- | --- |
 | `backend/` | Python 3.12 API (FastAPI), crawler/indexer, answer engine, admin API, evals, judge. CLI: `saarthi`. |
-| `widget/` | Embeddable widget (Preact, Shadow DOM, ~26 KB gzip), loader (~0.6 KB), admin console, demo page. |
+| `widget/` | Embeddable widget (Preact, Shadow DOM, ~31 KB gzip), loader (~0.6 KB), admin console, demo page. |
 | `extension/` | Local Chrome/Edge extension to demo the real widget on www.au.bank.in (your browser only). |
 | `infra/terraform/` | AWS ap-south-1: VPC, ECS Fargate (ARM), ALB + WAF, RDS, Valkey, S3, EFS, CloudFront, Cognito, schedulers, alarms, budget. |
 | `evals/` | Benchmark set (327 questions, en / hi / hinglish), conversion set (101 + 32 held out), language parity pilot. |
@@ -35,13 +41,22 @@ Prerequisites: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22, Git, 
 git clone https://github.com/MetaSonic001/au-saarthi.git
 cd au-saarthi\backend
 uv sync
-copy .env.example .env               # then add SAARTHI_LLM_API_KEY (Groq) and an admin key
+copy .env.example .env               # then add one LLM key and an admin key (see "LLM provider" below)
 uv run saarthi snapshot pull         # downloads the newest data snapshot (~0.6 GB) and installs it in backend\var
 uv run saarthi serve --port 8000
 ```
 Open http://127.0.0.1:8000 (demo page) and http://127.0.0.1:8000/static/admin.html (admin).
 The first start downloads the embedding model once (~2 GB), then answers in about a second.
 Build the front end with `cd widget; npm ci; npm run build; npm run build:extension`.
+
+**LLM provider.** Add one key to `backend\.env` and the provider, its URL, models and settings follow from it:
+`SAARTHI_GROQ_API_KEY`, `SAARTHI_DEEPSEEK_API_KEY`, `SAARTHI_BASETEN_API_KEY` or `SAARTHI_OPENAI_API_KEY`
+(or AWS credentials for Bedrock). Settings you set yourself still win. Groq's free tier is one shared limit per
+account: extra keys from the same account add no capacity, so use keys from different accounts or a paid tier
+for demos and full benchmarks.
+
+**Data frozen?** With `SAARTHI_INDEX_FROZEN=true` nothing can re-index the data or change the snapshot;
+answering is unaffected.
 
 No `gh`? Download the `*.manifest.json` and `*-core.zip*` files of the newest `data-…` release from the
 Releases page into one folder, then run `uv run saarthi snapshot import <that folder>`.
@@ -97,7 +112,9 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 
 ## Tests and benchmark
 
-Tests: `cd backend; uv run pytest -q` (216, offline) · `cd widget; npm test` (15).
+Tests: `cd backend; uv run pytest -q` (268, offline) · `cd widget; npm test` (31).
+Latest results (16 Dec 2026): 327-question benchmark routing 0.945, hit@5 0.957, answer-decision F1 0.966;
+broad rate questions 10/10. Details: [docs/RESULTS.md](docs/RESULTS.md).
 Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).
 Language parity: `uv run saarthi eval --api http://127.0.0.1:8000 --dataset ../evals/parity.jsonl --gap 30`.
 Benchmark: `uv run saarthi eval --retrieval-only` or `uv run saarthi eval --api http://127.0.0.1:8000 --judge --gap 20`.

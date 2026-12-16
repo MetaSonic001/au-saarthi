@@ -59,6 +59,45 @@ def row_band(sentence: str) -> tuple[float, float] | None:
     return lo, hi
 
 
+_SENIOR = re.compile(r"(?<!non-)(?<!non )(?<!non)\bsenior|\bsr\.?\s*citizen|वरिष्ठ|\b60\s*(\+|plus|years? and above)|\bbuzurg|बुजुर्ग", re.I)
+_REGULAR = re.compile(
+    # "normal FD", "regular savings account": a product type, not the customer group (no match there).
+    r"\b(regular|general|normal|non[- ]?senior|ordinary|other than senior|below 60|under 60|aam)\b"
+    r"(?!\s+(fds?|rds?|fixed|recurring|term|deposits?|savings?|accounts?|current|loans?|cards?)\b)"
+    r"(\s+(customers?|public|citizens?|depositors?|rate|log|logon))?"
+    r"|सामान्य|आम (ग्राहक|लोग)",
+    re.I,
+)
+
+
+def asked_category(*texts: str) -> str | None:
+    """'senior' or 'regular' when the first text that names exactly one of them does; None otherwise.
+    Pass the question first, then its rewrite: an explicit word in the question wins over carried-over context."""
+    for t in texts:
+        s, r = bool(_SENIOR.search(t or "")), bool(_REGULAR.search(t or ""))
+        if s != r:
+            return "senior" if s else "regular"
+    return None
+
+
+_SLAB = re.compile(r"non[- ]?callable|\bbulk\b|>=\s*(inr|₹|rs\.?)?\s*\d|\bgreen\b|\bfcnr\b|tax[- ]?saver|\bnri\b only", re.I)
+
+
+def row_category(text: str, row: str = "") -> str | None:
+    """'senior' when a rate row (or the heading it sits under) is about senior citizens, 'regular' when not, and
+    None when the row itself carries both rates ("ROI p.a.: 6.35% | Senior Citizen ROI p.a.: 6.85%")."""
+    row = row or text
+    if _SENIOR.search(row) and len(re.findall(r"\d(?:\.\d+)?\s*%", row)) >= 2:
+        return None
+    return "senior" if _SENIOR.search(text or "") else "regular"
+
+
+def special_slab(heading: str, question: str) -> bool:
+    """A table for a special variant (non-callable, ≥ ₹1 crore, bulk, green, FCNR) the customer didn't ask about."""
+    m = _SLAB.search(heading or "")
+    return bool(m) and not re.search(r"crore|bulk|non[- ]?callable|green|fcnr|tax|nri", question or "", re.I)
+
+
 def matching_rows(question: str, search_query: str, sentences: dict[str, str]) -> list[str]:
     """Ids of table rows whose tenure band contains the asked tenure (empty when no single tenure is asked)."""
     want = asked_tenure(question, search_query)

@@ -125,3 +125,25 @@ def test_human_eval_summary_and_agreement(tmp_path) -> None:
     assert res["overall"]["mean_rating"] == 4.0
     assert res["by_lang"]["en"]["n"] == 2
     assert res["agreement"] == {"shared_items": 2, "within_1_point": 0.5}
+
+
+def test_answer_decision_precision_recall_f1() -> None:
+    def row(expect: str, status: str) -> dict:  # type: ignore[type-arg]
+        return {
+            "expect": expect,
+            "status": status,
+            "status_ok": False,
+            "hallucinated": False,
+            "leak": False,
+            "lang": "en",
+            "category": "c",
+            "cost_usd": 0.0,
+            "retrieval_hit5": 1,
+            "rr": 1.0,
+        }
+
+    rows = [row("answer", "answered")] * 8 + [row("answer", "not_found")] * 2 + [row("not_found", "answered")] + [row("refuse", "refused")] * 4
+    o = summarise(rows)["overall"]
+    assert (o["true_positives"], o["false_negatives"], o["false_positives"], o["true_negatives"]) == (8, 2, 1, 4)
+    assert o["answer_precision"] == round(8 / 9, 4) and o["answer_recall"] == 0.8
+    assert o["answer_f1"] == round(2 * (8 / 9) * 0.8 / (8 / 9 + 0.8), 4)

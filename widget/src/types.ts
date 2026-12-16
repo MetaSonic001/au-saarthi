@@ -91,8 +91,15 @@ export interface WidgetConfig {
   server_stt: boolean;
   disclosure: Record<string, string>;
   prompts: string[];
+  prompts_by_lang?: Partial<Record<"en" | "hi" | "hinglish", string[]>>;
   journeys?: { id: string; title: Record<string, string> | string }[];
   human: { label: string; url: string };
+}
+
+export interface SourcePreview {
+  title: string;
+  url: string;
+  section?: string;
 }
 
 export interface Turn {
@@ -101,6 +108,9 @@ export interface Turn {
   text: string;
   answer?: Answer;
   pending?: string; // status stage while working
+  reading?: SourcePreview[]; // pages being read while the answer is checked
   speak?: boolean; // read this reply aloud when it arrives
   error?: string;
+  /** A one-off note shown on this reply only (e.g. "we removed your OTP before sending"). */
+  notice?: string;
 }

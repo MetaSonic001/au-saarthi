@@ -67,6 +67,10 @@ standard text-fragment highlight. Nothing needs to change on AU's pages.
 
 ## 7. Analytics and privacy
 
-The widget sets no cookies and uses no local storage beyond a random session id in `sessionStorage`. Questions are
+The widget sets no cookies and keeps **no chat history in the browser**: the only thing stored is a random per-tab
+session id in `sessionStorage`, gone when the tab closes (shared family phones and cyber cafés are common). The server
+keeps the last few turns of a session for follow-up questions for 30 minutes and never accepts history sent from the
+browser, so forged "assistant" turns cannot be injected. An earlier build saved encrypted chats on the device; the
+widget now deletes that data on load. Questions are
 masked (OTP, PIN, card, Aadhaar, PAN, account numbers) in the browser **and** on the server, then kept 30 days.
 Events (citation opened, button clicked, "Not now") are tied to the interaction, never to a person.

@@ -104,8 +104,9 @@ class RateRow:
     tenure: str
 
 
-def find_rate(chunks: list[Chunk], section: str, column: str, months: float) -> RateRow | None:
-    """The row of the chosen table whose tenure band contains `months`, and the rate in the chosen column."""
+def table_rows(chunks: list[Chunk], section: str, column: str) -> list[RateRow]:
+    """Every row of the chosen table (section) that has a tenure band and a rate in the chosen column, in page order."""
+    out: list[RateRow] = []
     for c in chunks:
         if not re.search(section, c.section or "", re.I):
             continue
@@ -114,7 +115,7 @@ def find_rate(chunks: list[Chunk], section: str, column: str, months: float) -> 
             if len(parts) < 2:
                 continue
             band = parse_band(parts[0])
-            if not band or not (band[0] - 1e-6 <= months <= band[1] + 1e-6):
+            if not band:
                 continue
             for p in parts[1:]:
                 if ":" not in p:
@@ -123,7 +124,16 @@ def find_rate(chunks: list[Chunk], section: str, column: str, months: float) -> 
                 m = _PCT.search(val)
                 if m and re.search(column, label.strip(), re.I):
                     tenure = parts[0].split(":", 1)[1].strip() if ":" in parts[0] else parts[0]
-                    return RateRow(s, c, band, float(m.group(1)), m.group(0), tenure)
+                    out.append(RateRow(s, c, band, float(m.group(1)), m.group(0), tenure))
+                    break
+    return out
+
+
+def find_rate(chunks: list[Chunk], section: str, column: str, months: float) -> RateRow | None:
+    """The row of the chosen table whose tenure band contains `months`, and the rate in the chosen column."""
+    for r in table_rows(chunks, section, column):
+        if r.band[0] - 1e-6 <= months <= r.band[1] + 1e-6:
+            return r
     return None
 
 

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Coroutine
 from dataclasses import dataclass, field
+from typing import Any
 
 import structlog
 from sqlalchemy import select, update
@@ -38,6 +40,7 @@ class Runtime:
     config: ConfigStore
     crawl_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     pins: PinStore = field(default_factory=PinStore)
+    pending: set[asyncio.Task[Any]] = field(default_factory=set)
 
     @property
     def llm_is_fake(self) -> bool:
@@ -45,6 +48,8 @@ class Runtime:
 
     async def activate_index(self, name: str | None = None) -> str:
         """Point the vector store at `name` (or the active/latest version), creating v1 if none exists."""
+        if name is not None and self.settings.index_frozen:
+            raise RuntimeError("the index is frozen (SAARTHI_INDEX_FROZEN=true): the active index version can't be switched")
         async with self.db.session() as s:
             if name is None:
                 row = (await s.execute(select(IndexVersion).where(IndexVersion.active.is_(True)))).scalar_one_or_none()
@@ -63,7 +68,19 @@ class Runtime:
         log.info("index.active", name=name)
         return name
 
+    def defer(self, work: Coroutine[Any, Any, Any]) -> None:
+        """Run bookkeeping (the interaction log) after the reply has gone, so the customer never waits on a write."""
+        task = asyncio.create_task(work)
+        self.pending.add(task)
+        task.add_done_callback(self.pending.discard)
+
+    async def drain(self) -> None:
+        """Wait for deferred writes; anything that reads the log (feedback, clicks, admin views) calls this first."""
+        if self.pending:
+            await asyncio.gather(*list(self.pending), return_exceptions=True)
+
     async def aclose(self) -> None:
+        await self.drain()
         await self.llm.aclose()
         await self.stt.aclose()
         await self.vectors.close()
@@ -75,9 +92,12 @@ def build_llm(settings: Settings) -> LLM:
         return FakeLLM()
     if settings.llm_provider == "bedrock":
         return BedrockLLM(settings)
-    if settings.llm_api_key is None:
-        log.warning("llm.no_api_key", hint="set SAARTHI_LLM_API_KEY; running in offline extractive mode")
+    from saarthi.providers.llm import api_keys
+
+    if not api_keys(settings):
+        log.warning("llm.no_api_key", hint="set a provider key (SAARTHI_GROQ_API_KEY, SAARTHI_DEEPSEEK_API_KEY, ...); running in offline extractive mode")
         return FakeLLM()
+    log.info("llm.provider", vendor=settings.llm_vendor, base_url=settings.llm_base_url, answer=settings.llm_model_answer, fast=settings.llm_model_fast)
     return OpenAICompatLLM(settings)
 
 

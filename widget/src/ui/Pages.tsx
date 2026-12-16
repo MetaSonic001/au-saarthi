@@ -12,24 +12,31 @@ interface Props {
   api: SaarthiApi;
   pageUrl: string;
   readerBase?: string;
-  /** Expanded by default when there's no answer: the list *is* the result then. */
+  /** The list is the result (no answer): 4 rows show before "Show all" instead of 3. */
   expanded?: boolean;
   /** Offer "Not the right page?" (only when an answer picked a page). */
   canCorrect?: boolean;
+  /** Pages already shown as sources: listed only while picking the right page. */
+  exclude?: string[];
+  /** Heading override (inside the Sources panel: "More pages about this"). */
+  title?: string;
 }
 
 const COLLAPSED = 3;
+const COLLAPSED_RESULT = 4;
 
 /**
  * Every page on AU's site that is about the question, best first. The user can open any of them with the
  * matching sentence highlighted, and tell us when our first choice was the wrong page.
  */
-export function Pages({ pages, interactionId, lang: L, api, pageUrl, readerBase, expanded = false, canCorrect = true }: Props) {
-  const [all, setAll] = useState(expanded);
+export function Pages({ pages, interactionId, lang: L, api, pageUrl, readerBase, expanded = false, canCorrect = true, exclude = [], title }: Props) {
+  const [all, setAll] = useState(false);
+  const first = expanded ? COLLAPSED_RESULT : COLLAPSED;
   const [picking, setPicking] = useState(false);
   const [sent, setSent] = useState(false);
   if (!pages.length) return null;
-  const shown = all || picking ? pages : pages.slice(0, COLLAPSED);
+  const listed = picking ? pages : pages.filter((p) => !exclude.includes(p.url));
+  const shown = all || picking ? listed : listed.slice(0, first);
 
   const open = (p: PageHit) => {
     if (isSamePage(p.url, pageUrl) && p.snippet && highlightQuote(p.snippet)) return;
@@ -46,39 +53,34 @@ export function Pages({ pages, interactionId, lang: L, api, pageUrl, readerBase,
 
   return (
     <section class="pages" aria-label={t("pagesAbout", L)}>
-      <div class="hdr">
+      {listed.length ? <div class="hdr">
         <h3 class="section-h">
-          {t("pagesAbout", L)} ({pages.length})
+          {title ?? t("pagesAbout", L)} ({listed.length})
         </h3>
-        {pages.length > COLLAPSED && !picking ? (
+        {listed.length > first && !picking ? (
           <button class="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? t("showFewer", L) : t("showAll", L)}
           </button>
         ) : null}
-      </div>
+      </div> : null}
       {picking ? <div class="pick" role="note">{t("pickPage", L)}</div> : null}
       {shown.map((p) => (
-        <div class={`page-hit ${p.rank === 1 ? "top" : ""}`}>
+        <button class={`page-hit ${p.rank === 1 ? "top" : ""}`} onClick={() => (picking ? choose(p) : open(p))} disabled={picking && p.rank === 1 && p.cited} title={picking ? t("thisOne", L) : t("showOnPage", L)}>
           <span class="rk" aria-hidden="true">
             {p.rank}
           </span>
-          <span class="ttl">{p.title}</span>
-          {p.kind === "pdf" ? <span class="badge">PDF{p.pdf_page ? ` · p.${p.pdf_page}` : ""}</span> : p.kind === "blog" ? <span class="badge">Blog</span> : null}
-          {p.section ? <span class="sec">{p.section}</span> : null}
-          {p.snippet ? <p>{p.snippet}</p> : null}
-          <div class="row">
-            {p.cited ? <span class="badge">{t("cited", L)}</span> : null}
-            {picking ? (
-              <button class="btn" onClick={() => choose(p)} disabled={p.rank === 1 && p.cited}>
-                {t("thisOne", L)}
-              </button>
-            ) : (
-              <button class="link-btn" onClick={() => open(p)}>
-                <IPin /> {t("showOnPage", L)}
-              </button>
-            )}
-          </div>
-        </div>
+          <span class="txt">
+            <span class="ttl">
+              {p.title}
+              {p.kind === "pdf" ? <span class="badge">PDF{p.pdf_page ? ` · p.${p.pdf_page}` : ""}</span> : p.kind === "blog" ? <span class="badge">Blog</span> : null}
+              {p.cited ? <span class="badge">{t("cited", L)}</span> : null}
+            </span>
+            {p.section ? <span class="sec">{p.section.split("›").pop()!.trim()}</span> : null}
+          </span>
+          <span class="go" aria-hidden="true">
+            {picking ? "✓" : <IPin />}
+          </span>
+        </button>
       ))}
       {sent ? (
         <small role="status">{t("pickThanks", L)}</small>

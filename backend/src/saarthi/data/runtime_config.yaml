@@ -77,6 +77,15 @@ secure_intents:
     message: "If money left your account without your permission, act now through these official channels:"
     message_hi: "अगर आपकी अनुमति के बिना खाते से पैसे गए हैं, तो तुरंत इन आधिकारिक माध्यमों से संपर्क करें:"
     message_hinglish: "Agar aapki permission ke bina account se paise gaye hain, to turant in official channels se sampark karein:"
+  # "OTP not coming", "FD not opening", app errors: a technical problem on the customer's side is solved by AU's help
+  # channels, not by a page search (which used to end in "not found").
+  - id: app_issue
+    patterns: ["\\botp\\b.{0,40}\\b(not|nahi|nhi|na)\\b.{0,15}\\b(com|receiv|recei|got|get|aa|aaya|aata|mil)", "\\b(not|nahi|nhi)\\b.{0,6}\\b(receiv|recei|getting|get)\\w*\\b.{0,10}\\botp", "\\b(fd|rd|account|app|net ?banking|page|website|login)\\b.{0,30}\\b(not|isn'?t|won'?t|nahi|nhi)\\b.{0,6}\\b(open|opening|working|load|loading|khul|chal)", "\\b(unable|can'?t|cannot|could not|couldn'?t)\\b.{0,8}\\b(log ?in|open|book|complete)\\b.{0,30}\\b(fd|rd|account|app|net ?banking)", "\\b(error|stuck|failed|failing|declined)\\b.{0,30}\\b(fd|rd|app|net ?banking|login|otp|transaction)", "otp (नहीं|नही) (आ|मिल)", "(खुल|चल) (नहीं|नही) (रहा|रही)"]
+    unless: ["^(what|why) (is|are) (an? )?otp\\b", "\\botp kya (hai|hota)"]
+    channels: [helpline, netbanking, branch]
+    message: "Sorry about the trouble. I can't see your account or fix this from the chat. AU's 24x7 customer care can check what's blocking it; for an OTP, also check that your registered mobile number is active and has signal. Never share the OTP with anyone, including this chat."
+    message_hi: "असुविधा के लिए खेद है। मैं इस चैट से आपका खाता नहीं देख सकता और इसे ठीक नहीं कर सकता। AU का 24x7 ग्राहक सेवा केंद्र जाँच सकता है कि रुकावट क्या है; OTP के लिए यह भी देखें कि आपका रजिस्टर्ड मोबाइल नंबर चालू है और नेटवर्क है। OTP कभी किसी को न बताएँ, इस चैट को भी नहीं।"
+    message_hinglish: "Pareshani ke liye maafi. Main is chat se aapka account nahi dekh sakta aur ise theek nahi kar sakta. AU ka 24x7 customer care check kar sakta hai ki kya rukawat hai; OTP ke liye ye bhi dekhiye ki registered mobile number chalu hai aur network hai. OTP kabhi kisi ko mat batayiye, is chat ko bhi nahi."
   - id: account_specific
     patterns: ["my (account )?balance", "mera balance", "my statement", "change (my )?(registered )?(mobile|email|address|phone)", "update (my )?(registered )?(mobile|kyc|pan|phone)", "reset (my )?(pin|password|mpin)", "transfer (money|funds|rs|₹|\\d)", "transfer .{0,20} to (my|his|her|a) ", "send money to", "pay (my|the) (emi|bill)", "close my account", "account (freeze|frozen|blocked)"]
     channels: [netbanking, helpline, branch]
@@ -689,15 +698,43 @@ journeys:
 # Inline prompts per page (widget shows them on matching pages; never as a pop-up).
 page_prompts:
   - pattern: "fixed-deposit|term-deposits"
-    prompts: ["How much extra do senior citizens get on FDs?", "Can I break my FD early?", "FD ya RD, kaunsa better?", "What is sweep-in?"]
+    prompts: ["How much extra do senior citizens get on FDs?", "Can I break my FD early?", "FD or RD, which suits a monthly saver?", "What is sweep-in?"]
+    prompts_hi: ["वरिष्ठ नागरिकों को FD पर कितना ज़्यादा ब्याज मिलता है?", "क्या मैं FD समय से पहले तोड़ सकता हूँ?", "FD या RD, हर महीने बचत के लिए कौन सा?", "स्वीप-इन क्या है?"]
+    prompts_hinglish: ["Senior citizens ko FD par kitna extra milta hai?", "Kya main FD time se pehle tod sakta hoon?", "FD ya RD, kaunsa better?", "Sweep-in kya hota hai?"]
   - pattern: "savings-account"
-    prompts: ["Which savings accounts can I open with low balance?", "Documents needed to open a savings account?", "Savings account interest rate kitna hai?"]
+    prompts: ["Which savings accounts can I open with low balance?", "Documents needed to open a savings account?", "What is the savings account interest rate?"]
+    prompts_hi: ["कम बैलेंस वाले कौन से बचत खाते खुल सकते हैं?", "बचत खाता खोलने के लिए कौन से दस्तावेज़ चाहिए?", "बचत खाते पर ब्याज दर कितनी है?"]
+    prompts_hinglish: ["Kam balance wale kaunse savings account khul sakte hain?", "Savings account kholne ke liye kaunse documents chahiye?", "Savings account interest rate kitna hai?"]
   - pattern: "credit-card"
-    prompts: ["What are the annual fees?", "How do I block a lost card?", "Card ka bill kaise bharein?"]
+    prompts: ["What are the annual fees?", "How do I block a lost card?", "How do I pay my card bill?"]
+    prompts_hi: ["सालाना शुल्क कितना है?", "खोया हुआ कार्ड कैसे ब्लॉक करूँ?", "कार्ड का बिल कैसे भरूँ?"]
+    prompts_hinglish: ["Annual fees kitni hai?", "Kho gaya card kaise block karun?", "Card ka bill kaise bharein?"]
   - pattern: "loan"
-    prompts: ["What documents do I need for a home loan?", "What are the processing charges?", "EMI kaise calculate hoti hai?"]
+    prompts: ["What documents do I need for a home loan?", "What are the processing charges?", "How is EMI calculated?"]
+    prompts_hi: ["होम लोन के लिए कौन से दस्तावेज़ चाहिए?", "प्रोसेसिंग शुल्क कितना है?", "EMI कैसे निकाली जाती है?"]
+    prompts_hinglish: ["Home loan ke liye kaunse documents chahiye?", "Processing charges kitne hain?", "EMI kaise calculate hoti hai?"]
   - pattern: ".*"
-    prompts: ["What is the senior citizen FD rate?", "Documents to open an account?", "Where is the schedule of charges?", "Mera card kho gaya, kya karun?"]
+    prompts: ["What is the senior citizen FD rate?", "Documents to open an account?", "Where is the schedule of charges?", "I lost my card, what do I do?"]
+    prompts_hi: ["वरिष्ठ नागरिकों के लिए FD दर क्या है?", "खाता खोलने के लिए दस्तावेज़?", "शुल्क सूची कहाँ मिलेगी?", "मेरा कार्ड खो गया, क्या करूँ?"]
+    prompts_hinglish: ["Senior citizen FD rate kya hai?", "Account kholne ke documents?", "Schedule of charges kahan milega?", "Mera card kho gaya, kya karun?"]
+
+# Reviewed answers for questions a page search answers badly: a navigation question with one right link, and the
+# under-18 deposit question AU's pages don't cover. Matched before retrieval; buttons come from `actions` / `channels`.
+fixed_answers:
+  - id: schedule_of_charges
+    patterns: ["\\b(schedule|list|table|chart|sheet) of (service )?(charges|fees)\\b", "\\b(service|bank) (charges|fees?) (list|page|document|pdf)\\b", "\\b(where|which page|link)\\b.{0,30}\\b(charges|fees)\\b", "\\b(charges|fees)\\b.{0,20}\\b(kahan|kaha|kidhar)\\b", "शुल्क (सूची|अनुसूची)", "(शुल्क|चार्ज).{0,20}कहाँ"]
+    unless: ["\\b(how much|kitna|kitni|what is the|what are the)\\b.{0,40}\\b(for|on|of)\\b.{0,20}\\b(fd|rd|card|loan|account|cheque|atm|neft|rtgs|imps|locker)\\b"]
+    actions: [schedule_of_charges]
+    message: "AU publishes every fee in its Schedule of Charges, one document per product. Open AU's Service Fee page below, then pick the product (savings account, deposits, cards or a loan) to see its current charges. Ask me about a specific charge, like \"cheque book charges\", and I'll look it up."
+    message_hi: "AU अपने सभी शुल्क 'शुल्क सूची' (Schedule of Charges) में देता है, हर उत्पाद के लिए अलग दस्तावेज़। नीचे AU का Service Fee पेज खोलें और उत्पाद चुनें (बचत खाता, जमा, कार्ड या लोन)। किसी खास शुल्क के बारे में पूछें, जैसे \"चेक बुक शुल्क\", तो मैं वह देख दूँगा।"
+    message_hinglish: "AU apne saare charges Schedule of Charges mein deta hai, har product ka alag document. Neeche AU ka Service Fee page kholiye aur product chuniye (savings account, deposits, cards ya loan). Kisi khaas charge ke baare mein poochiye, jaise \"cheque book charges\", to main dekh dunga."
+  - id: minor_deposit
+    minor: true
+    patterns: ["\\b1[0-7] ?(saal|sal|years?|yrs?)\\b.{0,40}\\b(fd|rd|deposit|account|khata|khaata)\\b", "\\b(fd|rd|deposit|account)\\b.{0,40}\\b1[0-7] ?(saal|sal|years?|yrs?)( old| ka| ki| ke)\\b", "\\b(minor|nabalig|under 18|below 18|child|kid|son|daughter|beta|beti)('?s)?\\b.{0,30}\\b(fd|rd|fixed deposit|recurring deposit)\\b", "\\b(fd|rd|fixed deposit)\\b.{0,30}\\b(minor|nabalig|under 18|below 18)\\b", "(नाबालिग|1[0-7] (साल|वर्ष)).{0,30}(एफडी|FD|खाता|जमा)"]
+    channels: [branch, helpline]
+    message: "Under 18, a deposit is opened in the minor's name and operated by a parent or legal guardian, so the guardian comes along with their KYC documents and the minor's age proof. AU's website doesn't list the minor-deposit rules in detail, so please confirm the steps at an AU branch or with customer care."
+    message_hi: "18 साल से कम उम्र में जमा नाबालिग के नाम पर खुलता है और माता-पिता या कानूनी अभिभावक उसे चलाते हैं, इसलिए अभिभावक अपने KYC दस्तावेज़ और नाबालिग का उम्र-प्रमाण साथ लाएँ। AU की वेबसाइट पर नाबालिग जमा के नियम विस्तार से नहीं दिए हैं, इसलिए कृपया AU शाखा या ग्राहक सेवा से तरीका पक्का कर लें।"
+    message_hinglish: "18 se kam umar mein deposit minor ke naam par khulta hai aur parent ya legal guardian use chalate hain, isliye guardian apne KYC documents aur minor ka age proof saath laayein. AU ki website par minor deposit ke rules detail mein nahi diye hain, isliye please AU branch ya customer care se steps confirm kar lijiye."
 
 # Nudge rules (RBI dark-pattern safeguards).
 nudges:

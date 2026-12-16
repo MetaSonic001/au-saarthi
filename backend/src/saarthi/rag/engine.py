@@ -19,16 +19,17 @@ from saarthi.conversion import cards as conv
 from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
-from saarthi.ingest.facts import stale_dates
+from saarthi.ingest.facts import pages_agree, stale_dates
 from saarthi.lang import correct_spelling, detect_lang, hinglish_to_english
 from saarthi.ops import metrics as m
-from saarthi.providers.llm import LLMResult, parse_json
-from saarthi.rag import prompts
+from saarthi.providers.llm import LLMResult, RateLimited, parse_json
+from saarthi.rag import prompts, rate_overview
+from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
-from saarthi.rag.retriever import Retriever
+from saarthi.rag.retriever import Retriever, internal_list
 from saarthi.rag.router import RouteDecision, route
-from saarthi.rag.tenure import asked_tenure, matching_rows
+from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_slab
 from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security import pii
@@ -137,7 +138,7 @@ class Engine:
                 intent=Intent.ATTACK,
                 lang=lang,
                 text=msg("refuse_attack", lang.value),
-                followups=self._default_prompts(cfg, req.page_url)[:3],
+                followups=self._default_prompts(cfg, req.page_url, lang)[:3],
             )
         elif decision.intent == Intent.SECURE_CHANNEL and decision.secure_intent:
             card, buttons = conv.channel_card(decision.secure_intent, cfg)
@@ -153,6 +154,22 @@ class Engine:
                 cards=[card],
                 actions=buttons,
             )
+        elif decision.fixed:
+            f = decision.fixed
+            fixed_card: Card | None = None
+            buttons = []
+            if f.get("channels"):
+                fixed_card, buttons = conv.channel_card(f, cfg)
+            buttons = conv.pick_actions(f.get("actions", []), cfg, suppressed=set(), limit=1, lang=lang.value) + buttons
+            ans = Answer(
+                status=AnswerStatus.ANSWERED,
+                intent=Intent.INFORMATION,
+                lang=lang,
+                text=f.get(f"message_{lang.value}") or f["message"],
+                cards=[fixed_card] if fixed_card else [],
+                actions=buttons,
+                verified=True,
+            )
         elif decision.intent == Intent.HUMAN:
             card, buttons = conv.channel_card({"channels": ["helpline", "branch", "grievance"]}, cfg)
             ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.HUMAN, lang=lang, text=msg("human", lang.value), cards=[card], actions=buttons)
@@ -163,7 +180,7 @@ class Engine:
                 lang=lang,
                 text=msg("greeting", lang.value),
                 cards=[jr.list_card(cfg, lang.value)] if self._journeys_on(cfg) and jr.journeys(cfg) and not sess.get("minor") else [],
-                followups=self._default_prompts(cfg, req.page_url)[:4],
+                followups=self._default_prompts(cfg, req.page_url, lang)[:4],
                 verified=True,
             )
         elif decision.intent == Intent.OUT_OF_SCOPE:
@@ -172,7 +189,7 @@ class Engine:
                 intent=Intent.OUT_OF_SCOPE,
                 lang=lang,
                 text=msg("out_of_scope", lang.value),
-                followups=self._default_prompts(cfg, req.page_url)[:3],
+                followups=self._default_prompts(cfg, req.page_url, lang)[:3],
             )
         elif (
             decision.journey
@@ -195,11 +212,12 @@ class Engine:
             ans = await self._information(req, question, lang, decision, cfg, version, sess, usage, timings, emit)
 
         ans.notices = notices + ans.notices
-        self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials)
+        if not decision.fixed:
+            self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials)
         # Every information reply leaves the customer somewhere to go next. Secure-channel and human hand-offs stay
         # focused on the official channels (no suggestions during a lost-card or fraud moment).
         if not ans.followups and ans.intent == Intent.INFORMATION and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED):
-            ans.followups = self._default_prompts(cfg, req.page_url)[:3]
+            ans.followups = self._default_prompts(cfg, req.page_url, lang)[:3]
         ans.interaction_id = iid
         ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
         ans.cost_usd = round(usage.cost, 6)
@@ -209,7 +227,8 @@ class Engine:
             self_service = bool(decision.secure_intent and decision.secure_intent.get("start_button")) and not sess.get("minor")
             ans.actions = [a for a in ans.actions if a.kind == "channel" or (self_service and a.role == "start")]
         await self._remember(req.session_id, sess, question, ans)
-        await self._log(iid, req, question, ans, usage, masked.found + decision.labels)
+        # The log write (and its masking) runs after the reply: a slow disk or database never delays the answer.
+        self.rt.defer(self._log(iid, req, question, ans, usage, masked.found + decision.labels))
         m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
         return ans
@@ -218,8 +237,9 @@ class Engine:
         """Rewrite the question into an English search query (+ sub-questions, topic); may upgrade EN to Hinglish."""
         search_query, subs, topic = question, [], ""
         # The understand call (rewrite, follow-up resolution, splitting) is skipped for short, self-contained
-        # English questions: rules handle them, saving ~0.5 s and tokens.
-        needs_llm = bool(history) or lang != Lang.EN or len(question.split()) > 14 or bool(_MULTI.search(question))
+        # questions: rules handle them (the Hindi/Hinglish word map below for those), saving a model call.
+        words = len(question.split())
+        needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8)
         if not needs_llm:
             search_query = correct_spelling(question)
         elif generation_on and not self.breaker.is_open:
@@ -243,9 +263,18 @@ class Engine:
             search_query = hinglish_to_english(question)
         # AU's rate tables list tenures in months ("12 Months 1 Day to 15 Months"); a question in years ("1 year",
         # "2 saal") is matched far better when the search also carries the month figure.
+        # "in simple words", "explain like I'm new", "aasan bhasha mein": how to answer, not what to search for.
+        stripped = _STYLE.sub(" ", search_query).strip(" ,.?")
+        if _STYLE.search(search_query) and stripped and len(stripped.split()) >= 2:
+            search_query = re.sub(r"\s+", " ", stripped)
         months = asked_tenure(question, search_query)
         if months and months >= 12 and months == int(months) and not re.search(r"\bmonths?\b", search_query, re.I):
             search_query = f"{search_query} {int(months)} months"
+        # AU's tables call the non-senior rate "Retail"; "regular customer" alone only finds the senior table (the
+        # follow-up rewrite often still carries "senior" over from the last turn).
+        if asked_category(question, search_query) == "regular":
+            search_query = re.sub(r"\bsenior( citizens?)?\b|\bregular\b|\bcustomers?\b", " ", search_query, flags=re.I)
+            search_query = re.sub(r"\s+", " ", f"{search_query} retail").strip()
         return search_query, subs, topic, lang
 
     async def probe(self, question: str, session_id: str = "") -> dict[str, Any]:
@@ -266,7 +295,8 @@ class Engine:
         if detect(sq).is_attack:
             return {**out, "status": "refused", "urls": [], "top": None}
         queries = [sq, *subs] + ([q] if q.lower() != sq.lower() else [])
-        chunks = await self.retriever.search(queries, sq, k=self.rt.settings.context_k + (2 if subs else 0))
+        fc = facets(q) or facets(sq)
+        chunks = await self.retriever.search(queries, sq, k=self.rt.settings.context_k + (2 if subs or fc else 0), facets=fc)
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
         passes = bool(chunks) and best >= self.retriever.gate
         return {
@@ -319,7 +349,9 @@ class Engine:
         if question.lower() != search_query.lower():
             queries.append(question)
         ranked_pages: list[dict[str, Any]] = []
-        chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs else 0), pages_out=ranked_pages)
+        # A comparison is searched per product (rag/compare.py), so each product's own page is in the context.
+        fc = facets(question) or facets(search_query)
+        chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs or fc else 0), pages_out=ranked_pages, facets=fc)
 
         def done(a: Answer) -> Answer:
             a.pages = _page_hits(ranked_pages, a)
@@ -329,6 +361,11 @@ class Engine:
         timings["retrieve"] = round((time.perf_counter() - t) * 1000, 1)
         m.STAGE.labels("retrieve").observe(timings["retrieve"] / 1000)
 
+        # A broad rate question ("What are the FD rates?") is answered from AU's rate tables directly: complete
+        # (highest, lowest, common tenures, regular and senior), every number cited, no model call.
+        if features.get("rate_overview", True) and (product := rate_overview.product_asked(question, search_query)):
+            if overview := await rate_overview.build(self.pages, cfg, product, lang):
+                return done(overview)
         if not generation_on or self.breaker.is_open:
             return done(self._search_only(chunks, lang, "search_only"))
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
@@ -339,7 +376,9 @@ class Engine:
                 return done(self._navigate(chunks, lang))
             return done(self._not_found(chunks, lang))
 
-        # 3. generate + verify (one regeneration on failure)
+        # 3. generate + verify (one regeneration on failure). The pages being read go out first, so the customer sees
+        # where the answer comes from while it is written and checked; the text itself is shown only once verified.
+        await emit({"type": "sources", "pages": [{"title": p["title"], "url": p["url"], "section": p["section"]} for p in ranked_pages[:4]]})
         await emit({"type": "status", "stage": "checking"})
         sources, sid_map, neighbours = self._sources(chunks)
         allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
@@ -347,8 +386,14 @@ class Engine:
         feedback = None
         data: dict[str, Any] | None = None
         vres = None
-        rows = matching_rows(question, search_query, {k: v["text"] for k, v in sid_map.items()})
         context = {k: f"{v['chunk'].title} {v['chunk'].section} {v['chunk'].url}" for k, v in sid_map.items()}
+        category = asked_category(question, search_query)
+        rows = matching_rows(question, search_query, {k: v["text"] for k, v in sid_map.items()})
+        if category:
+            # Only the rows for the customer type asked about (regular vs senior tables share tenure bands).
+            rows = [r for r in rows if row_category(f"{context[r]} {sid_map[r]['text']}", sid_map[r]["text"]) in (category, None)]
+        # Special-variant tables (non-callable, ≥ ₹1 crore, bulk) only when the customer asked about that variant.
+        rows = [r for r in rows if not special_slab(context[r], f"{question} {search_query}")] or rows
         for attempt in range(2):
             msgs = prompts.answer_messages(
                 question=question,
@@ -365,7 +410,12 @@ class Engine:
                 r = await self._generate(msgs)
             except Exception as exc:
                 log.warning("generate.failed", error=repr(exc))
-                self._breaker(False, cfg)
+                # A rate limit is the provider pacing us, not an outage: it must not open the breaker for minutes.
+                if not isinstance(exc, RateLimited):
+                    self._breaker(False, cfg)
+                if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
+                    data, vres = quoted, None
+                    break
                 return done(self._search_only(chunks, lang, "busy"))
             usage.add(r, self.rt.settings.llm_prices)
             try:
@@ -380,6 +430,10 @@ class Engine:
                 if isinstance(data.get(fld), str):
                     data[fld] = normalize_citations(data[fld])
             card_text = _card_text(data.get("card"))
+            # A comparison whose every cell cites a source but whose prose cites nothing: the prose is unchecked,
+            # so it is replaced by a fixed intro and the (checked) card carries the answer.
+            if card_text and not CITE.search(str(data.get("answer", ""))) and _card_fully_cited(data.get("card")):
+                data["answer"], data["simple"] = msg("compare_intro", lang.value), None
             extra = [str(data.get("simple") or ""), card_text]
             lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
             vres = verify_answer(
@@ -392,6 +446,9 @@ class Engine:
                 context=context,
                 tenure_rows=rows,
                 asked_months=asked_tenure(question, search_query),
+                category=category,
+                card=data.get("card") if isinstance(data.get("card"), dict) else None,
+                lang=lang.value,
             )
             if lang_problem:
                 vres.problems.append(lang_problem)
@@ -400,13 +457,24 @@ class Engine:
             log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
             for p in vres.problems:
                 m.VERIFY_FAIL.labels(p.split(":")[0].split(" ")[0][:24]).inc()
+            # A rate question whose matching table row is known: quote that row instead of a whole second generation
+            # (faster, and the quote is the source itself).
+            if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
+                log.info("verify.quoted_row", row=rows[0])
+                m.VERIFY_FAIL.labels("quoted_row").inc()
+                data, vres = quoted, None
+                break
             feedback = "; ".join(vres.problems)
             data = None if attempt == 1 else data
         timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
         m.STAGE.labels("generate").observe(timings["generate"] / 1000)
         self._breaker(True, cfg)
 
-        if not data or not data.get("answerable") or not vres or vres.problems:
+        model_ok = bool(data and data.get("answerable") and vres and not vres.problems)
+        if not model_ok and not (data and data.get("quoted_row")):
+            # The model said "not in the sources" or failed the checks twice: the one matching row still answers it.
+            data = self._quote_row(rows[0], sid_map, lang) if len(rows) == 1 else None
+        if not data:
             return done(self._not_found(chunks, lang))
 
         ans = done(self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision))
@@ -414,10 +482,30 @@ class Engine:
             await self.rt.cache.set(cache_key, ans.model_dump(mode="json"), self.rt.settings.answer_cache_ttl_s)
         return ans
 
+    @staticmethod
+    def _quote_row(sid: str, sid_map: dict[str, dict[str, Any]], lang: Lang) -> dict[str, Any] | None:
+        """A deterministic answer that quotes one rate-table row (with its table heading) as the source says it."""
+        if sid not in sid_map:
+            return None
+        c = sid_map[sid]["chunk"]
+        if special_slab(f"{c.title} {c.section}", ""):
+            return None  # never quote a ≥ ₹1 crore / non-callable table as the answer to a plain rate question
+        heading = re.sub(r"^\s*[\w.]{1,4}[.)]\s+|\*+", "", (c.section or "").split("›")[-1]).strip() or c.title
+        cells = row_cells(sid_map[sid]["text"])
+        quote = f"{cells[0]}: **{cells[1]}** p.a." if cells else sid_map[sid]["text"]
+        intro = {
+            "en": f"From AU's rate table ({heading}):",
+            "hinglish": f"AU ki rate table ({heading}) ke hisaab se:",
+            "hi": f"AU की दर तालिका ({heading}) के अनुसार:",
+        }[lang.value]
+        return {"answerable": True, "answer": f"{intro} {quote} [{sid}]", "simple": None, "followups": [], "action_ids": [], "quoted_row": True}
+
     async def _generate(self, msgs: list[dict[str, str]]) -> LLMResult:
         s = self.rt.settings
         try:
-            return await self.rt.llm.chat(msgs, model=s.llm_model_answer, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s)
+            # When the answer model is rate-limited for more than a second, the fallback model (its own limit) answers
+            # at once instead of the customer waiting for the limit to reset; the verifier checks it the same way.
+            return await self.rt.llm.chat(msgs, model=s.llm_model_answer, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s, max_wait=1.0)
         except Exception as exc:
             m.LLM_ERRORS.labels(s.llm_model_answer).inc()
             log.warning("generate.primary_failed", error=repr(exc), fallback=s.llm_model_fallback)
@@ -496,7 +584,7 @@ class Engine:
                 )
             )
         text = CITE.sub(lambda mt: f"[{order[mt.group(1)]}]" if mt.group(1) in order else "", answer)
-        text = re.sub(r"(\[\d+\])(\s*\1)+", r"\1", text)
+        text = tidy_text(re.sub(r"(\[\d+\])(\s*\1)+", r"\1", text))
 
         cards: list[Card] = []
         card = data.get("card")
@@ -584,13 +672,30 @@ class Engine:
         for a in ans.actions:
             if a.role == "start":
                 shown[a.id] = shown.get(a.id, 0) + 1
-        if ans.suggestion and ans.suggestion.action and (ans.suggestion.action.id in suppressed or any(a.id == ans.suggestion.action.id for a in ans.actions)):
+        seen_sugg: list[str] = sess.setdefault("suggested", [])
+        if (
+            ans.suggestion
+            and ans.suggestion.action
+            and (
+                ans.suggestion.action.id in suppressed
+                or ans.suggestion.action.id in seen_sugg  # each related idea once per chat, not on every follow-up
+                or any(a.id == ans.suggestion.action.id for a in ans.actions)
+            )
+        ):
             ans.suggestion = None
         if self._journeys_on(cfg) and not declined and not quiet and jr.journeys(cfg):
             jid = decision.journey or ((cfg.get("products") or {}).get(pid or "") or {}).get("journey")
             offer = prod.journey_offer(cfg, jid, lang) if jid else {"id": "goals", "title": prod.GOALS_TITLE.get(lang, prod.GOALS_TITLE["en"])}
-            if offer and f"journey:{offer['id']}" not in suppressed:
+            if offer and f"journey:{offer['id']}" not in suppressed and f"journey:{offer['id']}" not in seen_sugg:
                 ans.journeys = [offer]
+        # At most one offer per answer: a product button wins, then the related idea, then a guided journey.
+        if any(a.kind != "channel" for a in ans.actions):
+            ans.suggestion, ans.journeys = None, []
+        elif ans.suggestion:
+            ans.journeys = []
+        if ans.suggestion and ans.suggestion.action:
+            seen_sugg.append(ans.suggestion.action.id)
+        seen_sugg.extend(f"journey:{o['id']}" for o in ans.journeys)
 
     async def journey(self, jid: str, answers: dict[str, str], lang: str, session_id: str = "") -> Answer:
         """Result of a guided journey (deterministic, cited). Raises KeyError for an unknown journey, ValueError for bad answers."""
@@ -621,16 +726,19 @@ class Engine:
         summary = f"journey:{jid} " + " ".join(f"{k}={v}" for k, v in sorted(answers.items()))
         await self._remember(session_id, sess, f"(guided journey: {title}; {summary})", ans)
         tile_starts = [it["start"]["id"] for c in ans.cards if c.type == "products" for it in c.data.get("items", []) if it.get("start")]
-        await self._log(iid, AskRequest(question=summary, session_id=session_id, lang=lang), summary, ans, Usage(), ["journey"], extra_slots=tile_starts)
+        self.rt.defer(
+            self._log(iid, AskRequest(question=summary, session_id=session_id, lang=lang), summary, ans, Usage(), ["journey"], extra_slots=tile_starts)
+        )
         m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
         return ans
 
     def _closest(self, chunks: list[RetrievedChunk], limit: int = 4) -> list[dict[str, str]]:
         seen, out = set(), []
+        floor = self.retriever.floor() if hasattr(self, "retriever") else float("-inf")
         for rc in chunks:
             c = rc.chunk
-            if c.url in seen:
+            if c.url in seen or rc.score < floor or internal_list(c.url, c.title):
                 continue
             seen.add(c.url)
             snippet = c.sentences[0].text if c.sentences else c.text[:200]
@@ -670,11 +778,11 @@ class Engine:
     def _search_only(self, chunks: list[RetrievedChunk], lang: Lang, key: str) -> Answer:
         return Answer(status=AnswerStatus.SEARCH_ONLY, intent=Intent.INFORMATION, lang=lang, text=msg(key, lang.value), search_results=self._closest(chunks, 5))
 
-    def _default_prompts(self, cfg: dict[str, Any], page_url: str | None) -> list[str]:
-        for p in cfg.get("page_prompts", []):
-            if page_url and re.search(p["pattern"], page_url, re.I):
-                return p["prompts"]
-        return cfg.get("page_prompts", [{}])[-1].get("prompts", []) if cfg.get("page_prompts") else []
+    def _default_prompts(self, cfg: dict[str, Any], page_url: str | None, lang: Lang = Lang.EN) -> list[str]:
+        """Starter chips for the page, in the reply's language (falls back to English)."""
+        rules = cfg.get("page_prompts", [])
+        rule = next((p for p in rules if page_url and re.search(p["pattern"], page_url, re.I)), rules[-1] if rules else {})
+        return rule.get(f"prompts_{lang.value}") or rule.get("prompts", [])
 
     def _conflicts_for(self, sentence_ids: list[str]) -> list[dict[str, Any]]:
         _, by_sid = self._conflicts
@@ -689,6 +797,8 @@ class Engine:
             rows = (await s.execute(select(ConflictRow).where(ConflictRow.status == "open"))).scalars().all()
         by_sid: dict[str, dict[str, Any]] = {}
         for r in rows:
+            if pages_agree(r.values):
+                continue  # stored before the radar compared value sets: every page agrees, so it is no conflict
             item = {"id": r.id, "key": r.key, "values": r.values}
             for v in r.values:
                 by_sid[v["sentence_id"]] = item
@@ -761,10 +871,53 @@ class Engine:
             log.warning("interaction.log_failed", error=repr(exc))
 
 
+_PCT_IN = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+
+
+def tidy_text(text: str) -> str:
+    """Model text as the widget renders it: paragraphs, "- " bullets and **bold** only. Headings, numbered or "*"/"•"
+    bullets and stray markdown symbols are normalised so no raw "#", "*" or "1 -" reaches the customer."""
+    out = []
+    for raw in text.replace("\r", "").split("\n"):
+        ln = raw.strip()
+        ln = re.sub(r"^#{1,6}\s*", "", ln)
+        ln = re.sub(r"^(?:[*•·–]|\d{1,2}\s?[.)-])\s+", "- ", ln)
+        ln = re.sub(r"^-(?=\S)", "- ", ln) if ln.startswith("-") and not ln.startswith("--") else ln
+        bold = re.findall(r"\*\*[^*\n]+?\*\*", ln)
+        keep = {f"\0{i}\0": b for i, b in enumerate(bold)}
+        for k, b in keep.items():
+            ln = ln.replace(b, k, 1)
+        ln = ln.replace("*", "").replace("`", "")
+        for k, b in keep.items():
+            ln = ln.replace(k, b)
+        out.append(re.sub(r"[ \t]{2,}", " ", ln))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def row_cells(text: str) -> tuple[str, str] | None:
+    """(tenure, rate) quoted from a rate-table row: "Tenures: 18 months 1 days to 24 months | Interest Rates (per annum):
+    7.50% | Annualized Yield: 7.71%" → ("18 months 1 days to 24 months", "7.50%")."""
+    from saarthi.rag.tenure import row_band
+
+    if not row_band(text):
+        return None
+    cells = [c.split(":", 1) for c in text.split("|")]
+    rate = next((c[1].strip() for c in cells[1:] if len(c) == 2 and re.search(r"interest|rate|roi", c[0], re.I) and _PCT_IN.search(c[1])), None)
+    if rate is None:
+        rate = next((c[-1].strip() for c in cells[1:] if _PCT_IN.search(c[-1])), None)
+    return (cells[0][-1].strip(), rate) if rate else None
+
+
 _NAV = re.compile(
     r"\b(where (can|do|should|will) i (find|get|see|check|download|read)|where is (the|your)|link (to|for)|which page)\b"
     r"|\b(kahan|kaha|kidhar)\b.*\b(milega|milegi|milenge|dekh|mil sakta|mil sakti)"
     r"|कहाँ.*(मिलेगा|मिलेगी|मिलेंगे|देख)",
+    re.I,
+)
+_STYLE = re.compile(
+    r"\b(in|using|with)\s+(very\s+)?(simple|easy|plain|layman'?s?|basic)\s+(words|terms|language|english)\b"
+    r"|\b(explain(ed)?|tell me|describe)\s+(it\s+)?(simply|briefly|in short)\b|\b(simply put|in short|eli5|like i'?m (5|five|new))\b"
+    r"|\b(aasan|asaan|aasaan|saral|simple)\s+(bhasha|bhaasha|shabdon|words|language)\s*(mein|me)?\b|(आसान|सरल) (भाषा|शब्दों) में",
     re.I,
 )
 _MULTI = re.compile(r"\b(compare|comparison|vs\.?|versus|difference|both|and also|as well as)\b|\?.+\?", re.I)
@@ -836,6 +989,11 @@ _HINGLISH_WORDS = re.compile(
 )
 
 
+def _card_fully_cited(card: Any) -> bool:
+    cells = [c for row in (card or {}).get("rows") or [] for c in row.get("cells") or []] if isinstance(card, dict) else []
+    return bool(cells) and all(re.fullmatch(r"\s*S\d+(\s*[,;/&]\s*S\d+)*\s*", str(c.get("cite") or "")) for c in cells)
+
+
 def _card_text(card: Any) -> str:
     if not isinstance(card, dict):
         return ""
@@ -848,19 +1006,38 @@ def _card_text(card: Any) -> str:
     return " ".join(parts)
 
 
+_CELL_CITE = re.compile(r"\s*[\[【]\s*S\d+(?:\s*[,;/&]\s*S\d+)*\s*[\]】]")
+
+
+def _clean_cell(text: Any) -> str:
+    """Card cells carry their citation in `cite`; a model that also writes "[S4]" into the text must not leak it."""
+    return _CELL_CITE.sub("", str(text)).strip()
+
+
+def _cell_cite(c: dict[str, Any]) -> str:
+    """The cell's cite, or the first [S#] written into its text when the model put it there instead."""
+    if c.get("cite"):
+        return str(c["cite"])
+    m = re.search(r"S\d+", str(c.get("text", "")))
+    return m.group(0) if m and _CELL_CITE.search(str(c.get("text", ""))) else ""
+
+
 def _renumber_card(card: dict[str, Any], order: dict[str, int]) -> dict[str, Any]:
     def n(cite: str) -> int | None:
         return order.get(str(cite))
 
     data: dict[str, Any] = {}
     if card.get("type") == "comparison":
-        data["columns"] = [str(c) for c in card.get("columns") or []]
+        data["columns"] = [_clean_cell(c) for c in card.get("columns") or []]
         data["rows"] = [
-            {"label": str(r.get("label", "")), "cells": [{"text": str(c.get("text", "")), "cite": n(c.get("cite", ""))} for c in r.get("cells") or []]}
+            {
+                "label": _clean_cell(r.get("label", "")),
+                "cells": [{"text": _clean_cell(c.get("text", "")), "cite": n(_cell_cite(c))} for c in r.get("cells") or []],
+            }
             for r in card.get("rows") or []
         ]
     else:
-        data["items"] = [{"text": str(i.get("text", "")), "cite": n(i.get("cite", ""))} for i in card.get("items") or []]
+        data["items"] = [{"text": _clean_cell(i.get("text", "")), "cite": n(_cell_cite(i))} for i in card.get("items") or []]
     return data
 
 

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from saarthi.ingest.facts import parse_inr
+from saarthi.rag.claims import check_claims
 
 CITE = re.compile(r"\[(S\d+)\]")
 _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
@@ -113,15 +115,19 @@ def verify_answer(
     context: dict[str, str] | None = None,
     tenure_rows: list[str] | None = None,
     asked_months: float | None = None,
+    category: str | None = None,
+    card: dict[str, Any] | None = None,
+    lang: str = "en",
 ) -> VerifyResult:
     res = VerifyResult(ok=True)
-    ids = CITE.findall(answer)
+    # Ids cited in the prose, then in cards (each card cell is checked against the sources it cites).
+    ids = CITE.findall(answer) + [i for t in extra_texts for i in CITE.findall(t)]
     res.used_ids = list(dict.fromkeys(ids))
     unknown = [i for i in res.used_ids if i not in sources]
     if unknown:
         res.problems.append(f"unknown citation ids {unknown}")
     if require_citation and not res.used_ids:
-        res.problems.append("no citations")
+        res.problems.append("no citations: end every sentence of 'answer' with its source ids, e.g. [S1]")
 
     # Number check: every figure must appear in the cited sentences (or sentences next to them).
     q_pct, q_inr, q_plain = number_values(question)
@@ -166,9 +172,25 @@ def verify_answer(
             res.problems.append(f"cited tenure rows {wrong} do not contain the asked tenure; {hint}")
 
     ctx = context or {}
+    # Regular vs senior-citizen rates sit in separate tables (or columns) with the same tenure bands. A regular
+    # customer's rate must come from a non-senior row and the other way round; the number alone can't tell.
+    if category:
+        from saarthi.rag.tenure import row_band, row_category
+
+        rate_rows = [i for i in res.used_ids if i in sources and row_band(sources[i]) and _PCT.search(sources[i])]
+        other = [i for i in rate_rows if row_category(f"{_URL.sub(' ', ctx.get(i, ''))} {sources[i]}", sources[i]) not in (category, None)]
+        if other:
+            want = "senior citizens" if category == "senior" else "regular (non-senior) customers"
+            res.problems.append(
+                f"cited rows {other} are not the rate for {want}, which the question asks about: cite the rows for {want} or say it was not found"
+            )
+
     hay = " ".join(sources[i] + " " + ctx.get(i, "") for i in res.used_ids if i in sources)
     if res.used_ids and (missing := product_mismatch(question, hay)):
         res.problems.append(f"the question asks about '{missing}' but the cited sources are about other products: say it is not covered")
+
+    # Words, not only numbers: each claim's product and subject must match the sentence it cites (rag/claims.py).
+    res.problems += check_claims(answer, card=card, sources=sources, context=ctx, neighbours=neighbours, question=question, lang=lang)
 
     for url in _URL.findall(" ".join([answer, *extra_texts])):
         if not trusted_link(url):

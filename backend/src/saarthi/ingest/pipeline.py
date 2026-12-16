@@ -184,6 +184,10 @@ async def save_capture_to(blobs, db, rules, url: str, content: str | bytes, last
     return norm
 
 
+class IndexFrozenError(RuntimeError):
+    """Raised when something tries to change a frozen index."""
+
+
 class IngestPipeline:
     def __init__(self, rt: Runtime) -> None:
         self.rt = rt
@@ -288,6 +292,8 @@ class IngestPipeline:
         rebuild: bool = False,
         max_pages: int | None = None,
     ) -> dict[str, Any]:
+        if self.rt.settings.index_frozen:
+            raise IndexFrozenError("the index is frozen (SAARTHI_INDEX_FROZEN=true): no crawling, re-indexing, index switching or snapshot changes")
         if self.rt.crawl_lock.locked():
             raise RuntimeError("a crawl is already running")
         async with self.rt.crawl_lock:

@@ -220,9 +220,62 @@ such as "FD rate for 1 year" (the asked tenure sits at the edge of the "6 Months
 already tells the model which rows contain the asked tenure; a deterministic table answer for this case is in
 `LATER.md`.
 
+### Demo-review fixes (16 Dec 2026)
+
+Each item was checked against the running system first; fixes were measured on the same data (a frozen copy of the
+index, `SAARTHI_INDEX_FROZEN=true`) and screenshots are in `docs/screenshots/`.
+
+| Item | Before | After | How it was checked |
+| --- | --- | --- | --- |
+| Groq broke after the Baseten commit (`reasoning_effort: minimal` rejected by gpt-oss) | every AI answer failed for anyone using a Groq key | provider follows the key (Groq / DeepSeek / Baseten / OpenAI keys, AWS credentials → Bedrock) with its own URL, models and reasoning setting; "minimal" is sent as "low" to gpt-oss, and not at all to DeepSeek / Bedrock; explicit settings still win | 10 tests with mocked HTTP per provider; live Groq call with "minimal" set: OK in 0.5 s |
+| Chat history saved in the browser (encrypted, on by default) | contradicted INTEGRATION / COMPLIANCE ("nothing stored") | removed; old saved chats are deleted on load; only a per-tab session id remains; the server never takes history from the browser | test that no widget code writes chat storage; headless browser after a 12-question session: `localStorage` empty, `sessionStorage` = session id only |
+| "Compare AU Royale and AU Digital savings" said "not found" | combined query pulled in the mobile-app page and a charges PDF | comparisons are searched and scored per product, and the context takes each product's best pages in turn | both products' pages in the top results; answered and verified in the live replay |
+| Claims checked for numbers only | a claim could cite a sentence about a different product or about a demat account | claim-to-quote check: a named product must be in the cited source; a cited sentence about something else (demat, locker, card…) fails; English claims must share wording with their source; comparison-card cells are checked the same way | 11 tests (including the Demat case); no change on the 327-question benchmark |
+| Whole rate table recited ("What are the FD rates?") | 9-14 rows, much scrolling | a broad rate question gets the 3 highest rates of the table in tenure order, quoted from the cited rows, plus a pointer to the full table (the "See all FD rates" button) | tests for four answer layouts; screenshot 04 |
+| Hidden time after the answer | interaction log written before the reply: 17-22 ms normally, one 2,000 ms disk stall observed | log written after the reply (`Runtime.defer`); readers (feedback, clicks, admin, nightly judge) wait for pending writes | in-process stage timing; tests |
+| "~2 s outside the engine" | — | on Windows, `localhost` tries IPv6 first while the server listens on 127.0.0.1: 2.14 s vs 0.02 s per request. Use 127.0.0.1 (the CLI default) | measured with urllib and curl |
+| Sources only after checking | blank wait | the pages being read stream first ("Reading these AU pages"); the answer text still appears only once verified | stream test; screenshot 03 |
+| Rate-limited answer model waited up to 6 s | 6-8 s answers on the free tier | when gpt-oss-120b would wait over 1 s, gpt-oss-20b answers (same verifier) | live replay |
+| "normal FD" read as "regular customer" (found by the benchmark) | Green FD vs normal FD failed the gate | product words after "regular/normal" are not a customer category; "non-senior" now counts as regular | benchmark item back; tests |
+
+**Retrieval and routing benchmark, 327 items, no LLM, same frozen data:** last commit vs now: routing accuracy
+0.945 → 0.945, hit@5 0.957 → 0.957, MRR 0.850 → 0.851, answer decision (answer vs decline) precision 0.954, recall
+0.978, F1 0.966 (13 false positives: not-on-site or out-of-scope questions the gate lets through, which the model and
+verifier then decline in full mode; 6 false negatives). An intermediate version scored lower (0.939 / 0.953); the two
+causes (query rewrite on every question, "normal FD") were found by diffing per item and fixed.
+
+**Live replay (21 demo questions, Groq free tier, 12-14 s apart):** model answers p50 1.9 s (1.2-2.4 s when not
+rate-limited); fixed routes (lost card, OTP, minors, schedule of charges, attacks) 5-15 ms; boat loan "not found" in
+1.3 s with no wrong rate; both comparisons answered and verified. Groq's free tier (8k tokens per minute and a daily
+token cap per organisation, shared by all three keys) is the limit on a full end-to-end benchmark run today: once it is
+reached, answers degrade to "busy" with the relevant pages, as designed.
+
+### Answer content and layout (16 Dec 2026, evening)
+
+Review: "What are the FD interest rates?" gave a fragmented answer (three scattered rows, a non-callable ₹1 crore+ row
+mixed into retail rates, no senior-citizen rates, not the highest rate, broken "1 -" numbering). Causes found in our
+own code: the "top 3 rows" trim added earlier the same day, and two prompt rules ("2-4 short sentences, no headings";
+"never list a table, at most 3 rows"). All three were removed.
+
+| Change | Why (chat-UX guidance: lead with the answer, scannable structure, citations next to the claim, one clear action) |
+| --- | --- |
+| Broad FD / RD rate questions are answered from AU's rate tables directly (`rag/rate_overview.py`): highest and lowest rate for regular customers and senior citizens, a 1/2/3/5-year table, and a cited "Good to know" list (who counts as a senior citizen, rate on the date the money arrives, early closure) | complete, every number quoted from a table row and cited, retail table only, no model call (0.1-0.8 s, works when the LLM is busy) |
+| Answer rules: one-sentence direct answer, then up to 4 "- " bullets; senior rate given with the asked tenure; never mix non-callable / ≥ ₹1 crore / bulk rows into a retail answer | structure instead of a length cap |
+| Text is tidied before it is sent (headings, "*", "•", "1 -" numbering normalised) and the widget renders real bullet lists | no raw markdown symbols reach the customer |
+| Calculator opens from its own button next to the main button ("Open an FD online" + "FD calculator") | two clear calls to action; the calculator no longer adds a screen of scrolling to every rate answer |
+| Sources: one line ("Sources" + page name + "+N"); opened, quoted lines are grouped by page, shown readably, and each opens the page with that line highlighted | the evidence is one tap away and takes one line |
+| "Pages about this" rows are one line each (title + section), 3-4 shown | was a large card per page |
+
+Live check (`rates_check`, 10 questions in English, Hindi and Hinglish): 8/8 broad rate questions return the full
+overview with the highest and lowest regular and senior rates and no non-callable rate; 2/2 narrow ones ("FD rate for 2
+years", "non-callable FD rates") go to the normal path. Overview latency p50 0.18 s, max 0.81 s. Screenshots 04, 04b and
+04c.
+
 ### Engineering checks
 
-* 216 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
+* 268 backend tests pass; ruff check and format clean; mypy unchanged (73 known errors, none new). Widget: 31 tests
+  pass, TypeScript clean, bundle 30.8 KB gzip, loader 0.6 KB.
+* Earlier: 216 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
 * Search latency: 15 ms per hybrid query locally (in-memory mirror of the index); 21 ms query embedding on GPU.
 
 ## 4. Requirements from the brief: status

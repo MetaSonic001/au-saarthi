@@ -43,7 +43,12 @@ def admin(request: Request) -> AdminPrincipal:
     return authenticate_admin(request, request.app.state.rt.settings)
 
 
-router = APIRouter(prefix="/v1/admin", tags=["admin"], dependencies=[Depends(admin)])
+async def _drained(request: Request) -> None:
+    """Admin views read the interaction log, which is written just after each reply: wait for pending writes."""
+    await request.app.state.rt.drain()
+
+
+router = APIRouter(prefix="/v1/admin", tags=["admin"], dependencies=[Depends(admin), Depends(_drained)])
 
 
 def capture_principal(request: Request) -> AdminPrincipal:
@@ -136,9 +141,15 @@ async def overview(request: Request) -> dict[str, Any]:
     }
 
 
+def _not_frozen(rt: Any) -> None:
+    if rt.settings.index_frozen:
+        raise HTTPException(409, "the index is frozen (SAARTHI_INDEX_FROZEN=true): no crawling, re-indexing, index switching or snapshot changes")
+
+
 @router.post("/crawl")
 async def trigger_crawl(body: CrawlIn, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, Any]:
     rt = _rt(request)
+    _not_frozen(rt)
     if rt.crawl_lock.locked():
         raise HTTPException(409, "a crawl is already running")
     await rt.db.audit(who.name, "crawl.trigger", **body.model_dump())
@@ -169,6 +180,7 @@ async def capture(items: list[CaptureItem], request: Request, index: bool = Fals
     fetched from the bank's site), so a page is answerable seconds after someone opened it.
     """
     rt = _rt(request)
+    _not_frozen(rt)
     saved, rejected = [], []
     for it in items[:200]:
         try:
@@ -686,6 +698,7 @@ async def index_versions(request: Request) -> list[dict[str, Any]]:
 @router.post("/index/{name}/activate")
 async def activate_index(name: str, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, str]:
     rt = _rt(request)
+    _not_frozen(rt)
     if name not in await rt.vectors.list_versions():
         raise HTTPException(404, "no such index version")
     await rt.activate_index(name)

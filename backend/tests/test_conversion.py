@@ -224,14 +224,15 @@ async def client(indexed) -> AsyncIterator[httpx.AsyncClient]:  # type: ignore[n
             yield c
 
 
-async def test_fd_answer_ends_with_aus_own_start_button_and_a_journey(engine: Engine) -> None:
+async def test_fd_answer_ends_with_aus_own_start_button_and_only_one_offer(engine: Engine) -> None:
     a = await engine.ask(AskRequest(question="What is the FD interest rate for 2 years?", session_id="cta1"))
     assert a.status.value == "answered"
     starts = [b for b in a.actions if b.role == "start"]
     assert starts and starts[0].id == "open_fd" and starts[0].kind == "primary"
     assert "utm_source=au_saarthi" in starts[0].url
     assert any(b.role == "learn" for b in a.actions)
-    assert a.journeys and a.journeys[0]["id"] == "grow_money"
+    # One offer per answer: the product button wins, so no journey or related idea next to it.
+    assert not a.journeys and not a.suggestion
 
 
 async def test_no_offers_on_secure_channel_or_for_minors(engine: Engine) -> None:

@@ -47,6 +47,7 @@ const S = {
   showInPdf: { en: "Open PDF", hi: "PDF खोलें", hinglish: "PDF kholo" },
   stage_understanding: { en: "Understanding your question…", hi: "सवाल समझ रहा हूँ…", hinglish: "Sawal samajh raha hoon…" },
   stage_searching: { en: "Searching AU's pages…", hi: "AU के पेज खोज रहा हूँ…", hinglish: "AU ke pages search kar raha hoon…" },
+  readingPages: { en: "Reading these AU pages", hi: "AU के ये पेज पढ़ रहा हूँ", hinglish: "AU ke ye pages padh raha hoon" },
   stage_checking: { en: "Checking every number against the source…", hi: "हर आँकड़ा स्रोत से मिला रहा हूँ…", hinglish: "Har number source se match kar raha hoon…" },
   credWarn: {
     en: "That looks like a confidential number. AU will never ask for OTP, PIN, CVV or passwords — we removed it before sending.",
@@ -83,12 +84,17 @@ const S = {
   rdNeed: { en: "Save each month (approx.)", hi: "हर महीने बचाएँ (लगभग)", hinglish: "Har mahine bachayein (lagbhag)" },
   rdPaidIn: { en: "You pay in", hi: "आप जमा करेंगे", hinglish: "Aap jama karenge" },
   aiLabel: { en: "AI · verified against AU pages", hi: "AI · AU पेजों से जाँचा गया", hinglish: "AI · AU pages se verify kiya" },
-  history: { en: "Saved chats", hi: "सहेजी गई बातचीत", hinglish: "Saved chats" },
-  encryptedNote: { en: "Encrypted locally on this device", hi: "आपके डिवाइस पर एन्क्रिप्टेड सुरक्षित", hinglish: "Is device par encrypted saved" },
-  noSaved: { en: "No saved chats yet. Tap + after a chat to save & start fresh.", hi: "अभी कोई सहेजी गई बातचीत नहीं है। नई बातचीत शुरू करने पर पुरानी यहाँ दिखेगी।", hinglish: "Abhi koi saved chat nahi hai. Chat ke baad + dabayein." },
-  clearAll: { en: "Clear all", hi: "सभी हटाएँ", hinglish: "Sab hatayein" },
-  deleteChat: { en: "Delete chat", hi: "बातचीत हटाएँ", hinglish: "Chat hatayein" },
-  msgsCount: { en: "msgs", hi: "संदेश", hinglish: "msgs" },
+  sourcesCount: { en: "Sources", hi: "स्रोत", hinglish: "Sources" },
+  fdCalc: { en: "FD calculator", hi: "FD कैलकुलेटर", hinglish: "FD calculator" },
+  rdCalc: { en: "RD calculator", hi: "RD कैलकुलेटर", hinglish: "RD calculator" },
+  morePages: { en: "More pages about this", hi: "इस बारे में और पेज", hinglish: "Is baare mein aur pages" },
+  moreMenu: { en: "More options", hi: "और विकल्प", hinglish: "Aur options" },
+  readAloudMenu: { en: "Read replies aloud", hi: "जवाब बोलकर सुनाएँ", hinglish: "Jawab bolkar sunayein" },
+  credNotice: {
+    en: "We removed a confidential number before sending. AU will never ask for OTP, PIN, CVV or passwords.",
+    hi: "भेजने से पहले हमने एक गोपनीय नंबर हटा दिया। AU कभी OTP, PIN, CVV या पासवर्ड नहीं माँगता।",
+    hinglish: "Bhejne se pehle humne ek confidential number hata diya. AU kabhi OTP, PIN, CVV ya password nahi maangta.",
+  },
 } as const;
 
 export type Key = keyof typeof S;

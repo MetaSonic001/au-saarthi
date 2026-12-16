@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
@@ -24,6 +24,7 @@ def make_settings(tmp: Path, **kw) -> Settings:  # type: ignore[no-untyped-def]
         admin_api_key="test-admin-key",
         rate_limit_per_minute=1000,
         crawl_delay_s=0,
+        index_frozen=False,  # tests build their own throwaway index, even when the local .env freezes the real one
     )
     base.update(kw)
     return Settings(**base)
@@ -45,3 +46,14 @@ async def indexed(rt: Runtime) -> Runtime:
             pass
     await IngestPipeline(rt).run(trigger="test", urls=list(PAGES), fetch=False)
     return rt
+
+
+@pytest.fixture(autouse=True)
+def _unfrozen_by_default(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A developer's .env may freeze the real index (SAARTHI_INDEX_FROZEN=true); tests use throwaway data."""
+    from saarthi.config import get_settings
+
+    monkeypatch.setenv("SAARTHI_INDEX_FROZEN", "false")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()

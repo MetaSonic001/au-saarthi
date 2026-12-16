@@ -5,7 +5,8 @@ import { t } from "../i18n";
 import type { ActionButton, Answer, Citation, Lang } from "../types";
 import { Channels, Comparison, Eligibility, FdCalculator, Journey, JourneyList, ListCard, Products, RdCalculator } from "./Cards";
 import { Pages } from "./Pages";
-import { IDown, IExternal, IPin, ISpeaker, IUp } from "./icons";
+import { citationsByPage, offerPlan, readableQuote, sourcePages, textBlocks } from "./logic";
+import { ICalc, IDown, IExternal, IPin, ISpeaker, IUp } from "./icons";
 import { speak, stopSpeaking, ttsSupported } from "../voice";
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
   sessionId: string;
   onAsk: (q: string, opts?: { simple?: boolean }) => void;
   onPreview: (c: Citation) => void;
-  humanUrl: string;
+  humanUrl?: string;
   pageUrl: string;
   readerBase?: string;
   voiceOut?: boolean;
@@ -24,34 +25,38 @@ interface Props {
   onJourney?: (id: string) => void;
   /** A finished journey's result, shown as a new reply. */
   onJourneyResult?: (a: Answer) => void;
+  /** A one-off note for this reply only (e.g. a masked OTP). */
+  note?: string;
 }
 
-/** Turn "text [1] more [2]" into text with citation buttons. Plain text only: never HTML from the model. */
+/** Answer text as paragraphs and bullet lists, with "[1]" turned into citation buttons. Never HTML from the model. */
 function renderText(text: string, onCite: (n: number) => void, active: number | null) {
-  const paras = text.split(/\n{2,}/);
-  return paras.map((p) => {
-    const parts = p.split(/(\[\d+\])/g);
-    return (
-      <p>
-        {parts.map((part) => {
-          const m = /^\[(\d+)\]$/.exec(part);
-          if (m) {
-            const n = Number(m[1]);
-            return (
-              <button class="cite" aria-expanded={active === n} aria-label={`Source ${n}`} onClick={() => onCite(n)}>
-                {n}
-              </button>
-            );
-          }
-          return renderInline(part);
-        })}
-      </p>
-    );
-  });
+  const inline = (s: string) =>
+    s.split(/(\[\d+\])/g).map((part) => {
+      const m = /^\[(\d+)\]$/.exec(part);
+      if (!m) return renderInline(part);
+      const n = Number(m[1]);
+      return (
+        <button class="cite" aria-expanded={active === n} aria-label={`Source ${n}`} onClick={() => onCite(n)}>
+          {n}
+        </button>
+      );
+    });
+  return textBlocks(text).map((b) =>
+    b.kind === "p" ? (
+      <p>{inline(b.text)}</p>
+    ) : (
+      <ul class="ans-list">
+        {b.items.map((i) => (
+          <li>{inline(i)}</li>
+        ))}
+      </ul>
+    ),
+  );
 }
 
 function renderInline(s: string) {
-  // Minimal **bold** support; everything else stays literal text.
+  // **bold** for key figures; everything else stays literal text.
   return s.split(/(\*\*[^*]+\*\*)/g).map((x) => (x.startsWith("**") && x.endsWith("**") ? <b>{x.slice(2, -2)}</b> : x));
 }
 
@@ -69,18 +74,18 @@ export function Message({
   sessionId,
   onAsk,
   onPreview,
-  humanUrl,
   pageUrl,
   readerBase,
   voiceOut = true,
   autoSpeak = false,
   onJourney = () => undefined,
   onJourneyResult = () => undefined,
+  note,
 }: Props) {
   const [active, setActive] = useState<number | null>(null);
   const [rated, setRated] = useState<1 | -1 | 0>(0);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [speaking, setSpeaking] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   useEffect(() => {
     if (!autoSpeak || !voiceOut || !ttsSupported()) return;
     if (a.status !== "answered" && a.status !== "redirected" && a.status !== "refused" && a.status !== "not_found") return;
@@ -105,15 +110,17 @@ export function Message({
   };
 
   const clickAction = (b: ActionButton) => api.event("click", a.interaction_id, sessionId, b.id);
-  const notNow = (b: ActionButton) => {
-    setDismissed(new Set([...dismissed, b.id]));
-    api.event("not_now", a.interaction_id, sessionId, b.id);
-  };
-
-  const conversion = a.actions.filter((b) => b.kind !== "channel" && !dismissed.has(b.id));
-  const offers = (a.journeys ?? []).filter((o) => !dismissed.has(`journey:${o.id}`));
+  const plan = offerPlan(a);
   const answered = a.status === "answered";
   const L = lang;
+  const src = sourcePages(a.citations, a.pages ?? []);
+  // Answered with sources: one collapsed "Sources (N)" row. No answer: the page list is the result, shown open.
+  const sourcesBox = answered && (a.citations.length > 0 || src.extra.length > 0);
+  // In an answer the calculator opens from its own button next to the main one; a guided journey shows it as its result.
+  const calc = a.intent === "journey" ? undefined : a.cards.find((c) => c.type === "fd_calculator" || c.type === "rd_calculator");
+  const groups = citationsByPage(a.citations);
+  const renderCalc = (c: NonNullable<typeof calc>) =>
+    c.type === "fd_calculator" ? <FdCalculator card={c} lang={L} onCite={cite} /> : <RdCalculator card={c} lang={L} onCite={cite} />;
 
   return (
     <div class="msg bot">
@@ -125,6 +132,11 @@ export function Message({
             {t("aiLabel", L)}
           </div>
         ) : null}
+      {note ? (
+        <div class="notice" role="note">
+          {note}
+        </div>
+      ) : null}
       {a.notices.map((n) => (
         <div class="notice" role="note">
           {n}
@@ -153,6 +165,7 @@ export function Message({
       ) : null}
 
       {a.cards.map((c) => {
+        if (c === calc) return null;
         if (c.type === "fd_calculator") return <FdCalculator card={c} lang={L} onCite={cite} />;
         if (c.type === "comparison") return <Comparison card={c} onCite={cite} />;
         if (c.type === "checklist" || c.type === "steps") return <ListCard card={c} onCite={cite} />;
@@ -165,49 +178,7 @@ export function Message({
         return null;
       })}
 
-      {a.citations.length ? (
-        <section class="sources" aria-label={t("sources", L)}>
-          <h3>{t("sources", L)}</h3>
-          <div class="source-track">
-            {a.citations.map((c) => (
-              <div class={`source ${active === c.n ? "active" : ""}`} id={`src-${a.interaction_id}-${c.n}`}>
-                <div class="head">
-                  <span class="n">[{c.n}]</span>
-                  <span class="ttl">{c.title}</span>
-                  {c.kind === "pdf" ? (
-                    <span class="badge">
-                      {t("pdfDoc", L)}
-                      {c.pdf_page ? ` · ${t("pdfPage", L)} ${c.pdf_page}` : ""}
-                    </span>
-                  ) : c.kind === "blog" ? (
-                    <span class="badge">
-                      {t("blogPost", L)}
-                      {c.published ? ` · ${new Date(c.published).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}` : ""}
-                    </span>
-                  ) : null}
-                </div>
-                {c.section ? <div class="sec">{c.section}</div> : null}
-                <q>{c.quote}</q>
-                <div class="row">
-                  <button class="link-btn" onClick={() => showOnPage(c)}>
-                    <IPin /> {c.kind === "pdf" ? t("showInPdf", L) : t("showOnPage", L)}
-                  </button>
-                  <button class="link-btn" onClick={() => onPreview(c)}>
-                    {t("preview", L)}
-                  </button>
-                  {c.last_crawled ? (
-                    <span class="meta">
-                      {t("updated", L)} {new Date(c.last_crawled).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {a.pages && a.pages.length > (answered ? 1 : 0) ? (
+      {!sourcesBox && !answered && a.pages?.length ? (
         <Pages
           pages={a.pages}
           interactionId={a.interaction_id}
@@ -215,10 +186,10 @@ export function Message({
           api={api}
           pageUrl={pageUrl}
           readerBase={readerBase}
-          expanded={!answered || !a.citations.length}
-          canCorrect={answered || a.status === "not_found"}
+          expanded
+          canCorrect={a.status === "not_found"}
         />
-      ) : a.search_results.length ? (
+      ) : !sourcesBox && a.search_results.length ? (
         <section class="results" aria-label={t("closest", L)}>
           <h3 class="section-h">{t("closest", L)}</h3>
           {a.search_results.map((r) => (
@@ -230,36 +201,30 @@ export function Message({
         </section>
       ) : null}
 
-      {conversion.length ? (
+      {plan.primary || calc ? (
         <div class="actions">
-          {conversion.map((b, i) => (
-            <div>
-              <a class={`btn ${i === 0 && b.kind === "primary" ? "primary" : ""}`} href={b.url} target="_blank" rel="noopener noreferrer" onClick={() => clickAction(b)}>
-                {b.label} <IExternal />
+          <div class="cta-row">
+            {plan.primary ? (
+              <a class={`btn ${plan.primary.kind === "primary" ? "primary" : ""}`} href={plan.primary.url} target="_blank" rel="noopener noreferrer" onClick={() => clickAction(plan.primary!)}>
+                {plan.primary.label} <IExternal />
               </a>
-            </div>
-          ))}
-          {conversion.some((b) => b.role === "start") ? <p class="fine">{t("opensAu", L)}</p> : null}
-          <div class="btn-row">
-            {offers.length ? null : (
-              <button class="btn" onClick={() => onAsk(t("explore", L))}>
-                {t("explore", L)}
+            ) : null}
+            {calc ? (
+              <button class="btn calc-btn" aria-expanded={calcOpen} onClick={() => (setCalcOpen(!calcOpen), !calcOpen && api.event("click", a.interaction_id, sessionId, calc.type))}>
+                <ICalc /> {t(calc.type === "fd_calculator" ? "fdCalc" : "rdCalc", L)}
               </button>
-            )}
-            <button class="btn" onClick={() => (conversion.forEach(notNow), offers.forEach((o) => notNow({ id: `journey:${o.id}`, label: o.title, url: "", kind: "secondary" })))}>
-              {t("notNow", L)}
-            </button>
+            ) : null}
           </div>
+          {plan.primary?.role === "start" ? <p class="fine">{t("opensAu", L)}</p> : null}
+          {calc && calcOpen ? renderCalc(calc) : null}
         </div>
       ) : null}
 
-      {offers.length ? (
+      {plan.journey ? (
         <div class="followups journey-offers">
-          {offers.map((o) => (
-            <button class="chip journey" onClick={() => onJourney(o.id)}>
-              <span class="tag">{t("guided", L)}</span> {o.title}
-            </button>
-          ))}
+          <button class="chip journey" onClick={() => onJourney(plan.journey!.id)}>
+            <span class="tag">{t("guided", L)}</span> {plan.journey.title}
+          </button>
         </div>
       ) : null}
 
@@ -273,18 +238,15 @@ export function Message({
           </div>
         ))}
 
-      {a.suggestion && !(a.suggestion.action && dismissed.has(a.suggestion.action.id)) ? (
+      {plan.suggestion ? (
         <aside class="suggest" aria-label={t("suggestion", L)}>
           <span class="tag">{t("suggestion", L)}</span>
-          <div>{a.suggestion.text}</div>
-          {a.suggestion.action ? (
+          <div>{plan.suggestion.text}</div>
+          {plan.suggestion.action ? (
             <div class="btn-row" style={{ marginTop: "8px" }}>
-              <a class="btn" href={a.suggestion.action.url} target="_blank" rel="noopener noreferrer" onClick={() => clickAction(a.suggestion!.action!)}>
-                {a.suggestion.action.label}
+              <a class="btn" href={plan.suggestion.action.url} target="_blank" rel="noopener noreferrer" onClick={() => clickAction(plan.suggestion!.action!)}>
+                {plan.suggestion.action.label}
               </a>
-              <button class="btn" onClick={() => notNow(a.suggestion!.action!)}>
-                {t("notNow", L)}
-              </button>
             </div>
           ) : null}
         </aside>
@@ -294,13 +256,59 @@ export function Message({
         <div>
           <h3 class="section-h">{t("related", L)}</h3>
           <div class="followups">
-            {a.followups.map((f) => (
+            {a.followups.slice(0, 2).map((f) => (
               <button class="chip" onClick={() => onAsk(f)}>
                 {f}
               </button>
             ))}
           </div>
         </div>
+      ) : null}
+
+      {/* Sources last: the answer, one button and two chips come first; the evidence is one tap away. */}
+      {sourcesBox ? (
+        <details class="sources" aria-label={t("sources", L)}>
+          <summary>
+            <span class="src-label">{t("sourcesCount", L)}</span>
+            {groups.slice(0, 2).map((g) => (
+              <span class="src-pill">{g.title}</span>
+            ))}
+            {src.count > Math.min(2, groups.length) ? <span class="src-more">+{src.count - Math.min(2, groups.length)}</span> : null}
+          </summary>
+          {groups.map((g) => (
+            <div class="src-page">
+              <div class="src-head">
+                <span class="ttl">{g.title}</span>
+                {g.kind === "pdf" ? <span class="badge">{t("pdfDoc", L)}</span> : g.kind === "blog" ? <span class="badge">{t("blogPost", L)}</span> : null}
+                {g.updated ? (
+                  <span class="meta">
+                    {t("updated", L)} {new Date(g.updated).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                  </span>
+                ) : null}
+              </div>
+              {g.items.map((c) => (
+                <button class={`src-q ${active === c.n ? "active" : ""}`} id={`src-${a.interaction_id}-${c.n}`} onClick={() => showOnPage(c)} title={c.kind === "pdf" ? t("showInPdf", L) : t("showOnPage", L)}>
+                  <span class="n">{c.n}</span>
+                  <span class="q">{readableQuote(c.quote)}</span>
+                  <IPin />
+                </button>
+              ))}
+            </div>
+          ))}
+          {a.pages?.length ? (
+            <Pages
+              pages={a.pages}
+              interactionId={a.interaction_id}
+              lang={L}
+              api={api}
+              pageUrl={pageUrl}
+              readerBase={readerBase}
+              exclude={a.citations.map((c) => c.url)}
+              title={t("morePages", L)}
+              canCorrect
+            />
+          ) : null}
+        </details>
       ) : null}
 
       {voiceOut && ttsSupported() && !answered && a.status === "redirected" ? (
@@ -324,9 +332,6 @@ export function Message({
             <IDown />
           </button>
           {rated ? <small role="status">{t("thanks", L)}</small> : null}
-          <a class="link-btn" style={{ marginLeft: "auto" }} href={humanUrl} target="_blank" rel="noopener noreferrer">
-            {t("human", L)}
-          </a>
         </div>
       ) : null}
       </div>

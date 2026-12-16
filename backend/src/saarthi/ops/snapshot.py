@@ -151,6 +151,13 @@ def _split(p: Path, size: int) -> list[Path]:
 # ---------------------------------------------------------------- export
 
 
+def _guard() -> None:
+    from saarthi.config import get_settings
+
+    if get_settings().index_frozen:
+        raise SnapshotError("the index is frozen (SAARTHI_INDEX_FROZEN=true): no crawling, re-indexing, index switching or snapshot changes")
+
+
 def export(
     data_dir: Path,
     *,
@@ -162,6 +169,7 @@ def export(
     part_size: int = PART_SIZE,
     repo_dir: Path | None = None,
 ) -> Snapshot:
+    _guard()
     data_dir = data_dir.resolve()
     out_root = (out_dir or data_dir / "snapshots").resolve()
     col = active_collection(data_dir)
@@ -313,6 +321,7 @@ def _archive(snap: Snapshot, kind: str) -> Path | None:
 
 
 def import_(src: Path, data_dir: Path, *, dense_model: str = "", force: bool = False, backup: bool = True) -> dict[str, Any]:
+    _guard()
     snap = verify(src)
     mf = snap.manifest
     if dense_model and mf.get("dense_model") and mf["dense_model"] != dense_model and not force:
@@ -399,6 +408,7 @@ def published_fingerprints(repo_dir: Path) -> set[str]:
 
 
 def publish(snap: Snapshot, repo_dir: Path) -> str:
+    _guard()
     fp8 = snap.manifest["fingerprint"][:8]
     if fp8 in published_fingerprints(repo_dir):
         return ""  # this exact data is already published
@@ -435,6 +445,7 @@ def publish(snap: Snapshot, repo_dir: Path) -> str:
 
 
 def pull(repo_dir: Path, dest_root: Path, *, tag: str | None = None, full: bool = False) -> Path:
+    _guard()
     rels = releases(repo_dir)
     if not rels:
         raise SnapshotError("no data snapshot has been published in this repository yet")

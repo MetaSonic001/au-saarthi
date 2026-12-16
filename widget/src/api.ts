@@ -1,4 +1,4 @@
-import type { Answer, Card, Lang, WidgetConfig } from "./types";
+import type { Answer, Card, Lang, SourcePreview, WidgetConfig } from "./types";
 
 export interface AskOptions {
   question: string;
@@ -7,6 +7,8 @@ export interface AskOptions {
   pageUrl?: string;
   simple?: boolean;
   onStatus?: (stage: string) => void;
+  /** The pages being read, sent before the answer is checked. */
+  onSources?: (pages: SourcePreview[]) => void;
   signal?: AbortSignal;
 }
 
@@ -59,6 +61,7 @@ export class SaarthiApi {
         const ev = parseSse(raw);
         if (!ev) continue;
         if (ev.type === "status") o.onStatus?.(ev.stage);
+        else if (ev.type === "sources") o.onSources?.((ev.pages || []) as SourcePreview[]);
         else if (ev.type === "answer") return ev.answer as Answer;
         else if (ev.type === "error") throw new ApiError(ev.message || "Something went wrong.", 500);
       }

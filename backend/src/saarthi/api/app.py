@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,13 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
         await app.state.engine.refresh_conflicts()
         # Embedded mode builds its in-memory search mirror now (~40 s for 44k passages), not on the first customer's question.
         await rt.vectors.warm()
+        # One throwaway search loads the query embedder and the BM25 index, so the first customer doesn't wait ~10 s.
+        try:
+            t_warm = time.perf_counter()
+            await app.state.engine.retriever.search(["fixed deposit interest rate"], "fixed deposit interest rate", k=3)
+            log.info("api.search_warm", ms=round((time.perf_counter() - t_warm) * 1000))
+        except Exception as exc:
+            log.warning("api.search_warm_failed", error=repr(exc))
         sched = start_scheduler(rt) if settings.scheduler_enabled else None
         log.info("api.ready", env=settings.env, llm=rt.llm.name, index=rt.vectors.collection)
         yield

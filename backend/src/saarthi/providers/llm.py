@@ -55,6 +55,7 @@ class LLM(Protocol):
         temperature: float = 0.0,
         max_tokens: int = 700,
         timeout: float | None = None,
+        max_wait: float = 6.0,
     ) -> LLMResult: ...
 
     async def aclose(self) -> None: ...
@@ -95,9 +96,9 @@ class RateLimited(LLMError):
         self.wait_s = wait_s
 
 
-def _retryable(exc: BaseException) -> bool:
+def _retryable(exc: BaseException, max_wait: float = 6.0) -> bool:
     if isinstance(exc, RateLimited):
-        return exc.wait_s <= 6  # short waits are worth it; long ones fail fast to the fallback model
+        return exc.wait_s <= max_wait  # short waits are worth it; long ones fail fast to the fallback model
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code in (408, 409, 429, 500, 502, 503, 504)
     return isinstance(exc, (httpx.TimeoutException, httpx.TransportError))
@@ -109,40 +110,116 @@ _backoff = wait_exponential_jitter(initial=0.4, max=4)
 def _wait(state: Any) -> float:
     exc = state.outcome.exception() if state.outcome else None
     if isinstance(exc, RateLimited):
-        return min(6.0, exc.wait_s + 0.2)
+        return 0.0 if exc.wait_s == 0 else min(6.0, exc.wait_s + 0.2)
     return float(_backoff(state))
+
+
+def api_keys(settings: Settings) -> list[str]:
+    """The primary key plus SAARTHI_LLM_API_KEYS (comma-separated), in order, without duplicates or blanks."""
+    keys: list[str] = []
+    raw = [settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""]
+    if settings.llm_api_keys:
+        raw += settings.llm_api_keys.get_secret_value().split(",")
+    for k in raw:
+        k = k.strip()
+        if k and k not in keys:
+            keys.append(k)
+    return keys
+
+
+def reasoning_effort(setting: str | None, model: str, vendor: str = "") -> str | None:
+    """The reasoning_effort to send, or None. gpt-oss accepts low / medium / high only, so "minimal" becomes "low"
+    (it always runs at low unless told); providers or models that don't take the parameter get none."""
+    from saarthi.providers.presets import reasoning_supported
+
+    if not reasoning_supported(vendor, model):
+        return None
+    if "gpt-oss" in model:
+        return "low" if setting in (None, "minimal") else setting
+    return setting
+
+
+class KeyPool:
+    """Round-robin over API keys. A key that was rate-limited on a model rests on that model until the provider's
+    reset time (providers limit each model separately, so the fallback model can still use it)."""
+
+    def __init__(self, keys: list[str]) -> None:
+        self.keys = keys
+        self._next = 0
+        self._rest_until: dict[tuple[int, str], float] = {}
+
+    def _until(self, i: int, model: str) -> float:
+        return self._rest_until.get((i, model), 0.0)
+
+    def pick(self, model: str = "") -> tuple[int, float]:
+        """(key index, seconds to wait). Wait is 0 when some key is free, else the time until the first one is."""
+        now = time.monotonic()
+        n = len(self.keys)
+        for step in range(n):
+            i = (self._next + step) % n
+            if self._until(i, model) <= now:
+                self._next = (i + 1) % n
+                return i, 0.0
+        i = min(range(n), key=lambda j: self._until(j, model))
+        return i, self._until(i, model) - now
+
+    def rest(self, i: int, seconds: float, model: str = "") -> None:
+        self._rest_until[(i, model)] = time.monotonic() + max(seconds, 1.0)
+
+    def any_free(self, model: str = "") -> bool:
+        now = time.monotonic()
+        return any(self._until(i, model) <= now for i in range(len(self.keys)))
 
 
 class OpenAICompatLLM:
     name = "openai_compat"
 
     def __init__(self, settings: Settings) -> None:
-        if not settings.llm_api_key:
-            raise LLMError("SAARTHI_LLM_API_KEY is not set")
+        keys = api_keys(settings)
+        if not keys:
+            raise LLMError(
+                "no LLM key: set SAARTHI_GROQ_API_KEY, SAARTHI_DEEPSEEK_API_KEY, SAARTHI_BASETEN_API_KEY, SAARTHI_OPENAI_API_KEY or SAARTHI_LLM_API_KEY"
+            )
         self.settings = settings
+        self.pool = KeyPool(keys)
         self._client = httpx.AsyncClient(
             base_url=settings.llm_base_url.rstrip("/"),
-            headers={"Authorization": f"Bearer {settings.llm_api_key.get_secret_value()}"},
             timeout=httpx.Timeout(settings.llm_timeout_s, connect=5.0),
             limits=httpx.Limits(max_connections=settings.llm_max_concurrency * 2, max_keepalive_connections=settings.llm_max_concurrency),
         )
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
 
-    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None):  # type: ignore[no-untyped-def]
+    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
         body: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
-        effort = self.settings.llm_reasoning_effort or ("low" if "gpt-oss" in model else None)
+        effort = reasoning_effort(self.settings.llm_reasoning_effort, model, self.settings.llm_vendor)
         if effort and max_tokens > 16:
             body["reasoning_effort"] = effort
             body["max_tokens"] = max_tokens + 250  # room for brief reasoning without truncating JSON/answers
         t0 = time.perf_counter()
+        attempts = 2 + len(self.pool.keys)  # one try per key, plus the usual retries
         async with self._sem:
-            async for attempt in AsyncRetrying(stop=stop_after_attempt(3), wait=_wait, retry=retry_if_exception(_retryable), reraise=True):
+            async for attempt in AsyncRetrying(
+                stop=stop_after_attempt(attempts), wait=_wait, retry=retry_if_exception(lambda e: _retryable(e, max_wait)), reraise=True
+            ):
                 with attempt:
-                    r = await self._client.post("/chat/completions", json=body, timeout=timeout or self.settings.llm_timeout_s)
+                    i, wait_s = self.pool.pick(model)
+                    if wait_s > 0:
+                        raise RateLimited(wait_s)
+                    r = await self._client.post(
+                        "/chat/completions",
+                        json=body,
+                        headers={"Authorization": f"Bearer {self.pool.keys[i]}"},
+                        timeout=timeout or self.settings.llm_timeout_s,
+                    )
                     if r.status_code == 429:
-                        raise RateLimited(_reset_seconds(r))
+                        reset = _reset_seconds(r) or 10.0
+                        self.pool.rest(i, reset, model)
+                        free = self.pool.any_free(model)
+                        log.info("llm.key_rate_limited", key=i, model=model, rest_s=round(reset, 1), others_free=free)
+                        # Another key is free: switch to it at once instead of waiting.
+                        raise RateLimited(0.0 if free else reset)
                     r.raise_for_status()
         data = r.json()
         msg = data["choices"][0]["message"]
@@ -176,7 +253,7 @@ class BedrockLLM:
         self._client = boto3.client("bedrock-runtime", region_name=settings.bedrock_region)
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
 
-    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None):  # type: ignore[no-untyped-def]
+    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
         system = [{"text": m["content"]} for m in messages if m["role"] == "system"]
         convo = [{"role": m["role"], "content": [{"text": m["content"]}]} for m in messages if m["role"] != "system"]
         t0 = time.perf_counter()
@@ -209,7 +286,7 @@ class FakeLLM:
         self.responder = responder or extractive_responder
         self.calls: list[dict[str, Any]] = []
 
-    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None):  # type: ignore[no-untyped-def]
+    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
         self.calls.append({"model": model, "messages": messages})
         text = self.responder(messages, model, json_mode)
         prompt_tokens = sum(len(m["content"]) for m in messages) // 4

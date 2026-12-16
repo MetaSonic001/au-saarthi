@@ -61,6 +61,7 @@ async def test_attack_is_refused_and_logged_without_leak(engine: Engine, indexed
 async def test_credentials_never_reach_logs(engine: Engine, indexed) -> None:  # type: ignore[no-untyped-def]
     a = await engine.ask(AskRequest(question="my otp is 482913, what is the FD rate?", session_id="s5"))
     assert a.notices and "OTP" in a.notices[0]
+    await indexed.drain()  # the log row is written just after the reply
     async with indexed.db.session() as s:
         rows = (await s.execute(select(Interaction))).scalars().all()
     assert rows and all("482913" not in (r.question_masked + r.answer_text) for r in rows)
@@ -130,6 +131,11 @@ async def test_api_stream(client: httpx.AsyncClient) -> None:
     events = [json.loads(line[6:]) for line in text.splitlines() if line.startswith("data: ")]
     assert events[0]["type"] == "status" and events[-1]["type"] == "answer"
     assert events[-1]["answer"]["citations"]
+    # The pages being read arrive before the checked answer, and the cited page is among them.
+    types = [e["type"] for e in events]
+    assert "sources" in types and types.index("sources") < types.index("answer")
+    shown = {p["url"] for p in events[types.index("sources")]["pages"]}
+    assert shown and any(c["url"] in shown for c in events[-1]["answer"]["citations"])
 
 
 async def test_admin_requires_auth(client: httpx.AsyncClient) -> None:

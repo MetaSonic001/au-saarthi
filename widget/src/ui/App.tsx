@@ -3,10 +3,11 @@ import { ApiError, newSessionId, SaarthiApi } from "../api";
 import { maskCredentials } from "../firewall";
 import { highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
-import { archiveChat, clearChats, deleteChat, loadChats, type StoredChat } from "../storage";
+import { purgeLegacyHistory } from "../privacy";
 import type { Answer, Card, Citation, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
-import { IChat, IChevDown, IClose, IExpand, IGlobe, IHistory, IMic, INew, IPeople, ISearch, ISend, IShield, ISpeaker, ITrash, IUser } from "./icons";
+import { dedupeSuggestion, scrollToTurn } from "./logic";
+import { IChat, IChevDown, IClose, IExpand, IGlobe, IMic, IMore, INew, IPeople, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
 import { stopSpeaking, ttsSupported } from "../voice";
 
 export interface AppProps {
@@ -36,12 +37,16 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const [lang, setLang] = useState<Lang>(initialLang);
   const [langPinned, setLangPinned] = useState(false);
   const [langMenu, setLangMenu] = useState(false);
+  const [moreMenu, setMoreMenu] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  // The question just sent: scrolled to the top of the log; the answer then grows below it, no jump to the end.
+  const anchorRef = useRef<string | null>(null);
+  const scrollPending = useRef(false);
+  const [spacer, setSpacer] = useState(0);
+  const seenSuggestions = useRef<Set<string>>(new Set());
   const [cfg, setCfg] = useState<WidgetConfig | null>(null);
   const [sid, setSid] = useState(sessionId);
-  const [chatId, setChatId] = useState(sessionId);
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [history, setHistory] = useState<StoredChat[]>([]);
-  const [showHistory, setShowHistory] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [credWarn, setCredWarn] = useState(false);
@@ -58,7 +63,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    loadChats().then(setHistory).catch(() => undefined);
+    purgeLegacyHistory(); // nothing about the chat is kept in the browser; remove what an earlier build saved
     api.config(pageUrl).then(setCfg).catch(() => setCfg(null));
     // Arrived from a Saarthi citation link: highlight the cited sentence on this page.
     const sid = pendingHighlightId();
@@ -87,9 +92,19 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   });
 
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-    if (turns.some((tr) => !tr.pending)) {
-      archiveChat({ id: chatId, lang, turns }).then(setHistory).catch(() => undefined);
+    const log = logRef.current;
+    const el = anchorRef.current && log ? log.querySelector<HTMLElement>(`[data-turn="${anchorRef.current}"]`) : null;
+    if (log && el) {
+      const turnTop = el.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop;
+      const pos = scrollToTurn(log, turnTop, spacer);
+      if (pos.spacer !== spacer) setSpacer(pos.spacer);
+      if (scrollPending.current) {
+        scrollPending.current = false;
+        // after the spacer renders, so the position is reachable
+        setTimeout(() => log.scrollTo({ top: pos.top }), 0);
+      }
+    } else if (log && !anchorRef.current) {
+      log.scrollTo({ top: log.scrollHeight });
     }
   }, [turns]);
 
@@ -101,12 +116,21 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     wasOpen.current = open;
   }, [open]);
   useEffect(() => () => stopSpeaking(), []);
+  // Opening the "more" menu moves focus to its first item (keyboard users land inside it).
+  useEffect(() => {
+    if (moreMenu) setTimeout(() => panelRef.current?.querySelector<HTMLElement>(".more-opt")?.focus(), 0);
+  }, [moreMenu]);
 
   // Escape closes; focus stays inside the dialog while it is open (mobile sheet / side panel).
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && moreMenu) {
+      setMoreMenu(false);
+      moreRef.current?.focus();
+      e.stopPropagation();
+      return;
+    }
     if (e.key === "Escape" && mode === "panel") {
       if (langMenu) setLangMenu(false);
-      else if (showHistory) setShowHistory(false);
       else if (preview) setPreview(null);
       else setOpen(false);
     }
@@ -126,10 +150,14 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     if (!q && opts.simple) q = [...turns].reverse().find((x) => x.role === "user")?.text || "";
     if (!q || busy) return;
     const fw = maskCredentials(q);
-    setCredWarn(fw.found.length > 0);
+    // The warning belongs to this message only: shown on its reply, not pinned above the composer.
+    setCredWarn(false);
+    const note = fw.found.length ? t("credNotice", lang) : undefined;
     q = fw.text;
     const id = Math.random().toString(36).slice(2);
-    setTurns((ts) => [...ts, { id: id + "u", role: "user", text: opts.simple ? `${q} · ${t("simpler", lang)}` : q }, { id, role: "assistant", text: "", pending: "understanding" }]);
+    anchorRef.current = id + "u";
+    scrollPending.current = true;
+    setTurns((ts) => [...ts, { id: id + "u", role: "user", text: opts.simple ? `${q} · ${t("simpler", lang)}` : q }, { id, role: "assistant", text: "", pending: "understanding", notice: note }]);
     setInput("");
     setBusy(true);
     abortRef.current = new AbortController();
@@ -142,10 +170,12 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         simple: opts.simple,
         signal: abortRef.current.signal,
         onStatus: (stage) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: stage } : x))),
+        onSources: (pages) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, reading: pages } : x))),
       });
       if (!langPinned && a.lang !== lang) setLang(a.lang);
       const speakIt = voiceOut && (readAloud || !!opts.voice);
-      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, answer: a, text: a.text, speak: speakIt } : x)));
+      const shown = dedupeSuggestion(a, seenSuggestions.current);
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt } : x)));
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Saarthi couldn't answer right now. Please try again.";
       setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message } : x)));
@@ -253,7 +283,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   }
 
   const disclosure = cfg?.disclosure?.[lang === "hi" ? "hi" : "en"] ?? "AU Saarthi is an AI assistant. It answers only from AU's public website and shows the source for every answer.";
-  const prompts = cfg?.prompts?.length && lang === "en" ? cfg.prompts : DEFAULT_PROMPTS[lang];
+  const prompts = cfg?.prompts_by_lang?.[lang]?.length ? cfg.prompts_by_lang[lang]! : cfg?.prompts?.length && lang === "en" ? cfg.prompts : DEFAULT_PROMPTS[lang];
   const human = cfg?.human ?? { label: t("human", lang), url: "https://www.au.bank.in/support/contact-us" };
   const voiceOut = (cfg?.voice_output ?? true) && ttsSupported();
   const voiceOk = (cfg?.voice_input ?? true) && (cfg?.server_stt || !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition));
@@ -300,15 +330,13 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     abortRef.current?.abort();
     stopSpeaking();
     setBusy(false);
-    if (turns.length > 0) {
-      await archiveChat({ id: chatId, lang, turns }).then(setHistory).catch(() => undefined);
-    }
     const nextId = newSessionId();
+    anchorRef.current = null;
+    seenSuggestions.current = new Set();
+    setSpacer(0);
     setTurns([]);
     setCredWarn(false);
     setPreview(null);
-    setShowHistory(false);
-    setChatId(nextId);
     setSid(nextId);
     setTimeout(() => inputRef.current?.focus(), 0);
   }
@@ -326,7 +354,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         <span class="au-mark" aria-hidden="true">AU</span>
         <div class="brand">
           <b>{t("title", lang)}</b>
-          <span>{t("subtitle", lang)}</span>
+          <span title={t("subtitle", lang)}>{t("subtitle", lang)}</span>
         </div>
         <span class="head-sep" aria-hidden="true" />
         <div class="lang-dd">
@@ -363,23 +391,50 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           ) : null}
         </div>
         <div class="head-actions">
-          {voiceOut ? (
+          <div
+            class="more-dd"
+            onFocusOut={(e) => {
+              const next = (e as FocusEvent).relatedTarget as Node | null;
+              if (moreMenu && next && !(e.currentTarget as HTMLElement).contains(next)) setMoreMenu(false);
+            }}
+          >
             <button
+              ref={moreRef}
+              type="button"
               class="icon-btn"
-              title={readAloud ? t("readAloudOn", lang) : t("readAloudOff", lang)}
-              aria-label={t("readAloudOff", lang)}
-              aria-pressed={readAloud}
-              onClick={() => (readAloud && stopSpeaking(), setReadAloud(!readAloud))}
+              title={t("moreMenu", lang)}
+              aria-label={t("moreMenu", lang)}
+              aria-haspopup="menu"
+              aria-expanded={moreMenu}
+              onClick={() => (setLangMenu(false), setMoreMenu((v) => !v))}
             >
-              <ISpeaker />
+              <IMore />
             </button>
-          ) : null}
-          <button class="icon-btn" title={t("history", lang)} aria-label={t("history", lang)} aria-pressed={showHistory} onClick={() => setShowHistory((v) => !v)}>
-            <IHistory />
-          </button>
-          <button class="icon-btn" title={t("newChat", lang)} aria-label={t("newChat", lang)} onClick={startNewChat}>
-            <INew />
-          </button>
+            {moreMenu ? (
+              <div class="more-menu" role="menu" aria-label={t("moreMenu", lang)}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="more-opt"
+                  onClick={() => (setMoreMenu(false), startNewChat())}
+                >
+                  <INew /> {t("newChat", lang)}
+                </button>
+                {voiceOut ? (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={readAloud}
+                    class="more-opt"
+                    onClick={() => (readAloud && stopSpeaking(), setReadAloud(!readAloud), setMoreMenu(false), moreRef.current?.focus())}
+                  >
+                    <ISpeaker /> {t("readAloudMenu", lang)}
+                    {readAloud ? " ✓" : ""}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
           {mode !== "inline" ? (
             <>
               <button class="icon-btn hide-mobile" title={t("expand", lang)} aria-label={t("expand", lang)} aria-pressed={wide} onClick={() => setWide(!wide)}>
@@ -430,7 +485,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         ) : null}
         {turns.map((tr) =>
           tr.role === "user" ? (
-            <div class="msg-row user-row">
+            <div class="msg-row user-row" data-turn={tr.id}>
               <div class="msg user">{tr.text}</div>
               <span class="avatar user-av" aria-hidden="true">
                 <IUser />
@@ -438,8 +493,24 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             </div>
           ) : tr.pending ? (
             <div class="msg bot status" role="status">
-              <span class="spinner" aria-hidden="true"></span>
-              {t(`stage_${tr.pending}` as any, lang) || "…"}
+              <div class="status-line">
+                <span class="spinner" aria-hidden="true"></span>
+                {t(`stage_${tr.pending}` as any, lang) || "…"}
+              </div>
+              {tr.reading?.length ? (
+                <div class="reading">
+                  <small>{t("readingPages", lang)}</small>
+                  <ul>
+                    {tr.reading.map((p) => (
+                      <li>
+                        <a href={p.url} target="_blank" rel="noopener noreferrer">
+                          {p.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           ) : tr.error ? (
             <div class="msg bot">
@@ -453,8 +524,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               sessionId={sid}
               onAsk={ask}
               onPreview={openPreview}
-              humanUrl={human.url}
               pageUrl={pageUrl}
+              note={tr.notice}
               readerBase={readerBase}
               voiceOut={voiceOut}
               autoSpeak={tr.speak}
@@ -463,6 +534,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             />
           ) : null,
         )}
+        {spacer ? <div class="log-spacer" aria-hidden="true" style={{ height: `${spacer}px`, flexShrink: 0 }} /> : null}
       </div>
 
       <footer class="composer">
@@ -520,66 +592,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           </a>
         </div>
       </footer>
-
-      {showHistory ? (
-        <div class="drawer" onClick={(e) => e.target === e.currentTarget && setShowHistory(false)}>
-          <div class="sheet" role="dialog" aria-label={t("history", lang)}>
-            <div class="head" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <b style={{ flex: 1 }}>{t("history", lang)}</b>
-              {history.length ? (
-                <button
-                  type="button"
-                  class="link-btn"
-                  onClick={() => clearChats().then(() => setHistory([]))}
-                >
-                  {t("clearAll", lang)}
-                </button>
-              ) : null}
-              <button class="icon-btn" style={{ color: "var(--sa-primary)", minHeight: "36px" }} aria-label={t("close", lang)} onClick={() => setShowHistory(false)}>
-                <IClose />
-              </button>
-            </div>
-            <div class="hist-note">
-              <IShield />
-              <span>{t("encryptedNote", lang)}</span>
-            </div>
-            {history.length === 0 ? (
-              <p style={{ color: "var(--sa-muted)", fontSize: "13px" }}>{t("noSaved", lang)}</p>
-            ) : (
-              <div class="hist-list">
-                {history.map((item) => (
-                  <div class={`hist-item${item.id === chatId ? " active" : ""}`}>
-                    <button
-                      type="button"
-                      class="hist-open"
-                      onClick={() => {
-                        setChatId(item.id);
-                        setLang(item.lang);
-                        setTurns(item.turns);
-                        setShowHistory(false);
-                      }}
-                    >
-                      <b>{item.title}</b>
-                      <small>
-                        {new Date(item.updatedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {item.turns.length} {t("msgsCount", lang)}
-                      </small>
-                    </button>
-                    <button
-                      type="button"
-                      class="hist-del"
-                      title={t("deleteChat", lang)}
-                      aria-label={t("deleteChat", lang)}
-                      onClick={() => deleteChat(item.id).then(setHistory)}
-                    >
-                      <ITrash />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : null}
 
       {preview ? (
         <div class="drawer" onClick={(e) => e.target === e.currentTarget && setPreview(null)}>

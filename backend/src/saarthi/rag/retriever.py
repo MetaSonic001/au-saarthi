@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+from itertools import zip_longest
 from typing import Any
 
 from saarthi.domain import Chunk, RetrievedChunk
@@ -16,6 +17,14 @@ _RATE_Q = re.compile(r"\b(rates?|interest|roi|yield|returns?|mclr|ebl?r|repo|bas
 # The question is about the blog's own kind of content (tips, how-to, explainers): blogs compete on equal terms.
 _BLOG_Q = re.compile(r"\b(blog|tips?|ideas?|guide|explain|why should|benefits of|difference between|vs\.?|फायदे|टिप्स)\b", re.I)
 _CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", re.I)
+
+
+_INTERNAL = re.compile(r"\.(xlsx?|csv)(\?|$)|recovery[-_ ]?agent|list[-_ ]of[-_ ](recovery|agents|dsa|vendors|empanel)|empanel", re.I)
+
+
+def internal_list(url: str, title: str = "") -> bool:
+    """Spreadsheets and internal lists (recovery agents, empanelled vendors) are never shown as an answer's page."""
+    return bool(_INTERNAL.search(url) or _INTERNAL.search(title or ""))
 
 
 class Retriever:
@@ -48,11 +57,23 @@ class Retriever:
         return self.rt.embedder.sparse_query(q)
 
     async def search(
-        self, queries: list[str], rerank_query: str, *, k: int | None = None, pages_out: list[dict[str, Any]] | None = None
+        self,
+        queries: list[str],
+        rerank_query: str,
+        *,
+        k: int | None = None,
+        pages_out: list[dict[str, Any]] | None = None,
+        facets: list[str] | None = None,
     ) -> list[RetrievedChunk]:
+        """Hybrid search over every query variant, reranked against rerank_query.
+
+        facets (the products a comparison names, rag/compare.py): each page is scored against the product it is
+        about rather than the combined question, and the context takes the best pages of each product in turn.
+        """
         s = self.rt.settings
         k = k or s.context_k
-        queries = [q for q in dict.fromkeys(q.strip() for q in queries) if q]
+        facets = [f for f in (facets or []) if f.strip()]
+        queries = [q for q in dict.fromkeys(q.strip() for q in [*queries, *facets]) if q]
         emb = self.rt.embedder
 
         qvecs: dict[str, list[float]] = {}
@@ -83,18 +104,27 @@ class Retriever:
         if not candidates:
             return []
 
-        if self.mode == "fast":
-            qv = qvecs.get(rerank_query) or next(iter(qvecs.values()))
-            scores = [self._fast_score(qv, doc_vecs.get(c.id), rerank_query, c) for c, _ in candidates]
-        else:
-            docs = [c.embed_text()[:1500] for c, _ in candidates]
-            scores = await asyncio.to_thread(self.rt.reranker.rerank, rerank_query, docs)
+        # Each candidate is scored against every scoring query (the question, or each compared product) and
+        # keeps its best score; best_facet says which product a page is about.
+        scorers = facets if len(facets) >= 2 else [rerank_query]
+        per_scorer: list[list[float]] = []
+        for sq in scorers:
+            if self.mode == "fast":
+                qv = qvecs.get(sq) or qvecs.get(rerank_query) or next(iter(qvecs.values()))
+                per_scorer.append([self._fast_score(qv, doc_vecs.get(c.id), sq, c) for c, _ in candidates])
+            else:
+                docs = [c.embed_text()[:1500] for c, _ in candidates]
+                per_scorer.append(list(await asyncio.to_thread(self.rt.reranker.rerank, sq, docs)))
+        scores = [max(col) for col in zip(*per_scorer, strict=True)]
+        best_facet = [max(range(len(col)), key=col.__getitem__) for col in zip(*per_scorer, strict=True)]
         wants_rate = bool(_RATE_Q.search(rerank_query))
         wants_charge = bool(_CHARGE_Q.search(rerank_query))
         wants_blog = bool(_BLOG_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
         ranked: list[RetrievedChunk] = []
-        for (chunk, _fscore), rscore in zip(candidates, scores, strict=True):
+        facet_of: dict[str, int] = {}
+        for (chunk, _fscore), rscore, fi in zip(candidates, scores, best_facet, strict=True):
+            facet_of[chunk.id] = fi
             boost = 0.0
             _, topics = self.rt.rules.authority_for(chunk.url)
             if wants_rate and "interest_rate" in topics:
@@ -118,6 +148,10 @@ class Retriever:
         if pages_out is not None:
             pages_out.extend(self.rank_pages(ranked, set(pinned), rerank_query))
 
+        if len(scorers) > 1:
+            # Comparison: take the best chunk of each product in turn, so no product is crowded out of the context.
+            queues = [[r for r in ranked if facet_of[r.chunk.id] == i] for i in range(len(scorers))]
+            ranked = [r for group in zip_longest(*queues) for r in group if r is not None]
         out: list[RetrievedChunk] = []
         per_page: dict[str, int] = {}
         for r in ranked:
@@ -130,16 +164,20 @@ class Retriever:
                 break
         return out
 
+    def floor(self) -> float:
+        """Lowest score a page may have to be shown as related (well below the answer gate, not every shared word)."""
+        return self.gate - (1.2 if self.mode == "fast" else 3.0)
+
     def rank_pages(self, ranked: list[RetrievedChunk], pinned: set[str], query: str = "", limit: int = 8) -> list[dict[str, Any]]:
         """Every candidate page that is plausibly about the question, best first (one entry per page).
 
         Pages well below the answer gate are dropped so the list stays about the topic, not every page that
         shares a word.
         """
-        floor = self.gate - (1.2 if self.mode == "fast" else 3.0)
+        floor = self.floor()
         best: dict[str, RetrievedChunk] = {}
         for r in ranked:
-            if r.chunk.url not in best and r.score >= floor:
+            if r.chunk.url not in best and r.score >= floor and not internal_list(r.chunk.url, r.chunk.title):
                 best[r.chunk.url] = r
         out = []
         for i, r in enumerate(list(best.values())[:limit], start=1):

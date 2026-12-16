@@ -1,0 +1,185 @@
+"""Claim-to-quote check for words, not only numbers.
+
+The number check (verify.py) can't see a claim like "AU Royale: zero annual charges [S3]" whose S3 is the sentence
+"Demat account: zero annual maintenance charges", or "AU Digital offers a free locker [S2]" citing a page about
+another account. Three deterministic checks, each made narrow so a correct answer is not rejected:
+
+1. Product: a claim that names an AU product ("AU Royale", a comparison column) must cite a source that mentions that
+   product (its sentence, heading, title or URL).
+2. Subject: when the cited sentence is about a different thing (it opens with "Demat account", "Locker", "Debit
+   card", ...) that neither the claim, its row, its column nor the question mentions, the claim borrowed someone
+   else's fact.
+3. Wording (English answers): a claim with two or more content words must share at least one with its cited text.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from saarthi.lang import content_terms
+
+CITE = re.compile(r"\[(S\d+)\]")
+_CELL_IDS = re.compile(r"S\d+")
+_URL = re.compile(r"https?://\S+")
+_AU_NAME = re.compile(r"\bAU\s+((?:[A-Z0-9][\w&+-]*\s*){1,4})")
+_GENERIC = {
+    "savings", "saving", "account", "accounts", "bank", "small", "finance", "fixed", "recurring", "deposit", "deposits",
+    "fd", "fds", "rd", "credit", "debit", "card", "cards", "current", "salary", "home", "loan", "loans", "the", "and",
+    "program", "programme", "scheme", "plan", "bank's", "smart", "app", "for", "of",
+}  # fmt: skip
+# What a sentence can be about. Checked at the start of the cited sentence, where its subject sits.
+_SUBJECTS: list[tuple[str, re.Pattern[str]]] = [
+    (label, re.compile(pat, re.I))
+    for label, pat in [
+        ("demat account", r"\bdemat\b"),
+        ("locker", r"\blockers?\b"),
+        ("debit card", r"\bdebit cards?\b"),
+        ("credit card", r"\bcredit cards?\b"),
+        ("forex card", r"\bforex\b"),
+        ("insurance", r"\binsurance\b"),
+        ("mutual fund", r"\bmutual funds?\b"),
+        ("recurring deposit", r"\brecurring deposits?\b|\brds?\b"),
+        ("fixed deposit", r"\bfixed deposits?\b|\bfds?\b|\bterm deposits?\b"),
+        ("current account", r"\bcurrent accounts?\b"),
+        ("savings account", r"\bsavings? (?:bank )?accounts?\b"),
+        ("loan", r"\bloans?\b"),
+    ]
+]
+_FILLER = {
+    "here",
+    "there",
+    "they",
+    "them",
+    "these",
+    "those",
+    "this",
+    "that",
+    "how",
+    "both",
+    "below",
+    "above",
+    "following",
+    "table",
+    "summary",
+    "key",
+    "main",
+    "difference",
+    "differ",
+    "compar",
+    "comparison",
+    "detail",
+    "feature",
+    "option",
+    "au",
+    "offer",
+    "offers",
+    "provide",
+    "provid",
+    "available",
+    "also",
+    "get",
+    "yes",
+    "no",
+    "can",
+    "will",
+    "with",
+    "you",
+    "your",
+    "customer",
+}
+
+
+def product_names(text: str) -> set[str]:
+    """Distinctive AU product words named in text: "AU Royale Savings Account" → {"royale"}."""
+    out = set()
+    for m in _AU_NAME.finditer(text):
+        for w in m.group(1).split():
+            w = w.lower().strip(".,:;()")
+            if w and w not in _GENERIC:
+                out.add(w)
+                break
+    return out
+
+
+def _column_names(col: str) -> set[str]:
+    """A comparison column: "AU Royale Savings Account" or just "Royale" / "Digital Savings"."""
+    names = product_names(col if col.strip().lower().startswith("au ") else f"AU {col}")
+    return {n for n in names if n not in {"feature", "features", "particulars", "detail", "details"}}
+
+
+def subject(sentence: str) -> str | None:
+    """What a sentence is about, read from its first words ("Demat account: zero AMC" → "demat account")."""
+    head = " ".join(re.sub(r"^[\W\d]+", "", sentence).split()[:5])
+    hits = [(m.start(), label) for label, pat in _SUBJECTS if (m := pat.search(head))]
+    return min(hits)[1] if hits else None
+
+
+def subjects_in(text: str) -> set[str]:
+    return {label for label, pat in _SUBJECTS if pat.search(text)}
+
+
+def _claims(answer: str, card: dict[str, Any] | None) -> list[tuple[str, list[str], str]]:
+    """(claim text, cited ids, extra context: the card row label + column) for each cited sentence and card cell."""
+    out: list[tuple[str, list[str], str]] = []
+    for sent in re.split(r"(?<=[.!?।])\s+|\n+", answer):
+        ids = CITE.findall(sent)
+        if ids:
+            out.append((CITE.sub("", sent).strip(), ids, ""))
+    if isinstance(card, dict) and card.get("type") == "comparison":
+        cols = [str(c) for c in card.get("columns") or []]
+        for row in card.get("rows") or []:
+            cells = row.get("cells") or []
+            offset = len(cols) - len(cells) if len(cols) > len(cells) else 0
+            for j, cell in enumerate(cells):
+                ids = _CELL_IDS.findall(str(cell.get("cite") or ""))
+                if ids:
+                    col = cols[j + offset] if j + offset < len(cols) else ""
+                    out.append((str(cell.get("text") or ""), ids, f"{row.get('label', '')} | {col}"))
+    return out
+
+
+def check_claims(
+    answer: str,
+    *,
+    card: dict[str, Any] | None,
+    sources: dict[str, str],
+    context: dict[str, str],
+    neighbours: dict[str, list[str]],
+    question: str,
+    lang: str = "en",
+) -> list[str]:
+    problems: list[str] = []
+    for claim, ids, extra in _claims(answer, card):
+        ids = [i for i in ids if i in sources]
+        if not ids:
+            continue
+        quote = " ".join(sources[i] for i in ids)
+        place = " ".join(context.get(i, "") for i in ids)
+        hay = f"{quote} {place} {place.replace('-', ' ').replace('/', ' ')}".lower()
+        short = claim[:70]
+
+        # 1. product named in the claim (or its comparison column) → the cited source mentions it
+        col = extra.split("|", 1)[1] if "|" in extra else ""
+        names = product_names(claim) | (_column_names(col) if col.strip() else set())
+        missing = sorted(n for n in names if n not in hay)
+        if missing:
+            problems.append(f"'{short}' is about {', '.join(missing)} but {ids} never mentions it: cite that product's own source or leave the claim out")
+            continue
+
+        # 2. the cited sentence is about something else
+        allowed = subjects_in(f"{claim} {extra} {question}")
+        subj = [s for i in ids if (s := subject(sources[i]))]
+        if subj and all(s not in allowed for s in subj):
+            problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")
+            continue
+
+        # 3. wording: an English claim shares at least one content word with what it cites
+        if lang == "en":
+            # words that only echo the question ("how they compare") are no claim
+            terms = content_terms(claim) - _FILLER - names - content_terms(question)
+            terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
+            near = " ".join(t for i in ids for t in neighbours.get(i, []))
+            if len(terms) >= 2 and not terms & content_terms(f"{quote} {near} {_URL.sub(' ', place)}"):
+                problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")
+    return problems

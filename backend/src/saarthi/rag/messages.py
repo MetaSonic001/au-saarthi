@@ -18,6 +18,11 @@ M: dict[str, dict[str, str]] = {
         "hi": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
         "hinglish": "Mujhe ye jaankari AU ki website par reliably nahi mili, isliye main guess nahi karunga. Ye pages sabse kareeb hain, ya aap AU ki team se baat kar sakte hain.",
     },
+    "compare_intro": {
+        "en": "Here is how they compare, from AU's pages:",
+        "hi": "AU के पेजों के अनुसार दोनों की तुलना:",
+        "hinglish": "AU ke pages ke hisaab se dono ka comparison:",
+    },
     "navigate": {
         "en": "You can find this on AU's official pages below. Open a page to see the latest version.",
         "hi": "यह जानकारी नीचे दिए गए AU के आधिकारिक पेजों पर मिलेगी। नवीनतम संस्करण देखने के लिए पेज खोलें।",

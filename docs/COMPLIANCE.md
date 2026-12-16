@@ -14,9 +14,10 @@ guidance (AI disclosure, human option, kill switch), RBI responsible-business-co
 | Rule | How it is enforced |
 | --- | --- |
 | Answers only from AU's public website | Retrieval over crawled AU pages only; the prompt forbids outside knowledge; every number is checked against the cited sentence; links must be AU's own. |
-| Never invent rates or facts | Number check + citation check + one retry; otherwise "I couldn't find this reliably" and the closest official pages. |
+| Never invent rates or facts | Number check + citation check + claim-to-quote check (a claim that names a product must cite a source about that product; a sentence about a demat account or locker can't back a claim about the account; an English claim must share wording with its source) + one retry; otherwise "I couldn't find this reliably" and the closest official pages (only pages above a minimum relevance score). Broad FD/RD rate questions are answered by quoting AU's rate-table rows directly (retail table only, each figure cited), not by the model. |
 | Information, not advice | Router sends advice requests to a polite decline; prompt rules; "Suggestion" is a labelled, optional pointer, never a recommendation to buy. |
 | No transactions, no account access | No such tools exist in the system; secure-channel intents get official channels only. |
+| Nothing stored on the visitor's device | No cookies, no saved chats: only a random per-tab session id in `sessionStorage`. Follow-up context stays on the server for 30 minutes; history sent from a browser is never trusted. |
 | Never collect credentials | Browser and server masking of OTP, PIN, CVV, passwords, card, Aadhaar, PAN, account numbers; a warning tells the user AU never asks for them; masked text is all that's stored. |
 | Escalation to a human | "Talk to a person" on every answer; secure-channel and complaint intents route to AU's official channels. |
 | Minors | Minor signals switch the session to no-offers mode. |

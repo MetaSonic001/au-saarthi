@@ -20,10 +20,22 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "staging", "prod"] = "dev"
     data_dir: Path = Path("./var")
 
-    # ---- LLM (any OpenAI-compatible endpoint: Baseten, OpenAI, vLLM, etc.) ----
-    llm_provider: Literal["openai_compat", "bedrock", "fake"] = "openai_compat"
+    # ---- LLM (any OpenAI-compatible endpoint: Groq, Baseten, DeepSeek, OpenAI, vLLM; or Amazon Bedrock) ----
+    # auto: the provider follows the key you give (see providers/presets.py). Set a provider's own key
+    # (SAARTHI_GROQ_API_KEY, SAARTHI_DEEPSEEK_API_KEY, SAARTHI_BASETEN_API_KEY, SAARTHI_OPENAI_API_KEY), or
+    # SAARTHI_LLM_API_KEY (+ SAARTHI_LLM_BASE_URL), or no key with AWS credentials for Bedrock. Its URL, models and
+    # reasoning setting are filled in; any SAARTHI_LLM_* value you set yourself wins.
+    llm_provider: Literal["auto", "openai_compat", "bedrock", "fake"] = "auto"
     llm_base_url: str = "https://inference.baseten.co/v1"
     llm_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    deepseek_api_key: SecretStr | None = None
+    baseten_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    llm_vendor: str = ""  # resolved at start-up: groq | baseten | deepseek | openai | bedrock | custom | fake | none
+    # Extra keys for the same endpoint, comma-separated. Requests rotate across all keys, and a key that hits its
+    # rate limit rests until its reset time while the others carry on (spreads free-tier per-key limits).
+    llm_api_keys: SecretStr | None = None
     llm_model_answer: str = "zai-org/GLM-5.3-Flash"
     llm_model_fallback: str = "zai-org/GLM-5.3-Flash"
     llm_model_fast: str = "zai-org/GLM-5.3-Flash"
@@ -129,9 +141,19 @@ class Settings(BaseSettings):
     snapshot_auto_full: bool = False  # include raw captures in the automatic export (~1.6 GB more)
     snapshot_auto_publish: bool = False  # also upload it as a GitHub release (needs `gh auth login`)
     snapshot_keep: int = 2  # local snapshots kept in data_dir/snapshots
+    # Freeze the data: no crawl, capture indexing, re-index, index switch, nightly job, or snapshot export / import /
+    # publish / pull. The API only reads the index and the snapshot stays exactly as it is.
+    index_frozen: bool = False
     scheduler_enabled: bool = False  # in-process nightly crawl (dev); AWS uses EventBridge → ECS task
     expose_metrics: bool = True
     trusted_proxies: int = 1  # number of proxies (ALB/CloudFront) in front, for client IP
+
+    @model_validator(mode="after")
+    def _llm_from_key(self) -> Settings:
+        from saarthi.providers.presets import resolve
+
+        resolve(self)
+        return self
 
     @model_validator(mode="after")
     def _db_from_parts(self) -> Settings:

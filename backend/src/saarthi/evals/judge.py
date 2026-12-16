@@ -64,6 +64,7 @@ async def judge_one(llm: LLM, settings: Settings, question: str, answer: str, ev
 
 async def run_nightly(rt: Runtime, *, days: int = 1, sample: int = 50, threshold: float = 0.7, gap: float = 0.0, seed: int | None = None) -> dict[str, Any]:
     since = datetime.now(UTC) - timedelta(days=days)
+    await rt.drain()  # include answers whose log row is still being written
     async with rt.db.session() as s:
         rows = (
             (

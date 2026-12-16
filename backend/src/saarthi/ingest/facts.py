@@ -12,6 +12,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from saarthi.domain import Chunk, source_kind
 
@@ -149,6 +150,16 @@ class Conflict:
         return hashlib.sha1(self.key.encode()).hexdigest()[:16]
 
 
+def pages_agree(values: list[dict[str, Any]]) -> bool:
+    """True when every page in a stored conflict lists the same set of figures, so it is not a real conflict."""
+    per_url: dict[str, set[float]] = {}
+    for v in values:
+        m = re.search(r"\d+(?:\.\d+)?", str(v.get("value", "")).replace(",", ""))
+        if m:
+            per_url.setdefault(str(v.get("url")), set()).add(round(float(m.group(0)), 4))
+    return len(per_url) >= 2 and len({frozenset(s) for s in per_url.values()}) == 1
+
+
 def find_conflicts(facts: list[Fact], rate_aliases: dict[str, str] | None = None) -> list[Conflict]:
     """Same product + attribute + qualifiers + tenure on different pages with different values.
 
@@ -176,6 +187,8 @@ def find_conflicts(facts: list[Fact], rate_aliases: dict[str, str] | None = None
             continue  # non-specific key with several values per page: not comparable
         if len({n for vals in nums.values() for n in vals}) <= 1:
             continue  # "₹1,50,000" and "Rs. 1.5 lakh" are the same amount
+        if len({frozenset(vals) for vals in nums.values()}) <= 1:
+            continue  # every page gives the same set (a row with regular + senior rates on both pages): they agree
         values = [
             {"value": v, "url": u, "sentence": sample[(key, u, v)].sentence, "sentence_id": sample[(key, u, v)].sentence_id, "source": source_kind(u)}
             for u, vals in per_url.items()
