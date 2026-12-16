@@ -150,6 +150,34 @@ async def auth_config(request: Request) -> dict[str, Any]:
     return {"oidc": {**_OIDC_CACHE[s.admin_oidc_issuer], "client_id": s.admin_oidc_audience, "scope": "openid email"}}
 
 
+# Not customer questions: links, credentials, marketing lines, and blog-teaser titles ("SIP vs Lumpsum: Which…?").
+_Q_SKIP = re.compile(r"click|here|login|log in|otp|password|pin\b|why choose|why is au|the best bank|what are you waiting|:| vs\.? ", re.I)
+
+
+def f_on(cfg: dict[str, Any], name: str) -> bool:
+    return bool(cfg.get("features", {}).get(name, True))
+
+
+def _fallback_prompts(cfg: dict[str, Any]) -> list[str]:
+    rules = cfg.get("page_prompts", [])
+    return list(rules[-1].get("prompts", [])) if rules else []
+
+
+def page_questions(chunks: list[Any], limit: int = 3) -> list[str]:
+    """Customer questions the page itself asks and answers ("Can I break my FD before maturity?"), in page order."""
+    out: list[str] = []
+    for c in chunks:
+        texts = [c.section.split(" › ")[-1]] if c.section else []
+        texts += [s.text for s in c.sentences]
+        for t in texts:
+            t = re.sub(r"\s+", " ", t).strip(" -–:")
+            if t.endswith("?") and 15 <= len(t) <= 90 and t[0].isupper() and not _Q_SKIP.search(t) and t not in out:
+                out.append(t)
+                if len(out) >= limit:
+                    return out
+    return out
+
+
 @router.get("/widget/config")
 async def widget_config(request: Request, page_url: str | None = None) -> dict[str, Any]:
     rt = _rt(request)
@@ -161,6 +189,17 @@ async def widget_config(request: Request, page_url: str | None = None) -> dict[s
             prompts = p["prompts"]
             by_lang = {lg: p.get(f"prompts_{lg}") or p["prompts"] for lg in ("en", "hi", "hinglish")}
             break
+    # The page's own questions (its FAQ headings, as crawled) come first, so every AU page gets hints that fit it,
+    # not only the few page groups configured by hand. Config prompts fill the rest and cover hi/hinglish.
+    path = re.sub(r"^https?://[^/]+", "", page_url or "").split("?")[0].strip("/")
+    if path and f_on(cfg, "page_questions"):  # the home page keeps the general starter questions
+        try:
+            own = page_questions(await request.app.state.engine.pages.chunks(page_url))
+        except Exception:  # an unindexed page or a vector-store hiccup must not break the widget
+            own = []
+        if own:
+            prompts = list(dict.fromkeys([*own, *(prompts or _fallback_prompts(cfg))]))[:4]
+            by_lang = {**by_lang, "en": prompts} if by_lang else {"en": prompts}
     f = cfg.get("features", {})
     gen = f.get("generation", True) and not rt.settings.kill_switch and not request.app.state.engine.breaker.is_open
     return {
@@ -251,6 +290,10 @@ async def events(body: EventIn, request: Request) -> dict[str, bool]:
     rt = _rt(request)
     await rt.drain()  # the answer's log row is written after the reply
     await rate_limit(request, rt.cache, rt.settings, body.session_id or "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
+    if body.type in ("citation_open", "highlight") and body.interaction_id:
+        # "Did people check the source?": one row per opened citation, for the admin quality view.
+        async with rt.db.session() as s:
+            s.add(NudgeLog(interaction_id=body.interaction_id, action_id="citation", slot=body.type, trigger="citation", lang="-", clicked_at=utcnow()))
     if body.type == "journey_start" and body.action_id:
         _, cfg = await rt.config.active()
         if jr.get(cfg, body.action_id):

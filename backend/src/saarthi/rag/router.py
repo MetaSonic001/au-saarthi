@@ -54,7 +54,8 @@ class RouteDecision:
     eligibility: bool = False
     journey: str | None = None  # guided journey whose trigger matched
     journey_only: bool = False  # the message states a goal and asks nothing specific: open the journey directly
-    fixed: dict[str, Any] | None = None  # a reviewed answer from runtime config (fixed_answers)
+    topic: dict[str, Any] | None = None  # a topic route from runtime config: steers the search, never a written answer
+    troubleshoot: dict[str, Any] | None = None  # a vague problem: ask which one it is before answering
 
 
 def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
@@ -68,13 +69,16 @@ def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
             return RouteDecision(Intent.SECURE_CHANNEL, secure_intent=s, labels=inj.labels, minor=minor)
     if any(re.search(p, q, re.I) for p in cfg.get("human_patterns", [])):
         return RouteDecision(Intent.HUMAN, labels=inj.labels, minor=minor)
+    for ts in cfg.get("troubleshoot", []):
+        if any(re.search(p, q, re.I) for p in ts.get("patterns", [])):
+            return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
     if _GREETING.match(q) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
     if any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor)
-    for f in cfg.get("fixed_answers", []):
+    for f in cfg.get("topic_routes", []):
         if any(re.search(p, q, re.I) for p in f.get("patterns", [])) and not any(re.search(p, q, re.I) for p in f.get("unless", [])):
-            return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor or bool(f.get("minor")), fixed=f)
+            return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor or bool(f.get("minor")), topic=f)
     eligibility = bool(_ELIGIBILITY.search(q))
     journey = next((j["id"] for j in cfg.get("journeys", []) if any(re.search(p, q, re.I) for p in j.get("triggers", []))), None)
     if eligibility and not journey and any(j["id"] == "open_account" for j in cfg.get("journeys", [])):

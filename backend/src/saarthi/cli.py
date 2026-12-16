@@ -18,9 +18,6 @@ async def _crawl(args: argparse.Namespace) -> int:
     from saarthi.ingest.pipeline import IngestPipeline
     from saarthi.runtime import build_runtime
 
-    if get_settings().index_frozen:
-        print("crawl refused: the index is frozen (SAARTHI_INDEX_FROZEN=true): no crawling, re-indexing, index switching or snapshot changes", file=sys.stderr)
-        return 2
     rt = await build_runtime()
     try:
         res = await IngestPipeline(rt).run(
@@ -44,7 +41,7 @@ def _auto_snapshot() -> None:
     from saarthi.ops import snapshot as snap
 
     st = get_settings()
-    if st.index_frozen or not st.snapshot_auto_export or st.qdrant_url:
+    if not st.snapshot_auto_export or st.qdrant_url:
         return
     try:
         fp = snap.fingerprint(st.data_dir)

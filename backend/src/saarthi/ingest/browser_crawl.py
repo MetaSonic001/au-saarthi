@@ -249,6 +249,7 @@ class BrowserCrawler:
 
     # ------------------------------------------------------------------ run
     async def run(self, *, what: set[str], limit: int | None, refresh: bool, urls: list[str] | None) -> dict:
+        refresh = refresh or bool(urls)  # naming pages means "capture these now", even if they were captured before
         from playwright.async_api import async_playwright
 
         from saarthi.storage.blobs import LocalBlobStore, S3BlobStore

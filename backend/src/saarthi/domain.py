@@ -90,6 +90,7 @@ class Citation(BaseModel):
     kind: Literal["page", "pdf", "blog"] = "page"
     pdf_page: int = 0
     published: datetime | None = None  # blogs: when the post was last updated (shown so old numbers are visible as old)
+    effective: str | None = None  # "w.e.f." date the cited table or notice gives itself, e.g. "16 December 2026"
 
 
 class ActionButton(BaseModel):
@@ -103,7 +104,21 @@ class ActionButton(BaseModel):
 
 
 class Card(BaseModel):
-    type: Literal["fd_calculator", "rd_calculator", "comparison", "checklist", "steps", "channels", "eligibility", "sources", "journey", "journeys", "products"]
+    type: Literal[
+        "rate_highlight",
+        "fd_calculator",
+        "rd_calculator",
+        "comparison",
+        "checklist",
+        "steps",
+        "channels",
+        "eligibility",
+        "sources",
+        "journey",
+        "journeys",
+        "chooser",
+        "products",
+    ]
     title: str = ""
     data: dict[str, Any] = Field(default_factory=dict)
 

@@ -575,6 +575,57 @@ function Insights({ k }: { k: string }) {
         <Stat label="Secure-channel redirects" value={d.safety.secure_channel ?? 0} />
         <Stat label="Out of scope" value={d.safety.out_of_scope ?? 0} />
       </div>
+      {d.quality ? (
+        <div class="stats">
+          <Stat label="Passed claim check" value={d.quality.verified_rate == null ? "—" : `${Math.round(d.quality.verified_rate * 100)}%`} tone={d.quality.verified_rate >= 0.95 ? "ok" : "warn"} />
+          <Stat label="Judge score (mean)" value={d.quality.judge_mean ?? "—"} />
+          <Stat label="Latency p50 / p90" value={d.quality.latency_ms.p50 == null ? "—" : `${(d.quality.latency_ms.p50 / 1000).toFixed(1)} s / ${(d.quality.latency_ms.p90 / 1000).toFixed(1)} s`} />
+          <Stat label="Sources opened" value={d.quality.citation_open_rate == null ? d.quality.citation_opens : `${d.quality.citation_opens} (${Math.round(d.quality.citation_open_rate * 100)}%)`} />
+        </div>
+      ) : null}
+      <div class="cols2">
+        <section>
+          <h3>Most asked (answered)</h3>
+          <ul class="list">
+            {(d.top_questions || []).map((u: any) => (
+              <li>
+                {u.question} <span class="count">{u.count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h3>Product interest (where answers came from)</h3>
+          <ul class="list">
+            {(d.products || []).map((u: any) => (
+              <li>
+                {u.area} <span class="count">{u.count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h3>Questions that went to a person or secure channel</h3>
+          <ul class="list">
+            {(d.to_human || []).map((u: any) => (
+              <li>
+                {u.question} <span class="count">{u.count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h3>Calculators</h3>
+          <ul class="list">
+            {Object.entries(d.calculators || {}).map(([a, c]: any) => (
+              <li>
+                {a.replace(/_/g, " ")} <span class="count">{c.used}/{c.shown} used</span>
+              </li>
+            ))}
+            {Object.keys(d.calculators || {}).length ? null : <li class="muted">No calculator offers yet.</li>}
+          </ul>
+        </section>
+      </div>
       <section>
         <h3>By language</h3>
         <table>

@@ -15,7 +15,7 @@ cd backend
 uv run --no-sync python ../scripts/a11y_audit.py
 ```
 
-Result (15 Dec 2026):
+Result (Test 1):
 
 | Check | Desktop 1280×800 | Phone 375×812 |
 | --- | --- | --- |
@@ -27,7 +27,15 @@ Result (15 Dec 2026):
 | Escape closes the panel | pass | |
 | Focus returns to the launcher after closing | pass (fixed in this audit) | |
 
-Fixed during the audit:
+Result (Test 2, after the answer-layout, citation, calculator and mobile changes): **0 axe violations** at both
+widths, **21 rules passed**, 1 item for manual review (colour contrast under the sticky input bar, as before), and all
+four keyboard checks pass. One violation was found and fixed: the language button's accessible name ("Language") did
+not contain its visible text ("English"), which breaks voice control (WCAG 2.5.3 Label in Name); it is now
+"English: Language". Also added in Test 2: every source chip has a spoken name ("Source 1: <page title>. Opens the
+page with this line highlighted"), the busy state is announced (`aria-busy` while the answer is revealed), tap
+targets are 44 px on phones, and the highlight on AU's page moves focus to the highlighted line.
+
+Fixed during the Test 1 audit:
 
 * **Focus return (WCAG 2.4.3 Focus Order):** closing the panel left focus nowhere, so keyboard and screen-reader users
   were sent back to the top of the page. Focus now returns to the launcher.
@@ -80,4 +88,4 @@ screen-reader user, and records the results here:
 > AU Saarthi aims to meet WCAG 2.2 level AA. It works with a keyboard, screen readers, browser zoom and voice input,
 > and offers plain-language answers in English, Hindi and Hinglish. Known limitations: answers that link to PDF
 > documents depend on the accessibility of those PDFs. If you have difficulty using the assistant, call AU's
-> helpline on 1800 1200 1200 or use the "Talk to a person" option. Last reviewed: 15 Dec 2026.
+> helpline on 1800 1200 1200 or use the "Talk to a person" option. Last reviewed at the Test 2 audit.

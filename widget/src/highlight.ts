@@ -71,7 +71,59 @@ function mapOffset(raw: string, collapsedOffset: number): number {
   return raw.length;
 }
 
+const OPENED_ATTR = "data-saarthi-opened";
+
+/**
+ * The cited line may sit in a collapsed FAQ answer, a closed <details>, an inactive tab or behind "See all".
+ * Open each hidden ancestor (inline styles, remembered so clearHighlights can put the page back).
+ */
+/**
+ * Scroll the line to the middle of the screen, and once more if the page moved it afterwards (an opened FAQ,
+ * lazy images or a sticky header shifting the layout while the smooth scroll ran).
+ */
+function bringIntoView(el: Element) {
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  const win = el.ownerDocument.defaultView || window;
+  win.setTimeout(() => {
+    const r = el.getBoundingClientRect();
+    if (r.top < 60 || r.bottom > win.innerHeight - 20) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 700);
+}
+
+export function reveal(el: Element) {
+  const win = el.ownerDocument.defaultView || window;
+  for (let e: Element | null = el; e && e !== el.ownerDocument.body; e = e.parentElement) {
+    if (e instanceof HTMLDetailsElement && !e.open) {
+      e.setAttribute(OPENED_ATTR, "details");
+      e.open = true;
+      continue;
+    }
+    const h = e as HTMLElement;
+    const cs = win.getComputedStyle(h);
+    const collapsed = cs.display === "none" || cs.visibility === "hidden" || h.hidden || ((cs.overflow !== "visible" || cs.overflowY !== "visible") && h.offsetHeight === 0 && h.scrollHeight > 0) || (parseFloat(cs.maxHeight) === 0);
+    if (!collapsed) continue;
+    if (!h.hasAttribute(OPENED_ATTR)) h.setAttribute(OPENED_ATTR, h.style.cssText);
+    h.hidden = false;
+    h.removeAttribute("aria-hidden");
+    if (cs.display === "none") h.style.setProperty("display", h.tagName === "SPAN" ? "inline" : "block", "important");
+    if (cs.visibility === "hidden") h.style.setProperty("visibility", "visible", "important");
+    h.style.setProperty("height", "auto", "important");
+    h.style.setProperty("max-height", "none", "important");
+    h.style.setProperty("opacity", "1", "important");
+  }
+}
+
+function unreveal(doc: Document) {
+  doc.querySelectorAll(`[${OPENED_ATTR}]`).forEach((e) => {
+    const v = e.getAttribute(OPENED_ATTR) || "";
+    if (v === "details") (e as HTMLDetailsElement).open = false;
+    else (e as HTMLElement).style.cssText = v;
+    e.removeAttribute(OPENED_ATTR);
+  });
+}
+
 export function clearHighlights(doc: Document = document) {
+  unreveal(doc);
   doc.querySelectorAll(`mark[${MARK_ATTR}]`).forEach((m) => {
     const parent = m.parentNode;
     if (!parent) return;
@@ -122,7 +174,8 @@ export function highlightQuote(quote: string, doc: Document = document): boolean
     row.setAttribute(ROW_ATTR, row.style.cssText);
     row.style.cssText += ";background:#ffe08a;outline:3px solid #f2b705;outline-offset:-1px;scroll-margin:120px;";
     row.setAttribute("tabindex", "-1");
-    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    reveal(row);
+    bringIntoView(row);
     row.focus({ preventScroll: true });
     return true;
   }
@@ -148,7 +201,8 @@ export function highlightQuote(quote: string, doc: Document = document): boolean
     marks.push(mark);
   }
   if (!marks.length) return false;
-  marks[0].scrollIntoView({ behavior: "smooth", block: "center" });
+  reveal(marks[0]);
+  bringIntoView(marks[0]);
   marks[0].focus({ preventScroll: true });
   return true;
 }

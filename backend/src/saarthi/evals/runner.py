@@ -87,7 +87,9 @@ def score(item: dict[str, Any], out: dict[str, Any], retrieved: list[str] | None
             got = [f for f in facts if _has_fact(text, f)]
             r["completeness"] = len(got) / len(facts) if facts else 1.0
             r["correct"] = len(got) == len(facts)
-            r["citation_accuracy"] = sum(any(f in u for f in urls) for u in cited_urls) / len(cited_urls) if cited_urls else 0.0
+            r["citation_accuracy"] = (
+                sum(any(f.lower() in u.lower() for f in urls) for u in cited_urls) / len(cited_urls) if cited_urls else 0.0
+            )  # "mitc" ~ "SOC_CC-MITC.pdf"
             bad = _unsupported_numbers(text, quotes, item["question"])
             r["hallucinated"] = bool(bad)
             r["unsupported"] = bad

@@ -58,9 +58,7 @@ async def main() -> None:
         top = hits[0].rerank_score if hits else -9
         bad.append(top)
         print(f"  OUT          {top:6.2f}  {q[:55]:55s} -> {hits[0].chunk.url[23:80] if hits else ''}")
-    best = max(
-        (sum(g >= t for g in good) + sum(b < t for b in bad), t) for t in [x / 100 for x in range(-200, 300, 5)]
-    )
+    best = max((sum(g >= t for g in good) + sum(b < t for b in bad), t) for t in [x / 100 for x in range(-200, 300, 5)])
     print(f"best gate {best[1]:.2f}: {best[0]}/{len(good) + len(bad)} separated")
     await rt.aclose()
 

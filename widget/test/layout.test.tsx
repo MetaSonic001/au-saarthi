@@ -96,7 +96,7 @@ describe("sources", () => {
     expect(d).not.toBeNull();
     expect(d.open).toBe(false);
     const sum = d.querySelector("summary")!;
-    expect(sum.textContent).toContain("Sources");
+    expect(sum.textContent).toContain("All sources");
     expect(sum.querySelectorAll(".src-pill").length).toBe(1);
     expect(sum.textContent).toContain("+1");
     expect(d.querySelectorAll("button.src-q").length).toBe(1);

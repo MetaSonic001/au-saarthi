@@ -153,6 +153,8 @@ class Interaction(Base):
     pages: Mapped[list[Any] | None] = mapped_column(JSON)  # ranked page list shown to the user
     evidence: Mapped[list[Any] | None] = mapped_column(JSON)  # cited quotes, for the offline judge
     judged: Mapped[float | None] = mapped_column(Float)  # offline judge score, once judged
+    # What produced this answer (RBI RAAI audit trail): config version, prompt revision, index, content revision, models.
+    versions: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class PageFeedback(Base):

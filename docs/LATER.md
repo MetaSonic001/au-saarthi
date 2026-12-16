@@ -1,6 +1,6 @@
 # To explore later
 
-## Playwright crawler (`saarthi browser-crawl`) — parked 2026-12-13
+## Playwright crawler (`saarthi browser-crawl`)
 - Code: `backend/src/saarthi/ingest/browser_crawl.py`, CLI `saarthi browser-crawl` (works end to end: robots,
   sitemaps, pacing, progress/resume, PDF selection, conditional PDF re-checks, block → 10 min pause → stop).
 - Status: AU's CDN challenges the Playwright-driven Chrome (403 on the sitemap, both with `page.request` and with
@@ -11,23 +11,41 @@
 - Meanwhile: pages/blogs are captured with a real browser (`saarthi browser-crawl` or the extension), PDFs with the normal fetcher when
   the CDN allows it.
 
-## OCR speed on GPU — noted 2026-12-14
+## OCR speed on GPU
 - RapidOCR (PP-OCRv5) runs on CUDA (both detector and recogniser sessions) but takes ~8-11 s per A4 page on the
   RTX 3050 laptop; a bigger recognition batch did not help, the mobile detector saves ~20%. Profile det vs rec,
   try a lower render scale / `Det.limit_side_len`, or TensorRT EP. Only scanned PDFs (~80 documents) need OCR, and
   each nightly run OCRs at most `SAARTHI_OCR_MAX_PAGES_PER_RUN` pages; already-read PDFs are reused, not re-OCR'd.
 
-## Round-tenure rate answers ("FD rate for 1 year") — noted 2026-12-15
+## Round-tenure rate answers ("FD rate for 1 year")
 - The right rate table is retrieved (years are now also searched as months), but the model sometimes replies "not in
   the sources" for a tenure at a band edge (12 months sits in "6 Months 1 Day to 12 Months"). Seen on both the
   2aa4aa6 code and today's code. Option: when `matching_rows` finds exactly one row for the asked tenure, answer
   from that row deterministically (quote + citation) and skip the model.
 
-## Prompt Guard model — noted 2026-12-15
+## Prompt Guard model
 - `llm_model_guard` (llama-prompt-guard-2) is configured but not called; injection detection is rules only. The red
   team found no attack that got past the rules plus the answer checks (see `REDTEAM_REPORT.md`), so it stays off to
   save a call per question. Revisit if the manual session finds a phrasing the rules miss.
 
-## Native-speaker review — noted 2026-12-15
+## Native-speaker review
 - Hindi / Hinglish wording of journeys, the distress reply and the "can't do it from chat" reply needs a native
   speaker's review before launch.
+
+## Type checking outside `rag/` and `api/`
+
+`mypy src` reports 68 older errors, all outside the answer path (`rag/` and `api/` are clean): mostly
+`vectors.py` (Qdrant client types), `evals/conversion.py`, `ingest/pipeline.py` and `ingest/pdf.py`. None are new;
+they are loose `dict`/`Any` types around third-party clients. Fix them file by file when those files next change.
+
+## Widget size budget
+
+The widget bundle is ~37.8 KB gzip against a 35 KB budget (the extension's content script is ~38.8 KB). The
+calculators, source card and arrival note added about 5 KB. Candidates to trim: lazy-load the calculator cards
+(only rate answers use them) and the admin-only strings.
+
+## Benchmark expectations after a rate change
+
+AU changes its rate tables every few months. The 80 table items in `evals/benchmark.jsonl` hold the expected rate
+as text, so a refresh makes them stale (Test 2 found 80 stale after the December refresh). Generate those
+items from the indexed rate tables instead of writing them by hand.

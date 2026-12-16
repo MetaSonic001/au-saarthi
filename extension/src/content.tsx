@@ -4,7 +4,6 @@
  * Highlights work in place on AU's real DOM; citation links to other AU pages carry #saarthi=<sentence> so the
  * widget on that page highlights the cited sentence or table row after navigation.
  */
-import { pendingHighlightId } from "../../widget/src/highlight";
 import { mount } from "../../widget/src/main";
 
 declare const chrome: any;
@@ -87,7 +86,7 @@ async function main() {
     mode: "panel",
     fetch: extensionFetch,
     pageUrl: location.href.split("#")[0],
-    open: !!pendingHighlightId(),
+    open: false, // arriving from a citation: the widget shows a small note, the page stays visible
     launcherLabel: "Ask AU Saarthi",
     surface: "white",
   });

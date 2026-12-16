@@ -104,39 +104,6 @@ class RateRow:
     tenure: str
 
 
-def table_rows(chunks: list[Chunk], section: str, column: str) -> list[RateRow]:
-    """Every row of the chosen table (section) that has a tenure band and a rate in the chosen column, in page order."""
-    out: list[RateRow] = []
-    for c in chunks:
-        if not re.search(section, c.section or "", re.I):
-            continue
-        for s in c.sentences:
-            parts = [p.strip() for p in s.text.split(" | ")]
-            if len(parts) < 2:
-                continue
-            band = parse_band(parts[0])
-            if not band:
-                continue
-            for p in parts[1:]:
-                if ":" not in p:
-                    continue
-                label, val = p.split(":", 1)
-                m = _PCT.search(val)
-                if m and re.search(column, label.strip(), re.I):
-                    tenure = parts[0].split(":", 1)[1].strip() if ":" in parts[0] else parts[0]
-                    out.append(RateRow(s, c, band, float(m.group(1)), m.group(0), tenure))
-                    break
-    return out
-
-
-def find_rate(chunks: list[Chunk], section: str, column: str, months: float) -> RateRow | None:
-    """The row of the chosen table whose tenure band contains `months`, and the rate in the chosen column."""
-    for r in table_rows(chunks, section, column):
-        if r.band[0] - 1e-6 <= months <= r.band[1] + 1e-6:
-            return r
-    return None
-
-
 # ---------------------------------------------------------------------------------------------------- page sections
 
 SECTION_KINDS = {
@@ -419,17 +386,29 @@ async def resolve(
         calc = o.get("calculator")
         if not calc:
             continue
+        from saarthi.rag import rate_tables as rtab  # local: rate_tables builds on this module
+
         table_id = calc["senior_table"] if fl["senior"] and calc.get("senior_table") else calc["table"]
-        table = (cfg.get("rate_tables") or {}).get(table_id)
+        product, variant, category = rtab.parse_table_id(table_id)
         months = float(calc.get("months") or fl["months"] or 12)
-        if not table:
-            continue
-        row = find_rate(await reader.chunks(table["url"]), table["section"], table["column"], months)
-        if not row:
+        tables = await rtab.tables_for(reader, cfg, product)
+        table = rtab.pick(tables, product, category, variant)
+        row = table.at(months) if table else None
+        if not table or not row:
             continue
         n = cites.add(row.sentence, row.chunk)
         text_lines.append(tr("rate_line", lang).format(tenure=row.tenure, rate=row.rate_text, n=n))
-        base = {"rate": row.rate, "rate_text": row.rate_text, "citation_n": n, "quote": row.sentence.text, "tenure": row.tenure, "months": months}
+        base = {
+            "rate": row.rate,
+            "rate_text": row.rate_text,
+            "citation_n": n,
+            "quote": row.sentence.text,
+            "tenure": row.tenure,
+            "months": months,
+            "effective": table.effective,
+            "source_title": table.title,
+            "source_url": table.url,
+        }
         if calc["kind"] == "fd":
             mode = calc.get("mode", "cumulative")
             cards.append(
@@ -441,7 +420,7 @@ async def resolve(
                         "mode": mode,
                         "amount": int(fl["amount"] or (500000 if mode == "monthly" else 100000)),
                         "years": round(months / 12, 2),
-                        "compounding": 4,
+                        "compounding": 0 if mode == "monthly" else table.compounding(row),
                         "disclaimer": tr("monthly_disclaimer" if mode == "monthly" else "fd_disclaimer", lang),
                     },
                 )

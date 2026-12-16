@@ -48,8 +48,6 @@ class Runtime:
 
     async def activate_index(self, name: str | None = None) -> str:
         """Point the vector store at `name` (or the active/latest version), creating v1 if none exists."""
-        if name is not None and self.settings.index_frozen:
-            raise RuntimeError("the index is frozen (SAARTHI_INDEX_FROZEN=true): the active index version can't be switched")
         async with self.db.session() as s:
             if name is None:
                 row = (await s.execute(select(IndexVersion).where(IndexVersion.active.is_(True)))).scalar_one_or_none()
@@ -95,7 +93,7 @@ def build_llm(settings: Settings) -> LLM:
     from saarthi.providers.llm import api_keys
 
     if not api_keys(settings):
-        log.warning("llm.no_api_key", hint="set a provider key (SAARTHI_GROQ_API_KEY, SAARTHI_DEEPSEEK_API_KEY, ...); running in offline extractive mode")
+        log.warning("llm.no_api_key", hint="set a provider key (SAARTHI_GROQ_API_KEY, SAARTHI_OPENAI_API_KEY, ...); running in offline extractive mode")
         return FakeLLM()
     log.info("llm.provider", vendor=settings.llm_vendor, base_url=settings.llm_base_url, answer=settings.llm_model_answer, fast=settings.llm_model_fast)
     return OpenAICompatLLM(settings)

@@ -20,28 +20,26 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "staging", "prod"] = "dev"
     data_dir: Path = Path("./var")
 
-    # ---- LLM (any OpenAI-compatible endpoint: Groq, Baseten, DeepSeek, OpenAI, vLLM; or Amazon Bedrock) ----
+    # ---- LLM (Groq for development, OpenAI, any OpenAI-compatible endpoint such as vLLM, or Amazon Bedrock) ----
     # auto: the provider follows the key you give (see providers/presets.py). Set a provider's own key
-    # (SAARTHI_GROQ_API_KEY, SAARTHI_DEEPSEEK_API_KEY, SAARTHI_BASETEN_API_KEY, SAARTHI_OPENAI_API_KEY), or
+    # (SAARTHI_GROQ_API_KEY, SAARTHI_OPENAI_API_KEY), or
     # SAARTHI_LLM_API_KEY (+ SAARTHI_LLM_BASE_URL), or no key with AWS credentials for Bedrock. Its URL, models and
     # reasoning setting are filled in; any SAARTHI_LLM_* value you set yourself wins.
     llm_provider: Literal["auto", "openai_compat", "bedrock", "fake"] = "auto"
-    llm_base_url: str = "https://inference.baseten.co/v1"
+    llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
-    deepseek_api_key: SecretStr | None = None
-    baseten_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
-    llm_vendor: str = ""  # resolved at start-up: groq | baseten | deepseek | openai | bedrock | custom | fake | none
+    llm_vendor: str = ""  # resolved at start-up: groq | openai | bedrock | custom | fake | none
     # Extra keys for the same endpoint, comma-separated. Requests rotate across all keys, and a key that hits its
     # rate limit rests until its reset time while the others carry on (spreads free-tier per-key limits).
     llm_api_keys: SecretStr | None = None
-    llm_model_answer: str = "zai-org/GLM-5.3-Flash"
-    llm_model_fallback: str = "zai-org/GLM-5.3-Flash"
-    llm_model_fast: str = "zai-org/GLM-5.3-Flash"
-    llm_reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = "minimal"
+    llm_model_answer: str = "openai/gpt-oss-120b"
+    llm_model_fallback: str = "openai/gpt-oss-20b"
+    llm_model_fast: str = "openai/gpt-oss-20b"
+    llm_reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = "low"
     # Offline judge: a different model family from the answer model (no self-grading). Empty → llm_model_fast.
-    llm_model_judge: str | None = "deepseek-ai/DeepSeek-V4.1-Flash"
+    llm_model_judge: str | None = "qwen/qwen3.8-27b"
     llm_model_guard: str | None = "meta-llama/llama-prompt-guard-2-86m"
     llm_timeout_s: float = 20.0
     llm_max_concurrency: int = 16
@@ -49,8 +47,6 @@ class Settings(BaseSettings):
     # USD per 1M tokens, (input, output); used for cost-per-interaction estimates.
     llm_prices: dict[str, tuple[float, float]] = Field(
         default_factory=lambda: {
-            "zai-org/GLM-5.3-Flash": (0.15, 0.50),
-            "deepseek-ai/DeepSeek-V4.1-Flash": (0.30, 1.20),
             "openai/gpt-oss-120b": (0.10, 0.50),
             "openai/gpt-oss-20b": (0.075, 0.30),
             "llama-3.1-8b-instant": (0.05, 0.08),
@@ -103,10 +99,15 @@ class Settings(BaseSettings):
 
     # ---- Crawl ----
     site_config: Path = DATA_DIR / "site.yaml"
-    crawl_concurrency: int = 4
-    crawl_delay_s: float = 0.5
+    # Polite by default: AU's CDN rate-limits after a handful of quick requests, so one request at a time, a few
+    # seconds apart, rate and charges pages first. After repeated blocks the run stops fetching (no hammering).
+    crawl_concurrency: int = 1
+    crawl_delay_s: float = 3.0
     crawl_timeout_s: float = 30.0
-    crawl_user_agent: str = "AU-Saarthi-Indexer/1.0 (+https://www.au.bank.in; contact: digital@aubank.in)"
+    crawl_block_limit: int = 3  # consecutive blocked responses before the run stops fetching and uses saved copies
+    # Identify the indexer honestly. The contact is the operator's own (set SAARTHI_CRAWL_CONTACT); never the bank's.
+    crawl_contact: str = ""
+    crawl_user_agent: str = "AU-Saarthi-Indexer/1.0 (pilot site assistant)"
     crawl_max_pages: int = 5000
     # ---- PDFs ----
     pdf_enabled: bool = True
@@ -123,6 +124,9 @@ class Settings(BaseSettings):
 
     # ---- API & security ----
     allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173", "http://localhost:8000"])
+    # Browser-extension pages (the AU Saarthi extension relays the widget's calls from its worker). Public API only:
+    # admin routes still need the admin key. Set to "" to refuse extensions.
+    allowed_origin_regex: str = r"^chrome-extension://[a-p]{32}$"
     admin_api_key: SecretStr | None = None  # local; prod uses OIDC
     admin_oidc_issuer: str | None = None
     admin_oidc_audience: str | None = None
@@ -141,9 +145,6 @@ class Settings(BaseSettings):
     snapshot_auto_full: bool = False  # include raw captures in the automatic export (~1.6 GB more)
     snapshot_auto_publish: bool = False  # also upload it as a GitHub release (needs `gh auth login`)
     snapshot_keep: int = 2  # local snapshots kept in data_dir/snapshots
-    # Freeze the data: no crawl, capture indexing, re-index, index switch, nightly job, or snapshot export / import /
-    # publish / pull. The API only reads the index and the snapshot stays exactly as it is.
-    index_frozen: bool = False
     scheduler_enabled: bool = False  # in-process nightly crawl (dev); AWS uses EventBridge → ECS task
     expose_metrics: bool = True
     trusted_proxies: int = 1  # number of proxies (ALB/CloudFront) in front, for client IP

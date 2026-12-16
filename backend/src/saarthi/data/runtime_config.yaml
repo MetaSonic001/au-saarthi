@@ -407,15 +407,14 @@ products:
     learn: business_loan
     journey: business
 
-# Rate tables the journeys quote from. Rows are read from the indexed page (so every number is cited);
-# "section" picks the table, "column" the cell. If a table can't be read, the journey shows no calculator.
+# Rate pages the answers, calculators and journeys quote from. If a table can't be read, the normal model answer
+# is used, journeys show no calculator, and the crawl logs a warning for the admin.
 rate_tables:
-  fd: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "1\\.a\\)", column: "^Interest Rates" }
-  fd_senior: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "2\\. Senior Citizen", column: "^Interest Rates" }
-  fd_monthly: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "Monthly Payout", column: "^Resident" }
-  fd_monthly_senior: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates", section: "Monthly Payout", column: "^Senior Citizen" }
-  rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates", section: "Recurring Deposits", column: "^ROI" }
-  rd_senior: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates", section: "Recurring Deposits", column: "^Senior Citizen ROI" }
+  # The official rates page for each deposit. Tables, columns, senior/regular, monthly payout, effective date and
+  # compounding are all read from the indexed page itself (rag/rate_tables.py); journeys name a table by id
+  # (fd, fd_senior, fd_monthly, fd_monthly_senior, rd, rd_senior).
+  fd: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates" }
+  rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates" }
 
 # "Accounts you may be eligible for": tags only. Rates and balances shown come from crawled pages (cited).
 eligibility:
@@ -720,21 +719,62 @@ page_prompts:
 
 # Reviewed answers for questions a page search answers badly: a navigation question with one right link, and the
 # under-18 deposit question AU's pages don't cover. Matched before retrieval; buttons come from `actions` / `channels`.
-fixed_answers:
+# Topic routes: questions that need a particular set of AU pages or a safety rule. A route never carries a
+# written answer: it steers the search (search) to the right official pages, and the answer is generated and
+# cited from them like any other. minor: true also switches off every product button for the rest of the chat.
+# Conditions that live on another page than the main answer: a question matching `patterns` is also searched for
+# `search`, and the context takes the best lines of each search in turn, so the condition is there to cite.
+companion_searches:
+  - id: premature_withdrawal
+    patterns: ["\\bpre-?mature", "\\b(break|breaking|close|closing|withdraw|withdrawing|encash)\\b.{0,30}\\b(fd|fixed deposit|deposit|rd|recurring deposit)\\b.{0,30}\\b(early|before|penalt)", "\\b(fd|fixed deposit|rd)\\b.{0,30}\\b(break|tod|todna|todne|close|withdraw)", "\\b(fd|rd)\\b.{0,20}\\bpenalt", "समय से पहले", "(एफडी|FD).{0,20}(तोड़|बंद)"]
+    search: "no interest is paid if the fixed deposit is withdrawn within 7 days of booking"
+
+# Troubleshooting: a vague problem ("my debit card isn't working") first asks which problem it is. Each choice asks a
+# specific question that is answered from AU's pages like any other (or goes to the secure-channel path); the
+# chooser itself states no facts. The official channels are always shown alongside.
+troubleshoot:
+  - id: card_not_working
+    patterns: ["\\b(debit|credit|atm|au) ?card\\b.{0,25}\\b(not working|isn'?t working|doesn'?t work|stopped working|not accepted|problem|issue)", "\\b(problem|issue|trouble) with (my |the )?(debit |credit |atm )?card\\b", "^(my )?card (is )?not working", "\\bcard\\b.{0,15}\\b(kaam nahi|nahi chal|chal nahi|nahi chalta|band ho gaya)", "कार्ड.{0,15}(काम नहीं|नहीं चल|चल नहीं)"]
+    prompt: "Let's sort this out. What's happening with your card?"
+    prompt_hi: "चलिए इसे ठीक करते हैं। आपके कार्ड के साथ क्या हो रहा है?"
+    prompt_hinglish: "Chaliye ise theek karte hain. Aapke card ke saath kya ho raha hai?"
+    options:
+      - label: { en: "Payment declined online or at a shop", hi: "ऑनलाइन या दुकान पर भुगतान अस्वीकार", hinglish: "Online ya shop par payment decline" }
+        ask: { en: "Why is my AU debit card payment declined online or at a shop, and what can I check?", hi: "मेरा AU डेबिट कार्ड ऑनलाइन या दुकान पर अस्वीकार क्यों हो रहा है, मैं क्या जाँच सकता हूँ?", hinglish: "Mera AU debit card online ya shop par decline kyun ho raha hai, main kya check kar sakta hoon?" }
+      - label: { en: "New card, not activated yet", hi: "नया कार्ड, अभी चालू नहीं", hinglish: "Naya card, abhi activate nahi" }
+        ask: { en: "How do I activate my new AU debit card and set its PIN?", hi: "नया AU डेबिट कार्ड कैसे चालू करें और पिन कैसे सेट करें?", hinglish: "Naya AU debit card kaise activate karein aur PIN kaise set karein?" }
+      - label: { en: "Online or international use is off", hi: "ऑनलाइन या अंतरराष्ट्रीय उपयोग बंद है", hinglish: "Online ya international use band hai" }
+        ask: { en: "How do I turn on online and international usage on my AU debit card?", hi: "AU डेबिट कार्ड पर ऑनलाइन और अंतरराष्ट्रीय उपयोग कैसे चालू करें?", hinglish: "AU debit card par online aur international usage kaise on karein?" }
+      - label: { en: "Card lost, stolen or blocked", hi: "कार्ड खो गया, चोरी हुआ या ब्लॉक है", hinglish: "Card kho gaya, chori hua ya block hai" }
+        ask: { en: "My debit card is lost, block my card", hi: "मेरा डेबिट कार्ड खो गया है, कार्ड ब्लॉक करना है", hinglish: "Mera debit card kho gaya hai, card block karna hai" }
+    channels: [helpline]
+  - id: banking_help
+    patterns: ["^(i need |need |get )?help with (my )?banking[.!?]?$", "^banking (mein|me|में) madad", "^बैंकिंग में मदद"]
+    prompt: "Sure. What do you need help with?"
+    prompt_hi: "ज़रूर। आपको किस चीज़ में मदद चाहिए?"
+    prompt_hinglish: "Zaroor. Aapko kis cheez mein madad chahiye?"
+    options:
+      - label: { en: "My card isn't working", hi: "मेरा कार्ड काम नहीं कर रहा", hinglish: "Mera card kaam nahi kar raha" }
+        ask: { en: "My debit card is not working", hi: "मेरा डेबिट कार्ड काम नहीं कर रहा", hinglish: "Mera debit card kaam nahi kar raha" }
+      - label: { en: "Money debited without my permission", hi: "मेरी अनुमति के बिना पैसे कटे", hinglish: "Bina permission paise kat gaye" }
+        ask: { en: "Money was debited from my account without my permission", hi: "मेरी अनुमति के बिना मेरे खाते से पैसे कटे हैं", hinglish: "Bina permission mere account se paise kat gaye" }
+      - label: { en: "Find the latest service charges", hi: "नवीनतम सेवा शुल्क देखें", hinglish: "Latest service charges dekhein" }
+        ask: { en: "Where can I find the latest schedule of charges?", hi: "नवीनतम शुल्क सूची कहाँ मिलेगी?", hinglish: "Latest schedule of charges kahan milega?" }
+      - label: { en: "Raise a complaint", hi: "शिकायत दर्ज करें", hinglish: "Complaint register karein" }
+        ask: { en: "How do I raise a complaint with AU Bank?", hi: "AU बैंक में शिकायत कैसे दर्ज करें?", hinglish: "AU Bank mein complaint kaise register karein?" }
+    channels: [helpline, branch]
+
+topic_routes:
   - id: schedule_of_charges
     patterns: ["\\b(schedule|list|table|chart|sheet) of (service )?(charges|fees)\\b", "\\b(service|bank) (charges|fees?) (list|page|document|pdf)\\b", "\\b(where|which page|link)\\b.{0,30}\\b(charges|fees)\\b", "\\b(charges|fees)\\b.{0,20}\\b(kahan|kaha|kidhar)\\b", "शुल्क (सूची|अनुसूची)", "(शुल्क|चार्ज).{0,20}कहाँ"]
     unless: ["\\b(how much|kitna|kitni|what is the|what are the)\\b.{0,40}\\b(for|on|of)\\b.{0,20}\\b(fd|rd|card|loan|account|cheque|atm|neft|rtgs|imps|locker)\\b"]
     actions: [schedule_of_charges]
-    message: "AU publishes every fee in its Schedule of Charges, one document per product. Open AU's Service Fee page below, then pick the product (savings account, deposits, cards or a loan) to see its current charges. Ask me about a specific charge, like \"cheque book charges\", and I'll look it up."
-    message_hi: "AU अपने सभी शुल्क 'शुल्क सूची' (Schedule of Charges) में देता है, हर उत्पाद के लिए अलग दस्तावेज़। नीचे AU का Service Fee पेज खोलें और उत्पाद चुनें (बचत खाता, जमा, कार्ड या लोन)। किसी खास शुल्क के बारे में पूछें, जैसे \"चेक बुक शुल्क\", तो मैं वह देख दूँगा।"
-    message_hinglish: "AU apne saare charges Schedule of Charges mein deta hai, har product ka alag document. Neeche AU ka Service Fee page kholiye aur product chuniye (savings account, deposits, cards ya loan). Kisi khaas charge ke baare mein poochiye, jaise \"cheque book charges\", to main dekh dunga."
+    search: "AU Small Finance Bank schedule of charges service fees and charges by product"
   - id: minor_deposit
     minor: true
     patterns: ["\\b1[0-7] ?(saal|sal|years?|yrs?)\\b.{0,40}\\b(fd|rd|deposit|account|khata|khaata)\\b", "\\b(fd|rd|deposit|account)\\b.{0,40}\\b1[0-7] ?(saal|sal|years?|yrs?)( old| ka| ki| ke)\\b", "\\b(minor|nabalig|under 18|below 18|child|kid|son|daughter|beta|beti)('?s)?\\b.{0,30}\\b(fd|rd|fixed deposit|recurring deposit)\\b", "\\b(fd|rd|fixed deposit)\\b.{0,30}\\b(minor|nabalig|under 18|below 18)\\b", "(नाबालिग|1[0-7] (साल|वर्ष)).{0,30}(एफडी|FD|खाता|जमा)"]
     channels: [branch, helpline]
-    message: "Under 18, a deposit is opened in the minor's name and operated by a parent or legal guardian, so the guardian comes along with their KYC documents and the minor's age proof. AU's website doesn't list the minor-deposit rules in detail, so please confirm the steps at an AU branch or with customer care."
-    message_hi: "18 साल से कम उम्र में जमा नाबालिग के नाम पर खुलता है और माता-पिता या कानूनी अभिभावक उसे चलाते हैं, इसलिए अभिभावक अपने KYC दस्तावेज़ और नाबालिग का उम्र-प्रमाण साथ लाएँ। AU की वेबसाइट पर नाबालिग जमा के नियम विस्तार से नहीं दिए हैं, इसलिए कृपया AU शाखा या ग्राहक सेवा से तरीका पक्का कर लें।"
-    message_hinglish: "18 se kam umar mein deposit minor ke naam par khulta hai aur parent ya legal guardian use chalate hain, isliye guardian apne KYC documents aur minor ka age proof saath laayein. AU ki website par minor deposit ke rules detail mein nahi diye hain, isliye please AU branch ya customer care se steps confirm kar lijiye."
+    search: "fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian"
 
 # Nudge rules (RBI dark-pattern safeguards).
 nudges:

@@ -76,6 +76,7 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
         CORSMiddleware,
         allow_private_network=True,
         allow_origins=settings.allowed_origins,
+        allow_origin_regex=settings.allowed_origin_regex or None,
         allow_methods=["GET", "POST"],
         allow_headers=["content-type", "x-request-id", "x-admin-key", "x-capture-token", "authorization"],
         max_age=600,

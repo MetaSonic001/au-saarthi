@@ -52,6 +52,9 @@ class FetchResult:
     not_modified: bool = False
     blocked: bool = False
     error: str | None = None
+    # The live fetch failed (blocked / error) and the last saved copy of the page was used instead: the page is
+    # indexed, but it is not fresh, and the run says so.
+    last_copy: bool = False
 
 
 @dataclass
@@ -86,7 +89,7 @@ class Crawler:
         s = rt.settings
         self.client = httpx.AsyncClient(
             headers={
-                "User-Agent": s.crawl_user_agent,
+                "User-Agent": s.crawl_user_agent + (f" contact: {s.crawl_contact}" if s.crawl_contact else ""),
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf;q=0.8",
                 "Accept-Language": "en-IN,en;q=0.9,hi;q=0.8",
             },
@@ -95,6 +98,7 @@ class Crawler:
             limits=httpx.Limits(max_connections=s.crawl_concurrency * 2),
         )
         self._sem = asyncio.Semaphore(s.crawl_concurrency)
+        self._block_streak = 0  # consecutive blocked responses; at crawl_block_limit the run stops fetching
 
     async def fetch(self, url: str, etag: str | None, last_modified: str | None) -> FetchResult:
         headers = {}
@@ -102,6 +106,8 @@ class Crawler:
             headers["If-None-Match"] = etag
         if last_modified:
             headers["If-Modified-Since"] = last_modified
+        if self._block_streak >= self.rt.settings.crawl_block_limit:
+            return FetchResult(url, 0, blocked=True, error="not fetched: the site kept blocking this run (saved copy used if any)")
         async with self._sem:
             for attempt in range(3):
                 try:
@@ -112,14 +118,17 @@ class Crawler:
                     await asyncio.sleep(1.5 * (attempt + 1))
                     continue
                 if r.status_code in (429, 502, 503, 504) and not is_challenge(r) and attempt < 2:
-                    await asyncio.sleep(float(r.headers.get("retry-after", 2 * (attempt + 1))))
+                    await asyncio.sleep(min(60.0, _retry_after(r.headers.get("retry-after"), 5.0 * (attempt + 1))))
                     continue
                 break
             await asyncio.sleep(self.rt.settings.crawl_delay_s)
         if r.status_code == 304:
             return FetchResult(url, 304, not_modified=True, final_url=str(r.url))
-        if is_challenge(r):
-            return FetchResult(url, r.status_code, blocked=True, error="bot challenge (allow-list the indexer at the CDN/WAF)")
+        if is_challenge(r) or r.status_code in (403, 429):
+            self._block_streak += 1
+            why = "bot challenge" if is_challenge(r) else f"HTTP {r.status_code}"
+            return FetchResult(url, r.status_code, blocked=True, error=f"{why} (allow-list the indexer at the CDN/WAF)")
+        self._block_streak = 0
         ctype = r.headers.get("content-type", "")
         if r.status_code == 200 and is_pdf_url(url) and ("pdf" in ctype or r.content[:5] == b"%PDF-"):
             if len(r.content) > self.rt.settings.pdf_max_mb * 1e6:
@@ -133,6 +142,17 @@ class Crawler:
 
     async def aclose(self) -> None:
         await self.client.aclose()
+
+
+def _retry_after(value: str | None, default: float) -> float:
+    """Retry-After in seconds (a number or an HTTP date); the default when absent or unreadable."""
+    if not value:
+        return default
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        d = _http_date(value)
+        return max(0.0, (d - datetime.now(UTC)).total_seconds()) if d else default
 
 
 def is_pdf_url(url: str) -> bool:
@@ -182,10 +202,6 @@ async def save_capture_to(blobs, db, rules, url: str, content: str | bytes, last
         elif lastmod and (row.sitemap_lastmod is None or _aware(lastmod) > _aware(row.sitemap_lastmod)):
             row.sitemap_lastmod = lastmod
     return norm
-
-
-class IndexFrozenError(RuntimeError):
-    """Raised when something tries to change a frozen index."""
 
 
 class IngestPipeline:
@@ -292,8 +308,6 @@ class IngestPipeline:
         rebuild: bool = False,
         max_pages: int | None = None,
     ) -> dict[str, Any]:
-        if self.rt.settings.index_frozen:
-            raise IndexFrozenError("the index is frozen (SAARTHI_INDEX_FROZEN=true): no crawling, re-indexing, index switching or snapshot changes")
         if self.rt.crawl_lock.locked():
             raise RuntimeError("a crawl is already running")
         async with self.rt.crawl_lock:
@@ -347,6 +361,9 @@ class IngestPipeline:
                     await self._upsert_page(e.url, status="excluded", error=why, lastmod=e.lastmod)
                     continue
                 todo.append(e)
+            # Rate and charges pages first: if the site starts blocking part-way, the pages whose numbers change
+            # most often are already fresh.
+            todo.sort(key=lambda e: 0 if {"interest_rate", "charge"} & set(rules.authority_for(e.url)[1]) else 1)
 
             async def handle(e: SitemapEntry) -> tuple[SitemapEntry, FetchResult]:
                 prev = existing.get(e.url)
@@ -369,10 +386,13 @@ class IngestPipeline:
                     cap = rt.blobs.get(_capture_key(e.url))
                     if cap is not None:
                         stats.captured_used += 1
+                        # With fetch=False the saved copies are the intended source (e.g. fresh browser captures);
+                        # after a failed live fetch they are a stand-in, recorded as such.
+                        stand_in = dict(status=res.status, blocked=res.blocked, error=res.error, last_copy=True) if fetch else dict(status=200)
                         if is_pdf_url(e.url):
-                            res = FetchResult(e.url, 200, html="", data=cap, final_url=e.url)
+                            res = FetchResult(e.url, html="", data=cap, final_url=e.url, **stand_in)  # type: ignore[arg-type]
                         else:
-                            res = FetchResult(e.url, 200, html=cap.decode("utf-8", "ignore"), final_url=e.url)
+                            res = FetchResult(e.url, html=cap.decode("utf-8", "ignore"), final_url=e.url, **stand_in)  # type: ignore[arg-type]
                 return e, res
 
             results = await asyncio.gather(*(handle(e) for e in todo))
@@ -409,7 +429,16 @@ class IngestPipeline:
                     await self._event(run_id, e.url, "blocked" if res.blocked else "error", res.error or "")
                     await self._upsert_page(e.url, status="blocked" if res.blocked else "error", error=res.error, http_status=res.status, lastmod=e.lastmod)
                     continue
-                stats.fetched += 1
+                if res.last_copy:
+                    # Indexed from the last saved copy: counted and logged as blocked / failed, and the page keeps its
+                    # old last-crawled time, so the admin sees how stale it is.
+                    if res.blocked:
+                        stats.blocked += 1
+                    else:
+                        stats.failed += 1
+                    await self._event(run_id, e.url, "blocked_used_last_copy" if res.blocked else "error_used_last_copy", res.error or "")
+                else:
+                    stats.fetched += 1
                 final = rules.normalize(res.final_url or e.url)
                 if res.data is not None and is_pdf_url(e.url):
                     ex = self._cached_pdf(pid, prev, res.data) or await self._extract_pdf(run_id, e.url, res.data)
@@ -442,7 +471,7 @@ class IngestPipeline:
                 await self._upsert_page(
                     e.url,
                     status="ok",
-                    http_status=200,
+                    http_status=res.status if res.last_copy else 200,
                     title=ex.title,
                     content_hash=h,
                     etag=res.etag,
@@ -452,7 +481,8 @@ class IngestPipeline:
                     canonical_url=canonical,
                     raw_key=raw_key,
                     changed=kind != "unchanged",
-                    error=None,
+                    error=res.error if res.last_copy else None,
+                    fresh=not res.last_copy,
                 )
                 page_blocks[e.url] = ex.blocks
                 page_titles[e.url] = ex.title
@@ -663,6 +693,7 @@ class IngestPipeline:
                     s.add(StaleItem(url=st["url"], sentence_id=st["sentence_id"], sentence=st["sentence"][:2000], reason="past_date", detail=st["date"]))
             stats.facts, stats.conflicts, stats.stale = len(facts), len(conflicts), len(stale)
             stats.fact_changes = await self._fact_diff(run_id, old_facts, facts, {u for u, p in existing.items()})
+            await self._rate_table_check(run_id, all_chunks, stats)
 
             if rebuild:
                 if stats.chunks_total == 0:
@@ -687,6 +718,40 @@ class IngestPipeline:
             raise
         finally:
             await crawler.aclose()
+
+    async def _rate_table_check(self, run_id: int, chunks: list[Chunk], stats: RunStats) -> None:
+        """After every crawl: can each configured rate page's tables still be read, and did AU's "w.e.f." date move?
+
+        Unreadable tables are logged (answers fall back to the model, the admin sees why). A new effective date is
+        logged as "rates_effective_changed" (old → new); the answer cache keys on the content revision, so cached
+        answers with the old rates are not served after the re-index."""
+        from saarthi.rag import rate_tables as rtab
+
+        try:
+            _, cfg = await self.rt.config.active()
+        except Exception as exc:
+            log.warning("crawl.rate_check_skipped", error=repr(exc))
+            return
+        by_url: dict[str, list[Chunk]] = {}
+        for c in chunks:
+            by_url.setdefault(c.url, []).append(c)
+        for product, hint in (cfg.get("rate_tables") or {}).items():
+            url = (hint or {}).get("url")
+            if not url or url not in by_url:
+                continue
+            tables = rtab.discover(sorted(by_url[url], key=lambda c: c.position))
+            regular = rtab.pick(tables, product.split("_")[0], "regular")
+            if not regular:
+                stats.errors.append(f"rate table unreadable: {url}")
+                await self._event(run_id, url, "rate_table_unreadable", "no regular-rate table with tenure rows was found on the page")
+                continue
+            key = f"ratecheck/{hashlib.sha1(url.encode()).hexdigest()}.json"
+            old = self.rt.blobs.get(key)
+            before = json.loads(old)["effective"] if old else None
+            if regular.effective and before and regular.effective != before:
+                await self._event(run_id, url, "rates_effective_changed", f"{before} → {regular.effective}")
+                log.info("crawl.rates_effective_changed", url=url, before=before, after=regular.effective)
+            self.rt.blobs.put(key, json.dumps({"effective": regular.effective, "tables": len(tables), "rows": len(regular.rows)}).encode())
 
     async def _fact_diff(self, run_id: int, old: dict[tuple[str, str], set[str]], facts: list[Any], known_urls: set[str]) -> int:
         """Record rate / fee / limit changes between the previous and this crawl as crawl events.
@@ -724,7 +789,9 @@ class IngestPipeline:
                 run.stats = {k: v for k, v in stats.__dict__.items() if k != "errors"}
                 run.errors = stats.errors[:200]
 
-    async def _upsert_page(self, url: str, *, missing: bool = False, changed: bool = False, lastmod: datetime | None = None, **fields: Any) -> None:
+    async def _upsert_page(
+        self, url: str, *, missing: bool = False, changed: bool = False, lastmod: datetime | None = None, fresh: bool = True, **fields: Any
+    ) -> None:
         async with self.rt.db.session() as s:
             p = (await s.execute(select(Page).where(Page.url == url))).scalar_one_or_none()
             if p is None:
@@ -738,7 +805,8 @@ class IngestPipeline:
                 p.missing_count = (p.missing_count or 0) + 1
             elif fields.get("status") == "ok":
                 p.missing_count = 0
-                p.last_crawled = utcnow()
+                if fresh:
+                    p.last_crawled = utcnow()
             if changed:
                 p.last_changed = utcnow()
 

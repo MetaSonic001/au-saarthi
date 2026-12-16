@@ -177,9 +177,7 @@ class OpenAICompatLLM:
     def __init__(self, settings: Settings) -> None:
         keys = api_keys(settings)
         if not keys:
-            raise LLMError(
-                "no LLM key: set SAARTHI_GROQ_API_KEY, SAARTHI_DEEPSEEK_API_KEY, SAARTHI_BASETEN_API_KEY, SAARTHI_OPENAI_API_KEY or SAARTHI_LLM_API_KEY"
-            )
+            raise LLMError("no LLM key: set SAARTHI_GROQ_API_KEY, SAARTHI_OPENAI_API_KEY or SAARTHI_LLM_API_KEY")
         self.settings = settings
         self.pool = KeyPool(keys)
         self._client = httpx.AsyncClient(

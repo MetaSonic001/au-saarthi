@@ -75,7 +75,9 @@ export function textBlocks(text: string): TextBlock[] {
       .replace(/(\*\*[^*\n]+?\*\*)|[*`]/g, (_m, bold) => bold ?? "")
       .replace(/\s{2,}/g, " ")
       .trim();
-  for (const block of String(text ?? "").split(/\n{2,}/)) {
+  // Models sometimes put bullets on one line ("…rate [1]. - The penalty…"): give each its own line.
+  const src = String(text ?? "").replace(/([.!?।\]])[ \t]+[-•][ \t]+(?=\S)/g, "$1\n- ");
+  for (const block of src.split(/\n{2,}/)) {
     let para: string[] = [];
     let items: string[] = [];
     const flushP = () => {
@@ -105,10 +107,12 @@ export function textBlocks(text: string): TextBlock[] {
 }
 
 /** Citations grouped by page, in order of first use: one compact row per page, its quoted lines under it. */
-export function citationsByPage(citations: Citation[]): { url: string; title: string; kind?: string; updated?: string | null; items: Citation[] }[] {
-  const groups = new Map<string, { url: string; title: string; kind?: string; updated?: string | null; items: Citation[] }>();
+export function citationsByPage(
+  citations: Citation[],
+): { url: string; title: string; kind?: string; updated?: string | null; effective?: string | null; items: Citation[] }[] {
+  const groups = new Map<string, { url: string; title: string; kind?: string; updated?: string | null; effective?: string | null; items: Citation[] }>();
   for (const c of citations) {
-    const g = groups.get(c.url) ?? { url: c.url, title: c.title, kind: c.kind, updated: c.last_crawled, items: [] };
+    const g = groups.get(c.url) ?? { url: c.url, title: c.title, kind: c.kind, updated: c.last_crawled, effective: c.effective, items: [] };
     g.items.push(c);
     groups.set(c.url, g);
   }
@@ -125,4 +129,127 @@ export function readableQuote(q: string): string {
   const cells = q.split(" | ").map((c) => c.trim());
   const first = cells[0].includes(":") ? cells[0].split(":").slice(1).join(":").trim() : cells[0];
   return [first, ...cells.slice(1).map((c) => c.replace(/:\s*/, " "))].join(" · ");
+}
+
+/** One row of an AU rate table as the server sends it for the calculator (tenure band in months). */
+export interface RateBand {
+  lo: number;
+  hi: number;
+  rate: number;
+  rate_text: string;
+  tenure: string;
+  n: number; // compounding periods a year implied by AU's annualized yield; 0 = simple interest
+  cite?: number | null;
+}
+
+/** The band that holds `months` (a band's upper end belongs to it, as in "6 Months 1 Day to 12 Months"). */
+export function bandFor(table: RateBand[] | undefined, months: number): RateBand | null {
+  if (!table?.length) return null;
+  return table.find((r) => months >= r.lo - 1e-6 && months <= r.hi + 1e-6) ?? null;
+}
+
+/** The highest-rate band (the "best rate" chip). */
+export function bestBand(table: RateBand[] | undefined): RateBand | null {
+  if (!table?.length) return null;
+  return table.reduce((a, b) => (b.rate > a.rate ? b : a));
+}
+
+/** Maturity of a lump sum, as the backend computes it: whole compounding periods compound, any part-period is simple. */
+export function fdMaturity(amount: number, rate: number, months: number, n: number): number {
+  const years = months / 12;
+  if (!n) return amount * (1 + (rate / 100) * years);
+  const periods = Math.floor(years * n + 1e-9);
+  const grown = amount * Math.pow(1 + rate / 100 / n, periods);
+  return grown * (1 + (rate / 100) * (years - periods / n));
+}
+
+export interface Claim {
+  text: string;
+  cites: number[];
+}
+
+// "p.a." / "Rs." / "e.g." end with a dot but don't end a sentence.
+const ABBREV = /(?:\bp\.a|\bRs|\be\.g|\bi\.e|\bapprox|\bNo|\bnos|\bvs|\betc|\bSr|\bMr|\bMs|\bDr|\bSt)\.$/i;
+
+/** Where the first sentence of `s` ends (index after its punctuation), or -1. */
+function sentenceEnd(s: string): number {
+  const re = /[.!?।]["')*\]]*(?=\s|$)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
+    const upto = s.slice(0, m.index + 1);
+    if (ABBREV.test(upto)) continue;
+    return m.index + m[0].length;
+  }
+  return -1;
+}
+
+function endsSentence(s: string): boolean {
+  const t = s.trimEnd();
+  const m = /[.!?।]["')*\]]*$/.exec(t);
+  return !!m && !ABBREV.test(t.slice(0, m.index + 1));
+}
+
+/**
+ * One paragraph or bullet as claims: each sentence with the sources the model cited for it. A citation always ends
+ * up after its sentence's closing punctuation, never between words or right after a number mid-sentence ("7.25% [1]
+ * p.a." shows the chip after "p.a. … ."), so the sentence reads without interruption and the chip stays beside it.
+ */
+export function claims(block: string): Claim[] {
+  const out: Claim[] = [];
+  let buf = "";
+  let pending: number[] = [];
+  const flush = () => {
+    if (buf.trim() || pending.length) out.push({ text: buf.trim(), cites: [...new Set(pending)] });
+    buf = "";
+    pending = [];
+  };
+  // Plain text between citation groups: close the waiting claim at the first sentence end.
+  const addText = (s: string) => {
+    while (pending.length && s) {
+      const end = sentenceEnd(s);
+      if (end < 0) break;
+      buf += s.slice(0, end);
+      s = s.slice(end);
+      flush();
+    }
+    buf += s;
+  };
+  const re = /(?:\s*\[\d+\])+/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(block))) {
+    addText(block.slice(last, m.index));
+    const ns = [...m[0].matchAll(/\d+/g)].map((x) => Number(x[0]));
+    last = m.index + m[0].length;
+    // "rate [1]." → the punctuation belongs to the sentence, before the chip.
+    const punct = /^[.!?।,;:]+/.exec(block.slice(last));
+    if (punct) {
+      buf += punct[0];
+      last += punct[0].length;
+    }
+    pending.push(...ns);
+    if (endsSentence(buf)) flush();
+  }
+  addText(block.slice(last));
+  flush();
+  return out.filter((c) => c.text || c.cites.length);
+}
+
+/** Show at most `max` citation numbers for one claim; the rest collapse into "+N". */
+export function capCites(ns: number[], max = 2): { shown: number[]; more: number } {
+  const uniq = [...new Set(ns)];
+  return { shown: uniq.slice(0, max), more: Math.max(0, uniq.length - max) };
+}
+
+/**
+ * Where the answer may pause while it is revealed: after each sentence (and each line), never inside "[1]" or a
+ * number like "7.25%". The last step is the whole text.
+ */
+export function revealSteps(text: string): number[] {
+  const out: number[] = [];
+  const re = /[.!?।](?:\s*\[\d+\])*(?=\s|$)|\n/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push(m.index + m[0].length);
+  if (!out.length || out[out.length - 1] < text.length) out.push(text.length);
+  return out;
 }

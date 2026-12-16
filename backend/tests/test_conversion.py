@@ -150,20 +150,35 @@ def test_rate_rows_are_read_from_the_right_table_and_band() -> None:
             "Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.80% | Annualized Yield: 6.99%",
         ],
     )
-    senior = _chunk("Rates › 2. Senior Citizen Fixed Deposit Interest Rates", ["Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.60%"])
+    senior = _chunk(
+        "Rates › 2. Senior Citizen Fixed Deposit Interest Rates",
+        ["Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.60%", "Tenures: 60 Months to 120 Months | Interest Rates (Per annum): 7.30%"],
+    )
     rd = _chunk(
         "Recurring Deposits › Applicable Interest Rates",
-        ["For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 3 Months | ROI p.a.: 4.75% | Senior Citizen ROI p.a.*: 5.25%"],
+        [
+            "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 3 Months | ROI p.a.: 4.75% | Senior Citizen ROI p.a.*: 5.25%",
+            "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%",
+        ],
+        url="https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
     )
     chunks = [fd, senior, rd]
-    assert jr.find_rate(chunks, r"1\.a\)", "^Interest Rates", 12).rate == 6.35  # type: ignore[union-attr]  # 12 months is the end of 6m1d-12m
-    assert jr.find_rate(chunks, r"1\.a\)", "^Interest Rates", 13).rate == 7.10  # type: ignore[union-attr]
-    assert jr.find_rate(chunks, r"1\.a\)", "^Interest Rates", 59.9).rate == 6.75  # type: ignore[union-attr]
-    assert jr.find_rate(chunks, r"1\.a\)", "^Interest Rates", 60).rate == 6.80  # type: ignore[union-attr]
-    assert jr.find_rate(chunks, r"2\. Senior", "^Interest Rates", 13).rate == 7.60  # type: ignore[union-attr]
-    row = jr.find_rate(chunks, "Recurring", "^Senior Citizen ROI", 3)
+    from saarthi.rag import rate_tables as rtab
+
+    tables = rtab.discover(chunks)
+    fd = rtab.pick(tables, "fd", "regular")
+    assert fd is not None
+    assert fd.at(12).rate == 6.35  # type: ignore[union-attr]  # 12 months is the end of 6m1d-12m
+    assert fd.at(13).rate == 7.10  # type: ignore[union-attr]
+    assert fd.at(59.9).rate == 6.75  # type: ignore[union-attr]
+    assert fd.at(60).rate == 6.80  # type: ignore[union-attr]
+    assert fd.at(200) is None
+    assert fd.compounding(fd.at(60)) == 4  # type: ignore[arg-type]  # 6.80% with a 6.99% annualized yield: quarterly
+    sen = rtab.pick(tables, "fd", "senior")
+    assert sen is not None and sen.at(13).rate == 7.60  # type: ignore[union-attr]
+    rd_sen = rtab.pick(tables, "rd", "senior")
+    row = rd_sen.at(3) if rd_sen else None
     assert row and row.rate == 5.25 and row.tenure == "3 Months"
-    assert jr.find_rate(chunks, r"1\.a\)", "^Interest Rates", 200) is None
 
 
 def test_section_items_skip_headings_and_page_furniture() -> None:
@@ -196,14 +211,7 @@ async def _fixture_tables(rt) -> None:  # type: ignore[no-untyped-def]
     """The test site's rate pages have one simple table each: point the journey tables at them."""
     _, cfg = await rt.config.active()
     cfg = copy.deepcopy(cfg)
-    cfg["rate_tables"] = {
-        "fd": {"url": FD_RATES, "section": ".", "column": "^Interest Rates"},
-        "fd_senior": {"url": FD_RATES, "section": ".", "column": "^Senior Citizen"},
-        "fd_monthly": {"url": FD_RATES, "section": ".", "column": "^Interest Rates"},
-        "fd_monthly_senior": {"url": FD_RATES, "section": ".", "column": "^Senior Citizen"},
-        "rd": {"url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates", "section": ".", "column": "^Interest Rate"},
-        "rd_senior": {"url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates", "section": ".", "column": "^Interest Rate"},
-    }
+    cfg["rate_tables"] = {"fd": {"url": FD_RATES}, "rd": {"url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"}}
     await rt.config.publish(cfg, "test", "fixture rate tables")
 
 

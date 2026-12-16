@@ -7,7 +7,7 @@ import { purgeLegacyHistory } from "../privacy";
 import type { Answer, Card, Citation, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
 import { dedupeSuggestion, scrollToTurn } from "./logic";
-import { IChat, IChevDown, IClose, IExpand, IGlobe, IMic, IMore, INew, IPeople, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
+import { IChat, IChevDown, IClose, IExpand, IGlobe, IMic, IMore, INew, IPeople, IPercent, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
 import { stopSpeaking, ttsSupported } from "../voice";
 
 export interface AppProps {
@@ -58,6 +58,54 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  // One hint beside the launcher, once per visit (sessionStorage), gone after a few seconds or on close.
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (open || mode === "inline") return;
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("sa-nudge") === "1";
+      sessionStorage.setItem("sa-nudge", "1");
+    } catch {
+      seen = true;
+    }
+    if (seen) return;
+    const show = setTimeout(() => setNudge(true), 1500);
+    const hide = setTimeout(() => setNudge(false), 9500);
+    return () => (clearTimeout(show), clearTimeout(hide));
+  }, []);
+  // Phones: keep the composer above the on-screen keyboard (the visual viewport shrinks when it opens).
+  useEffect(() => {
+    const vv = (window as any).visualViewport as VisualViewport | undefined;
+    if (!open || !vv || mode === "inline") return;
+    const fit = () => panelRef.current?.style.setProperty("--sa-vh", `${Math.round(Math.min(vv.height, window.innerHeight * 0.88))}px`);
+    fit();
+    vv.addEventListener("resize", fit);
+    return () => vv.removeEventListener("resize", fit);
+  }, [open]);
+  // Phones: drag the sheet's handle down to close it.
+  const dragY = useRef<number | null>(null);
+  // Highlight-to-ask: select text on AU's page → a small "Ask Saarthi about this" button next to it.
+  // Arrived from a citation on another page: say what is highlighted, without covering the page with the panel.
+  const [arrived, setArrived] = useState<string | null>(null);
+  const [selAsk, setSelAsk] = useState<{ x: number; y: number; text: string } | null>(null);
+  useEffect(() => {
+    if (mode !== "panel") return;
+    const onUp = () =>
+      setTimeout(() => {
+        const sel = document.getSelection();
+        const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
+        if (!sel || sel.rangeCount === 0 || text.length < 8 || text.length > 400) return setSelAsk(null);
+        const r = sel.getRangeAt(0).getBoundingClientRect();
+        if (!r.width && !r.height) return setSelAsk(null);
+        setSelAsk({ x: Math.min(window.innerWidth - 190, Math.max(8, r.left + r.width / 2 - 80)), y: Math.min(window.innerHeight - 48, r.bottom + 8), text });
+      }, 0);
+    const onScroll = () => setSelAsk(null);
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("keyup", onUp);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => (document.removeEventListener("mouseup", onUp), document.removeEventListener("keyup", onUp), window.removeEventListener("scroll", onScroll));
+  }, []);
   const wasOpen = useRef(false);
   const recRef = useRef<MediaRecorder | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -74,7 +122,11 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           const cited = s.sentences.find((x) => x.cited);
           // The host page may still be rendering: retry for a few seconds.
           let tries = 0;
-          const tryMark = () => cited && !highlightQuote(cited.text) && ++tries < 15 && setTimeout(tryMark, 300);
+          const tryMark = () => {
+            if (!cited) return;
+            if (highlightQuote(cited.text)) setArrived(cited.text);
+            else if (++tries < 15) setTimeout(tryMark, 300);
+          };
           if (cited) setTimeout(tryMark, 200);
         })
         .catch(() => undefined);
@@ -88,7 +140,16 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       if (q) ask(q);
     };
     bus.addEventListener("open", onOpen);
-    return () => bus.removeEventListener("open", onOpen);
+    // A search bar elsewhere on the page (mode="search") hands its question to this chat panel.
+    const onPageAsk = (e: Event) => {
+      const q = (e as CustomEvent).detail?.question;
+      if (mode === "search" || !q) return;
+      e.preventDefault();
+      setOpen(true);
+      ask(q);
+    };
+    window.addEventListener("au-saarthi:ask", onPageAsk);
+    return () => (bus.removeEventListener("open", onOpen), window.removeEventListener("au-saarthi:ask", onPageAsk));
   });
 
   useEffect(() => {
@@ -144,6 +205,15 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     }
   };
 
+  function askAboutSelection() {
+    const text = selAsk?.text;
+    setSelAsk(null);
+    document.getSelection()?.removeAllRanges();
+    if (!text) return;
+    setOpen(true);
+    ask(`${t("explainThis", lang)}: "${text.slice(0, 300)}"`);
+  }
+
   async function ask(raw: string, opts: { simple?: boolean; voice?: boolean } = {}) {
     stopSpeaking();
     let q = raw.trim();
@@ -152,7 +222,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     const fw = maskCredentials(q);
     // The warning belongs to this message only: shown on its reply, not pinned above the composer.
     setCredWarn(false);
-    const note = fw.found.length ? t("credNotice", lang) : undefined;
+    // Worded in the reply's language when it is shown (the question may switch the language).
+    const note = fw.found.length ? "credNotice" : undefined;
     q = fw.text;
     const id = Math.random().toString(36).slice(2);
     anchorRef.current = id + "u";
@@ -175,7 +246,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       if (!langPinned && a.lang !== lang) setLang(a.lang);
       const speakIt = voiceOut && (readAloud || !!opts.voice);
       const shown = dedupeSuggestion(a, seenSuggestions.current);
-      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt } : x)));
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt, fresh: true } : x)));
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Saarthi couldn't answer right now. Please try again.";
       setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message } : x)));
@@ -206,6 +277,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     };
   }
 
+  // "Opens on AU's official site" is said once per chat: under the first reply that has AU's start button.
+  const firstStartTurn = turns.find((x) => x.answer?.actions.some((b) => b.kind !== "channel" && b.role === "start"))?.id;
   const journeyItems = (cfg?.journeys ?? []).map((j) => ({ id: j.id, title: typeof j.title === "string" ? j.title : j.title[lang] ?? j.title.en }));
 
   async function startJourney(id: string) {
@@ -295,6 +368,10 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!input.trim()) return;
+          // Prefer the page's chat panel (one conversation, one place); open here only when there is none.
+          const handled = !window.dispatchEvent(new CustomEvent("au-saarthi:ask", { detail: { question: input }, cancelable: true }));
+          if (handled) return setInput("");
           setOpen(true);
           ask(input);
         }}
@@ -312,10 +389,49 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
 
   if (!open) {
     return (
+      <>
+      {nudge ? (
+        <div class="nudge" role="status">
+          {/* The page's own first question (rates page → a rates question), so the hint fits where the customer is. */}
+          {prompts[0] ? (
+            <button type="button" class="nudge-q" onClick={() => (setNudge(false), setOpen(true), ask(prompts[0]))}>
+              <span>{t("nudgeLead", lang)}</span>
+              <b>{prompts[0]}</b>
+            </button>
+          ) : (
+            t("nudge", lang)
+          )}
+          <button type="button" class="nudge-x" aria-label={t("close", lang)} onClick={() => setNudge(false)}>
+            ×
+          </button>
+        </div>
+      ) : null}
+      {arrived && !open ? (
+        <div class="nudge arrive" role="status">
+          <span class="arrive-h">{t("arrivedLead", lang)}</span>
+          <q>{arrived.length > 140 ? arrived.slice(0, 137) + "…" : arrived}</q>
+          <span class="arrive-acts">
+            <button type="button" class="link-btn" onClick={() => (setArrived(null), setOpen(true), ask(`${t("explainThis", lang)}: "${arrived.slice(0, 300)}"`))}>
+              {t("askSelection", lang)}
+            </button>
+            <button type="button" class="link-btn ghost" onClick={() => (setArrived(null), setOpen(true))}>
+              {t("backToChat", lang)}
+            </button>
+          </span>
+          <button type="button" class="nudge-x" aria-label={t("close", lang)} onClick={() => setArrived(null)}>
+            ×
+          </button>
+        </div>
+      ) : null}
+      {selAsk ? (
+        <button type="button" class="sel-ask" style={{ left: `${selAsk.x}px`, top: `${selAsk.y}px` }} onMouseDown={(e) => e.preventDefault()} onClick={() => askAboutSelection()}>
+          <IChat /> {t("askSelection", lang)}
+        </button>
+      ) : null}
       <button
         class={`launcher ${launcherLabel ? "labeled" : ""}`}
         ref={launcherRef}
-        onClick={() => setOpen(true)}
+        onClick={() => (setNudge(false), setOpen(true))}
         aria-haspopup="dialog"
         aria-label={launcherLabel || t("open", lang)}
         title={launcherLabel || t("open", lang)}
@@ -323,6 +439,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         <IChat />
         {launcherLabel ? <span>{launcherLabel}</span> : <span class="sr">{t("open", lang)}</span>}
       </button>
+      </>
     );
   }
 
@@ -350,6 +467,33 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       aria-label={t("title", lang)}
       onKeyDown={onKeyDown as any}
     >
+      {selAsk ? (
+        <button type="button" class="sel-ask" style={{ left: `${selAsk.x}px`, top: `${selAsk.y}px` }} onMouseDown={(e) => e.preventDefault()} onClick={() => askAboutSelection()}>
+          <IChat /> {t("askSelection", lang)}
+        </button>
+      ) : null}
+      {mode !== "inline" ? (
+        <button
+          type="button"
+          class="grab"
+          aria-label={t("close", lang)}
+          onClick={() => setOpen(false)}
+          onTouchStart={(e) => (dragY.current = e.touches[0].clientY)}
+          onTouchMove={(e) => {
+            const start = dragY.current;
+            if (start === null || !panelRef.current) return;
+            const dy = Math.max(0, e.touches[0].clientY - start);
+            panelRef.current.style.transform = `translateY(${dy}px)`;
+          }}
+          onTouchEnd={(e) => {
+            const start = dragY.current;
+            dragY.current = null;
+            if (!panelRef.current) return;
+            panelRef.current.style.transform = "";
+            if (start !== null && e.changedTouches[0].clientY - start > 90) setOpen(false);
+          }}
+        />
+      ) : null}
       <header class="top">
         <span class="au-mark" aria-hidden="true">AU</span>
         <div class="brand">
@@ -361,7 +505,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           <button
             type="button"
             class="lang-btn"
-            aria-label="Language"
+            aria-label={`${LANGS.find((l) => l.id === lang)?.label ?? lang}: Language`}
             aria-haspopup="listbox"
             aria-expanded={langMenu}
             onClick={() => setLangMenu((v) => !v)}
@@ -455,32 +599,39 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         {turns.length === 0 ? (
           <div class="welcome">
             <div class="disclosure">{disclosure}</div>
-            <h2>Namaste 🙏</h2>
-            <p>{t("subtitle", lang)}</p>
+            <h2>{t("welcomeTitle", lang)}</h2>
+            <p>{t("welcomeSub", lang)}</p>
+            {/* Three ways in (mockup): find a product, check rates, get help. The composer stays the main way in. */}
+            <div class="intents">
+              {journeyItems.length ? (
+                <button class="intent" onClick={() => startJourney("goals")}>
+                  <span class="intent-ic" aria-hidden="true">
+                    <ISearch />
+                  </span>
+                  <span>{t("intentFind", lang)}</span>
+                </button>
+              ) : null}
+              <button class="intent" onClick={() => ask(t("intentRatesAsk", lang))}>
+                <span class="intent-ic" aria-hidden="true">
+                  <IPercent />
+                </span>
+                <span>{t("intentRates", lang)}</span>
+              </button>
+              <button class="intent" onClick={() => ask(t("intentHelpAsk", lang))}>
+                <span class="intent-ic" aria-hidden="true">
+                  <IShield />
+                </span>
+                <span>{t("intentHelp", lang)}</span>
+              </button>
+            </div>
+            <h3 class="section-h">{t("tryAsking", lang)}</h3>
             <div class="prompts">
-              {prompts.map((p) => (
+              {prompts.slice(0, 3).map((p) => (
                 <button class="chip prompt" onClick={() => ask(p)}>
                   {p}
                 </button>
               ))}
             </div>
-            {journeyItems.length ? (
-              <>
-                <h3 class="section-h">{t("journeysTitle", lang)}</h3>
-                <div class="prompts">
-                  {journeyItems.slice(0, 4).map((j) => (
-                    <button class="chip prompt journey" onClick={() => startJourney(j.id)}>
-                      <span class="tag">{t("guided", lang)}</span> {j.title}
-                    </button>
-                  ))}
-                  {journeyItems.length > 4 ? (
-                    <button class="chip prompt journey" onClick={() => startJourney("goals")}>
-                      {t("showAll", lang)} ({journeyItems.length})
-                    </button>
-                  ) : null}
-                </div>
-              </>
-            ) : null}
           </div>
         ) : null}
         {turns.map((tr) =>
@@ -525,12 +676,14 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               onAsk={ask}
               onPreview={openPreview}
               pageUrl={pageUrl}
-              note={tr.notice}
+              note={tr.notice ? t("credNotice", tr.answer.lang ?? lang) : undefined}
               readerBase={readerBase}
               voiceOut={voiceOut}
               autoSpeak={tr.speak}
               onJourney={startJourney}
               onJourneyResult={journeyResult}
+              opensNote={firstStartTurn === tr.id}
+              reveal={!!tr.fresh && !tr.speak}
             />
           ) : null,
         )}
@@ -577,8 +730,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               <IMic />
             </button>
           ) : null}
-          <button class="send" disabled={busy || !input.trim()} aria-label={t("send", lang)}>
-            <ISend />
+          <button class="send" disabled={busy || !input.trim()} aria-label={busy ? t("thinking", lang) : t("send", lang)} aria-busy={busy}>
+            {busy ? <span class="spinner light" aria-hidden="true"></span> : <ISend />}
           </button>
         </form>
         <div class="human-bar">

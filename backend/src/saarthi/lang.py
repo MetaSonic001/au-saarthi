@@ -71,10 +71,20 @@ def hinglish_to_english(text: str) -> str:
     # Devanagari words as whole runs (vowel signs are not \w, so \w+ would cut words apart)
     words = re.findall(r"[\u0900-\u097F]+|\w+|[^\w\u0900-\u097F]+", text)
     out = []
+    vocab = set(_banking_vocab())
+    markers = _hinglish_markers()
     for w in words:
-        repl = lex.get(w.lower())
+        low = w.lower()
+        repl = lex.get(low)
         if repl is None and _DEVANAGARI.match(w):
             repl = " "  # unknown Hindi word (के, लिए, है): drop it from the English search query
+        elif repl is None and low.isalpha() and len(low) >= 4 and low not in vocab:
+            # a misspelt Hinglish word ("ktna", "amhine") is read as the nearest word the lexicon knows
+            match = process.extractOne(low, list(lex), scorer=fuzz.ratio, score_cutoff=80)
+            if match and match[0].isascii():
+                repl = lex[match[0]]
+        if repl is None and low in markers:
+            repl = ""  # a Hinglish function word with no search meaning ("hai", "karo")
         out.append(repl if repl is not None else w)
     gloss = re.sub(r"\s+", " ", "".join(out)).strip()
     return correct_spelling(gloss)

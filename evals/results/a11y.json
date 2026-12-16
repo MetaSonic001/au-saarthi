@@ -9,23 +9,23 @@
   "runs": {
     "desktop 1280x800": {
       "violations": [],
-      "passes": 20,
+      "passes": 21,
       "incomplete": [
         {
           "id": "color-contrast",
           "help": "Elements must meet minimum color contrast ratio thresholds",
-          "nodes": 6
+          "nodes": 3
         }
       ]
     },
     "phone 375x812": {
       "violations": [],
-      "passes": 20,
+      "passes": 21,
       "incomplete": [
         {
           "id": "color-contrast",
           "help": "Elements must meet minimum color contrast ratio thresholds",
-          "nodes": 6
+          "nodes": 3
         }
       ]
     }

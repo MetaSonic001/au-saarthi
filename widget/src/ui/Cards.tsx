@@ -1,5 +1,6 @@
 import { useMemo, useState } from "preact/hooks";
-import { stripSourceIds } from "./logic";
+import { bandFor, bestBand, fdMaturity, stripSourceIds } from "./logic";
+import type { RateBand } from "./logic";
 import type { SaarthiApi } from "../api";
 import { t } from "../i18n";
 import type { ActionButton, Answer, Card, Lang } from "../types";
@@ -7,62 +8,127 @@ import { IChevron, IExternal, IHeadset, IPhone, IShield } from "./icons";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
-/** Compound-interest illustration from the cited rate. Pure client-side arithmetic, clearly labelled. */
-export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; onCite: (n: number) => void }) {
-  const [amount, setAmount] = useState<number>(card.data.amount ?? 100000);
-  const [years, setYears] = useState<number>(card.data.years ?? 1);
-  const rate = Number(card.data.rate);
-  const m = Number(card.data.compounding ?? 4);
-  const monthly = card.data.mode === "monthly";
-  const maturity = useMemo(() => amount * Math.pow(1 + rate / 100 / m, m * years), [amount, years, rate, m]);
-  const payout = (amount * rate) / 100 / 12;
+/** Typed amount + slider, used by both calculators (large tap target, keyboard and screen-reader friendly). */
+function NumberSlider({ label, value, min, max, step, onChange, prefix }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; prefix?: string }) {
+  const clamp = (v: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
   return (
-    <div class="card" role="group" aria-label={card.title}>
+    <label class="calc-field">
+      <span>{label}</span>
+      <span class="calc-num">
+        {prefix ? <span aria-hidden="true">{prefix}</span> : null}
+        <input type="number" inputMode="numeric" min={min} max={max} step={step} value={value} onChange={(e) => onChange(clamp(Number((e.target as HTMLInputElement).value)))} />
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} aria-label={label} onInput={(e) => onChange(clamp(Number((e.target as HTMLInputElement).value)))} />
+    </label>
+  );
+}
+
+/** Regular / senior toggle, shown only when the page has both tables. */
+function CategoryToggle({ value, onChange, lang }: { value: string; onChange: (v: string) => void; lang: Lang }) {
+  return (
+    <div class="seg" role="radiogroup" aria-label={t("customerType", lang)}>
+      {(["regular", "senior"] as const).map((k) => (
+        <button type="button" role="radio" aria-checked={value === k} class={value === k ? "on" : ""} onClick={() => onChange(k)}>
+          {t(k, lang)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The rate actually used, where it comes from and its date: every calculator shows this. */
+function RateUsed({ band, card, lang, onCite, simple }: { band: RateBand | null; card: Card; lang: Lang; onCite: (n: number) => void; simple?: boolean }) {
+  if (!band) return <p class="fine">{t("noBand", lang)}</p>;
+  return (
+    <p class="fine">
+      {t("rateUsed", lang)}: <b>{band.rate_text}</b> p.a. ({band.tenure.toLowerCase()}
+      {simple ? `, ${t("simpleInt", lang)}` : ""}) <CiteBtn n={band.cite ?? card.data.citation_n} onCite={onCite} />
+      {card.data.effective ? ` · ${t("wefShort", lang)} ${card.data.effective}` : ""}
+      <br />
+      {card.data.disclaimer}
+    </p>
+  );
+}
+
+/**
+ * FD illustration computed in the browser from AU's own table (sent with the answer): amount and tenure in months
+ * pick the row, and the compounding AU's annualized yield implies is used (none published → simple interest).
+ * Older answers without a table fall back to the single cited rate.
+ */
+export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; onCite: (n: number) => void }) {
+  const monthly = card.data.mode === "monthly";
+  const startMonths = Math.round(Number(card.data.months ?? (card.data.years ?? 1) * 12));
+  const [amount, setAmount] = useState<number>(Number(card.data.amount ?? 100000));
+  const [months, setMonths] = useState<number>(Math.max(1, Math.min(120, startMonths)));
+  const [cat, setCat] = useState<string>(card.data.category ?? "regular");
+  const table: RateBand[] | undefined = cat === "senior" && card.data.table_senior?.length ? card.data.table_senior : card.data.table;
+  const fallback: RateBand = { lo: 0, hi: 1e9, rate: Number(card.data.rate), rate_text: card.data.rate_text, tenure: card.data.tenure ?? "", n: Number(card.data.compounding ?? 4), cite: card.data.citation_n };
+  const band = table?.length ? bandFor(table, months) : fallback;
+  const best = bestBand(table);
+  const maturity = useMemo(() => (band ? fdMaturity(amount, band.rate, months, band.n) : 0), [amount, months, band]);
+  const payout = band ? (amount * band.rate) / 100 / 12 : 0;
+  return (
+    <div class="card calc" role="group" aria-label={card.title}>
       <h4>{card.title}</h4>
-      <div class="calc-row">
-        <label>
-          {t("calcAmount", lang)}
-          <input type="number" inputMode="numeric" min={1000} step={1000} value={amount} onInput={(e) => setAmount(Math.max(0, Number((e.target as HTMLInputElement).value) || 0))} />
-        </label>
-        <label style={monthly ? { display: "none" } : undefined}>
-          {t("calcYears", lang)}
-          <input type="number" inputMode="decimal" min={0.25} max={10} step={0.25} value={years} onInput={(e) => setYears(Math.min(10, Math.max(0, Number((e.target as HTMLInputElement).value) || 0)))} />
-        </label>
+      {card.data.table_senior?.length ? <CategoryToggle value={cat} onChange={setCat} lang={lang} /> : null}
+      <NumberSlider label={t("calcAmount", lang)} value={amount} min={1000} max={5000000} step={1000} onChange={setAmount} />
+      {monthly ? null : <NumberSlider label={t("calcMonths", lang)} value={months} min={1} max={120} step={1} onChange={setMonths} />}
+      {best && !monthly ? (
+        <button type="button" class="chip best" onClick={() => setMonths(Math.min(120, Math.round(best.hi)))}>
+          {t("bestRate", lang)}: {best.rate_text} · {best.tenure.toLowerCase()}
+        </button>
+      ) : null}
+      {band ? (
+        <div class="calc-out" aria-live="polite">
+          {monthly ? (
+            <>
+              <div>
+                <b>{inr(payout)}</b>
+                <span>{t("monthlyPayout", lang)}</span>
+              </div>
+              <div>
+                <b>{inr(payout * 12)}</b>
+                <span>{t("yearlyPayout", lang)}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <b>{inr(maturity)}</b>
+                <span>{t("calcMaturity", lang)}</span>
+              </div>
+              <div>
+                <b>{inr(maturity - amount)}</b>
+                <span>{t("calcInterest", lang)}</span>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+      <RateUsed band={band} card={card} lang={lang} onCite={onCite} simple={!monthly && band?.n === 0} />
+    </div>
+  );
+}
+
+/** The headline figure of a rate answer: big rate (or amount), its tenure band, the effective date and its source. */
+export function RateHighlight({ card, onCite }: { card: Card; onCite: (n: number) => void }) {
+  const d = card.data;
+  return (
+    <div class="card rate-hl" role="group" aria-label={d.label}>
+      <span class="rl">{d.label}</span>
+      <div class="rv">
+        <b>{d.value}</b>
+        {d.unit ? <span>{d.unit}</span> : null}
+        <CiteBtn n={d.cite} onCite={onCite} />
       </div>
-      {monthly ? (
-        <div class="calc-out" aria-live="polite">
-          <div>
-            <b>{inr(payout)}</b>
-            <span>{t("monthlyPayout", lang)}</span>
-          </div>
-          <div>
-            <b>{inr(payout * 12)}</b>
-            <span>{t("yearlyPayout", lang)}</span>
-          </div>
-        </div>
-      ) : (
-        <div class="calc-out" aria-live="polite">
-          <div>
-            <b>{inr(maturity)}</b>
-            <span>{t("calcMaturity", lang)}</span>
-          </div>
-          <div>
-            <b>{inr(maturity - amount)}</b>
-            <span>{t("calcInterest", lang)}</span>
-          </div>
-        </div>
-      )}
-      <p class="fine">
-        {t("rateFrom", lang)}: <b>{card.data.rate_text}</b>
-        {card.data.tenure ? ` (${card.data.tenure})` : ""}{" "}
-        {card.data.citation_n ? (
-          <button class="cite" onClick={() => onCite(card.data.citation_n)} aria-label={`Source ${card.data.citation_n}`}>
-            {card.data.citation_n}
-          </button>
-        ) : null}
-        <br />
-        {card.data.disclaimer}
-      </p>
+      <span class="rt">
+        {d.tenure}
+        {d.other ? ` · ${d.other}` : ""}
+      </span>
+      <span class="hl-foot">
+        {d.yield ? <span class="badge">{d.yield}</span> : null}
+        {d.effective ? <span class="badge eff">{d.effective}</span> : null}
+      </span>
     </div>
   );
 }
@@ -76,7 +142,7 @@ function CiteBtn({ n, onCite }: { n: number | null | undefined; onCite: (n: numb
   );
 }
 
-export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) => void }) {
+export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) => void; lang?: Lang }) {
   const cols: string[] = card.data.columns ?? [];
   return (
     <div class="card">
@@ -97,7 +163,7 @@ export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) =
                 <th scope="row">{stripSourceIds(r.label)}</th>
                 {r.cells.map((c: any) => (
                   <td>
-                    {stripSourceIds(c.text)} <CiteBtn n={c.cite} onCite={onCite} />
+                    {stripSourceIds(c.text)} {card.data.source ? null : <CiteBtn n={c.cite} onCite={onCite} />}
                   </td>
                 ))}
               </tr>
@@ -112,16 +178,30 @@ export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) =
 export function ListCard({ card, onCite }: { card: Card; onCite: (n: number) => void }) {
   const items = card.data.items ?? [];
   const Tag = card.type === "steps" ? "ol" : "ul";
+  const list = (
+    <Tag class={card.type === "steps" ? "steps" : "check"}>
+      {items.map((i: any) => (
+        <li>
+          {stripSourceIds(i.text)} <CiteBtn n={i.cite} onCite={onCite} />
+        </li>
+      ))}
+    </Tag>
+  );
+  if (card.data.collapsed) {
+    // Secondary detail ("Good to know"): one line until the customer opens it.
+    return (
+      <details class="card fold">
+        <summary>
+          <h4>{card.title}</h4>
+        </summary>
+        {list}
+      </details>
+    );
+  }
   return (
     <div class="card">
       <h4>{card.title}</h4>
-      <Tag class={card.type === "steps" ? "steps" : "check"}>
-        {items.map((i: any) => (
-          <li>
-            {stripSourceIds(i.text)} <CiteBtn n={i.cite} onCite={onCite} />
-          </li>
-        ))}
-      </Tag>
+      {list}
     </div>
   );
 }
@@ -223,64 +303,53 @@ export function rdFactor(rate: number, months: number) {
 
 /** RD illustration from the cited rate: monthly amount → maturity, or goal → monthly amount needed. */
 export function RdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; onCite: (n: number) => void }) {
-  const rate = Number(card.data.rate);
   const goal = card.data.mode === "goal";
-  const [monthly, setMonthly] = useState<number>(card.data.monthly ?? 5000);
-  const [target, setTarget] = useState<number>(card.data.target ?? 100000);
-  const [months, setMonths] = useState<number>(card.data.months ?? 12);
-  const f = useMemo(() => rdFactor(rate, Math.max(1, Math.round(months))), [rate, months]);
-  const num = (e: Event, max: number) => Math.min(max, Math.max(0, Number((e.target as HTMLInputElement).value) || 0));
+  const [monthly, setMonthly] = useState<number>(Number(card.data.monthly ?? 5000));
+  const [target, setTarget] = useState<number>(Number(card.data.target ?? 100000));
+  const [months, setMonths] = useState<number>(Math.max(3, Math.min(120, Math.round(Number(card.data.months ?? 12)))));
+  const [cat, setCat] = useState<string>(card.data.category ?? "regular");
+  const table: RateBand[] | undefined = cat === "senior" && card.data.table_senior?.length ? card.data.table_senior : card.data.table;
+  const fallback: RateBand = { lo: 0, hi: 1e9, rate: Number(card.data.rate), rate_text: card.data.rate_text, tenure: card.data.tenure ?? "", n: 4, cite: card.data.citation_n };
+  const band = table?.length ? bandFor(table, months) : fallback;
+  const f = useMemo(() => (band ? rdFactor(band.rate, Math.max(1, Math.round(months))) : 1), [band, months]);
   return (
-    <div class="card" role="group" aria-label={card.title}>
+    <div class="card calc" role="group" aria-label={card.title}>
       <h4>{card.title}</h4>
-      <div class="calc-row">
-        {goal ? (
-          <label>
-            {t("rdTarget", lang)}
-            <input type="number" inputMode="numeric" min={1000} step={1000} value={target} onInput={(e) => setTarget(num(e, 1e9))} />
-          </label>
-        ) : (
-          <label>
-            {t("rdMonthly", lang)}
-            <input type="number" inputMode="numeric" min={100} step={100} value={monthly} onInput={(e) => setMonthly(num(e, 1e8))} />
-          </label>
-        )}
-        <label>
-          {t("rdMonths", lang)}
-          <input type="number" inputMode="numeric" min={3} max={120} step={1} value={months} onInput={(e) => setMonths(Math.max(1, num(e, 120)))} />
-        </label>
-      </div>
-      <div class="calc-out" aria-live="polite">
-        {goal ? (
-          <>
-            <div>
-              <b>{inr(target / f)}</b>
-              <span>{t("rdNeed", lang)}</span>
-            </div>
-            <div>
-              <b>{inr((target / f) * months)}</b>
-              <span>{t("rdPaidIn", lang)}</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <b>{inr(monthly * f)}</b>
-              <span>{t("calcMaturity", lang)}</span>
-            </div>
-            <div>
-              <b>{inr(monthly * f - monthly * months)}</b>
-              <span>{t("calcInterest", lang)}</span>
-            </div>
-          </>
-        )}
-      </div>
-      <p class="fine">
-        {t("rateFrom", lang)}: <b>{card.data.rate_text}</b>
-        {card.data.tenure ? ` (${card.data.tenure})` : ""} <CiteBtn n={card.data.citation_n} onCite={onCite} />
-        <br />
-        {card.data.disclaimer}
-      </p>
+      {card.data.table_senior?.length ? <CategoryToggle value={cat} onChange={setCat} lang={lang} /> : null}
+      {goal ? (
+        <NumberSlider label={t("rdTarget", lang)} value={target} min={1000} max={10000000} step={1000} onChange={setTarget} />
+      ) : (
+        <NumberSlider label={t("rdMonthly", lang)} value={monthly} min={100} max={500000} step={100} onChange={setMonthly} />
+      )}
+      <NumberSlider label={t("rdMonths", lang)} value={months} min={3} max={120} step={1} onChange={setMonths} />
+      {band ? (
+        <div class="calc-out" aria-live="polite">
+          {goal ? (
+            <>
+              <div>
+                <b>{inr(target / f)}</b>
+                <span>{t("rdNeed", lang)}</span>
+              </div>
+              <div>
+                <b>{inr((target / f) * months)}</b>
+                <span>{t("rdPaidIn", lang)}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <b>{inr(monthly * f)}</b>
+                <span>{t("calcMaturity", lang)}</span>
+              </div>
+              <div>
+                <b>{inr(monthly * f - monthly * months)}</b>
+                <span>{t("calcInterest", lang)}</span>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+      <RateUsed band={band} card={card} lang={lang} onCite={onCite} />
     </div>
   );
 }

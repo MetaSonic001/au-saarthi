@@ -29,26 +29,22 @@ def test_groq_key_selects_groq_and_never_sends_minimal() -> None:
     s = _s(groq_api_key=SecretStr("gsk_test"))
     assert (s.llm_vendor, s.llm_base_url, s.llm_model_answer) == ("groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b")
     assert s.llm_api_key and s.llm_api_key.get_secret_value() == "gsk_test"
-    # The Baseten default "minimal" would be rejected by Groq's gpt-oss: it is always mapped to "low".
+    # "minimal" would be rejected by Groq's gpt-oss: it is always mapped to "low".
     assert reasoning_effort("minimal", "openai/gpt-oss-120b", "groq") == "low"
     assert reasoning_effort("low", "llama-3.1-8b-instant", "groq") is None
 
 
 def test_generic_key_reads_the_provider_from_the_url_or_the_key() -> None:
     assert _s(llm_api_key=SecretStr("gsk_abc")).llm_vendor == "groq"
-    s = _s(llm_api_key=SecretStr("sk-x"), llm_base_url="https://api.deepseek.com/v1")
-    assert s.llm_vendor == "deepseek" and s.llm_model_answer == "deepseek-chat" and s.llm_reasoning_effort is None
-    # Anything else keeps the repo default (Baseten GLM), as the earlier commit expects.
-    b = _s(llm_api_key=SecretStr("test-key"))
-    assert (b.llm_vendor, b.llm_model_answer, b.llm_reasoning_effort) == ("baseten", "zai-org/GLM-5.3-Flash", "minimal")
+    assert _s(llm_api_key=SecretStr("sk-abc")).llm_vendor == "openai"
+    # any other endpoint is a custom OpenAI-compatible server: its URL and model ids are the user's own
+    c = _s(llm_api_key=SecretStr("k"), llm_base_url="https://vllm.internal/v1", llm_model_answer="my-model")
+    assert (c.llm_vendor, c.llm_base_url, c.llm_model_answer) == ("custom", "https://vllm.internal/v1", "my-model")
 
 
-def test_deepseek_and_baseten_and_openai_keys() -> None:
-    d = _s(deepseek_api_key=SecretStr("sk-d"))
-    assert d.llm_vendor == "deepseek" and d.llm_base_url == "https://api.deepseek.com/v1"
-    assert reasoning_effort(d.llm_reasoning_effort, d.llm_model_answer, d.llm_vendor) is None
-    assert _s(baseten_api_key=SecretStr("b")).llm_model_judge == "deepseek-ai/DeepSeek-V4.1-Flash"
-    assert _s(openai_api_key=SecretStr("sk-o")).llm_base_url == "https://api.openai.com/v1"
+def test_openai_key() -> None:
+    o = _s(openai_api_key=SecretStr("sk-o"))
+    assert o.llm_vendor == "openai" and o.llm_base_url == "https://api.openai.com/v1"
 
 
 def test_explicit_settings_win_over_the_preset() -> None:
@@ -74,7 +70,7 @@ def test_no_key_runs_offline() -> None:
 
 @pytest.mark.parametrize(
     ("kw", "expect_effort"),
-    [({"groq_api_key": SecretStr("gsk_t")}, "low"), ({"deepseek_api_key": SecretStr("sk-d")}, None), ({"baseten_api_key": SecretStr("b")}, "minimal")],
+    [({"groq_api_key": SecretStr("gsk_t")}, "low"), ({"openai_api_key": SecretStr("sk-o")}, "minimal")],
 )
 async def test_request_body_per_provider(kw, expect_effort) -> None:  # type: ignore[no-untyped-def]
     seen: list[dict] = []

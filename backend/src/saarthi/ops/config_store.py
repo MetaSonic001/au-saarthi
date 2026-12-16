@@ -102,8 +102,8 @@ def validate_config(cfg: dict[str, Any], trusted: Any) -> list[str]:
                     errors.append(f"journey {jid}: unknown product {pid}")
             calc = o.get("calculator") or {}
             for t in (calc.get("table"), calc.get("senior_table")):
-                if t and t not in tables:
-                    errors.append(f"journey {jid}: unknown rate table {t}")
+                if t and t.split("_")[0] not in tables:
+                    errors.append(f"journey {jid}: rate table {t} names no product in rate_tables")
             for aid in o.get("extra_actions", []):
                 if aid not in action_ids:
                     errors.append(f"journey {jid}: unknown button {aid}")

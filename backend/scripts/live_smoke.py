@@ -7,11 +7,11 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from saarthi.config import get_settings  # noqa: E402
-from saarthi.ingest.pipeline import IngestPipeline, save_capture  # noqa: E402
-from saarthi.rag.engine import AskRequest, Engine  # noqa: E402
-from saarthi.runtime import build_runtime  # noqa: E402
-from tests.fixtures.site import PAGES  # noqa: E402
+from saarthi.config import get_settings
+from saarthi.ingest.pipeline import IngestPipeline, save_capture
+from saarthi.rag.engine import AskRequest, Engine
+from saarthi.runtime import build_runtime
+from tests.fixtures.site import PAGES
 
 QS = [
     "What is the FD rate for senior citizens for 30 to 36 months?",
@@ -25,7 +25,9 @@ QS = [
 
 async def main() -> None:
     tmp = Path(tempfile.mkdtemp())
-    s = get_settings().model_copy(update={"data_dir": tmp, "database_url": f"sqlite+aiosqlite:///{(tmp / 'x.db').as_posix()}", "embedder": "fastembed", "reranker": "fast"})
+    s = get_settings().model_copy(
+        update={"data_dir": tmp, "database_url": f"sqlite+aiosqlite:///{(tmp / 'x.db').as_posix()}", "embedder": "fastembed", "reranker": "fast"}
+    )
     rt = await build_runtime(s)
     try:
         for u, h in PAGES.items():

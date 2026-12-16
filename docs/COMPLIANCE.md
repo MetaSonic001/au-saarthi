@@ -6,7 +6,10 @@ expectations, consumer-protection and fair-practice principles, and India's DPDP
 mapping to help AU's compliance team review the system, **not legal advice**; AU's compliance and InfoSec teams
 should confirm each item.
 
-Specific instruments identified during research (see `ARCHITECTURE.md`, compliance summary): RBI model-risk
+The most recent and most specific instrument is RBI's **Guidance on Responsible Adoption of Artificial
+Intelligence in the Financial Sector, 2026** (RAAI, RBI/2026-27/327): voluntary and principle-based, it builds on the
+FREE-AI report and points to the Model Risk Management guidance, the IT outsourcing and IT governance directions and
+the DPDP Act. Section 5 maps it paragraph by paragraph. Other instruments identified during research (see `ARCHITECTURE.md`, compliance summary): RBI model-risk
 guidance (AI disclosure, human option, kill switch), RBI responsible-business-conduct directions for SFBs and CCPA
 2023 (no dark patterns), the DPDP Act 2023 and Rules 2025. Confirm the current versions with AU compliance.
 
@@ -53,3 +56,32 @@ guidance (AI disclosure, human option, kill switch), RBI responsible-business-co
 - Nudge log and funnel: admin → Quality & funnel.
 - Change history of website content: admin → What changed.
 - Infrastructure as code: `infra/terraform`; CI security scans (Trivy config + image).
+
+## 5. RBI RAAI Guidance 2026: paragraph map
+
+RAAI is voluntary ("a voluntary and non-prescriptive reference", para 4) and applies in proportion to the materiality
+of the use (para 10). Small Finance Banks are regulated entities, so it is a design reference for AU; AU Compliance
+decides the obligations. Paragraph numbers are the guidance's own.
+
+| RAAI expectation | Paras | Saarthi today | Owner / open item |
+| --- | --- | --- | --- |
+| Customer told they are dealing with AI; AI content labelled | 135, 149 | Disclosure line on open, "AI" label on every answer, "verified against AU pages" footer | Done |
+| Human help when AI cannot help, and a non-AI channel | 151 | "Talk to a person" on every answer; secure-channel, fraud and complaint intents route to AU's official channels; search-only mode works with AI off | Done (no live-agent integration: AU's channels) |
+| Grievance redressal covers AI-assisted interactions | 153 | Complaint intent shows AU's grievance channels; feedback on every answer | AU to include the assistant in its grievance policy |
+| Accurate, not misleading customer-facing content | 135, 148 | Answers only from cited AU pages; number, citation and claim checks; deterministic rate tables and calculators | Done; see RESULTS for measured error rates |
+| Reliability controls for GenAI: trusted sources, retrieval, response boundaries, automated checks | 133 | Approved-domain crawl, hybrid retrieval, router boundaries, verifier + retry, abstain when unsupported | Done |
+| Currency and provenance of retrieved sources; monitor source changes | 79, 80, 143, 144 | Effective dates on rate answers, "last checked" on sources, dated-page demotion, change radar, w.e.f. change check | Done; daily refresh needs AU's crawler allow-listing |
+| Testing before production (functionality, robustness, security, fairness, customer experience) | 84-88 | 327-item benchmark, language parity pilot, red-team suite, accessibility audit, load test | Human evaluation not yet collected |
+| Adversarial testing; detect manipulation; protect prompts and credentials | 156-161 | Prompt-injection layers, crawled-page quarantine, red-team report, threat model, no secrets in the browser | Done |
+| Safe failure, fallback, kill switch; test them | 101-103, 162-164 | Kill switch, per-feature switches, circuit breaker to search-only, index and config rollback | Periodic fallback drills to be scheduled in operations |
+| Change management and version control of prompts, models, retrieval sources | 98-100 | Config versions with audit and rollback; index versions with switch / rollback; prompt revision in the answer cache key; every logged interaction records the config version, prompt revision, index, content revision, ranking pins, provider and models that produced it (shown in the admin interactions API) | None open |
+| Records sufficient to investigate and review | 104, 166 | Masked question, answer, citations, evidence, ranked pages, latency, status, feedback per interaction; 30-day retention; the version record above | Retention period set by AU policy |
+| AI inventory entry and risk tier | 35-39, 106-109 | Purpose, boundaries, model, data sources, testing status documented here and in ARCHITECTURE / RESULTS | AU to record the tier and its reasoning (para 38: human oversight alone is not a reason for "low") |
+| Third-party model: due diligence, change notice, fallback provider, exit | 111-124 | LLM behind an adapter (Bedrock / OpenAI API / Groq for development), fallback model, judge from another model family | Pin model versions in the pilot; development used Groq (US) on synthetic and public data only; production uses an India-region endpoint (para 119) |
+| Data governance and DPDP | 77, 118, 154 | No login, masking before storage, no training on conversations, 30-day purge | Done for the prototype |
+| Board-approved AI policy, accountable owner, risk appetite, public disclosure | 18-33, 174-175 | Not for the team to set | AU governance |
+| Agentic AI controls | 137-142 | Not applicable: Saarthi takes no actions and has no tools that change anything | n/a |
+
+Sources: [RBI notification RBI/2026-27/327](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13782&Mode=0)
+(paragraphs after 67 read from a published reproduction because the RBI PDF was not reachable), and the
+[FREE-AI committee report](https://website.rbi.org.in/documents/d/rbi/rbi-free-ai-committee-report_13082025).

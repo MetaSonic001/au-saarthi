@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import structlog
@@ -20,10 +21,10 @@ from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
 from saarthi.ingest.facts import pages_agree, stale_dates
-from saarthi.lang import correct_spelling, detect_lang, hinglish_to_english
+from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_to_english
 from saarthi.ops import metrics as m
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
-from saarthi.rag import prompts, rate_overview
+from saarthi.rag import prompts, rate_overview, rate_tables
 from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
@@ -36,6 +37,8 @@ from saarthi.security import pii
 from saarthi.security.injection import detect
 from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog
 
+# A prompt change must not serve answers written under the old prompt (or old answer cards) from the cache.
+_PROMPT_REV = hashlib.sha256(Path(prompts.__file__).read_bytes() + Path(rate_overview.__file__).read_bytes()).hexdigest()[:12]
 log = structlog.get_logger(__name__)
 
 Emit = Callable[[dict[str, Any]], Awaitable[None]]
@@ -154,19 +157,19 @@ class Engine:
                 cards=[card],
                 actions=buttons,
             )
-        elif decision.fixed:
-            f = decision.fixed
-            fixed_card: Card | None = None
-            buttons = []
-            if f.get("channels"):
-                fixed_card, buttons = conv.channel_card(f, cfg)
-            buttons = conv.pick_actions(f.get("actions", []), cfg, suppressed=set(), limit=1, lang=lang.value) + buttons
+        elif decision.troubleshoot:
+            # "My card isn't working": which problem is it? Each choice asks a specific question, answered from AU's
+            # pages (or sent to the secure-channel path). The chooser states no facts of its own.
+            ts = decision.troubleshoot
+            pick = lambda d: d.get(lang.value) or d.get("en", "") if isinstance(d, dict) else str(d)  # noqa: E731
+            options = [{"label": pick(o["label"]), "ask": pick(o["ask"])} for o in ts.get("options", [])]
+            card, buttons = conv.channel_card(ts, cfg)
             ans = Answer(
                 status=AnswerStatus.ANSWERED,
                 intent=Intent.INFORMATION,
                 lang=lang,
-                text=f.get(f"message_{lang.value}") or f["message"],
-                cards=[fixed_card] if fixed_card else [],
+                text=ts.get(f"prompt_{lang.value}") or ts.get("prompt", ""),
+                cards=[Card(type="chooser", title="", data={"id": ts.get("id"), "options": options}), card],
                 actions=buttons,
                 verified=True,
             )
@@ -212,12 +215,36 @@ class Engine:
             ans = await self._information(req, question, lang, decision, cfg, version, sess, usage, timings, emit)
 
         ans.notices = notices + ans.notices
-        if not decision.fixed:
+        if not (decision.topic and decision.topic.get("minor")) and not decision.troubleshoot:
             self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials)
+        if decision.topic:
+            # A topic route adds its configured official buttons / channels to the generated, cited answer.
+            f = decision.topic
+            route_card: Card | None = None
+            buttons = []
+            if f.get("channels"):
+                route_card, buttons = conv.channel_card(f, cfg)
+            if not sess.get("minor"):
+                buttons = conv.pick_actions(f.get("actions", []), cfg, suppressed=set(), limit=1, lang=lang.value) + buttons
+            if any(b.kind != "channel" for b in buttons):
+                # the route's own official page is this answer's one next step
+                ans.actions = [a for a in ans.actions if a.kind == "channel"]
+                ans.suggestion = None
+            ans.actions = [*buttons, *[a for a in ans.actions if a.id not in {b.id for b in buttons}]]
+            if route_card:
+                ans.cards.append(route_card)
         # Every information reply leaves the customer somewhere to go next. Secure-channel and human hand-offs stay
         # focused on the official channels (no suggestions during a lost-card or fraud moment).
-        if not ans.followups and ans.intent == Intent.INFORMATION and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED):
+        if (
+            not ans.followups
+            and not decision.troubleshoot
+            and ans.intent == Intent.INFORMATION
+            and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED)
+        ):
             ans.followups = self._default_prompts(cfg, req.page_url, lang)[:3]
+        # A suggested question that only repeats the one just answered ("senior citizen FD rate?" after the senior FD
+        # rates) is noise.
+        ans.followups = [f for f in ans.followups if not _same_question(f, question)]
         ans.interaction_id = iid
         ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
         ans.cost_usd = round(usage.cost, 6)
@@ -228,7 +255,7 @@ class Engine:
             ans.actions = [a for a in ans.actions if a.kind == "channel" or (self_service and a.role == "start")]
         await self._remember(req.session_id, sess, question, ans)
         # The log write (and its masking) runs after the reply: a slow disk or database never delays the answer.
-        self.rt.defer(self._log(iid, req, question, ans, usage, masked.found + decision.labels))
+        self.rt.defer(self._log(iid, req, question, ans, usage, masked.found + decision.labels, versions=self._versions(version)))
         m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
         return ans
@@ -292,10 +319,12 @@ class Engine:
         sess = await self._session(session_id)
         usage = Usage()
         sq, subs, _, lang = await self._understand(AskRequest(question=q, session_id=session_id), q, lang, sess.get("turns", [])[-3:], usage, True)
+        if decision.topic and decision.topic.get("search"):
+            sq = str(decision.topic["search"])
         if detect(sq).is_attack:
             return {**out, "status": "refused", "urls": [], "top": None}
         queries = [sq, *subs] + ([q] if q.lower() != sq.lower() else [])
-        fc = facets(q) or facets(sq)
+        fc = facets(q) or facets(sq) or companions(q, sq, cfg)
         chunks = await self.retriever.search(queries, sq, k=self.rt.settings.context_k + (2 if subs or fc else 0), facets=fc)
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
         passes = bool(chunks) and best >= self.retriever.gate
@@ -315,6 +344,7 @@ class Engine:
         generation_on = features.get("generation", True) and not self.rt.settings.kill_switch
         m.KILL.set(1 if generation_on else 0)
         history = sess.get("turns", [])[-3:]
+        sess["_simple_req"] = bool(req.simple)
         await self.sync()
 
         cache_key = None
@@ -322,9 +352,9 @@ class Engine:
             norm = re.sub(r"\W+", " ", question.lower()).strip()
             cache_key = (
                 "ans:"
-                + hashlib.sha256(f"{version}|{self.rt.vectors.collection}|{self.content_rev}|{self.rt.pins.revision}|{lang.value}|{norm}".encode()).hexdigest()[
-                    :40
-                ]
+                + hashlib.sha256(
+                    f"{version}|{_PROMPT_REV}|{self.rt.vectors.collection}|{self.content_rev}|{self.rt.pins.revision}|{lang.value}|{norm}".encode()
+                ).hexdigest()[:40]
             )
             if generation_on and (cached := await self.rt.cache.get(cache_key)):
                 m.CACHE_HITS.inc()
@@ -335,6 +365,8 @@ class Engine:
         # 1. understand
         t = time.perf_counter()
         search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on)
+        if decision.topic and decision.topic.get("search"):
+            search_query = str(decision.topic["search"])  # a topic route names the pages to search; the question stays a query too
         if detect(search_query).is_attack:
             m.BLOCKED.labels("injection_rewrite").inc()
             return Answer(status=AnswerStatus.REFUSED, intent=Intent.ATTACK, lang=lang, text=msg("refuse_attack", lang.value))
@@ -350,7 +382,9 @@ class Engine:
             queries.append(question)
         ranked_pages: list[dict[str, Any]] = []
         # A comparison is searched per product (rag/compare.py), so each product's own page is in the context.
-        fc = facets(question) or facets(search_query)
+        # A comparison is searched per product; a question whose answer has conditions on other pages ("break an FD"
+        # → the 7-day rule on the rates page) is searched per condition too (companion_searches in runtime config).
+        fc = facets(question) or facets(search_query) or companions(question, search_query, cfg)
         chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs or fc else 0), pages_out=ranked_pages, facets=fc)
 
         def done(a: Answer) -> Answer:
@@ -363,9 +397,21 @@ class Engine:
 
         # A broad rate question ("What are the FD rates?") is answered from AU's rate tables directly: complete
         # (highest, lowest, common tenures, regular and senior), every number cited, no model call.
-        if features.get("rate_overview", True) and (product := rate_overview.product_asked(question, search_query)):
-            if overview := await rate_overview.build(self.pages, cfg, product, lang):
-                return done(overview)
+        # "How much will ₹X for N months earn?" gets the row for that tenure, the maturity and a calculator.
+        if features.get("rate_overview", True):
+            cat = asked_category(question, search_query)
+            urls = [p["url"] for p in ranked_pages[:5]]
+            if variant := await rate_overview.fixed_tenure_variant(self.pages, cfg, question, search_query, lang, cat, urls):
+                return done(variant)
+            if calc := rate_overview.calc_asked(question, search_query):
+                if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
+                    return done(calc_ans)
+            elif tr_ask := rate_overview.tenure_rate_asked(question, search_query):
+                if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
+                    return done(tenure_ans)
+            elif product := rate_overview.product_asked(question, search_query):
+                if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls):
+                    return done(overview)
         if not generation_on or self.breaker.is_open:
             return done(self._search_only(chunks, lang, "search_only"))
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
@@ -478,6 +524,7 @@ class Engine:
             return done(self._not_found(chunks, lang))
 
         ans = done(self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision))
+        await rate_tables.stamp_effective(self.pages, ans.citations)
         if cache_key and ans.status == AnswerStatus.ANSWERED:
             await self.rt.cache.set(cache_key, ans.model_dump(mode="json"), self.rt.settings.answer_cache_ttl_s)
         return ans
@@ -492,7 +539,9 @@ class Engine:
             return None  # never quote a ≥ ₹1 crore / non-callable table as the answer to a plain rate question
         heading = re.sub(r"^\s*[\w.]{1,4}[.)]\s+|\*+", "", (c.section or "").split("›")[-1]).strip() or c.title
         cells = row_cells(sid_map[sid]["text"])
-        quote = f"{cells[0]}: **{cells[1]}** p.a." if cells else sid_map[sid]["text"]
+        if not cells:
+            return None  # only a real rate-table row (tenure band + rate) is ever quoted as the answer
+        quote = f"{cells[0]}: **{cells[1]}** p.a."
         intro = {
             "en": f"From AU's rate table ({heading}):",
             "hinglish": f"AU ki rate table ({heading}) ke hisaab se:",
@@ -524,7 +573,9 @@ class Engine:
 
     # ------------------------------------------------------------------ composition
     def _sources(self, chunks: list[RetrievedChunk]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, list[str]]]:
-        sources, sid_map, neighbours = [], {}, {}
+        sources: list[dict[str, Any]] = []
+        sid_map: dict[str, dict[str, Any]] = {}
+        neighbours: dict[str, list[str]] = {}
         n = 0
         for rc in chunks:
             c = rc.chunk
@@ -618,7 +669,7 @@ class Engine:
             intent=Intent.INFORMATION,
             lang=lang,
             text=text,
-            simple=(str(data["simple"]) if data.get("simple") else None),
+            simple=_useful_summary(text, str(data.get("simple") or ""), forced=bool(sess.get("_simple_req"))),
             citations=citations,
             cards=cards,
             actions=actions,
@@ -727,7 +778,16 @@ class Engine:
         await self._remember(session_id, sess, f"(guided journey: {title}; {summary})", ans)
         tile_starts = [it["start"]["id"] for c in ans.cards if c.type == "products" for it in c.data.get("items", []) if it.get("start")]
         self.rt.defer(
-            self._log(iid, AskRequest(question=summary, session_id=session_id, lang=lang), summary, ans, Usage(), ["journey"], extra_slots=tile_starts)
+            self._log(
+                iid,
+                AskRequest(question=summary, session_id=session_id, lang=lang),
+                summary,
+                ans,
+                Usage(),
+                ["journey"],
+                extra_slots=tile_starts,
+                versions=self._versions((await self.rt.config.active())[0]),
+            )
         )
         m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
@@ -832,7 +892,33 @@ class Engine:
             sess["not_now"].append(action_id)
         await self.rt.cache.set(session_key(session_id), sess, self.rt.settings.session_ttl_s)
 
-    async def _log(self, iid: str, req: AskRequest, question: str, ans: Answer, usage: Usage, flags: list[str], extra_slots: list[str] | None = None) -> None:
+    def _versions(self, config_version: Any) -> dict[str, Any]:
+        """Everything that decides an answer, recorded with it so any reply can be traced and reproduced."""
+        st = self.rt.settings
+        return {
+            "config": config_version,
+            "prompt": _PROMPT_REV,
+            "index": self.rt.vectors.collection,
+            "content": self.content_rev,
+            "pins": self.rt.pins.revision,
+            "provider": st.llm_provider,
+            "answer_model": st.llm_model_answer,
+            "fallback_model": st.llm_model_fallback,
+            "fast_model": st.llm_model_fast,
+            "embedder": st.dense_model,
+        }
+
+    async def _log(
+        self,
+        iid: str,
+        req: AskRequest,
+        question: str,
+        ans: Answer,
+        usage: Usage,
+        flags: list[str],
+        extra_slots: list[str] | None = None,
+        versions: dict[str, Any] | None = None,
+    ) -> None:
         try:
             async with self.rt.db.session() as s:
                 s.add(
@@ -855,6 +941,7 @@ class Engine:
                         search_query=(pii.mask(ans.search_query).text[:500] if ans.search_query else None),
                         pages=[{"rank": p.rank, "url": p.url, "title": p.title, "snippet": p.snippet, "cited": p.cited} for p in ans.pages],
                         evidence=[{"n": c.n, "url": c.url, "quote": c.quote} for c in ans.citations],
+                        versions=versions,
                     )
                 )
                 slot_rows = [(a.id, "channel" if a.kind == "channel" else "primary") for a in ans.actions]
@@ -872,6 +959,35 @@ class Engine:
 
 
 _PCT_IN = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+
+
+def companions(question: str, search_query: str, cfg: dict[str, Any]) -> list[str]:
+    """The search plus the configured condition searches its question matches; [] when none match."""
+    extra = [
+        str(c["search"]) for c in cfg.get("companion_searches", []) if any(re.search(p, f"{question} {search_query}", re.I) for p in c.get("patterns", []))
+    ]
+    return [search_query, *dict.fromkeys(extra)] if extra else []
+
+
+def _same_question(a: str, b: str) -> bool:
+    ta, tb = content_terms(a), content_terms(b)
+    return bool(ta) and len(ta & tb) / len(ta) >= 0.6
+
+
+def _useful_summary(answer: str, simple: str, forced: bool = False) -> str | None:
+    """The plain-words summary, only when it adds something: the customer asked for it, or the answer is long and
+    the summary is clearly shorter. A short answer repeated word for word in a box is noise."""
+    simple = simple.strip()
+    if not simple:
+        return None
+    if forced:
+        return simple
+    body = re.sub(r"\[\d+\]|\*\*", "", answer)
+    words, sw = body.split(), simple.split()
+    if len(words) < 45 or len(sw) > 0.6 * len(words):
+        return None
+    a, b = set(w.lower().strip(".,:;") for w in words), {w.lower().strip(".,:;") for w in sw}
+    return None if b and len(b & a) / len(b) > 0.85 else simple
 
 
 def tidy_text(text: str) -> str:

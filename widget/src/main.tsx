@@ -63,6 +63,11 @@ export interface MountOptions {
 
 /** Render the assistant into a shadow root. Used by <au-saarthi> and by hosts without custom elements (extensions). */
 export function mount(root: ShadowRoot, o: MountOptions): EventTarget {
+  // Typing inside the widget is ours: host pages bind global shortcuts (AU's site cancels "?" on keydown), so
+  // keyboard and input events stop at the widget's edge. In mount() so every host (element, extension) gets it.
+  for (const type of ["keydown", "keypress", "keyup", "beforeinput", "input"]) {
+    root.addEventListener(type, (e) => e.stopPropagation());
+  }
   const style = document.createElement("style");
   style.textContent = CSS;
   root.appendChild(style);

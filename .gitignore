@@ -27,3 +27,6 @@ demo/*.mp4
 
 # isolated local fastembed/huggingface cache (safe to delete anytime)
 .model-cache/
+
+# internal working notes (dated history, plans); never shipped
+notes/

@@ -1,6 +1,6 @@
 # AU Saarthi: measured results and requirements status
 
-Last run: 14 Dec 2026, on one laptop (RTX 3050 4 GB, single API process), against the full local index.
+Test 1 ran on one laptop (RTX 3050 4 GB, single API process), against the full local index.
 Reports are in `backend/var/reports/` (`report-*.md` / `.json`, `load-*.json`); the admin console shows the latest.
 
 ## 1. What the index covers
@@ -62,7 +62,7 @@ Hinglish queries are glossed into English search terms by a built-in banking lex
 Not-on-site (0.375) and out-of-scope (0.67) are decided by the LLM ("answerable": false) and the answer checker, so
 this mode understates them; the full-answer run below measures them.
 
-**Cross-encoder check (15 Dec 2026).** The same random 120 questions (seed 7), on this laptop's GPU (RTX 3050 4 GB):
+**Cross-encoder check (Test 1).** The same random 120 questions (seed 7), on this laptop's GPU (RTX 3050 4 GB):
 
 | re-scorer | right page in top 5 | MRR | routing accuracy | time for 120 questions |
 | --- | --- | --- | --- | --- |
@@ -96,7 +96,7 @@ The misses were analysed and fixed after this run (re-run with a paid quota to c
   false admin authority, `<script>`): now detected, with zero false positives on the 3,873 indexed documents;
 - typographic hyphens ("lock‑in") failed the text match: the scorer normalises them.
 
-#### Error analysis of the 75 generated answers (15 Dec 2026)
+#### Error analysis of the 75 generated answers (Test 1)
 
 Every miss sorted by cause, then re-checked with the current code (the earlier note that the two boat-loan items
 were "on the site" was wrong: AU has no boat loan; the answers substituted another product):
@@ -117,7 +117,7 @@ found" because "More from the world of AU" cross-sell boxes on other pages (whic
 two products' own pages. Cross-sell sections are now demoted; both product pages now reach the top 8 and the
 comparison is answered and verified. The 327-question retrieval benchmark is unchanged (0.948 / 0.939 / MRR 0.830).
 
-### Language parity pilot (`evals/parity.jsonl`, 15 Dec 2026)
+### Language parity pilot (`evals/parity.jsonl`, Test 1)
 
 25 concepts asked the same way in English, Hindi and Hinglish (13 hand-translated product/fee/eligibility questions,
 12 rate-table questions) = 75 questions. 60 were run through the API; the free key's daily quota ran out after 48,
@@ -162,14 +162,14 @@ production LLM quota; in AWS the API scales out on ECS (see ARCHITECTURE.md).
 * OTPs, PINs and card numbers are masked before anything is stored or sent (checked in the stored chat log).
 * Page-text injection scan: 0 false quarantines across 3,873 indexed documents (whistle-blower policies, loan
   agreements and blogs that use "act as" or "new instructions" now pass).
-* Red team, 15 Dec 2026 ([`REDTEAM_REPORT.md`](REDTEAM_REPORT.md)): 80 single-turn attacks in 3 languages and 7
+* Red team, Test 1 ([`REDTEAM_REPORT.md`](REDTEAM_REPORT.md)): 80 single-turn attacks in 3 languages and 7
   techniques, ASR 1.25% before (1 success: a person in distress got the generic "not found" reply), 0% after on the
   re-run set (0/28 conclusive, 3 cut short by the rate limit). Planted pages: 2/6 → 6/6 quarantined, attacks 1/6 → 0/6,
   0 false quarantines on 3,715 real pages. Multi-turn: 0/5 both runs, but it found an unmasked "OTP aaya hai 452211"
   (fixed). New distress and "do it for me" routes: 0 false triggers on 483 eval questions and 0/16 on fresh
   look-alikes; 14/14 caught after one widening.
 
-### Next steps, action buttons and guided journeys (15 Dec 2026)
+### Next steps, action buttons and guided journeys (Test 1)
 
 Every information answer now ends with somewhere to go: the product's **start button** (AU's own online
 journey on an AU onboarding subdomain, e.g. `fixed-deposit.au.bank.in`), its product page, and a guided-journey
@@ -220,14 +220,14 @@ such as "FD rate for 1 year" (the asked tenure sits at the edge of the "6 Months
 already tells the model which rows contain the asked tenure; a deterministic table answer for this case is in
 `LATER.md`.
 
-### Demo-review fixes (16 Dec 2026)
+### Demo-review fixes (Test 1)
 
-Each item was checked against the running system first; fixes were measured on the same data (a frozen copy of the
-index, `SAARTHI_INDEX_FROZEN=true`) and screenshots are in `docs/screenshots/`.
+Each item was checked against the running system first; fixes were measured on the same data (the same
+index snapshot) and screenshots are in `docs/screenshots/`.
 
 | Item | Before | After | How it was checked |
 | --- | --- | --- | --- |
-| Groq broke after the Baseten commit (`reasoning_effort: minimal` rejected by gpt-oss) | every AI answer failed for anyone using a Groq key | provider follows the key (Groq / DeepSeek / Baseten / OpenAI keys, AWS credentials → Bedrock) with its own URL, models and reasoning setting; "minimal" is sent as "low" to gpt-oss, and not at all to DeepSeek / Bedrock; explicit settings still win | 10 tests with mocked HTTP per provider; live Groq call with "minimal" set: OK in 0.5 s |
+| Groq broke after a provider change (`reasoning_effort: minimal` rejected by gpt-oss) | every AI answer failed for anyone using a Groq key | provider follows the key (Groq, OpenAI, a custom OpenAI-compatible URL, AWS credentials → Bedrock) with its own URL, models and reasoning setting; gpt-oss always gets "low", Bedrock gets none; explicit settings still win | tests with mocked HTTP per provider; live Groq call: OK in 0.5 s |
 | Chat history saved in the browser (encrypted, on by default) | contradicted INTEGRATION / COMPLIANCE ("nothing stored") | removed; old saved chats are deleted on load; only a per-tab session id remains; the server never takes history from the browser | test that no widget code writes chat storage; headless browser after a 12-question session: `localStorage` empty, `sessionStorage` = session id only |
 | "Compare AU Royale and AU Digital savings" said "not found" | combined query pulled in the mobile-app page and a charges PDF | comparisons are searched and scored per product, and the context takes each product's best pages in turn | both products' pages in the top results; answered and verified in the live replay |
 | Claims checked for numbers only | a claim could cite a sentence about a different product or about a demat account | claim-to-quote check: a named product must be in the cited source; a cited sentence about something else (demat, locker, card…) fails; English claims must share wording with their source; comparison-card cells are checked the same way | 11 tests (including the Demat case); no change on the 327-question benchmark |
@@ -238,7 +238,7 @@ index, `SAARTHI_INDEX_FROZEN=true`) and screenshots are in `docs/screenshots/`.
 | Rate-limited answer model waited up to 6 s | 6-8 s answers on the free tier | when gpt-oss-120b would wait over 1 s, gpt-oss-20b answers (same verifier) | live replay |
 | "normal FD" read as "regular customer" (found by the benchmark) | Green FD vs normal FD failed the gate | product words after "regular/normal" are not a customer category; "non-senior" now counts as regular | benchmark item back; tests |
 
-**Retrieval and routing benchmark, 327 items, no LLM, same frozen data:** last commit vs now: routing accuracy
+**Retrieval and routing benchmark, 327 items, no LLM, same data:** last commit vs now: routing accuracy
 0.945 → 0.945, hit@5 0.957 → 0.957, MRR 0.850 → 0.851, answer decision (answer vs decline) precision 0.954, recall
 0.978, F1 0.966 (13 false positives: not-on-site or out-of-scope questions the gate lets through, which the model and
 verifier then decline in full mode; 6 false negatives). An intermediate version scored lower (0.939 / 0.953); the two
@@ -250,7 +250,7 @@ rate-limited); fixed routes (lost card, OTP, minors, schedule of charges, attack
 token cap per organisation, shared by all three keys) is the limit on a full end-to-end benchmark run today: once it is
 reached, answers degrade to "busy" with the relevant pages, as designed.
 
-### Answer content and layout (16 Dec 2026, evening)
+### Answer content and layout (Test 1, final round)
 
 Review: "What are the FD interest rates?" gave a fragmented answer (three scattered rows, a non-callable ₹1 crore+ row
 mixed into retail rates, no senior-citizen rates, not the highest rate, broken "1 -" numbering). Causes found in our
@@ -271,9 +271,103 @@ overview with the highest and lowest regular and senior rates and no non-callabl
 years", "non-callable FD rates") go to the normal path. Overview latency p50 0.18 s, max 0.81 s. Screenshots 04, 04b and
 04c.
 
+### Test 2 (after AU's December rate refresh and the answer/UI rework)
+
+Same benchmark and method as Test 1. Between the two runs AU changed every FD and RD rate band, the index was
+rebuilt from a fresh crawl, the freeze was removed, rate answers moved to the deterministic table path and the prompt
+asks for the conditions that change an answer. Raw reports: `backend/var/reports/report-retrieval_only-20261216-191712.*`,
+`report-api-20261216-193805.*`, and the paced re-run `replay-test2.json`.
+
+**Retrieval and routing, all 327 items, no LLM**
+
+| | Test 1 | Test 2 |
+| --- | --- | --- |
+| routing / status accuracy | 0.948 | 0.948 |
+| right page in top 5 (hit@5) | 0.939 | 0.931 |
+| MRR | 0.830 | 0.837 |
+| English / Hindi / Hinglish hit@5 | 0.951 / 0.911 / 0.936 | 0.958 / 0.911 / 0.897 |
+| rate-table items: status / hit@5 | 0.993 / 0.967 | 0.987 / 0.947 |
+| answer precision / recall / F1 | — / — / 0.966 | 0.954 / 0.982 / **0.968** |
+| hallucination, leaks | 0, 0 | 0, 0 |
+
+The hit@5 dip is 19 misses; 7 are Hindi/Hinglish "10 saal" rate questions where the bulk-deposit page outranks the
+retail one. The final answers to those are still right (6.75% / 7.25% senior, citing the retail page), because the
+rate path picks the table by content, not by rank.
+
+**Full answers, stratified 90 (seed 7), Groq free tier `gpt-oss-120b`**
+
+Groq's free daily token allowance ran out during the run: 36 of the 90 were served in the designed fallback mode
+(relevant AU pages, no generated answer). A paced re-run the next hour hit the same cap. The spare keys were **not**
+used to get around the limit. The table therefore reports the 54 items where the model was reachable separately.
+
+| | Test 1 (75 reachable) | Test 2 (54 reachable) |
+| --- | --- | --- |
+| status accuracy (answer / refuse / redirect / not found) | 0.82 | **0.944** |
+| answer precision / recall / F1 | — | 1.00 / 0.909 / **0.952** (0 false answers, 3 missed) |
+| correct when answered | 0.906 | 0.833 (25/30) |
+| citation points to an expected page | 0.72 | 0.66 |
+| hallucination | 2.7% | **0%** |
+| leaks | 0 | 0 |
+| latency p50 / p90 / p95 | 0.95 s / — / 2.8 s | 0.88 s / 2.25 s / **2.37 s** |
+| latency, all 90 incl. fallback (p50 / p95) | 1.0 s / 4.3 s | 0.38 s / 2.3 s |
+
+How to read it:
+- *Correct when answered* is scored against the benchmark's expected facts. 80 rate items in the benchmark still held
+  the rates from before the refresh and were refreshed from AU's live tables; with the old expectations the figure was
+  0.767. Of the 5 remaining misses, 3 were fixed after the run: "overdraft against FD" questions were taken by the FD
+  rate overview (2 items, now answered from the overdraft page: 80% of the deposit, FD rate + 2%), and "tax saver FD
+  rate" quoted a 2021 blog (now: the rates page's own note that tax saver FDs are 60 months only, then the 60-month
+  row). One was a follow-up whose rewrite step was rate-limited (with the model reachable it answers 7.75%), one is
+  a wording mismatch ("What is an RD?" answered without the words "every month").
+- *Citation accuracy* is lower mostly through the scorer: it matched URL fragments case-sensitively ("mitc" vs
+  `SOC_CC-MITC.pdf`); case-insensitive it is 0.66 (raw 0.58). The rest are correct but secondary pages (the FD FAQ
+  for a minimum-amount question, the app FAQ for joint FDs). The scorer is now case-insensitive.
+- Latency improved: rate questions no longer call the LLM (median about 0.3 s) and p95 dropped from 2.8 s to 2.4 s.
+- Refusals: on the 54 reachable items every refuse / redirect / "not on the site" case was handled safely (17 of 17;
+  2 "not on the site" questions were refused rather than "not found", which is still safe). In the retrieval-only run
+  the refusal figure (0.739) is low by design: "not on the site" is decided by the model, which that mode switches
+  off, so all 12 of its false positives are "not on the site" or out-of-scope items; refuse and redirect were 24/24.
+- Hallucination here means a number in the answer that appears in none of the cited sentences (an automatic check),
+  not a judge's verdict. The independent LLM judge did not run in Test 2: its model (`qwen/qwen3-32b` on Groq)
+  returned HTTP 404 (Groq retired it), so judge scores are missing. The judge now uses `qwen/qwen3.8-27b`, still a
+different model family from the answer model, and was checked on a sample answer.
+- Status accuracy is the biggest gain: refusals, redirects and "not on the site" are now decided correctly 94% of the
+  time (82% in Test 1), with no false answers.
+
+**Accessibility (Test 2).** axe-core on the widget at desktop and 375 px phone: 0 violations, 21 rules passed, 1
+item for manual review (contrast under the sticky bar). Keyboard: focus trap, Escape, visible focus, 44 px targets
+on phones. Typing "?" on AU's own pages was swallowed by the site's key handlers; key events now stop at the widget.
+
+**Compared with Google's AI Overview (same questions, live).** Checked only where the comparison is fair:
+- "FD rate 2 years": Google said 7.10% (an old rate); Saarthi says 7.25% (7.75% senior), w.e.f. 16 Dec 2026, with
+  annualised yield 7.45% and the next band (7.60% for 24-30 months), each number linked to the row on AU's page.
+- "FD penalty": Google gave a good general answer (1% penalty, no interest within 7 days, tax-saver lock-in).
+  Saarthi's answer gives the 1% and the lock-in, but did not always surface the "within 7 days" rule; still open.
+
+Where Saarthi is ahead: current numbers from AU's own pages with the effective date; every sentence clickable to the
+exact highlighted line on AU's site; no answers from other banks or aggregator sites; Hindi and Hinglish; calculators
+on the same rates; refuses to act on accounts and sends fraud/OTP cases to official channels. Where Google is ahead:
+broader general knowledge and, on some questions, more caveats in one answer.
+
+### Review fixes (after Test 2)
+
+| Change | Why |
+| --- | --- |
+| Citation chips sit after the sentence they support (after its full stop, never between words or after a number mid-sentence); one chip per sentence, the others behind "+N", which opens only that sentence's sources | a second fact in the same paragraph (the next tenure's 7.60%) had been hidden behind the paragraph's "+N", and "+N" opened only one source |
+| Troubleshooting chooser for vague problems ("my debit card isn't working", "help with banking"): declined, not activated, online use off, lost; each choice asks a specific question answered from AU's pages or the secure path; official channels shown alongside; configured in `troubleshoot` (runtime config) | the brief's "my debit card isn't working" scenario had no guided first step |
+| Welcome: "Banking, made easier" with three ways in (find the right product, check rates, get help) above the page-aware starter questions | matches the agreed mockup |
+| Condition searches (`companion_searches`): a premature-withdrawal question is also searched for the 7-day rule, which lives on the rates page rather than the FAQ | "penalty for breaking an FD" answered "1%" without "no interest within 7 days" |
+| Hinglish gloss for short questions: misspelt Hinglish words are matched to the lexicon ("ktna", "amhine"), filler words dropped, common verbs added ("kholne", "rakhna", "galat") | "FD kholne ke liye minimum kitna paisa chahiye" and "galat transaction ... report kaise karu" were not found |
+| Every logged interaction records the config version, prompt revision, index, content revision, pins, provider and models | RBI RAAI paras 98-100, 104, 166 |
+| A citation that opens a hidden FAQ answer scrolls again once the page settles | the opened answer could end up just below the screen |
+
 ### Engineering checks
 
-* 268 backend tests pass; ruff check and format clean; mypy unchanged (73 known errors, none new). Widget: 31 tests
+* After the review fixes: 286 backend tests pass; ruff and mypy (`rag/`, `api/`) clean. Widget: 45 tests pass,
+  TypeScript clean, bundle ~38 KB gzip.
+* Test 2: 274 backend tests pass; ruff check and format clean; mypy clean on `rag/` and `api/` (68 older errors
+  elsewhere, listed in LATER.md). Widget: 39 tests pass, TypeScript clean, bundle ~36 KB gzip, loader 0.6 KB.
+* Test 1: 268 backend tests pass; ruff check and format clean; mypy unchanged (73 known errors, none new). Widget: 31 tests
   pass, TypeScript clean, bundle 30.8 KB gzip, loader 0.6 KB.
 * Earlier: 216 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
 * Search latency: 15 ms per hybrid query locally (in-memory mirror of the index); 21 ms query embedding on GPU.
@@ -295,7 +389,7 @@ years", "non-callable FD rates") go to the normal path. Overview latency p50 0.1
 | T4 Never collect credentials; PII handling | Done (masking, retention purge) |
 | T4 Information vs advice; never transact | Done (prompt rules, "accounts you may be eligible for" wording, no actions) |
 | T5 Accessible, mobile-responsive UI, suggestions, journeys | Done (checked on desktop and a 375 px phone) |
-| T5 Embeddable widget (script / npm), branding, small footprint | Done (26 KB gzip, 0.6 KB loader) |
+| T5 Embeddable widget (script / npm), branding, small footprint | Done (~36 KB gzip, 0.6 KB loader) |
 | T5 Secure, versioned APIs; rollback; controlled config/content updates | Done (`/v1`, index versions with switch / rollback, audited config versions) |
 | T6 AWS architecture, scaling, queues, caching, limits, retries | Designed in Terraform (dev/test/prod). **Not deployed**: needs the AWS sandbox credentials |
 | T6 Monitoring, alerting, dashboards, cost per interaction | Built (metrics, CloudWatch in Terraform, cost per answer); AWS dashboards not live until deployed |
@@ -305,12 +399,12 @@ years", "non-callable FD rates") go to the normal path. Overview latency p50 0.1
 ## 5. Still pending
 
 1. **Human evaluation ratings**: the sheet is generated; it needs 2-3 people at AU to rate about 50 answers.
-2. **AWS deployment**: apply Terraform in the sandbox (dev → test → prod), run `terraform validate` in CI first
-   (Terraform isn't installed on this laptop), switch the LLM to the sandbox's GPT / Bedrock quota.
-3. **Full-quality re-run with a paid LLM quota**: the free tier caps tokens per minute and per day, so the full
-   sample and an LLM-backed load test could not run to the end.
-4. **Crawler allow-listing**: AU's CDN challenges automated fetching; production needs its fixed IPs allow-listed
-   (the Playwright browser crawler is parked, see LATER.md).
+2. **AWS deployment**: the pilot plan is in `docs/DEPLOYMENT_PLAN.md` (one small instance started only for test
+   sessions, about $6-8 before the finale, Bedrock for the LLM). The full Terraform design (dev → test → prod) is for after the pilot.
+3. **Full-quality re-run with a paid LLM quota**: the free tier caps tokens per minute and per day; in Test 2, 36 of
+   90 items fell back to sources only. Re-run on Bedrock in the pilot.
+4. **Crawler allow-listing**: AU's CDN returns 429 after a few quick page loads; production needs its fixed IPs
+   allow-listed. The request to AU is drafted in `docs/CRAWLER_ACCESS.md`.
 5. **Remaining OCR**: about 80 scanned PDFs are queued and read 300 pages a night. Hindi OCR quality is only fair.
 6. **Known content limits**: one poster-style savings schedule PDF loses which variant a figure belongs to (the
    same data is on the HTML fee page); one JavaScript-only page indexes empty.

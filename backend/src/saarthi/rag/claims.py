@@ -9,7 +9,8 @@ another account. Three deterministic checks, each made narrow so a correct answe
 2. Subject: when the cited sentence is about a different thing (it opens with "Demat account", "Locker", "Debit
    card", ...) that neither the claim, its row, its column nor the question mentions, the claim borrowed someone
    else's fact.
-3. Wording (English answers): a claim with two or more content words must share at least one with its cited text.
+3. Wording: a claim with enough content words must share at least one with its cited text (Hindi / Hinglish:
+   its Latin-script terms).
 """
 
 from __future__ import annotations
@@ -174,12 +175,15 @@ def check_claims(
             problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")
             continue
 
-        # 3. wording: an English claim shares at least one content word with what it cites
-        if lang == "en":
-            # words that only echo the question ("how they compare") are no claim
-            terms = content_terms(claim) - _FILLER - names - content_terms(question)
-            terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
-            near = " ".join(t for i in ids for t in neighbours.get(i, []))
-            if len(terms) >= 2 and not terms & content_terms(f"{quote} {near} {_URL.sub(' ', place)}"):
-                problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")
+        # 3. wording: a claim shares at least one content word with what it cites. English claims are checked on
+        # every content word; Hindi and Hinglish claims on their Latin-script terms (KYC, PAN, Aadhaar, product and
+        # feature names), which AU's English pages use too, and only when there are enough of them to judge.
+        terms = content_terms(claim) - _FILLER - names - content_terms(question)  # words that only echo the question are no claim
+        terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
+        if lang != "en":
+            terms = {t for t in terms if len(t) >= 3}
+        need = {"en": 2, "hi": 2}.get(lang, 3)
+        near = " ".join(t for i in ids for t in neighbours.get(i, []))
+        if len(terms) >= need and not terms & content_terms(f"{quote} {near} {_URL.sub(' ', place)}"):
+            problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")
     return problems

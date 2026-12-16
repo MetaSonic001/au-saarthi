@@ -3,8 +3,8 @@
 Precedence:
 1. SAARTHI_LLM_PROVIDER=bedrock / fake / openai_compat (explicit) is kept.
 2. SAARTHI_LLM_API_KEY: the provider is read from SAARTHI_LLM_BASE_URL when set, else from the key itself
-   ("gsk_" = Groq); any other key keeps the repo default (Baseten), as before.
-3. Otherwise the first provider-specific key found: Groq, DeepSeek, Baseten, OpenAI.
+   ("gsk_" = Groq, "sk-" = OpenAI); any other key is a custom OpenAI-compatible endpoint (set the URL and models).
+3. Otherwise the first provider-specific key found: Groq, OpenAI.
 4. Otherwise, with AWS credentials in the environment: Amazon Bedrock (model ids must be set).
 5. Otherwise no LLM: the API runs in offline extractive mode (it already did).
 
@@ -26,23 +26,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "llm_model_fallback": "openai/gpt-oss-20b",
         "llm_model_fast": "openai/gpt-oss-20b",
         "llm_reasoning_effort": "low",  # gpt-oss on Groq accepts low / medium / high, not "minimal"
-        "llm_model_judge": "qwen/qwen3-32b",  # a different model family from the answer model
-    },
-    "baseten": {
-        "llm_base_url": "https://inference.baseten.co/v1",
-        "llm_model_answer": "zai-org/GLM-5.3-Flash",
-        "llm_model_fallback": "zai-org/GLM-5.3-Flash",
-        "llm_model_fast": "zai-org/GLM-5.3-Flash",
-        "llm_reasoning_effort": "minimal",
-        "llm_model_judge": "deepseek-ai/DeepSeek-V4.1-Flash",
-    },
-    "deepseek": {
-        "llm_base_url": "https://api.deepseek.com/v1",
-        "llm_model_answer": "deepseek-chat",
-        "llm_model_fallback": "deepseek-chat",
-        "llm_model_fast": "deepseek-chat",
-        "llm_reasoning_effort": None,  # DeepSeek's chat API has no reasoning_effort parameter
-        "llm_model_judge": "deepseek-reasoner",
+        "llm_model_judge": "qwen/qwen3.8-27b",  # a different model family from the answer model
     },
     "openai": {
         "llm_base_url": "https://api.openai.com/v1",
@@ -54,8 +38,8 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
     "bedrock": {"llm_reasoning_effort": None},
 }
-_KEY_FIELDS = [("groq", "groq_api_key"), ("deepseek", "deepseek_api_key"), ("baseten", "baseten_api_key"), ("openai", "openai_api_key")]
-_URL_HINTS = [("groq", "groq.com"), ("baseten", "baseten.co"), ("deepseek", "deepseek.com"), ("openai", "api.openai.com")]
+_KEY_FIELDS = [("groq", "groq_api_key"), ("openai", "openai_api_key")]
+_URL_HINTS = [("groq", "groq.com"), ("openai", "api.openai.com")]
 _AWS_ENV = ("AWS_ACCESS_KEY_ID", "AWS_PROFILE", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_WEB_IDENTITY_TOKEN_FILE")
 
 
@@ -64,7 +48,7 @@ def vendor_from_url(url: str) -> str:
 
 
 def vendor_from_key(key: str) -> str:
-    return "groq" if key.startswith("gsk_") else "baseten"
+    return "groq" if key.startswith("gsk_") else "openai" if key.startswith("sk-") else "custom"
 
 
 def _secret(v: Any) -> str:
@@ -102,8 +86,8 @@ def resolve(s: Settings) -> None:
 
 
 def reasoning_supported(vendor: str, model: str) -> bool:
-    """Only send reasoning_effort where the provider/model accepts it (Groq: gpt-oss only; DeepSeek, Bedrock: never)."""
-    if vendor in ("deepseek", "bedrock"):
+    """Only send reasoning_effort where the provider/model accepts it (Groq: gpt-oss only; Bedrock: never)."""
+    if vendor == "bedrock":
         return False
     if vendor == "groq":
         return "gpt-oss" in model

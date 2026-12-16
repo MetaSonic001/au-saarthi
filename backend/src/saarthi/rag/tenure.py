@@ -14,6 +14,7 @@ _UNIT = r"(years?|yrs?|saal|sal|varsh|वर्ष|साल|months?|mahine|mahi
 _QTY = re.compile(rf"(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\b", re.I)
 _PART = re.compile(r"(\d+)\s*(years?|months?|days?)\b", re.I)
 _RANGE = re.compile(r"^(.*?)\s+to\s+(less than\s+|upto\s+|up to\s+)?(.*)$", re.I)
+_FILLER = re.compile(r"\b(to|and|less|than|up|upto|above|below|days?|months?|years?|from|over|of)\b|[-–,&]", re.I)
 
 
 def _months(qty: float, unit: str) -> float:
@@ -44,12 +45,20 @@ def _duration(text: str) -> float | None:
 def row_band(sentence: str) -> tuple[float, float] | None:
     """(low, high] in months for a table row whose first cell is a tenure range, e.g. "Tenures: 18 months 1 days to 24 months | …"."""
     first = sentence.split("|", 1)[0]
+    is_row = "|" in sentence and "%" in sentence
     if ":" in first:
         head, first = first.split(":", 1)
-        if not re.search(r"tenu|period|term|duration|maturity", head, re.I):
+        if not re.search(r"tenu|period|term|duration|maturity", head, re.I) and not is_row:
             return None
     m = _RANGE.match(first.strip())
     if not m:
+        single = _duration(first) if is_row else None
+        leftover = _FILLER.sub(" ", _PART.sub(" ", first))
+        return (single, single) if single and not re.findall(r"[^\W\d_]{2,}", leftover) else None
+    # A row's tenure cell holds only the range ("6 Months 1 Day to 12 Months"); prose that happens to contain
+    # "3 months to 10 years" ("…an RD for tenures starting from 3 months to 10 years") is not a table row.
+    leftover = _FILLER.sub(" ", _PART.sub(" ", first))
+    if len(re.findall(r"[^\W\d_]{2,}", leftover)) > 1:
         return None
     lo, hi = _duration(m.group(1)), _duration(m.group(3))
     if lo is None or hi is None or hi < lo:

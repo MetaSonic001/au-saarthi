@@ -13,6 +13,8 @@ export interface Citation {
   kind?: "page" | "pdf" | "blog";
   pdf_page?: number;
   published?: string | null;
+  /** The "w.e.f." date the cited rate table gives itself. */
+  effective?: string | null;
 }
 
 export interface ActionButton {
@@ -27,7 +29,7 @@ export interface ActionButton {
 }
 
 export interface Card {
-  type: "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources" | "journey" | "journeys" | "products";
+  type: "rate_highlight" | "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources" | "journey" | "journeys" | "products" | "chooser";
   title: string;
   data: any;
 }
@@ -103,6 +105,8 @@ export interface SourcePreview {
 }
 
 export interface Turn {
+  /** Arrived in this view (revealed sentence by sentence); false for replies restored from earlier. */
+  fresh?: boolean;
   id: string;
   role: "user" | "assistant";
   text: string;

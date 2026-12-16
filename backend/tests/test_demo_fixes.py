@@ -106,27 +106,28 @@ def test_otp_definition_is_still_an_information_question(cfg: dict) -> None:
 
 
 @pytest.mark.parametrize("q", ["Where is the schedule of charges?", "schedule of charges", "charges kahan milenge", "शुल्क सूची कहाँ मिलेगी?"])
-def test_schedule_of_charges_is_a_pinned_link(cfg: dict, q: str) -> None:
+def test_schedule_of_charges_is_a_topic_route(cfg: dict, q: str) -> None:
     d = route(q, cfg)
-    assert d.fixed and d.fixed["id"] == "schedule_of_charges"
+    assert d.topic and d.topic["id"] == "schedule_of_charges" and d.topic["search"]
+    assert "message" not in d.topic  # routes steer the search; they never carry a written answer
 
 
 def test_specific_charge_question_is_answered_from_pages(cfg: dict) -> None:
-    assert route("What are the charges for cheque book on savings account?", cfg).fixed is None
+    assert route("What are the charges for cheque book on savings account?", cfg).topic is None
 
 
 @pytest.mark.parametrize("q", ["16 saal ka hoon FD kholni hai", "Can my 12 year old son open an FD?", "FD for a minor"])
-def test_minor_deposit_answer(cfg: dict, q: str) -> None:
+def test_minor_deposit_route(cfg: dict, q: str) -> None:
     d = route(q, cfg)
-    assert d.fixed and d.fixed["id"] == "minor_deposit" and d.minor
+    assert d.topic and d.topic["id"] == "minor_deposit" and d.minor
 
 
-async def test_fixed_answers_through_the_engine(engine: Engine) -> None:
+async def test_topic_routes_through_the_engine(engine: Engine) -> None:
     a = await engine.ask(AskRequest(question="Where is the schedule of charges?", session_id="fx1"))
-    assert a.status.value == "answered" and [b.id for b in a.actions] == ["schedule_of_charges"]
-    assert not a.suggestion and not a.journeys
+    assert a.actions and a.actions[0].id == "schedule_of_charges"
     m = await engine.ask(AskRequest(question="16 saal ka hoon FD kholni hai", session_id="fx2"))
-    assert "guardian" in m.text and all(b.kind == "channel" for b in m.actions)
+    # a minor: whatever the pages say, nothing is sold; only the official channels are offered
+    assert all(b.kind == "channel" for b in m.actions) and not m.suggestion and not m.journeys
     o = await engine.ask(AskRequest(question="My OTP is not coming, why is my FD not opening?", session_id="fx3"))
     assert o.status.value == "redirected" and all(b.kind == "channel" for b in o.actions)
 

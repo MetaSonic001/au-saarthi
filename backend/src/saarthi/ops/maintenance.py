@@ -30,9 +30,6 @@ def start_scheduler(rt: Runtime):  # type: ignore[no-untyped-def]
 
     from saarthi.ingest.pipeline import IngestPipeline
 
-    if rt.settings.index_frozen:
-        log.info("scheduler.skipped", reason="index_frozen")
-        return None
     sched = AsyncIOScheduler(timezone="UTC")
 
     async def nightly() -> None:

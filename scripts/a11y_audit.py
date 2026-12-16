@@ -86,7 +86,10 @@ async def keyboard(page) -> dict:
 async def run(api: str) -> dict:
     report: dict = {"tags": TAGS, "runs": {}}
     async with async_playwright() as p:
-        browser = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None)
+        try:
+            browser = await p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None)
+        except Exception:  # Playwright's own browser not downloaded: use the installed Google Chrome instead
+            browser = await p.chromium.launch(channel="chrome")
         for name, vp in {"desktop 1280x800": (1280, 800), "phone 375x812": (375, 812)}.items():
             page = await browser.new_page(viewport={"width": vp[0], "height": vp[1]})
             await page.goto(f"{api}/static/demo.html", wait_until="networkidle")

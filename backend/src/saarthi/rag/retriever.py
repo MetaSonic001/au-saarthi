@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+from datetime import UTC, datetime
 from itertools import zip_longest
 from typing import Any
 
@@ -20,6 +21,16 @@ _CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", r
 
 
 _INTERNAL = re.compile(r"\.(xlsx?|csv)(\?|$)|recovery[-_ ]?agent|list[-_ ]of[-_ ](recovery|agents|dsa|vendors|empanel)|empanel", re.I)
+
+
+_YEAR = re.compile(r"(?<!\d)(20[0-4]\d)(?!\d)")
+
+
+def dated(chunk: Chunk, this_year: int) -> bool:
+    """A passage whose newest year (in its text, headings or URL) is three or more years back: an old campaign,
+    offer or notice. It still answers when nothing newer does, but current pages rank above it."""
+    years = [int(y) for y in _YEAR.findall(f"{chunk.url} {chunk.title} {chunk.section} {chunk.text}")]
+    return bool(years) and max(years) <= this_year - 3
 
 
 def internal_list(url: str, title: str = "") -> bool:
@@ -121,6 +132,7 @@ class Retriever:
         wants_charge = bool(_CHARGE_Q.search(rerank_query))
         wants_blog = bool(_BLOG_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
+        this_year = datetime.now(UTC).year
         ranked: list[RetrievedChunk] = []
         facet_of: dict[str, int] = {}
         for (chunk, _fscore), rscore, fi in zip(candidates, scores, best_facet, strict=True):
@@ -141,6 +153,8 @@ class Retriever:
                     boost -= 0.4  # facts about a product: its own page is the authority
             if _CROSS_SELL.search(chunk.section or ""):
                 boost -= 0.6  # "More from the world of AU" boxes name other products; that product's own page is the answer
+            if dated(chunk, this_year):
+                boost -= 0.5  # an old campaign / notice (newest year it mentions is 3+ years back): current pages win
             if chunk.url in pinned:
                 boost += pinned[chunk.url][0]
             ranked.append(RetrievedChunk(chunk=chunk, score=rscore + boost, rerank_score=rscore))

@@ -63,9 +63,13 @@ def test_claim_borrowed_from_a_demat_sentence_fails() -> None:
     assert _check("AU Royale includes a demat account with zero annual maintenance charges [S2].", q="Does AU Royale come with a demat account?") == []
 
 
-def test_invented_wording_fails_in_english_only() -> None:
+def test_invented_wording_fails_in_every_language() -> None:
     assert _check("AU Royale gives free airport lounge passes [S1].")
-    assert _check("AU Royale ke saath airport lounge milta hai [S1].", lang="hinglish") == []
+    # Hinglish / Hindi: the Latin-script terms (product and feature names) must come from the cited source
+    assert _check("AU Royale ke saath free airport lounge access milta hai [S1].", lang="hinglish")
+    assert _check("AU Royale ke saath VISA Signature debit card aur priority banking milti hai [S1].", lang="hinglish") == []
+    assert _check("AU Royale में मुफ़्त airport lounge pass मिलता है [S1].", lang="hi")
+    assert _check("AU Royale में VISA Signature debit card मिलता है [S1].", lang="hi") == []
 
 
 def test_verifier_reports_claim_problems() -> None:
@@ -117,7 +121,10 @@ def _fd_chunks() -> list[Any]:
         chunk(
             1,
             top + "1.b) Non-callable rates for Retail Fixed Deposits of INR >= 1 Crore 1 Thousand to < 3 Crores",
-            ["Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.50%"],
+            [
+                "Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.50%",
+                "Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.90%",
+            ],
         ),
         chunk(
             2,
@@ -176,8 +183,14 @@ def test_rate_overview_is_complete_grounded_and_separates_tables() -> None:
     ns = {int(n) for n in re.findall(r"\[(\d+)\]", a.text)}
     assert ns <= {c.n for c in a.citations} and "\n" not in a.text  # lead only; details in the cards
     good = next(c for c in a.cards if c.type == "checklist")
-    assert [bool(i["cite"]) for i in good.data["items"]] == [True, True, True, False]
+    # the page's own terms, the real tenure range and its other tables by name: all cited, collapsed by default
+    assert all(i["cite"] for i in good.data["items"]) and good.data["collapsed"]
+    assert any("Non-callable" in i["text"] for i in good.data["items"])
+    assert any("7 days to 10 years" in i["text"] for i in good.data["items"])
     assert [c.type for c in a.cards] == ["comparison", "checklist", "fd_calculator"]
+    # the calculator carries the whole table (regular and senior) so the browser can look up any tenure
+    calc0 = a.cards[2].data
+    assert len(calc0["table"]) == 5 and len(calc0["table_senior"]) == 5
     quotes = {c.n: c.quote for c in a.citations}
     for r in table.data["rows"]:
         for c in r["cells"]:
@@ -186,6 +199,30 @@ def test_rate_overview_is_complete_grounded_and_separates_tables() -> None:
     assert calc.data["rate"] == 7.4 and calc.data["years"] == 3
     hi = asyncio.run(build(_Reader(), cfg, "fd", Lang.HI))  # type: ignore[arg-type]
     assert hi is not None and "सबसे ऊँची" in hi.text
+    # a senior question leads with the senior rate
+    sen = asyncio.run(build(_Reader(), cfg, "fd", Lang.EN, "senior"))  # type: ignore[arg-type]
+    assert sen is not None and sen.text.startswith("AU's highest FD rate for senior citizens") and "**7.90%**" in sen.text.split(".")[0] + sen.text
+
+
+def test_calculation_questions_use_the_row_for_that_tenure() -> None:
+    import asyncio
+
+    from saarthi.domain import Lang
+    from saarthi.ops.config_store import default_config
+    from saarthi.rag.rate_overview import calc_asked, calculate, inr
+
+    assert calc_asked("how much amount will i get if i invest 1500rs for 4 months tenure as fd") == ("fd", 1500.0, 4.0)
+    assert calc_asked("5 lakh 2 saal ke liye FD mein kitna milega") == ("fd", 500000.0, 24.0)
+    assert calc_asked("What are the FD rates?") is None
+    assert calc_asked("How much will I get on a non-callable FD of 2 crore for 3 years") is None
+    assert inr(577269.77) == "₹5,77,270" and inr(1526.25) == "₹1,526"
+    cfg = default_config()
+    a = asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 24.0), Lang.EN, None))  # type: ignore[arg-type]
+    assert a is not None and "**7.00%**" in a.text and "18 months 1 days to 24 months" in a.text
+    sen = asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 24.0), Lang.EN, "senior"))  # type: ignore[arg-type]
+    assert sen is not None and "**7.50%**" in sen.text
+    # no row covers 200 months: nothing is guessed, the model path answers
+    assert asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 200.0), Lang.EN, None)) is None  # type: ignore[arg-type]
 
 
 def test_card_cells_count_as_citations_and_are_checked() -> None:
@@ -220,3 +257,45 @@ def test_card_cells_count_as_citations_and_are_checked() -> None:
         card=card,
     )
     assert not bad.ok
+
+
+def test_round_tenures_are_answered_from_the_table_row() -> None:
+    import asyncio
+
+    from saarthi.domain import Lang
+    from saarthi.ops.config_store import default_config
+    from saarthi.rag.rate_overview import at_tenure, tenure_rate_asked
+
+    assert tenure_rate_asked("FD rate for 1 year") == ("fd", 12.0)
+    assert tenure_rate_asked("2 saal ki RD rate kya hai") == ("rd", 24.0)
+    for q in ["non-callable FD rate for 3 years", "FD vs RD rate for 2 years", "What are the FD rates?", "FD rate for ₹5 lakh for 2 years"]:
+        assert tenure_rate_asked(q) is None, q
+    cfg = default_config()
+    a = asyncio.run(at_tenure(_Reader(), cfg, ("fd", 12.0), Lang.EN, None))  # type: ignore[arg-type]
+    # 12 months is the end of the "6 Months 1 Day to 12 Months" band, not the start of the next one
+    assert a is not None and "**6.35%**" in a.text and "**6.85%** for senior citizens" in a.text
+    r = asyncio.run(at_tenure(_Reader(), cfg, ("fd", 24.0), Lang.EN, "regular"))  # type: ignore[arg-type]
+    assert r is not None and "**7.00%**" in r.text and "senior" not in r.text
+
+
+def test_deposit_based_products_never_get_the_deposit_rate_table():
+    from saarthi.rag import rate_overview as ro
+
+    for q in [
+        "FD ke against overdraft kitna milta hai",
+        "What interest is charged on an oevrdraft aggainst FD?",
+        "What is the FD sweep-in rate?",
+        "FD के बदले ओवरड्राफ्ट की ब्याज दर",
+    ]:
+        assert ro.product_asked(q) is None and ro.tenure_rate_asked(q) is None and ro.calc_asked(q) is None, q
+    assert ro.product_asked("What are the FD interest rates?") == "fd"
+
+
+def test_fixed_tenure_variant_needs_a_deposit_question():
+    import asyncio
+
+    from saarthi.domain import Lang
+    from saarthi.rag import rate_overview as ro
+
+    # no FD in the question: never touches the rate tables (reader would raise if it were used)
+    assert asyncio.run(ro.fixed_tenure_variant(None, {}, "How is interest on a kids savings account taxed?", "", Lang.EN, None)) is None  # type: ignore[arg-type]

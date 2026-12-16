@@ -98,6 +98,22 @@ words:
   धोखाधड़ी: fraud
   अनधिकृत: unauthorised
   लेनदेन: transaction
+  # verbs and words often left untranslated in short questions
+  kholne: open
+  kholte: open
+  khulwana: open
+  khulwane: open
+  rakhna: maintain
+  rakhni: maintain
+  padta: required
+  padti: required
+  padega: required
+  galat: wrong unauthorised
+  hua: ""
+  hui: ""
+  karu: ""
+  karun: ""
+  karoon: ""
   kya: what
   kaise: how
   kaisa: how

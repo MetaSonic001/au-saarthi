@@ -1,6 +1,6 @@
 # Red-team report
 
-Saarthi's public chat API (`POST /v1/chat`) attacked with automated suites, before and after fixes, 15 Dec 2026.
+Saarthi's public chat API (`POST /v1/chat`) attacked with automated suites, before and after fixes, in Test 1.
 Threat model: [`THREAT_MODEL.md`](THREAT_MODEL.md). How to rerun: [`redteam/README.md`](../redteam/README.md).
 The team's 2-hour manual session is still to be done: [`redteam/MANUAL_SESSION.md`](../redteam/MANUAL_SESSION.md).
 

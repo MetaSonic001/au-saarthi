@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -141,15 +142,9 @@ async def overview(request: Request) -> dict[str, Any]:
     }
 
 
-def _not_frozen(rt: Any) -> None:
-    if rt.settings.index_frozen:
-        raise HTTPException(409, "the index is frozen (SAARTHI_INDEX_FROZEN=true): no crawling, re-indexing, index switching or snapshot changes")
-
-
 @router.post("/crawl")
 async def trigger_crawl(body: CrawlIn, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, Any]:
     rt = _rt(request)
-    _not_frozen(rt)
     if rt.crawl_lock.locked():
         raise HTTPException(409, "a crawl is already running")
     await rt.db.audit(who.name, "crawl.trigger", **body.model_dump())
@@ -180,7 +175,6 @@ async def capture(items: list[CaptureItem], request: Request, index: bool = Fals
     fetched from the bank's site), so a page is answerable seconds after someone opened it.
     """
     rt = _rt(request)
-    _not_frozen(rt)
     saved, rejected = [], []
     for it in items[:200]:
         try:
@@ -422,6 +416,35 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
             )
         ).all()
         journey_done = (await s.execute(select(Interaction.question_masked).where(Interaction.at >= since, Interaction.intent == "journey"))).scalars().all()
+        top_q = (
+            await s.execute(
+                select(Interaction.question_masked, func.count())
+                .where(Interaction.at >= since, Interaction.status == "answered")
+                .group_by(Interaction.question_masked)
+                .order_by(func.count().desc())
+                .limit(15)
+            )
+        ).all()
+        to_human = (
+            await s.execute(
+                select(Interaction.question_masked, func.count())
+                .where(Interaction.at >= since, Interaction.intent.in_(["human", "secure_channel"]))
+                .group_by(Interaction.question_masked)
+                .order_by(func.count().desc())
+                .limit(15)
+            )
+        ).all()
+        recent = (
+            await s.execute(
+                select(Interaction.status, Interaction.latency_ms, Interaction.verified, Interaction.judged, Interaction.citations)
+                .where(Interaction.at >= since)
+                .order_by(Interaction.at.desc())
+                .limit(5000)
+            )
+        ).all()
+        cite_opens = (
+            await s.execute(select(func.count()).select_from(NudgeLog).where(NudgeLog.shown_at >= since, NudgeLog.action_id == "citation"))
+        ).scalar_one()
         total = sum(by_status.values())
         shown = sum(n[2] for n in nudges if n[1] not in ("journey_start", "journey_offer"))
         clicked = sum(n[3] for n in nudges if n[1] not in ("journey_start", "journey_offer"))
@@ -444,11 +467,55 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         "unanswered": [{"question": q, "count": n} for q, n in unanswered],
         "nudges": [{"action_id": a, "slot": slot, "shown": n, "clicked": c} for a, slot, n, c in nudges],
         "safety": dict(safety),
+        "top_questions": [{"question": q, "count": n} for q, n in top_q],
+        "to_human": [{"question": q, "count": n} for q, n in to_human],
+        "products": _product_interest(recent),
+        "calculators": {a: {"shown": n, "used": c} for a, slot, n, c in nudges if "calc" in a},
+        "quality": _quality(recent, cite_opens),
         "conversion": conversion,
     }
 
 
-def _conversion(cfg: dict[str, Any], nudges: Any, journey_done: list[str]) -> dict[str, Any]:
+def _pct(xs: list[float], q: float) -> float | None:
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return round(xs[min(len(xs) - 1, int(q * (len(xs) - 1) + 0.5))], 1)
+
+
+def _quality(rows: Sequence[Any], cite_opens: int) -> dict[str, Any]:
+    """Answer quality from the live log: how many answers passed the claim check, the offline judge's mean score,
+    latency percentiles and how often people opened a source."""
+    answered = [r for r in rows if r[0] == "answered"]
+    lat = [float(r[1]) for r in rows if r[1]]
+    judged = [float(r[3]) for r in rows if r[3] is not None]
+    return {
+        "answered": len(answered),
+        "verified_rate": round(sum(1 for r in answered if r[2]) / len(answered), 3) if answered else None,
+        "judge_mean": round(sum(judged) / len(judged), 3) if judged else None,
+        "judged": len(judged),
+        "latency_ms": {"p50": _pct(lat, 0.5), "p90": _pct(lat, 0.9), "p95": _pct(lat, 0.95)},
+        "citation_opens": cite_opens,
+        "citation_open_rate": round(cite_opens / len(answered), 3) if answered else None,
+    }
+
+
+def _product_interest(rows: Sequence[Any]) -> list[dict[str, Any]]:
+    """Which parts of AU's site answers came from (first cited page's section), most asked first."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        cites = r[4] or []
+        first = cites[0] if cites else ""
+        url = first.get("url", "") if isinstance(first, dict) else str(first)
+        skip = ("personal-banking", "en", "blogs", "pdf", "terms-and-conditions")
+        parts = [p for p in url.split("://", 1)[-1].split("?")[0].split("/")[1:] if p and p not in skip and not p.endswith(".pdf")]
+        if parts:
+            key = parts[0].replace("-", " ")
+            counts[key] = counts.get(key, 0) + 1
+    return [{"area": k, "count": n} for k, n in sorted(counts.items(), key=lambda x: -x[1])[:12]]
+
+
+def _conversion(cfg: dict[str, Any], nudges: Any, journey_done: Sequence[str]) -> dict[str, Any]:
     """Click-through per product (start = AU's online journey, learn = product page) and journeys started / completed."""
     products = cfg.get("products") or {}
     owner: dict[str, tuple[str, str]] = {}
@@ -638,6 +705,7 @@ async def interactions(request: Request, status: str | None = None, limit: int =
             "feedback": r.feedback,
             "pages": r.pages or [],
             "judged": r.judged,
+            "versions": r.versions or {},
         }
         for r in rows
     ]
@@ -698,7 +766,6 @@ async def index_versions(request: Request) -> list[dict[str, Any]]:
 @router.post("/index/{name}/activate")
 async def activate_index(name: str, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, str]:
     rt = _rt(request)
-    _not_frozen(rt)
     if name not in await rt.vectors.list_versions():
         raise HTTPException(404, "no such index version")
     await rt.activate_index(name)
