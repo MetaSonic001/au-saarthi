@@ -117,12 +117,14 @@ export function Message({
 
   return (
     <div class="msg bot">
-      {answered && a.verified ? (
-        <div class="ai-label">
-          <span class="dot" aria-hidden="true"></span>
-          {t("aiLabel", L)}
-        </div>
-      ) : null}
+      <span class="au-mark sm" aria-hidden="true">AU</span>
+      <div class="bot-body">
+        {answered && a.verified ? (
+          <div class="ai-label">
+            <span class="dot" aria-hidden="true"></span>
+            {t("aiLabel", L)}
+          </div>
+        ) : null}
       {a.notices.map((n) => (
         <div class="notice" role="note">
           {n}
@@ -166,40 +168,42 @@ export function Message({
       {a.citations.length ? (
         <section class="sources" aria-label={t("sources", L)}>
           <h3>{t("sources", L)}</h3>
-          {a.citations.map((c) => (
-            <div class={`source ${active === c.n ? "active" : ""}`} id={`src-${a.interaction_id}-${c.n}`}>
-              <div class="head">
-                <span class="n">[{c.n}]</span>
-                <span class="ttl">{c.title}</span>
-                {c.kind === "pdf" ? (
-                  <span class="badge">
-                    {t("pdfDoc", L)}
-                    {c.pdf_page ? ` · ${t("pdfPage", L)} ${c.pdf_page}` : ""}
-                  </span>
-                ) : c.kind === "blog" ? (
-                  <span class="badge">
-                    {t("blogPost", L)}
-                    {c.published ? ` · ${new Date(c.published).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}` : ""}
-                  </span>
-                ) : null}
+          <div class="source-track">
+            {a.citations.map((c) => (
+              <div class={`source ${active === c.n ? "active" : ""}`} id={`src-${a.interaction_id}-${c.n}`}>
+                <div class="head">
+                  <span class="n">[{c.n}]</span>
+                  <span class="ttl">{c.title}</span>
+                  {c.kind === "pdf" ? (
+                    <span class="badge">
+                      {t("pdfDoc", L)}
+                      {c.pdf_page ? ` · ${t("pdfPage", L)} ${c.pdf_page}` : ""}
+                    </span>
+                  ) : c.kind === "blog" ? (
+                    <span class="badge">
+                      {t("blogPost", L)}
+                      {c.published ? ` · ${new Date(c.published).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}` : ""}
+                    </span>
+                  ) : null}
+                </div>
+                {c.section ? <div class="sec">{c.section}</div> : null}
+                <q>{c.quote}</q>
+                <div class="row">
+                  <button class="link-btn" onClick={() => showOnPage(c)}>
+                    <IPin /> {c.kind === "pdf" ? t("showInPdf", L) : t("showOnPage", L)}
+                  </button>
+                  <button class="link-btn" onClick={() => onPreview(c)}>
+                    {t("preview", L)}
+                  </button>
+                  {c.last_crawled ? (
+                    <span class="meta">
+                      {t("updated", L)} {new Date(c.last_crawled).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-              {c.section ? <div class="sec">{c.section}</div> : null}
-              <q>{c.quote}</q>
-              <div class="row">
-                <button class="link-btn" onClick={() => showOnPage(c)}>
-                  <IPin /> {c.kind === "pdf" ? t("showInPdf", L) : t("showOnPage", L)}
-                </button>
-                <button class="link-btn" onClick={() => onPreview(c)}>
-                  {t("preview", L)}
-                </button>
-                {c.last_crawled ? (
-                  <span class="meta">
-                    {t("updated", L)} {new Date(c.last_crawled).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       ) : null}
 
@@ -325,6 +329,7 @@ export function Message({
           </a>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

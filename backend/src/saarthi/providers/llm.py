@@ -132,9 +132,10 @@ class OpenAICompatLLM:
         body: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
-        if "gpt-oss" in model:
-            body["reasoning_effort"] = "low"  # fast; answers are grounded in supplied context
-            body["max_tokens"] = max_tokens + 250  # room for brief reasoning; also counts against tokens-per-minute
+        effort = self.settings.llm_reasoning_effort or ("low" if "gpt-oss" in model else None)
+        if effort and max_tokens > 16:
+            body["reasoning_effort"] = effort
+            body["max_tokens"] = max_tokens + 250  # room for brief reasoning without truncating JSON/answers
         t0 = time.perf_counter()
         async with self._sem:
             async for attempt in AsyncRetrying(stop=stop_after_attempt(3), wait=_wait, retry=retry_if_exception(_retryable), reraise=True):

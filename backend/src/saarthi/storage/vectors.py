@@ -222,6 +222,7 @@ class _Mirror:
         df = np.bincount(np.asarray(cols, dtype=np.int64), minlength=max(1, len(vocab))) if cols else np.zeros(1)
         m.idf = np.log(1.0 + (n - df + 0.5) / (df + 0.5)).astype(np.float32)
         m.types = np.asarray([p.get("page_type", "") for p in payloads])
+        m.uses_bm25 = any(k >= (1 << 20) for k in vocab)
         log.info("vectors.local_mirror", collection=collection, points=n, terms=len(vocab), seconds=round(time.time() - t0, 1))
         return m
 
@@ -241,7 +242,6 @@ class _Mirror:
             return []
         q = np.asarray(dense, dtype=np.float32)
         q /= max(float(np.linalg.norm(q)), 1e-9)
-        dscore = self.dense @ q
         qs = np.zeros(self.sparse.shape[1], dtype=np.float32)
         for idx, val in zip(sparse.indices, sparse.values, strict=True):
             col = self.vocab.get(idx)
@@ -249,8 +249,11 @@ class _Mirror:
                 qs[col] += val * self.idf[col]
         sscore = self.sparse @ qs
         allowed = ~np.isin(self.types, exclude_types) if exclude_types else np.ones(n, dtype=bool)
+        passes: list[tuple[Any, bool]] = [(sscore, True)]
+        if q.shape[0] == self.dense.shape[1]:
+            passes.insert(0, (self.dense @ q, False))
         fused: dict[int, float] = {}
-        for scores, only_positive in ((dscore, False), (sscore, True)):
+        for scores, only_positive in passes:
             s = np.where(allowed, scores, -np.inf)
             if only_positive:
                 s = np.where(s > 0, s, -np.inf)

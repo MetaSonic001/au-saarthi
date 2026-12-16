@@ -2,7 +2,7 @@ import { useMemo, useState } from "preact/hooks";
 import type { SaarthiApi } from "../api";
 import { t } from "../i18n";
 import type { ActionButton, Answer, Card, Lang } from "../types";
-import { IExternal } from "./icons";
+import { IChevron, IExternal, IHeadset, IPhone, IShield } from "./icons";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
@@ -126,16 +126,24 @@ export function ListCard({ card, onCite }: { card: Card; onCite: (n: number) => 
 }
 
 export function Channels({ card, onAction }: { card: Card; onAction: (a: ActionButton) => void }) {
+  const iconFor = (id: string, label: string) => {
+    const s = `${id} ${label}`.toLowerCase();
+    if (s.includes("cyber") || s.includes("1930")) return <IShield />;
+    if (s.includes("call") || s.includes("care") || s.includes("phone") || s.includes("helpline")) return <IHeadset />;
+    return <IPhone />;
+  };
   return (
     <div class="card" role="group" aria-label={card.title}>
       <h4>{card.title}</h4>
       <div class="actions">
         {(card.data.items ?? []).map((c: any) => (
           <a class="btn channel" href={c.url} target="_blank" rel="noopener noreferrer" onClick={() => onAction({ id: c.id, label: c.label, url: c.url, kind: "channel" })}>
-            <span>
+            <span class="ch-ico" aria-hidden="true">{iconFor(c.id || "", c.label || "")}</span>
+            <span class="ch-txt">
               {c.label}
               {c.hint ? <small style={{ display: "block", fontWeight: 400, color: "var(--sa-muted)" }}>{c.hint}</small> : null}
             </span>
+            <span class="ch-chev" aria-hidden="true"><IChevron /></span>
           </a>
         ))}
       </div>

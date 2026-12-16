@@ -8,10 +8,10 @@ async function check(base) {
   try {
     const r = await fetch(base.replace(/\/$/, "") + "/readyz", { credentials: "omit" });
     const j = await r.json();
-    s.textContent = j.ready ? "API ready" : "API not ready";
+    s.textContent = j.ready ? "Connected" : "Unavailable";
     s.className = j.ready ? "ok" : "bad";
   } catch {
-    s.textContent = "API not reachable";
+    s.textContent = "Offline";
     s.className = "bad";
   }
 }
@@ -20,7 +20,7 @@ chrome.storage.local.get({ enabled: true, apiBase: DEFAULT_API, learn: false, ca
   $("enabled").checked = enabled;
   $("learn").checked = learn;
   $("token").value = captureToken;
-  $("learned").textContent = `Pages learned in this browser: ${Object.keys(learned).length}`;
+  $("learned").textContent = `Indexed pages in this browser: ${Object.keys(learned).length}`;
   $("api").value = apiBase;
   check(apiBase);
 });

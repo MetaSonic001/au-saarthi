@@ -24,3 +24,6 @@ extension/dist/
 
 # demo recordings (large; shared via release assets)
 demo/*.mp4
+
+# isolated local fastembed/huggingface cache (safe to delete anytime)
+.model-cache/

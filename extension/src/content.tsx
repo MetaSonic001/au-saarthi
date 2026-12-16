@@ -10,7 +10,6 @@ import { mount } from "../../widget/src/main";
 declare const chrome: any;
 
 const DEFAULT_API = "http://127.0.0.1:8000";
-const NOTICE = "Local demo overlay: this assistant runs on your computer and is not part of AU's website.";
 
 function toB64(buf: ArrayBuffer): string {
   let s = "";
@@ -87,10 +86,10 @@ async function main() {
     api: String(apiBase || DEFAULT_API),
     mode: "panel",
     fetch: extensionFetch,
-    notice: NOTICE,
     pageUrl: location.href.split("#")[0],
     open: !!pendingHighlightId(),
-    launcherLabel: "Ask AU Saarthi (demo)",
+    launcherLabel: "Ask AU Saarthi",
+    surface: "white",
   });
 }
 
@@ -107,8 +106,8 @@ async function learn() {
   // Let client-side rendering finish (tabs, accordions, rate tables) before taking the copy.
   await new Promise((r) => setTimeout(r, 2500));
   const res = await chrome.runtime.sendMessage({ type: "saarthi-capture", url: location.href.split("#")[0], html: pageHtml() });
-  if (res && !res.skipped) console.info("[saarthi-demo] learn:", res);
+  if (res && !res.skipped) console.info("[au-saarthi] capture:", res);
 }
 
-main().catch((e) => console.warn("[saarthi-demo]", e));
-learn().catch((e) => console.warn("[saarthi-demo] learn", e));
+main().catch((e) => console.warn("[au-saarthi]", e));
+learn().catch((e) => console.warn("[au-saarthi] capture", e));

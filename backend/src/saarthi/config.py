@@ -20,15 +20,16 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "staging", "prod"] = "dev"
     data_dir: Path = Path("./var")
 
-    # ---- LLM (any OpenAI-compatible endpoint: GroqCloud locally, OpenAI GPT Luna in prod) ----
+    # ---- LLM (any OpenAI-compatible endpoint: Baseten, OpenAI, vLLM, etc.) ----
     llm_provider: Literal["openai_compat", "bedrock", "fake"] = "openai_compat"
-    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_base_url: str = "https://inference.baseten.co/v1"
     llm_api_key: SecretStr | None = None
-    llm_model_answer: str = "openai/gpt-oss-120b"
-    llm_model_fallback: str = "openai/gpt-oss-20b"
-    llm_model_fast: str = "openai/gpt-oss-20b"
+    llm_model_answer: str = "zai-org/GLM-5.3-Flash"
+    llm_model_fallback: str = "zai-org/GLM-5.3-Flash"
+    llm_model_fast: str = "zai-org/GLM-5.3-Flash"
+    llm_reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = "minimal"
     # Offline judge: a different model family from the answer model (no self-grading). Empty → llm_model_fast.
-    llm_model_judge: str | None = "qwen/qwen3.8-27b"
+    llm_model_judge: str | None = "deepseek-ai/DeepSeek-V4.1-Flash"
     llm_model_guard: str | None = "meta-llama/llama-prompt-guard-2-86m"
     llm_timeout_s: float = 20.0
     llm_max_concurrency: int = 16
@@ -36,7 +37,9 @@ class Settings(BaseSettings):
     # USD per 1M tokens, (input, output); used for cost-per-interaction estimates.
     llm_prices: dict[str, tuple[float, float]] = Field(
         default_factory=lambda: {
-            "openai/gpt-oss-120b": (0.15, 0.60),
+            "zai-org/GLM-5.3-Flash": (0.15, 0.50),
+            "deepseek-ai/DeepSeek-V4.1-Flash": (0.30, 1.20),
+            "openai/gpt-oss-120b": (0.10, 0.50),
             "openai/gpt-oss-20b": (0.075, 0.30),
             "llama-3.1-8b-instant": (0.05, 0.08),
             "gpt-luna": (0.10, 0.80),

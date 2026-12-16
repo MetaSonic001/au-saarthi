@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ApiError, SaarthiApi } from "../api";
+import { ApiError, newSessionId, SaarthiApi } from "../api";
 import { maskCredentials } from "../firewall";
 import { highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
+import { archiveChat, clearChats, deleteChat, loadChats, type StoredChat } from "../storage";
 import type { Answer, Card, Citation, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
-import { IChat, IClose, IExpand, IMic, INew, ISend, ISpeaker } from "./icons";
+import { IChat, IChevDown, IClose, IExpand, IGlobe, IHistory, IMic, INew, IPeople, ISearch, ISend, IShield, ISpeaker, ITrash, IUser } from "./icons";
 import { stopSpeaking, ttsSupported } from "../voice";
 
 export interface AppProps {
@@ -20,6 +21,7 @@ export interface AppProps {
   readerBase?: string;
   /** Shown under the header, e.g. "Local demo overlay, not part of AU's website". */
   notice?: string;
+  surface?: "cream" | "white";
 }
 
 const DEFAULT_PROMPTS: Record<Lang, string[]> = {
@@ -28,13 +30,18 @@ const DEFAULT_PROMPTS: Record<Lang, string[]> = {
   hinglish: ["Senior citizen FD rate kitna hai?", "Savings account kholne ke liye kaunse documents chahiye?", "Debit card block kaise karein?"],
 };
 
-export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice }: AppProps) {
+export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice, surface = "cream" }: AppProps) {
   const [open, setOpen] = useState(startOpen || mode === "inline");
   const [wide, setWide] = useState(false);
   const [lang, setLang] = useState<Lang>(initialLang);
   const [langPinned, setLangPinned] = useState(false);
+  const [langMenu, setLangMenu] = useState(false);
   const [cfg, setCfg] = useState<WidgetConfig | null>(null);
+  const [sid, setSid] = useState(sessionId);
+  const [chatId, setChatId] = useState(sessionId);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [history, setHistory] = useState<StoredChat[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [credWarn, setCredWarn] = useState(false);
@@ -51,6 +58,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    loadChats().then(setHistory).catch(() => undefined);
     api.config(pageUrl).then(setCfg).catch(() => setCfg(null));
     // Arrived from a Saarthi citation link: highlight the cited sentence on this page.
     const sid = pendingHighlightId();
@@ -80,6 +88,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
+    if (turns.some((tr) => !tr.pending)) {
+      archiveChat({ id: chatId, lang, turns }).then(setHistory).catch(() => undefined);
+    }
   }, [turns]);
 
   useEffect(() => {
@@ -94,7 +105,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   // Escape closes; focus stays inside the dialog while it is open (mobile sheet / side panel).
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && mode === "panel") {
-      if (preview) setPreview(null);
+      if (langMenu) setLangMenu(false);
+      else if (showHistory) setShowHistory(false);
+      else if (preview) setPreview(null);
       else setOpen(false);
     }
     if (e.key === "Tab" && mode === "panel" && panelRef.current) {
@@ -123,7 +136,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     try {
       const a = await api.ask({
         question: q,
-        sessionId,
+        sessionId: sid,
         lang: langPinned ? lang : "auto",
         pageUrl,
         simple: opts.simple,
@@ -174,7 +187,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       setTurns((ts) => [...ts, { id: rid, role: "assistant", text: "", answer: localAnswer(card, "") }]);
       return;
     }
-    api.event("journey_start", "", sessionId, id);
+    api.event("journey_start", "", sid, id);
     try {
       const card = await api.journeyCard(id, lang);
       setTurns((ts) => [...ts, { id: rid + "u", role: "user", text: card.title }, { id: rid, role: "assistant", text: "", answer: localAnswer(card, card.data.intro || "") }]);
@@ -256,6 +269,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           ask(input);
         }}
       >
+        <span class="search-ico" aria-hidden="true">
+          <ISearch />
+        </span>
         <input aria-label={t("placeholder", lang)} placeholder={t("placeholder", lang)} value={input} onInput={(e) => setInput((e.target as HTMLInputElement).value)} />
         <button class="send" aria-label={t("send", lang)}>
           <ISend />
@@ -266,64 +282,120 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
 
   if (!open) {
     return (
-      <button class="launcher" ref={launcherRef} onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button
+        class={`launcher ${launcherLabel ? "labeled" : ""}`}
+        ref={launcherRef}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-label={launcherLabel || t("open", lang)}
+        title={launcherLabel || t("open", lang)}
+      >
         <IChat />
-        {launcherLabel || t("open", lang)}
+        {launcherLabel ? <span>{launcherLabel}</span> : <span class="sr">{t("open", lang)}</span>}
       </button>
     );
+  }
+
+  async function startNewChat() {
+    abortRef.current?.abort();
+    stopSpeaking();
+    setBusy(false);
+    if (turns.length > 0) {
+      await archiveChat({ id: chatId, lang, turns }).then(setHistory).catch(() => undefined);
+    }
+    const nextId = newSessionId();
+    setTurns([]);
+    setCredWarn(false);
+    setPreview(null);
+    setShowHistory(false);
+    setChatId(nextId);
+    setSid(nextId);
+    setTimeout(() => inputRef.current?.focus(), 0);
   }
 
   return (
     <div
       ref={panelRef}
-      class={`panel ${wide ? "wide" : ""} ${mode === "inline" ? "inline" : ""}`}
+      class={`panel ${surface === "white" ? "white" : ""} ${wide ? "wide" : ""} ${mode === "inline" ? "inline" : ""}`}
       role={mode === "inline" ? "region" : "dialog"}
       aria-modal={mode === "inline" ? undefined : "false"}
       aria-label={t("title", lang)}
       onKeyDown={onKeyDown as any}
     >
       <header class="top">
+        <span class="au-mark" aria-hidden="true">AU</span>
         <div class="brand">
           <b>{t("title", lang)}</b>
           <span>{t("subtitle", lang)}</span>
         </div>
-        {voiceOut ? (
+        <span class="head-sep" aria-hidden="true" />
+        <div class="lang-dd">
           <button
-            class="icon-btn"
-            title={readAloud ? t("readAloudOn", lang) : t("readAloudOff", lang)}
-            aria-label={t("readAloudOff", lang)}
-            aria-pressed={readAloud}
-            onClick={() => (readAloud && stopSpeaking(), setReadAloud(!readAloud))}
+            type="button"
+            class="lang-btn"
+            aria-label="Language"
+            aria-haspopup="listbox"
+            aria-expanded={langMenu}
+            onClick={() => setLangMenu((v) => !v)}
           >
-            <ISpeaker />
+            <IGlobe />
+            <span>{LANGS.find((l) => l.id === lang)?.label ?? lang}</span>
+            <IChevDown />
           </button>
-        ) : null}
-        <button class="icon-btn" title={t("newChat", lang)} aria-label={t("newChat", lang)} onClick={() => (abortRef.current?.abort(), stopSpeaking(), setTurns([]))}>
-          <INew />
-        </button>
-        {mode !== "inline" ? (
-          <>
-            <button class="icon-btn hide-mobile" title={t("expand", lang)} aria-label={t("expand", lang)} aria-pressed={wide} onClick={() => setWide(!wide)}>
-              <IExpand />
+          {langMenu ? (
+            <div class="lang-menu" role="listbox" aria-label="Language">
+              {LANGS.map((l) => (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={lang === l.id}
+                  class={`lang-opt${lang === l.id ? " active" : ""}`}
+                  onClick={() => {
+                    setLang(l.id);
+                    setLangPinned(true);
+                    setLangMenu(false);
+                  }}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div class="head-actions">
+          {voiceOut ? (
+            <button
+              class="icon-btn"
+              title={readAloud ? t("readAloudOn", lang) : t("readAloudOff", lang)}
+              aria-label={t("readAloudOff", lang)}
+              aria-pressed={readAloud}
+              onClick={() => (readAloud && stopSpeaking(), setReadAloud(!readAloud))}
+            >
+              <ISpeaker />
             </button>
-            <button class="icon-btn" title={t("close", lang)} aria-label={t("close", lang)} onClick={() => setOpen(false)}>
-              <IClose />
-            </button>
-          </>
-        ) : null}
+          ) : null}
+          <button class="icon-btn" title={t("history", lang)} aria-label={t("history", lang)} aria-pressed={showHistory} onClick={() => setShowHistory((v) => !v)}>
+            <IHistory />
+          </button>
+          <button class="icon-btn" title={t("newChat", lang)} aria-label={t("newChat", lang)} onClick={startNewChat}>
+            <INew />
+          </button>
+          {mode !== "inline" ? (
+            <>
+              <button class="icon-btn hide-mobile" title={t("expand", lang)} aria-label={t("expand", lang)} aria-pressed={wide} onClick={() => setWide(!wide)}>
+                <IExpand />
+              </button>
+              <button class="icon-btn" title={t("close", lang)} aria-label={t("close", lang)} onClick={() => setOpen(false)}>
+                <IClose />
+              </button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {cfg && !cfg.generation ? <div class="paused" role="status">{t("searchOnly", lang)}</div> : null}
 
-      <div class="langs" role="group" aria-label="Language">
-        {LANGS.map((l) => (
-          <button class="chip" aria-pressed={lang === l.id} onClick={() => (setLang(l.id), setLangPinned(true))}>
-            {l.label}
-          </button>
-        ))}
-      </div>
-
-      {notice && <div class="demo-notice" role="note">{notice}</div>}
+      {notice && <div class="top-notice" role="note">{notice}</div>}
       <div class="log" ref={logRef} aria-live="polite" aria-relevant="additions">
         {turns.length === 0 ? (
           <div class="welcome">
@@ -358,7 +430,12 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         ) : null}
         {turns.map((tr) =>
           tr.role === "user" ? (
-            <div class="msg user">{tr.text}</div>
+            <div class="msg-row user-row">
+              <div class="msg user">{tr.text}</div>
+              <span class="avatar user-av" aria-hidden="true">
+                <IUser />
+              </span>
+            </div>
           ) : tr.pending ? (
             <div class="msg bot status" role="status">
               <span class="spinner" aria-hidden="true"></span>
@@ -373,7 +450,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               answer={tr.answer}
               lang={lang}
               api={api}
-              sessionId={sessionId}
+              sessionId={sid}
               onAsk={ask}
               onPreview={openPreview}
               humanUrl={human.url}
@@ -394,14 +471,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             {t("credWarn", lang)}
           </div>
         ) : null}
-        <div class="human-bar">
-          <span class="meta" style={{ marginLeft: 0 }}>
-            {t("aiLabel", lang)}
-          </span>
-          <a href={human.url} target="_blank" rel="noopener noreferrer">
-            {t("human", lang)}
-          </a>
-        </div>
         <form
           class="input-row"
           onSubmit={(e) => {
@@ -432,7 +501,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             }}
           />
           {voiceOk ? (
-            <button type="button" class="send mic" style={{ background: "var(--sa-surface)", color: "var(--sa-ink)" }} aria-pressed={recording} aria-label={recording ? t("listening", lang) : t("mic", lang)} title={recording ? t("listening", lang) : t("mic", lang)} onClick={toggleMic}>
+            <button type="button" class="send mic" aria-pressed={recording} aria-label={recording ? t("listening", lang) : t("mic", lang)} title={recording ? t("listening", lang) : t("mic", lang)} onClick={toggleMic}>
               <IMic />
             </button>
           ) : null}
@@ -440,7 +509,77 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             <ISend />
           </button>
         </form>
+        <div class="human-bar">
+          <span class="meta-ico">
+            <IShield />
+            <span>{t("aiLabel", lang)}</span>
+          </span>
+          <a class="meta-ico" href={human.url} target="_blank" rel="noopener noreferrer">
+            <IPeople />
+            <span>{t("human", lang)}</span>
+          </a>
+        </div>
       </footer>
+
+      {showHistory ? (
+        <div class="drawer" onClick={(e) => e.target === e.currentTarget && setShowHistory(false)}>
+          <div class="sheet" role="dialog" aria-label={t("history", lang)}>
+            <div class="head" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <b style={{ flex: 1 }}>{t("history", lang)}</b>
+              {history.length ? (
+                <button
+                  type="button"
+                  class="link-btn"
+                  onClick={() => clearChats().then(() => setHistory([]))}
+                >
+                  {t("clearAll", lang)}
+                </button>
+              ) : null}
+              <button class="icon-btn" style={{ color: "var(--sa-primary)", minHeight: "36px" }} aria-label={t("close", lang)} onClick={() => setShowHistory(false)}>
+                <IClose />
+              </button>
+            </div>
+            <div class="hist-note">
+              <IShield />
+              <span>{t("encryptedNote", lang)}</span>
+            </div>
+            {history.length === 0 ? (
+              <p style={{ color: "var(--sa-muted)", fontSize: "13px" }}>{t("noSaved", lang)}</p>
+            ) : (
+              <div class="hist-list">
+                {history.map((item) => (
+                  <div class={`hist-item${item.id === chatId ? " active" : ""}`}>
+                    <button
+                      type="button"
+                      class="hist-open"
+                      onClick={() => {
+                        setChatId(item.id);
+                        setLang(item.lang);
+                        setTurns(item.turns);
+                        setShowHistory(false);
+                      }}
+                    >
+                      <b>{item.title}</b>
+                      <small>
+                        {new Date(item.updatedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {item.turns.length} {t("msgsCount", lang)}
+                      </small>
+                    </button>
+                    <button
+                      type="button"
+                      class="hist-del"
+                      title={t("deleteChat", lang)}
+                      aria-label={t("deleteChat", lang)}
+                      onClick={() => deleteChat(item.id).then(setHistory)}
+                    >
+                      <ITrash />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {preview ? (
         <div class="drawer" onClick={(e) => e.target === e.currentTarget && setPreview(null)}>

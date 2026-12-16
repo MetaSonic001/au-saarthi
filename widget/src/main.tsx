@@ -58,6 +58,7 @@ export interface MountOptions {
   bus?: EventTarget;
   fetch?: FetchLike;
   notice?: string;
+  surface?: "cream" | "white";
 }
 
 /** Render the assistant into a shadow root. Used by <au-saarthi> and by hosts without custom elements (extensions). */
@@ -70,7 +71,7 @@ export function mount(root: ShadowRoot, o: MountOptions): EventTarget {
   const bus = o.bus ?? new EventTarget();
   const lang = o.lang || (document.documentElement.lang?.startsWith("hi") ? "hi" : "en");
   render(
-    <App api={new SaarthiApi(o.api, o.fetch)} sessionId={sessionId()} mode={o.mode || "panel"} initialLang={lang} startOpen={!!o.open} launcherLabel={o.launcherLabel} bus={bus} pageUrl={o.pageUrl || location.href} readerBase={o.readerBase} notice={o.notice} />,
+    <App api={new SaarthiApi(o.api, o.fetch)} sessionId={sessionId()} mode={o.mode || "panel"} initialLang={lang} startOpen={!!o.open} launcherLabel={o.launcherLabel} bus={bus} pageUrl={o.pageUrl || location.href} readerBase={o.readerBase} notice={o.notice} surface={o.surface} />,
     el,
   );
   return bus;

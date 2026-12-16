@@ -3,7 +3,7 @@ import type { Lang } from "./types";
 const S = {
   title: { en: "AU Saarthi", hi: "AU सारथी", hinglish: "AU Saarthi" },
   subtitle: { en: "Answers from AU's website, with sources", hi: "AU की वेबसाइट से जवाब, स्रोत सहित", hinglish: "AU ki website se jawab, source ke saath" },
-  placeholder: { en: "Ask about accounts, FDs, cards, loans…", hi: "खाते, FD, कार्ड, लोन के बारे में पूछें…", hinglish: "Accounts, FD, cards, loans ke baare mein poochiye…" },
+  placeholder: { en: "Ask about FDs, accounts, cards…", hi: "FD, खाते, कार्ड के बारे में पूछें…", hinglish: "FDs, accounts, cards ke baare mein…" },
   send: { en: "Send", hi: "भेजें", hinglish: "Bhejein" },
   close: { en: "Close", hi: "बंद करें", hinglish: "Band karein" },
   open: { en: "Ask AU Saarthi", hi: "AU सारथी से पूछें", hinglish: "AU Saarthi se poochiye" },
@@ -83,6 +83,12 @@ const S = {
   rdNeed: { en: "Save each month (approx.)", hi: "हर महीने बचाएँ (लगभग)", hinglish: "Har mahine bachayein (lagbhag)" },
   rdPaidIn: { en: "You pay in", hi: "आप जमा करेंगे", hinglish: "Aap jama karenge" },
   aiLabel: { en: "AI · verified against AU pages", hi: "AI · AU पेजों से जाँचा गया", hinglish: "AI · AU pages se verify kiya" },
+  history: { en: "Saved chats", hi: "सहेजी गई बातचीत", hinglish: "Saved chats" },
+  encryptedNote: { en: "Encrypted locally on this device", hi: "आपके डिवाइस पर एन्क्रिप्टेड सुरक्षित", hinglish: "Is device par encrypted saved" },
+  noSaved: { en: "No saved chats yet. Tap + after a chat to save & start fresh.", hi: "अभी कोई सहेजी गई बातचीत नहीं है। नई बातचीत शुरू करने पर पुरानी यहाँ दिखेगी।", hinglish: "Abhi koi saved chat nahi hai. Chat ke baad + dabayein." },
+  clearAll: { en: "Clear all", hi: "सभी हटाएँ", hinglish: "Sab hatayein" },
+  deleteChat: { en: "Delete chat", hi: "बातचीत हटाएँ", hinglish: "Chat hatayein" },
+  msgsCount: { en: "msgs", hi: "संदेश", hinglish: "msgs" },
 } as const;
 
 export type Key = keyof typeof S;

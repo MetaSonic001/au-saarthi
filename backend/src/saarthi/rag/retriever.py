@@ -28,6 +28,24 @@ class Retriever:
             else ("cross_encoder" if s.reranker in ("cross_encoder", "fastembed") and s.embedder != "hashing" else "lexical")
         )
         self.gate = s.min_fast_score if self.mode == "fast" else s.min_rerank_score
+        self._bm25: Any = None
+
+    def _sparse_query(self, q: str) -> Any:
+        mirror = getattr(self.rt.vectors, "_mirror", None)
+        if self.rt.settings.embedder == "hashing" and getattr(mirror, "uses_bm25", False):
+            if self._bm25 is None:
+                try:
+                    from fastembed import SparseTextEmbedding
+
+                    self._bm25 = SparseTextEmbedding("Qdrant/bm25")
+                except Exception:
+                    self._bm25 = False
+            if self._bm25:
+                from saarthi.providers.embeddings import SparseVec
+
+                v = next(iter(self._bm25.embed([q])))
+                return SparseVec(v.indices.tolist(), v.values.tolist())
+        return self.rt.embedder.sparse_query(q)
 
     async def search(
         self, queries: list[str], rerank_query: str, *, k: int | None = None, pages_out: list[dict[str, Any]] | None = None
@@ -42,7 +60,7 @@ class Retriever:
         async def one(q: str) -> tuple[list[tuple[Chunk, float, list[float] | None]], list[tuple[Chunk, float, list[float] | None]]]:
             dense = await asyncio.to_thread(emb.embed_query, q)
             qvecs[q] = dense
-            sparse = await asyncio.to_thread(emb.sparse_query, q)
+            sparse = await asyncio.to_thread(self._sparse_query, q)
             # ~1,900 blog posts outnumber the product pages: a second pass without blogs keeps product pages,
             # rate tables and documents among the candidates the reranker sees.
             allr, noblog = await asyncio.gather(

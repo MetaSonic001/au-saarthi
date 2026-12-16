@@ -57,3 +57,72 @@ export const IPin = () => (
     <path d="M4 20h16M7 16l10-10 2 2-10 10H7v-2Z" />
   </svg>
 );
+export const ISearch = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </svg>
+);
+export const IUser = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </svg>
+);
+export const IShield = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" />
+    <path d="m9.5 12 1.8 1.8 3.4-3.6" />
+  </svg>
+);
+export const IPeople = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3 19a6 6 0 0 1 12 0" />
+    <circle cx="17" cy="9" r="2.4" />
+    <path d="M16.5 14a4.5 4.5 0 0 1 4.5 5" />
+  </svg>
+);
+export const IPhone = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2" />
+    <path d="M11 18h2" />
+  </svg>
+);
+export const IHeadset = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <path d="M4 13a8 8 0 0 1 16 0" />
+    <rect x="3" y="12" width="4" height="6" rx="1.5" />
+    <rect x="17" y="12" width="4" height="6" rx="1.5" />
+    <path d="M21 16v2a2 2 0 0 1-2 2h-4" />
+  </svg>
+);
+export const IChevron = () => (
+  <svg viewBox="0 0 24 24" {...P} width="16" height="16">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+export const IChevDown = () => (
+  <svg viewBox="0 0 24 24" {...P} width="14" height="14">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+export const IGlobe = () => (
+  <svg viewBox="0 0 24 24" {...P} width="15" height="15">
+    <circle cx="12" cy="12" r="9" />
+    <ellipse cx="12" cy="12" rx="4" ry="9" />
+    <path d="M3.5 9h17M3.5 15h17" />
+  </svg>
+);
+export const IHistory = () => (
+  <svg viewBox="0 0 24 24" {...P}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+export const ITrash = () => (
+  <svg viewBox="0 0 24 24" {...P} width="14" height="14">
+    <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" />
+  </svg>
+);

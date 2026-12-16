@@ -139,6 +139,18 @@ export function parseSse(raw: string): any | null {
 }
 
 /** Anonymous, per-tab session id. No cookies, nothing personal. */
+export function newSessionId(): string {
+  const k = "au-saarthi-sid";
+  let v: string;
+  try {
+    v = crypto.randomUUID().replace(/-/g, "");
+    sessionStorage.setItem(k, v);
+    return v;
+  } catch {
+    return Math.random().toString(36).slice(2);
+  }
+}
+
 export function sessionId(): string {
   const k = "au-saarthi-sid";
   try {

@@ -15,14 +15,14 @@
 </style>
 </head>
 <body>
-  <h1>AU Saarthi · demo overlay</h1>
-  <p>Shows the assistant on www.au.bank.in in this browser only. Answers come from the Saarthi API below, which you run.</p>
-  <div class="row"><input type="checkbox" id="enabled" /><label for="enabled" style="margin:0">Show on AU pages</label></div>
-  <label for="api">Saarthi API</label>
-  <input type="url" id="api" placeholder="http://127.0.0.1:8000" />
-  <div class="row"><input type="checkbox" id="learn" /><label for="learn" style="margin:0">Learn pages as I browse</label></div>
-  <p>Adds each AU page you open to your local Saarthi index (answerable within seconds). Nothing is fetched automatically.</p>
-  <label for="token">Capture token (SAARTHI_CAPTURE_TOKEN from backend/.env)</label>
+  <h1>AU Saarthi</h1>
+  <p>AI conversational search and guided assistant on www.au.bank.in.</p>
+  <div class="row"><input type="checkbox" id="enabled" /><label for="enabled" style="margin:0">Show assistant on AU pages</label></div>
+  <label for="api">Service Endpoint</label>
+  <input type="url" id="api" placeholder="https://saarthi.au.bank.in" />
+  <div class="row"><input type="checkbox" id="learn" /><label for="learn" style="margin:0">Index pages as you browse</label></div>
+  <p>Synchronizes visited AU pages into your knowledge index automatically.</p>
+  <label for="token">Page Indexing Token</label>
   <input type="password" id="token" autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px" />
   <p id="learned"></p>
   <div class="row"><button id="save">Save</button><span id="status"></span></div>
