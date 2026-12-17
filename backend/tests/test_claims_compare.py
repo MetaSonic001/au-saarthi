@@ -299,3 +299,24 @@ def test_fixed_tenure_variant_needs_a_deposit_question():
 
     # no FD in the question: never touches the rate tables (reader would raise if it were used)
     assert asyncio.run(ro.fixed_tenure_variant(None, {}, "How is interest on a kids savings account taxed?", "", Lang.EN, None)) is None  # type: ignore[arg-type]
+
+
+def test_prompts_are_defined_once_with_the_current_rate_rule() -> None:
+    """A duplicated prompt block once left the old 'never list a table' rule live while the new one sat in dead code."""
+    import inspect
+
+    from saarthi.rag import prompts
+
+    src = inspect.getsource(prompts)
+    assert src.count("\nANSWER_SYSTEM = ") == 1 and src.count("\nUNDERSTAND_SYSTEM = ") == 1
+    assert "Never mix tables" in prompts.ANSWER_SYSTEM and "never list a whole table" not in prompts.ANSWER_SYSTEM
+
+
+def test_tenure_rate_question_is_read_from_the_question_when_the_rewrite_drifts() -> None:
+    from saarthi.rag import rate_overview as ro
+
+    drift = "fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian"
+    assert ro.tenure_rate_asked("10 saal ke liye RD ka rate kitna hai", drift) == ("rd", 120.0)
+    assert ro.tenure_rate_asked("10 saal ke liye FD ka interest rate kitna hai", drift) == ("fd", 120.0)
+    assert ro.tenure_rate_asked("rate for 2 years", "fixed deposit interest rate for 2 years") == ("fd", 24.0)
+    assert ro.tenure_rate_asked("main 16 saal ka hoon FD kholni hai", "") is None

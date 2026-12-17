@@ -361,8 +361,31 @@ broader general knowledge and, on some questions, more caveats in one answer.
 | Every logged interaction records the config version, prompt revision, index, content revision, pins, provider and models | RBI RAAI paras 98-100, 104, 166 |
 | A citation that opens a hidden FAQ answer scrolls again once the page settles | the opened answer could end up just below the screen |
 
+### Re-test after the review fixes (17 Dec 2026)
+
+The pulled code was re-run on the same data as Test 1 (index `saarthi_v5`, 14 Dec snapshot, so the older rates) to
+compare like with like. Groq free tier, `gpt-oss-120b` with `gpt-oss-20b` fallback.
+
+| Found | Fix | Result |
+| --- | --- | --- |
+| `prompts.py` defined the answer prompt twice; the second (live) copy still had the old rule 11 ("at most 3 rows"), the newer rule sat in the dead first copy | duplicate removed; the live prompt has the current rule; a test fails if a prompt is defined twice | prompt matches what the docs describe |
+| "10 saal ke liye RD ka rate kitna hai" answered "not found": the rewrite model read "10 saal ke liye" as an account for a 10-year-old, so the tenure path was skipped | the tenure path reads product and tenure from the question first and falls back to the rewrite | 6.75% (7.25% senior), cited, 0.8-1.5 s; test added |
+| With sources passed as sentences, the model often left out the `[S#]` ids on its first try; when Groq's per-minute limit pushed the retry to the 20b model, the answer was lost ("Royale vs Digital", "FD vs RD", "schedule of charges") | rule 1 names the sentence ids; one reminder line after the data | first-try citation failures: 5 of 10 model answers before, 1 of 10 after (8 of 8 in a paced test) |
+
+Same 21-question demo replay, before and after the fixes: 13 answered / 1 busy / 4 not found, now **15 answered,
+0 busy, 3 not found** (boat loan and gold-loan LTV correctly not found; the short "Royale vs Digital" still missed
+once when its retry hit the per-minute limit). Median 1.25 s overall, 1.9 s for model-written answers.
+
+Retrieval benchmark (327 items, no LLM, same data), last commit vs now: routing / status accuracy 0.945 → **0.960**,
+answer precision / recall / F1 0.954 / 0.978 / 0.966 → 0.955 / **0.996** / **0.975** (false answers 13 → 13,
+missed 6 → 1), hit@5 0.957 → 0.931, MRR 0.851 → 0.835. The hit@5 drop is 9 items, 8 of them the Hindi/Hinglish
+"10 saal" rate questions noted in Test 2; their answers come from the rate tables and are right.
+Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
+
 ### Engineering checks
 
+* After the re-test fixes: 288 backend tests pass; ruff check and format clean (`src`, `tests`, `scripts`); mypy 69
+  older errors, none in `rag/` or `api/`. Widget: 45 tests pass, TypeScript clean, bundle 37.9 KB gzip (CI budget 40 KB).
 * After the review fixes: 286 backend tests pass; ruff and mypy (`rag/`, `api/`) clean. Widget: 45 tests pass,
   TypeScript clean, bundle ~38 KB gzip.
 * Test 2: 274 backend tests pass; ruff check and format clean; mypy clean on `rag/` and `api/` (68 older errors

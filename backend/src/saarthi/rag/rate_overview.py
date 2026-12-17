@@ -226,11 +226,15 @@ def tenure_rate_asked(question: str, search_query: str = "") -> tuple[str, float
         return None
     if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|tax|80c|\bnr[eio]\b|fcnr|nri|mclr|loan|premature|penalt|tds", question, re.I):
         return None
-    months = asked_tenure(question, search_query)
-    rd, fd = bool(_RD.search(text)), bool(_FD.search(text))
-    if not months or rd == fd:
-        return None
-    return ("rd" if rd else "fd"), months
+    # The question alone wins when it names one product and a tenure: the model's rewrite can misread it
+    # ("10 saal ke liye RD ka rate" rewritten as an account for a 10-year-old).
+    for source in ((question, ""), (question, search_query)):
+        months = asked_tenure(*source)
+        words = " ".join(source)
+        rd, fd = bool(_RD.search(words)), bool(_FD.search(words))
+        if months and rd != fd:
+            return ("rd" if rd else "fd"), months
+    return None
 
 
 async def at_tenure(
