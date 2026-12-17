@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, newSessionId, SaarthiApi } from "../api";
 import { maskCredentials } from "../firewall";
-import { highlightQuote, pendingHighlightId } from "../highlight";
+import { clearPage, highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
 import { purgeLegacyHistory } from "../privacy";
 import type { Answer, Card, Citation, Lang, Turn, WidgetConfig } from "../types";
@@ -222,6 +222,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     const fw = maskCredentials(q);
     // The warning belongs to this message only: shown on its reply, not pinned above the composer.
     setCredWarn(false);
+    // A new question starts clean: the previous answer's highlight on AU's page is removed.
+    clearPage();
     // Worded in the reply's language when it is shown (the question may switch the language).
     const note = fw.found.length ? "credNotice" : undefined;
     q = fw.text;

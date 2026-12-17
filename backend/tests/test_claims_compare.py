@@ -320,3 +320,24 @@ def test_tenure_rate_question_is_read_from_the_question_when_the_rewrite_drifts(
     assert ro.tenure_rate_asked("10 saal ke liye FD ka interest rate kitna hai", drift) == ("fd", 120.0)
     assert ro.tenure_rate_asked("rate for 2 years", "fixed deposit interest rate for 2 years") == ("fd", 24.0)
     assert ro.tenure_rate_asked("main 16 saal ka hoon FD kholni hai", "") is None
+
+
+def test_tenure_comparison_for_an_amount_uses_each_rows_own_rate() -> None:
+    import asyncio
+
+    from saarthi.domain import Lang
+    from saarthi.ops.config_store import default_config
+    from saarthi.rag.rate_overview import compare, compare_asked
+
+    assert compare_asked("Which FD tenure gives me the best returns for ₹1 lakh?") == ("fd", 100000.0)
+    assert compare_asked("1 lakh ki FD par sabse zyada kitna milega") == ("fd", 100000.0)
+    assert compare_asked("best FD for 1 lakh for 2 years") is None  # a tenure: the calculation path answers
+    assert compare_asked("what is the best FD rate") is None  # no amount: the overview answers
+    cfg = default_config()
+    a = asyncio.run(compare(_Reader(), cfg, ("fd", 100000.0), Lang.EN, None))  # type: ignore[arg-type]
+    assert a is not None and a.verified and "₹1,00,000" in a.text
+    cmp_card = next(c for c in a.cards if c.type == "comparison")
+    by_label = {r["label"]: r["cells"][0]["text"] for r in cmp_card.data["rows"]}
+    assert by_label["2 years"] == "7.00%"  # 18 months 1 day to 24 months, not the highest band
+    assert any(c.type == "fd_calculator" and c.data["amount"] == 100000 for c in a.cards)
+    assert all(r["cells"][0]["cite"] for r in cmp_card.data["rows"])

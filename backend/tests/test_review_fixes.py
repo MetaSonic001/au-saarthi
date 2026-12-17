@@ -68,3 +68,34 @@ async def test_each_logged_answer_records_what_produced_it(indexed) -> None:  # 
     for k in ("config", "prompt", "index", "content", "answer_model", "fast_model", "embedder"):
         assert k in v, k
     assert v["index"] and v["prompt"]
+
+
+def test_openai_requests_use_max_completion_tokens_and_drop_a_refused_temperature() -> None:
+    import asyncio
+
+    import httpx
+
+    from saarthi.config import Settings
+    from saarthi.providers.llm import OpenAICompatLLM, reasoning_effort
+
+    assert reasoning_effort("none", "openai/gpt-oss-120b", "groq") == "low"  # gpt-oss has no "none"
+    assert reasoning_effort("none", "gpt-x", "openai") == "none"
+    s = Settings(_env_file=None, llm_api_key="sk-test", llm_reasoning_effort="none")  # type: ignore[call-arg]
+    assert s.llm_vendor == "openai"
+    llm = OpenAICompatLLM(s)
+    seen: list[dict] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        import json
+
+        body = json.loads(req.content)
+        seen.append(body)
+        if "temperature" in body:
+            return httpx.Response(400, json={"error": {"message": "Unsupported value: 'temperature' does not support 0.0 with this model."}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": 3, "completion_tokens": 1}})
+
+    llm._client = httpx.AsyncClient(base_url="https://api.openai.com/v1", transport=httpx.MockTransport(handler))
+    res = asyncio.run(llm.chat([{"role": "user", "content": "hi"}], model="gpt-x", max_tokens=50))
+    assert res.text == "ok"
+    assert "max_tokens" not in seen[0] and seen[0]["max_completion_tokens"] == 300 and seen[0]["reasoning_effort"] == "none"
+    assert "temperature" not in seen[-1] and len(seen) == 2

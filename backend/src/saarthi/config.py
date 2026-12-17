@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     llm_model_answer: str = "openai/gpt-oss-120b"
     llm_model_fallback: str = "openai/gpt-oss-20b"
     llm_model_fast: str = "openai/gpt-oss-20b"
-    llm_reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = "low"
+    llm_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = "low"
     # Offline judge: a different model family from the answer model (no self-grading). Empty → llm_model_fast.
     llm_model_judge: str | None = "qwen/qwen3.8-27b"
     llm_model_guard: str | None = "meta-llama/llama-prompt-guard-2-86m"

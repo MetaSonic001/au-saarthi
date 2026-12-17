@@ -24,8 +24,9 @@ describe("rate helpers (same maths as the backend)", () => {
     expect(fdMaturity(1500, 5.25, 4, 0)).toBeCloseTo(1526.25, 2);
     expect(fdMaturity(500000, 7.25, 24, 4)).toBeCloseTo(577269.77, 0);
   });
-  it("caps citation runs at two and reveals at sentence ends", () => {
+  it("caps citation runs and reveals at sentence ends", () => {
     expect(capCites([1, 2, 3, 4])).toEqual({ shown: [1, 2], more: 2 });
+    expect(capCites([1, 2, 3, 4], 3)).toEqual({ shown: [1, 2, 3], more: 1 });
     expect(capCites([3, 3])).toEqual({ shown: [3], more: 0 });
     const text = "Rate is **7.25%** p.a. [1][2] Senior get 7.75%. [3]";
     const steps = revealSteps(text);
@@ -35,7 +36,7 @@ describe("rate helpers (same maths as the backend)", () => {
 });
 
 describe("rate cards", () => {
-  it("shows the rate used, its band and the effective date; the toggle switches to the senior table", () => {
+  it("shows the rate used, its band and the effective date; the toggle switches to the senior table", async () => {
     const card: Card = {
       type: "fd_calculator",
       title: "FD calculator",
@@ -48,13 +49,45 @@ describe("rate cards", () => {
     expect(el.textContent).toContain("16 December 2026");
     expect(el.textContent).toContain("simple interest");
     (el.querySelectorAll(".seg button")[1] as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    // The toggle changes the rate and the result, and says who the senior rate is for.
+    expect(el.querySelector(".calc-total b")?.textContent).toBe("₹1,529"); // 1500 + 1500 × 5.75% × 4/12 = 1528.75, simple interest
+    expect(el.textContent).toContain("qualify as senior citizens under AU's rules");
+  });
+  it("leads with the rate for the chosen tenure; a higher band is a separate hint; tenures compare from their own rows", async () => {
+    const card: Card = { type: "fd_calculator", title: "FD calculator", data: { amount: 100000, months: 20, rate: 7.25, rate_text: "7.25%", table: FD, disclaimer: "" } };
+    const el = document.createElement("div");
+    render(h(FdCalculator, { card, lang: "en", onCite: () => undefined }), el);
+    expect(el.querySelector(".calc-rate")?.textContent).toContain("Rate for 20 months7.25% p.a.3"); // with its source
+    // Maturity: whole quarters compounded at the band's rate, the remaining 2 months as simple interest.
+    const expected = 100000 * Math.pow(1 + 0.0725 / 4, 6) * (1 + 0.0725 * (2 / 12));
+    expect(el.querySelector(".calc-total b")?.textContent).toBe(`₹${Math.round(expected).toLocaleString("en-IN")}`);
+    expect(el.textContent).toContain("24 months 1 day to 30 months pays 7.60%");
+    expect(el.textContent).toContain("Before tax (TDS)");
+    const cmp = [...el.querySelectorAll("button")].find((b) => b.textContent === "Compare tenures") as HTMLButtonElement;
+    cmp.click();
+    await new Promise((r) => setTimeout(r, 0));
+    const rows = [...el.querySelectorAll(".calc-cmp tbody tr")].map((r) => r.textContent);
+    expect(rows).toEqual(["12 months6.35% 2₹1,06,503", "20 months7.25% 3₹1,12,726", "24 months7.25% 3₹1,15,454"]);
+    // Picking a row moves the calculator to that tenure: input, rate, result and the selected row all follow.
+    (el.querySelectorAll(".calc-cmp .row-pick")[2] as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((el.querySelectorAll(".calc input[type=number]")[1] as HTMLInputElement).value).toBe("24");
+    expect(el.querySelector(".calc-rate")?.textContent).toContain("Rate for 24 months7.25% p.a.");
+    expect(el.querySelector(".calc-total b")?.textContent).toBe("₹1,15,454");
+    expect(el.querySelector(".calc-cmp tr.on")?.textContent).toContain("24 months");
+    // The higher-rate hint moves it into the 7.60% band.
+    (el.querySelector(".calc .chip.best") as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(el.querySelector(".calc-rate")?.textContent).toContain("Rate for 30 months7.60% p.a.4");
   });
   it("renders the headline rate with its date", () => {
     const el = document.createElement("div");
     const card: Card = { type: "rate_highlight", data: { label: "Highest FD rate", value: "7.60%", unit: "p.a.", tenure: "24 Months 1 Day to 30 Months", other: "8.10% for senior citizens", effective: "Effective 16 Dec 2026", cite: 1 } };
-    render(h(RateHighlight, { card, onCite: () => undefined }), el);
+    render(h(RateHighlight, { card, onCite: () => undefined, lang: "en" }), el);
     expect(el.textContent).toContain("7.60%");
     expect(el.textContent).toContain("Effective 16 Dec 2026");
+    expect(el.textContent).toContain("View in rate table");
   });
 });
 

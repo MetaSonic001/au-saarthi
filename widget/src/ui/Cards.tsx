@@ -45,7 +45,8 @@ function RateUsed({ band, card, lang, onCite, simple }: { band: RateBand | null;
       {simple ? `, ${t("simpleInt", lang)}` : ""}) <CiteBtn n={band.cite ?? card.data.citation_n} onCite={onCite} />
       {card.data.effective ? ` · ${t("wefShort", lang)} ${card.data.effective}` : ""}
       <br />
-      {card.data.disclaimer}
+      {band.n === 4 ? t("compQ", lang) + " " : band.n === 12 ? t("compM", lang) + " " : ""}
+      {t("taxNote", lang)} {card.data.disclaimer}
     </p>
   );
 }
@@ -65,6 +66,16 @@ export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; o
   const fallback: RateBand = { lo: 0, hi: 1e9, rate: Number(card.data.rate), rate_text: card.data.rate_text, tenure: card.data.tenure ?? "", n: Number(card.data.compounding ?? 4), cite: card.data.citation_n };
   const band = table?.length ? bandFor(table, months) : fallback;
   const best = bestBand(table);
+  // Shown only when another band pays more than the one in use, so 7.60% is never read as the rate for 18 months.
+  const higher = best && band && best.rate > band.rate ? best : null;
+  const [compare, setCompare] = useState(false);
+  // Common tenures plus the one chosen, each priced from its own row of AU's table.
+  const rows = table?.length
+    ? [...new Set([12, 24, 36, 60, months])]
+        .sort((x, y) => x - y)
+        .map((m) => ({ m, b: bandFor(table, m) }))
+        .filter((r): r is { m: number; b: RateBand } => !!r.b)
+    : [];
   const maturity = useMemo(() => (band ? fdMaturity(amount, band.rate, months, band.n) : 0), [amount, months, band]);
   const payout = band ? (amount * band.rate) / 100 / 12 : 0;
   return (
@@ -73,10 +84,14 @@ export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; o
       {card.data.table_senior?.length ? <CategoryToggle value={cat} onChange={setCat} lang={lang} /> : null}
       <NumberSlider label={t("calcAmount", lang)} value={amount} min={1000} max={5000000} step={1000} onChange={setAmount} />
       {monthly ? null : <NumberSlider label={t("calcMonths", lang)} value={months} min={1} max={120} step={1} onChange={setMonths} />}
-      {best && !monthly ? (
-        <button type="button" class="chip best" onClick={() => setMonths(Math.min(120, Math.round(best.hi)))}>
-          {t("bestRate", lang)}: {best.rate_text} · {best.tenure.toLowerCase()}
-        </button>
+      {band && !monthly ? (
+        <div class="calc-rate">
+          <span>{t("rateFor", lang).replace("{m}", String(months))}</span>
+          <b>{band.rate_text} p.a.</b>
+          <CiteBtn n={band.cite ?? card.data.citation_n} onCite={onCite} />
+          <span>{band.tenure.toLowerCase()}</span>
+          {cat === "senior" ? <span class="calc-note">{t("seniorNote", lang)}</span> : null}
+        </div>
       ) : null}
       {band ? (
         <div class="calc-out" aria-live="polite">
@@ -92,18 +107,61 @@ export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; o
               </div>
             </>
           ) : (
-            <>
-              <div>
-                <b>{inr(maturity)}</b>
-                <span>{t("calcMaturity", lang)}</span>
-              </div>
-              <div>
-                <b>{inr(maturity - amount)}</b>
-                <span>{t("calcInterest", lang)}</span>
-              </div>
-            </>
+            <div class="calc-total">
+              <b>{inr(maturity)}</b>
+              <span>{t("calcMaturity", lang)}</span>
+              <span class="split" aria-hidden="true">
+                <i style={{ width: `${Math.round((amount / maturity) * 100)}%` }} />
+              </span>
+              <span class="legend">
+                <span>
+                  <i class="dep" /> {t("deposit", lang)} {inr(amount)}
+                </span>
+                <span>
+                  <i class="int" /> {t("calcInterest", lang)} {inr(maturity - amount)}
+                </span>
+              </span>
+            </div>
           )}
         </div>
+      ) : null}
+      {higher && !monthly ? (
+        <button type="button" class="chip best" onClick={() => setMonths(Math.min(120, Math.round(higher.hi)))}>
+          {t("tryTenure", lang).replace("{t}", higher.tenure.toLowerCase()).replace("{r}", higher.rate_text)} →
+        </button>
+      ) : null}
+      {rows.length > 1 && !monthly ? (
+        <>
+          <button type="button" class="chip best" aria-expanded={compare} onClick={() => setCompare(!compare)}>
+            {t("compareTenures", lang)}
+          </button>
+          {compare ? (
+            <table class="cmp calc-cmp">
+              <thead>
+                <tr>
+                  <th scope="col">{t("calcMonths", lang)}</th>
+                  <th scope="col">{t("colRate", lang)}</th>
+                  <th scope="col">{t("calcMaturity", lang)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ m, b }) => (
+                  <tr class={m === months ? "on" : ""} onClick={() => setMonths(m)}>
+                    <td>
+                      <button type="button" class="row-pick" aria-pressed={m === months}>
+                        {m} {t("monthsShort", lang)}
+                      </button>
+                    </td>
+                    <td>
+                      {b.rate_text} <CiteBtn n={b.cite ?? card.data.citation_n} onCite={onCite} />
+                    </td>
+                    <td>{inr(fdMaturity(amount, b.rate, m, b.n))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+        </>
       ) : null}
       <RateUsed band={band} card={card} lang={lang} onCite={onCite} simple={!monthly && band?.n === 0} />
     </div>
@@ -111,7 +169,7 @@ export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; o
 }
 
 /** The headline figure of a rate answer: big rate (or amount), its tenure band, the effective date and its source. */
-export function RateHighlight({ card, onCite }: { card: Card; onCite: (n: number) => void }) {
+export function RateHighlight({ card, onCite, lang }: { card: Card; onCite: (n: number) => void; lang: Lang }) {
   const d = card.data;
   return (
     <div class="card rate-hl" role="group" aria-label={d.label}>
@@ -119,7 +177,6 @@ export function RateHighlight({ card, onCite }: { card: Card; onCite: (n: number
       <div class="rv">
         <b>{d.value}</b>
         {d.unit ? <span>{d.unit}</span> : null}
-        <CiteBtn n={d.cite} onCite={onCite} />
       </div>
       <span class="rt">
         {d.tenure}
@@ -129,6 +186,11 @@ export function RateHighlight({ card, onCite }: { card: Card; onCite: (n: number
         {d.yield ? <span class="badge">{d.yield}</span> : null}
         {d.effective ? <span class="badge eff">{d.effective}</span> : null}
       </span>
+      {d.cite ? (
+        <button type="button" class="hl-src" onClick={() => onCite(d.cite)}>
+          {t("viewTable", lang)} <IExternal />
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -1,109 +1,222 @@
-# Pilot deployment plan (AWS hackathon sandbox, on demand)
+# Pilot deployment plan (AWS hackathon sandbox, API server only)
 
-Goal: a shareable, working Saarthi on AU's AWS sandbox that is **on only while someone is testing or demoing**, and
-keeps most of the USD 100 team budget for the finale.
+Goal: one HTTPS address that the organisers put into the AU Saarthi Chrome extension, so they can try Saarthi on
+AU's live website from their own browsers. Only the API server and its index run in AWS. The crawler does not
+(AU's CDN rate-limits automated fetching from unknown IPs, see `CRAWLER_ACCESS.md`); the index is restored from the
+team's latest data snapshot, and refreshed the same way before the finale.
 
-Sandbox rules this plan follows (from the participant guide): one team account in **ap-south-1 (Mumbai)**; sign-in
-through IAM Identity Center with MFA; **no IAM users or access keys** (applications use IAM roles); EC2 limited to
-t2/t3/t3a/t4g (and m5/m6i/c5 large or xlarge); Bedrock on demand only (no provisioned throughput, no fine-tuning);
-the team budget and its alerts at $15 / $30 / $50 / $80 / $90 can be viewed but not changed; at $100 new activity is
-blocked and EC2 is stopped. Billing lags by several hours, so the plan aims to stay far below $50.
+Budgets: **USD 100 of AWS** (the sandbox account) and **USD 100 of OpenAI API credit** (the answer model). They are
+separate, so the AWS side pays only for the machine and the network.
 
-Production (ECS Fargate, managed PostgreSQL, Qdrant cluster, WAF, SSO, separate dev / test / prod) is in
+Sandbox rules this plan follows (from the participant guide): **ap-south-1 (Mumbai)** only; sign-in through IAM
+Identity Center (SSO) with MFA; **no IAM users or access keys** (the instance uses an IAM role); EC2 limited to
+t2/t3/t3a/t4g (and m5/m6i/c5 large or xlarge); tags `Owner` and `Project` on everything; logs kept 3 to 7 days;
+secrets in Parameter Store; public or synthetic data only; no SSH open to `0.0.0.0/0`; no working around
+guardrails. Budget alerts at $15 / $30 / $50 / $80 / $90 can be viewed, not changed; at $100 activity is blocked.
+
+Production (ECS Fargate, managed PostgreSQL, a Qdrant cluster, WAF, SSO, separate dev / test / prod) is in
 `infra/terraform` and `ARCHITECTURE.md`. It is not needed for the pilot.
+
+## 0. Before AWS: choose the answer model (local, about 15 minutes)
+
+Choose the model before the benchmark, because every benchmark number belongs to one model.
+
+1. Put the OpenAI key in `backend/.env` as `SAARTHI_OPENAI_API_KEY=...` (git-ignored; never in chat or slides).
+2. Stop the local API (the local index opens in one process only).
+3. Find the exact model ids the key can use:
+   `cd backend; uv run --no-sync python scripts/compare_models.py --list-models`
+4. Run the same 10 questions (English, Hindi, Hinglish; fees, documents, KYC, fraud reporting, a comparison,
+   eligibility) on the current Groq setup and on the OpenAI model at two reasoning levels:
+   `uv run --no-sync python scripts/compare_models.py --run groq --run openai:<model>:low --run openai:<model>:none --price <model>=<in>,<out>`
+   (prices in USD per 1M tokens from OpenAI's pricing page; add `--fast <smaller model>` to try a cheaper model for
+   the "understand the question" step).
+5. Read `backend/var/evals/model_compare.md`: answered, verified, known fact right, judge score (a third model
+   family grades all runs), mean and worst latency, cost per answer, and the answers side by side.
+
+Pick the cheapest run that matches Groq on verified answers and judge score with acceptable latency. "none" is the
+fastest and cheapest if its answers hold up; "low" is the usual safe choice. Then run the full benchmark on that
+setting.
 
 ## 1. What runs where
 
 ```
-Tester's browser / Chrome extension ──HTTPS──> CloudFront (*.cloudfront.net, TLS, widget files cached)
-                                                   │  origin = the instance's Elastic IP, port 80
-                                                   ▼
-                     EC2 t4g.large (Graviton, 2 vCPU, 8 GB), ap-south-1, started only for test sessions
-                     docker compose: api + qdrant + valkey + postgres   (the repo's docker-compose.yml)
-                                                   │
-                                                   ├── LLM: Amazon Bedrock on demand (IAM role, no keys)
-                                                   │        or the organisers' ChatGPT API key (Parameter Store)
-                                                   └── S3 (private): index snapshot to restore from
+Organiser's Chrome (AU Saarthi extension on www.au.bank.in)
+      │  extension worker → HTTPS (AU's page CSP does not apply to the extension worker)
+      ▼
+CloudFront  https://dxxxx.cloudfront.net   (free TLS certificate, no domain needed; caches widget files)
+      │  HTTP, port 80, reachable only from CloudFront (security group)
+      ▼
+EC2 t4g.large (Graviton, 2 vCPU, 8 GB), Amazon Linux 2023, Elastic IP
+      one Docker container: the Saarthi API (FastAPI) + its index on local disk
+      (SQLite + embedded Qdrant, exactly the snapshot format; e5 embeddings and BM25 on CPU)
+      │
+      ├── OpenAI API (answer model; key from Parameter Store)
+      └── S3 bucket (private): code bundle + data snapshot, read once at set-up
 ```
 
-* **One machine** runs the same compose file the team uses locally. Embeddings and search run on CPU; the answer
-  model is a managed API, so no GPU is needed. 8 GB holds the e5 embedding model, BM25, Qdrant with about 44k
-  passages, PostgreSQL and Valkey. A 4 GB t4g.medium is too small.
-* **No load balancer, no NAT gateway, no EKS, no OpenSearch** (the guide's list of budget drains). The index lives
-  in Qdrant on the instance.
-* **Elastic IP** keeps the address (and so the CloudFront origin) the same across stop and start.
-* **Security group:** port 80 only from CloudFront's managed prefix list; no SSH port (Session Manager instead).
-* **Secrets** in SSM Parameter Store (SecureString): the admin key and, if used, the ChatGPT API key. Written to
-  `backend/.env` at boot; never in git, chat, screenshots or slides.
-* **Tags** on every resource: `Owner=<name>`, `Project=au-saarthi`. CloudWatch log retention 7 days.
+Why this shape:
 
-## 2. When it runs
+* **One container, not the four-service compose stack.** The data snapshot is SQLite + embedded Qdrant, and the
+  image already defaults to that layout (`/data`). Postgres, a Qdrant server and Valkey would add parts to keep
+  running, and a re-index to move the data, for no gain at this scale.
+* **Many users at once on one process.** Requests are async; the slow part (the LLM call) is waiting on the network,
+  not CPU. The CPU work per question is one embedding and the search (well under a second). The laptop load test
+  served 10 users at 0.17 s p50 and a 50-user spike with zero errors (`docs/RESULTS.md`). Per-IP rate limiting
+  (20 chats a minute) stops one tester from using up the OpenAI credit; CloudFront's `X-Forwarded-For` gives the
+  real client IP (`SAARTHI_TRUSTED_PROXIES=1`, the default). If the load test in step 10 is slow: stop the
+  instance, change the type to **t4g.xlarge** (4 vCPU, 16 GB, about $0.09 an hour), start it. Three minutes.
+* **t4g (ARM).** CI already builds the image for `linux/arm64`; Graviton is about 20% cheaper than t3.
+* **CloudFront instead of a load balancer.** HTTPS on a `*.cloudfront.net` name for free (the extension needs HTTPS
+  for a public API) and costs cents. A load balancer costs about $18 a month and is on the guide's list of budget
+  drains. No NAT gateway, no EKS, no OpenSearch.
+* **No SSH.** Session Manager (in the browser console) instead: no port 22, no key pair.
+* **Admin console not public.** CloudFront refuses `/v1/admin/*` and `/static/admin.html`; the team reaches the
+  console through a Session Manager port forward.
 
-The instance is **stopped by default**. Start it for a test or demo session, stop it at the end (a stopped instance
-costs only its disk and the Elastic IP).
+## 2. Cost
 
-| Phase | Running hours (estimate) | Purpose |
+ap-south-1 on-demand list prices (approximate; check the Pricing Calculator).
+
+| Item | Price | 14 days always on (testing to finale) |
 | --- | --- | --- |
-| Set-up and smoke test | ~6 h | Build, restore the index, check Bedrock, run the brief's scenarios |
-| Round 3 testing and evals | ~3 h a day on ~8 days ≈ 25 h | Full benchmark on Bedrock, crawler test from AWS, sharing with reviewers |
-| Finale (30 December) | ~48 h around the event | Always on for judges, with a full refresh beforehand |
+| EC2 t4g.large | ≈ $0.045 / h | ≈ $15 |
+| EBS gp3 30 GB | ≈ $0.09 / GB-month | ≈ $1.30 |
+| Public IPv4 (Elastic IP) | ≈ $0.005 / h | ≈ $1.70 |
+| CloudFront, S3, CloudWatch, Parameter Store | free tier / cents | < $1 |
+| **AWS total** | | **≈ $19** |
 
-Two safety nets so nothing runs overnight by accident:
-1. An **EventBridge Scheduler** rule stops the instance every night at 23:00 IST.
-2. An **idle check** on the instance (cron) shuts it down after 90 minutes with no `/v1/chat` requests.
+**Always on, not on demand.** The organisers will test at times we do not choose, and a stopped server would be a
+failed test. Always on still leaves about $80 of the AWS budget. Stop it on days nobody is testing, if there are
+any. A temporary move to t4g.xlarge for the finale adds about $2 a day.
 
-## 3. Cost estimate
+OpenAI: about 3,300 input and 235 output tokens per generated answer (rate-table answers make no model call). The
+comparison report in step 0 gives the measured cost per answer. In the OpenAI dashboard, put the key in its own
+**project** with a **monthly budget** (e.g. $80) and email alerts at 50% and 80%.
 
-On-demand list prices for ap-south-1 (approximate; check the Pricing Calculator before starting).
+## 3. Steps (console, in order)
 
-| Item | Price | Round 3 (~31 h on, 14 days) | Finale (~48 h on) |
-| --- | --- | --- | --- |
-| EC2 t4g.large | ≈ $0.045 / h | ≈ $1.40 | ≈ $2.20 |
-| EBS gp3 40 GB (charged even when stopped) | ≈ $3.6 / month | ≈ $1.70 | ≈ $0.30 |
-| Elastic IP (public IPv4, charged hourly) | ≈ $0.005 / h | ≈ $1.70 | ≈ $0.25 |
-| CloudFront, S3, CloudWatch | free tier / cents | < $1 | < $1 |
-| LLM on Bedrock (gpt-oss-120b class, ~3,300 in / 235 out tokens per answer) | ≈ $0.0006 / answer | 2,000 answers incl. benchmark ≈ $1.20 | 2,000 answers ≈ $1.20 |
-| **Total** | | **≈ $6–8** | **≈ $5–6** |
+Set the console region to **Asia Pacific (Mumbai) ap-south-1** for every step except CloudFront (global).
+Tag every resource: `Owner=<your name>`, `Project=au-saarthi`.
 
-That leaves **about $85** of the $100 for the finale, re-runs and mistakes. Even running 24×7 for the whole finale
-week would add only about $8 of EC2.
+**On the laptop first**
 
-LLM choice: **Bedrock gpt-oss-120b** if it is offered to the account (it is the model family all of Test 1 and Test 2
-ran on, so measured accuracy carries over); confirm with `aws bedrock list-foundation-models --region ap-south-1`
-and request model access early (the guide says to raise a request with the model name and the exact message). If it
-is not available in Mumbai, Bedrock may be called in another region (the guide allows Bedrock outside Mumbai), or
-use the organisers' ChatGPT API key. Re-run the Hindi/Hinglish parity check on whichever model is used.
+1. Package the code and the data (no GitHub credentials ever go on the server):
+   * `git archive --format=zip -o au-saarthi-code.zip HEAD` from the repo root, after the final commit.
+   * The newest snapshot's core zip: `backend/var/snapshots/<tag>/<tag>-core.zip` (`uv run saarthi snapshot pull`
+     if it is missing). It holds `saarthi.db`, `qdrant/` and `raw/`.
 
-## 4. Data and the crawler
+**AWS**
 
-AU's CDN rate-limits automated fetching (HTTP 429 after a few quick page loads; see `CRAWLER_ACCESS.md`), and a
-datacenter IP is likely to be challenged.
+2. **Sign in** through the SSO access portal → the team account → the console.
+3. **S3** → Create bucket `au-saarthi-deploy-<random>`: Block all public access **on**, default encryption on, tags.
+   Upload both zips.
+4. **Systems Manager → Parameter Store** → Create parameter, type **SecureString** (default KMS key):
+   * `/au-saarthi/openai-key`: the OpenAI project key.
+   * `/au-saarthi/admin-key`: a new random admin key (`python -c "import secrets;print(secrets.token_urlsafe(32))"`).
+5. **IAM → Roles → Create role** → trusted entity **AWS service: EC2** → attach **AmazonSSMManagedInstanceCore**
+   (Session Manager). Add an inline policy allowing only `s3:GetObject` on
+   `arn:aws:s3:::au-saarthi-deploy-<random>/*` and `ssm:GetParameter` on
+   `arn:aws:ssm:ap-south-1:<account>:parameter/au-saarthi/*`. Name it `au-saarthi-ec2`; tags. If the sandbox
+   refuses role creation, ask the organisers for an instance role; do not work around it.
+6. **EC2 → Security Groups → Create** `au-saarthi-web`. Inbound: **HTTP 80** from the managed prefix list
+   `com.amazonaws.global.cloudfront.origin-facing`, nothing else (no SSH). Outbound: all (OpenAI, S3, packages).
+7. **EC2 → Launch instance**:
+   * Name `au-saarthi-api`; AMI **Amazon Linux 2023 (64-bit Arm)**; type **t4g.large**.
+   * Key pair: **Proceed without a key pair** (Session Manager only).
+   * Network: default VPC, a public subnet, **Auto-assign public IP: enable**, security group `au-saarthi-web`.
+   * Storage: **30 GB gp3**, encrypted.
+   * Advanced: IAM instance profile `au-saarthi-ec2`; **Metadata version: V2 only**; tags.
+   * Launch. Then **Elastic IPs → Allocate → Associate** with the instance (the address, and so the CloudFront
+     origin, survives a stop and start). Note its public DNS name (`ec2-…ap-south-1.compute.amazonaws.com`).
+8. **Connect** (EC2 → the instance → Connect → **Session Manager**) and run:
 
-* **Day one needs no crawl:** restore the latest index snapshot from S3.
-* **Test the 24-hour refresh from AWS** once, paced, to show the organisers what happens from a cloud IP.
-* **Refresh for the finale** with the paced browser capture from a team machine, upload the captures, re-index on
-  the instance. Ask AU to allow-list the Elastic IP and the crawler's user agent (email draft in
-  `CRAWLER_ACCESS.md`); with that, the nightly scheduled crawl runs on the instance as designed.
+   ```bash
+   sudo dnf install -y docker unzip && sudo systemctl enable --now docker
+   B=au-saarthi-deploy-<random>
+   sudo mkdir -p /srv/au-saarthi/data && cd /srv/au-saarthi
+   sudo aws s3 cp s3://$B/au-saarthi-code.zip . && sudo unzip -q au-saarthi-code.zip -d code
+   sudo aws s3 cp s3://$B/<tag>-core.zip . && sudo unzip -q <tag>-core.zip -d data
+   sudo chown -R 10001:10001 data                  # the container's non-root user
+   sudo docker build -t au-saarthi ./code          # 10-20 minutes on t4g.large (models are baked in)
+   ```
 
-## 5. Steps
+   Then write the settings file (secrets read from Parameter Store; the file is readable by root only) and start:
 
-1. Sign in through the access portal; `aws configure sso` (region ap-south-1); check `aws sts get-caller-identity`.
-2. Create the IAM role for the instance: Bedrock `InvokeModel` on the chosen models, S3 read on the snapshot bucket,
-   SSM Session Manager and Parameter Store read.
-3. Launch Amazon Linux 2023 ARM, t4g.large, 40 GB gp3, the role, the tags; attach an Elastic IP; security group as
-   in section 1.
-4. Install Docker; clone the repo; put the settings in Parameter Store; `docker compose up -d --build`; restore the
-   snapshot; check `/healthz` and `/readyz`.
-5. CloudFront distribution (origin: the Elastic IP's DNS name, HTTP only from CloudFront), restricting
-   `/static/admin.html` and `/v1/admin/*` to the team's IPs with a CloudFront Function.
-6. Nightly stop rule and idle shutdown (section 2).
-7. Smoke test: the brief's scenarios, a citation opening a live AU page with the highlight, the admin console.
-8. Point the demo page and the extension at the CloudFront URL.
+   ```bash
+   get() { aws ssm get-parameter --with-decryption --region ap-south-1 --name "$1" --query Parameter.Value --output text; }
+   sudo install -m 600 /dev/null /srv/au-saarthi/.env
+   sudo tee /srv/au-saarthi/.env >/dev/null <<ENV
+   SAARTHI_ENV=prod
+   SAARTHI_LLM_API_KEY=$(get /au-saarthi/openai-key)
+   SAARTHI_ADMIN_API_KEY=$(get /au-saarthi/admin-key)
+   SAARTHI_LLM_MODEL_ANSWER=<model chosen in step 0>
+   SAARTHI_LLM_MODEL_FALLBACK=<same or a smaller model>
+   SAARTHI_LLM_MODEL_FAST=<model for the understand step>
+   SAARTHI_LLM_REASONING_EFFORT=<none or low, from step 0>
+   SAARTHI_ALLOWED_ORIGINS=["https://www.au.bank.in","https://<cloudfront-domain>"]
+   SAARTHI_TRUSTED_PROXIES=1
+   ENV
+   sudo docker run -d --name saarthi --restart unless-stopped -p 80:8000 \
+     --env-file /srv/au-saarthi/.env -v /srv/au-saarthi/data:/data \
+     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+     --log-opt max-size=20m --log-opt max-file=5 au-saarthi
+   curl -s localhost/readyz     # ready after about a minute (the index loads into memory)
+   ```
 
-Every session: check spend in Billing → Budgets → Team-Budget-100USD, and stop the instance at the end.
+   Fill in the CloudFront domain after step 9, then `sudo docker restart saarthi`. `--restart unless-stopped`
+   brings the API back after a reboot or a stop and start.
+9. **CloudFront → Create distribution**:
+   * Origin domain: the Elastic IP's public DNS name; protocol **HTTP only**, port 80; response timeout 60 s
+     (long answers stream).
+   * Default behaviour: **Redirect HTTP to HTTPS**; allowed methods **GET, HEAD, OPTIONS, PUT, POST, PATCH,
+     DELETE**; cache policy **CachingDisabled**; origin request policy **AllViewerExceptHostHeader**.
+   * Behaviour `/static/*`: cache policy **CachingOptimized** (widget files).
+   * Behaviours `/v1/admin/*` and `/static/admin.html`: a **CloudFront Function** (viewer request) that returns 403.
+     The team opens the admin console through Session Manager instead:
+     `aws ssm start-session --target <instance-id> --document-name AWS-StartPortForwardingSession --parameters portNumber=80,localPortNumber=8080`
+     then `http://localhost:8080/static/admin.html`.
+   * WAF: **off** (paid; the app already rate-limits per IP). Price class: **North America, Europe, Asia** (includes
+     India). Tags. Wait for "Deployed" (about 5 minutes).
+10. **Smoke and load test** from the laptop against `https://<cloudfront-domain>`:
+    * `/healthz`, `/readyz`; a rate question, a fee question, a Hindi and a Hinglish question, a lost-card question
+      (secure channel); the demo page `https://<cloudfront-domain>/static/demo.html`.
+    * `uv run --no-sync saarthi loadtest --api https://<cloudfront-domain> --users 10 --spike 40 --seconds 60`.
+      Pass: no failures, p95 under about 8 s with answers generated. Otherwise move to t4g.xlarge (section 1).
+11. **CloudWatch → Alarms** on the instance: **StatusCheckFailed_System → Recover this instance**, and
+    **CPUUtilization > 85% for 15 minutes → email** to the team. Any log groups: retention 7 days.
+12. **Extension for the organisers**: `cd widget; npm run build:extension`, zip `extension/dist` as
+    `au-saarthi-extension.zip`, and send it with these steps:
+    1. Unzip. Chrome → `chrome://extensions` → **Developer mode** on → **Load unpacked** → the unzipped folder.
+    2. Click the AU Saarthi toolbar icon → **Service Endpoint** → `https://<cloudfront-domain>` → **Save** → **Allow**
+       when Chrome asks for permission for that site.
+    3. Open https://www.au.bank.in/ and click the Saarthi button.
 
-## 6. After the hackathon (cleanup, before 31 December)
+    The extension reaches only the public `/v1` API (its worker refuses `/v1/admin`, and so does CloudFront) and
+    needs no keys.
 
-Push all code and docs; export the benchmark reports; delete the CloudFront distribution, terminate the instance,
-delete its volume and snapshots, release the Elastic IP, empty and delete the S3 bucket, delete the Parameter Store
-entries; check the next day that spend has stopped growing.
+**Each day of testing**: check Billing → Budgets, the OpenAI project's usage, and the admin console's dashboard
+(failures, latency, cost per answer).
+
+## 4. Is this enough? What else to do
+
+It is enough for the organisers to test on AU's live site, several people at once. Also worth doing, in order:
+
+1. **Freeze the version.** Deploy from a tagged commit; note the code tag and the data snapshot tag in `notes/`.
+2. **Refresh the index before the finale** (rates change): capture on a team machine, publish the snapshot, upload
+   the new core zip to S3, `docker stop saarthi`, replace `data/`, `docker start saarthi`. About five minutes
+   of downtime; do it at a quiet hour and tell the organisers.
+3. **A spare.** Keep a laptop able to run the same version and snapshot, with the extension pointed at
+   `http://127.0.0.1:8000`, in case AWS or OpenAI has trouble during the finale.
+4. **OpenAI quota.** Check the project's rate limits (requests and tokens per minute) for the chosen model are above
+   what the load test used.
+5. **Privacy.** Interaction logs on the instance hold the questions (PII is masked before logging); they stay on the
+   instance and are deleted at cleanup.
+6. **Later: ask AU** to allow-list the Elastic IP and the crawler's user agent (email draft in `CRAWLER_ACCESS.md`).
+   With that, the nightly crawl can run on the same instance as designed.
+
+## 5. After the hackathon (cleanup, before 31 December)
+
+Export the benchmark reports and the admin dashboard. Then: disable and delete the CloudFront distribution,
+terminate the instance and delete its volume, release the Elastic IP, empty and delete the S3 bucket, delete the
+`/au-saarthi/*` parameters, the IAM role and the security group, and revoke the OpenAI project key. Check the next
+day that spend has stopped growing.

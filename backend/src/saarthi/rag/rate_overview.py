@@ -146,6 +146,14 @@ T: dict[str, dict[str, str]] = {
         "hi": "यह AU की प्रकाशित दरों से एक उदाहरण है, ऑफ़र नहीं। बुकिंग पर बैंक का आँकड़ा ही अंतिम है।",
         "hinglish": "Yeh AU ki published rates se ek udaharan hai, offer nahi. Booking par bank ka figure hi final hai.",
     },
+    "cmp_lead": {
+        "en": "For {amt}, AU's highest {p} rate{who} is **{r}** p.a., for {t}: about **{mat}** at maturity after {dur}.",
+        "hi": "{amt} पर AU की सबसे ऊँची {p} दर{who} **{r}** सालाना है, {t} के लिए: {dur} बाद लगभग **{mat}**।",
+        "hinglish": "{amt} par AU ki sabse oonchi {p} rate{who} **{r}** p.a. hai, {t} ke liye: {dur} baad lagbhag **{mat}**.",
+    },
+    "cmp_title": {"en": "What {amt} grows to at each tenure", "hi": "{amt} हर अवधि पर कितना बनता है", "hinglish": "{amt} har tenure par kitna banta hai"},
+    "col_rate": {"en": "Rate (p.a.)", "hi": "दर (सालाना)", "hinglish": "Rate (p.a.)"},
+    "col_mat": {"en": "At maturity (approx.)", "hi": "मैच्योरिटी पर (लगभग)", "hinglish": "Maturity par (lagbhag)"},
     "months": {"en": "{n} months", "hi": "{n} महीने", "hinglish": "{n} mahine"},
     "years": {"en": "{n} years", "hi": "{n} साल", "hinglish": "{n} saal"},
     "year": {"en": "1 year", "hi": "1 साल", "hinglish": "1 saal"},
@@ -345,6 +353,24 @@ def _shift_cites(v: Any) -> Any:
     return v
 
 
+_BEST = re.compile(
+    r"\b(best|highest|maximum|max|most|top|which tenure|compare tenures?)\b|sabse (zyada|jyada|acch?a|achha|oonchi)|kaun(sa|si) tenure|"
+    r"सबसे (ज़्यादा|ज्यादा|अच्छ|ऊँच)|कौन सी अवधि",
+    re.I,
+)
+
+
+def compare_asked(question: str, search_query: str = "") -> tuple[str, float] | None:
+    """('fd', amount) for "which FD tenure gives the best returns for ₹1 lakh?": an amount, no tenure, a 'best' word."""
+    text = f"{question} {search_query}"
+    if not _BEST.search(question) or not _FD.search(text) or _RD.search(text) or asked_tenure(question, search_query) is not None:
+        return None
+    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|tax|80c|\bnri?\b|fcnr", question, re.I) or _ON_DEPOSIT.search(question):
+        return None
+    amount = amount_asked(question)
+    return ("fd", amount) if amount else None
+
+
 def calc_asked(question: str, search_query: str = "") -> tuple[str, float, float] | None:
     """(product, amount, months) for "how much will I get" questions that give an amount and a tenure."""
     if not _CALC.search(question):
@@ -514,6 +540,64 @@ async def build(
     )
     _stamp(cites, tables)
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)
+
+
+async def compare(
+    reader: jr.PageReader, cfg: dict[str, Any], ask: tuple[str, float], lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
+) -> Answer | None:
+    """'Which FD tenure gives the best returns for ₹1 lakh?' → the highest published rate with its maturity, the same
+    amount at common tenures (each at its own row's rate) and a calculator. Figures only, never "best for you"."""
+    product, amount = ask
+    tables = await rtab.tables_for(reader, cfg, product, extra_urls)
+    reg = rtab.pick(tables, product, "regular")
+    if not reg:
+        return None
+    sen = rtab.pick(tables, product, "senior")
+    use_senior = category == "senior" and sen is not None
+    lead = sen if use_senior and sen else reg
+    L = lang.value
+    cites = jr.Cites()
+    hi = lead.highest
+    hi_months = hi.band[1] if hi.band[1] < 121 else hi.band[0]
+    n = cites.add(hi.sentence, hi.chunk)
+    mat = rtab.maturity(amount, hi.rate, hi_months, lead.compounding(hi))
+    text = (
+        _t("cmp_lead", L).format(
+            amt=inr(amount),
+            p=_t(product, L),
+            who=_t("who_senior", L) if use_senior else "",
+            r=hi.rate_text,
+            t=_tenure(hi),
+            mat=inr(mat),
+            dur=_duration(hi_months, L),
+        )
+        + f" [{n}]"
+    )
+    rows = []
+    for months in sorted({m for m, _ in COMMON} | {round(hi_months)}):
+        r = lead.at(months)
+        if not r:
+            continue
+        rows.append(
+            {
+                "label": _duration(months, L),
+                "cells": [
+                    {"text": r.rate_text, "cite": cites.add(r.sentence, r.chunk)},
+                    {"text": inr(rtab.maturity(amount, r.rate, months, lead.compounding(r))), "cite": None},
+                ],
+            }
+        )
+    src = {"title": lead.title, "url": lead.url, "effective": rtab.short_date(lead.effective)}
+    cards = [
+        Card(
+            type="comparison",
+            title=_t("cmp_title", L).format(amt=inr(amount)),
+            data={"columns": [_t("col_rate", L), _t("col_mat", L)], "rows": rows, "source": src},
+        ),
+        calculator_card(product, reg, sen, "senior" if use_senior else "regular", hi_months, amount, L, cites),
+    ]
+    _stamp(cites, tables)
+    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=cites.items, cards=cards, verified=True)
 
 
 async def calculate(

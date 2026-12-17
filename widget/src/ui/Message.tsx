@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { SaarthiApi } from "../api";
 import { highlightQuote, isSamePage } from "../highlight";
 import { t } from "../i18n";
@@ -36,18 +36,18 @@ interface Props {
 /** Answer text as paragraphs and bullet lists, with "[1]" turned into citation buttons. Never HTML from the model. */
 function renderText(
   text: string,
-  onCite: (n: number) => void,
+  _onCite: (n: number) => void,
   active: number | null,
   tip: (n: number) => string = (n) => `Source ${n}`,
-  onMore: (ns: number[]) => void = () => undefined,
+  onMore: (ns: number[], n?: number) => void = () => undefined,
   moreOpen: number[] | null = null,
   moreLabel: (n: number) => string = (n) => `${n} more sources`,
 ) {
-  // Sources never interrupt a sentence: each sentence reads as plain text and its chip sits after its closing
-  // punctuation (the first source; "+N" lists only this sentence's other sources).
+  // Sources never interrupt a sentence: each sentence reads as plain text and its references sit after its closing
+  // punctuation, one raised number per source ("+N" only past three, which is rare).
   const block = (s: string) =>
     claims(s).map(({ text: body, cites: ns }) => {
-      const { shown, more } = capCites(ns, 1);
+      const { shown, more } = capCites(ns, 3);
       const open = !!moreOpen && moreOpen.join() === ns.join();
       return (
         <>
@@ -55,8 +55,7 @@ function renderText(
           {shown.length ? (
             <span class="cites">
               {shown.map((n) => (
-                <button class="cite" aria-pressed={active === n} aria-label={tip(n)} title={tip(n)} onClick={() => onCite(n)}>
-                  <IDoc />
+                <button class="cite" aria-pressed={active === n} aria-expanded={open} aria-label={tip(n)} title={tip(n)} onClick={() => onMore(ns, n)}>
                   {n}
                 </button>
               ))}
@@ -122,6 +121,7 @@ export function Message({
   const [active, setActive] = useState<number | null>(null);
   // "+N" on a sentence: the sources behind that sentence only.
   const [claimSrc, setClaimSrc] = useState<number[] | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [rated, setRated] = useState<1 | -1 | 0>(0);
   const [speaking, setSpeaking] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
@@ -145,6 +145,39 @@ export function Message({
     const c = a.citations.find((x) => x.n === n);
     return c ? t("citeTip", L).replace("{n}", String(n)).replace("{title}", c.title) : `Source ${n}`;
   };
+
+  // A reference opens the evidence for its sentence (excerpt, page, date) inside the chat; a source on this very page
+  // is also highlighted at once. Leaving for another page is always the customer's explicit choice.
+  // Closing the evidence must not move what the customer is reading. The element after the panel is the anchor:
+  // if the view is below the panel, the chat scrolls back by however far that element moved (the browser's own
+  // scroll anchoring may already have done it, then the correction is zero).
+  function closeEvidence() {
+    const panel = panelRef.current;
+    const log = panel?.closest(".log") as HTMLElement | null;
+    const next = panel?.nextElementSibling as HTMLElement | null;
+    if (panel && log && next && panel.getBoundingClientRect().top < log.getBoundingClientRect().top) {
+      const before = next.getBoundingClientRect().top;
+      requestAnimationFrame(() => {
+        // Instant, not the log's smooth scrolling: the content must not visibly slide.
+        log.scrollTo({ top: log.scrollTop + next.getBoundingClientRect().top - before, behavior: "instant" });
+      });
+    }
+    setClaimSrc(null);
+  }
+
+  function openEvidence(ns: number[], n?: number) {
+    const same = !!claimSrc && claimSrc.join() === ns.join();
+    if (same && (n === undefined || n === active)) {
+      closeEvidence();
+      return;
+    }
+    setClaimSrc(ns);
+    const c = a.citations.find((x) => x.n === (n ?? ns[0]));
+    if (!c) return;
+    setActive(c.n);
+    api.event("citation_open", a.interaction_id, sessionId);
+    if (isSamePage(c.url, pageUrl)) highlightQuote(c.quote);
+  }
 
   function showOnPage(c: Citation) {
     api.event("highlight", a.interaction_id, sessionId);
@@ -187,16 +220,16 @@ export function Message({
           cite,
           active,
           tip,
-          (ns) => setClaimSrc(claimSrc && claimSrc.join() === ns.join() ? null : ns),
+          (ns, n) => openEvidence(ns, n),
           claimSrc,
           (n) => t("moreSources", L).replace("{n}", String(n)),
         )}
       </div>
       {claimSrc ? (
-        <div class="claim-src" role="region" aria-label={t("claimSources", L)}>
+        <div class="claim-src" role="region" aria-label={t("claimSources", L)} ref={panelRef}>
           <div class="claim-head">
             <span>{t("claimSources", L)}</span>
-            <button class="nudge-x" aria-label={t("close", L)} onClick={() => setClaimSrc(null)}>
+            <button class="nudge-x" aria-label={t("close", L)} onClick={closeEvidence}>
               ×
             </button>
           </div>
@@ -204,13 +237,18 @@ export function Message({
             .map((n) => a.citations.find((c) => c.n === n))
             .filter((c): c is Citation => !!c)
             .map((c) => (
-              <button class={`src-q ${active === c.n ? "active" : ""}`} onClick={() => (setActive(c.n), showOnPage(c))} title={c.kind === "pdf" ? t("showInPdf", L) : t("showOnPage", L)}>
+              <button class={`src-q ${active === c.n ? "active" : ""}`} onClick={() => (setActive(c.n), showOnPage(c))}>
                 <span class="n">{c.n}</span>
                 <span class="q">
-                  {readableQuote(c.quote)}
-                  <span class="claim-ttl">{c.title}</span>
+                  <span class="qt">{readableQuote(c.quote)}</span>
+                  <span class="claim-ttl">
+                    {c.title}
+                    {c.effective ? ` · ${t("wefShort", L)} ${c.effective}` : ""}
+                  </span>
+                  <span class="claim-go">
+                    {c.kind === "pdf" ? t("showInPdf", L) : t("openOnAu", L)} <IExternal />
+                  </span>
                 </span>
-                <IPin />
               </button>
             ))}
         </div>
@@ -241,7 +279,7 @@ export function Message({
         if (c === calc || c.data?.collapsed) return null;
         if (c.type === "fd_calculator") return <FdCalculator card={c} lang={L} onCite={cite} />;
         if (c.type === "comparison") return <Comparison card={c} onCite={cite} lang={L} />;
-        if (c.type === "rate_highlight") return <RateHighlight card={c} onCite={cite} />;
+        if (c.type === "rate_highlight") return <RateHighlight card={c} onCite={cite} lang={L} />;
         if (c.type === "checklist" || c.type === "steps") return <ListCard card={c} onCite={cite} />;
         if (c.type === "channels") return <Channels card={c} onAction={clickAction} />;
         if (c.type === "eligibility") return <Eligibility card={c} lang={L} api={api} sessionId={sessionId} />;
