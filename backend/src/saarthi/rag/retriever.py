@@ -112,6 +112,17 @@ class Retriever:
                 add = 1.0 / (60 + rank)
                 fused[chunk.id] = (chunk, (prev[1] if prev else 0.0) + add)
         candidates = sorted(fused.values(), key=lambda x: -x[1])[: s.rerank_k]
+        if len(facets) >= 2:
+            # Each product / condition search keeps its own best hits: fused rank alone lets the main question's
+            # several searches crowd out the one search for a condition ("no interest within 7 days").
+            have = {c.id for c, _ in candidates}
+            for f in facets:
+                i = queries.index(f)
+                for res in pairs[i]:
+                    for chunk, _s, _v in res[:4]:
+                        if chunk.id not in have:
+                            have.add(chunk.id)
+                            candidates.append(fused[chunk.id])
         if not candidates:
             return []
 

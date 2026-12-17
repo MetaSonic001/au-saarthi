@@ -49,3 +49,10 @@ calculators, source card and arrival note added about 5 KB. Candidates to trim: 
 AU changes its rate tables every few months. The 80 table items in `evals/benchmark.jsonl` hold the expected rate
 as text, so a refresh makes them stale (Test 2 found 80 stale after the December refresh). Generate those
 items from the indexed rate tables instead of writing them by hand.
+
+## Conditions the answer model leaves out
+
+"What is the penalty for breaking an FD early?" now has the "no interest if withdrawn within 7 days" rule in its
+context (`companion_searches`), but `gpt-oss-120b` still often answers with the 1% penalty alone. Options: a
+deterministic "Good to know" card for configured conditions (as the rate overview does), or a verifier check that
+asks for a regeneration when a configured condition is in the context and missing from the answer.
