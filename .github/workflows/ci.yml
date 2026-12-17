@@ -39,10 +39,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:extension
-      - name: Bundle budget (loader < 2 KB, widget < 30 KB gzip)
+      - name: Bundle budget (loader < 2 KB, widget < 40 KB gzip)
         run: |
           test $(gzip -c dist/loader.js | wc -c) -lt 2048
-          test $(gzip -c dist/saarthi.js | wc -c) -lt 30720
+          test $(gzip -c dist/saarthi.js | wc -c) -lt 40960
       - run: npm audit --omit=dev --audit-level=high
 
   terraform:

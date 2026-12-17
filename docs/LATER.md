@@ -40,7 +40,7 @@ they are loose `dict`/`Any` types around third-party clients. Fix them file by f
 
 ## Widget size budget
 
-The widget bundle is ~37.8 KB gzip against a 35 KB budget (the extension's content script is ~38.8 KB). The
+The widget bundle is ~37.7 KB gzip against a 40 KB budget checked in CI (the extension's content script is ~38.8 KB). The
 calculators, source card and arrival note added about 5 KB. Candidates to trim: lazy-load the calculator cards
 (only rate answers use them) and the admin-only strings.
 
