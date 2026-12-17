@@ -166,6 +166,12 @@ function clearRows(doc: Document) {
 }
 
 /** Wrap the range in <mark> elements (one per text node), scroll it into view and focus it for screen readers. */
+/** Remove every Saarthi mark and row highlight, so an old citation never stays lit beside a new answer. */
+export function clearPage(doc: Document = document) {
+  clearHighlights(doc);
+  clearRows(doc);
+}
+
 export function highlightQuote(quote: string, doc: Document = document): boolean {
   clearHighlights(doc);
   clearRows(doc);

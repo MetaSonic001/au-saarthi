@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { findRow, highlightQuote, isSamePage, pendingHighlightId, rowValues } from "../src/highlight";
+import { clearPage, findRow, highlightQuote, isSamePage, pendingHighlightId, rowValues } from "../src/highlight";
 import { parseSse } from "../src/api";
 import { maskCredentials } from "../src/firewall";
 
@@ -33,6 +33,13 @@ describe("highlight on AU's real page", () => {
     expect(highlightQuote("Video KYC enables you to open an AU Savings Account instantly.")).toBe(true);
     expect(document.getElementById("sr")?.hasAttribute("data-saarthi-row")).toBe(false);
     expect(document.querySelector("mark[data-saarthi-mark]")?.textContent).toContain("Video KYC");
+  });
+
+  it("clears an old row and sentence highlight before a new question", () => {
+    expect(highlightQuote("Tenures: 18 months 1 days to 24 months | Interest Rates (Per annum): 7.50%")).toBe(true);
+    clearPage();
+    expect(document.querySelector("[data-saarthi-row]")).toBeNull();
+    expect(document.querySelector("mark[data-saarthi-mark]")).toBeNull();
   });
 
   it("does not highlight a row when a value differs", () => {

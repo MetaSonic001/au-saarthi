@@ -406,6 +406,9 @@ class Engine:
             if calc := rate_overview.calc_asked(question, search_query):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
                     return done(calc_ans)
+            elif cmp_ask := rate_overview.compare_asked(question, search_query):
+                if cmp_ans := await rate_overview.compare(self.pages, cfg, cmp_ask, lang, cat, urls):
+                    return done(cmp_ans)
             elif tr_ask := rate_overview.tenure_rate_asked(question, search_query):
                 if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
                     return done(tenure_ans)

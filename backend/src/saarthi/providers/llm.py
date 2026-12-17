@@ -114,6 +114,15 @@ def _wait(state: Any) -> float:
     return float(_backoff(state))
 
 
+def _refused_param(error_text: str, body: dict[str, Any]) -> str | None:
+    """'temperature' when a 400 error says the model does not support it (reasoning models take only the default).
+    A refused reasoning_effort is not dropped: the run would silently change, so that error is raised."""
+    low = error_text.lower()
+    if "temperature" in body and "temperature" in low and ("unsupported" in low or "not support" in low):
+        return "temperature"
+    return None
+
+
 def api_keys(settings: Settings) -> list[str]:
     """The primary key plus SAARTHI_LLM_API_KEYS (comma-separated), in order, without duplicates or blanks."""
     keys: list[str] = []
@@ -135,7 +144,7 @@ def reasoning_effort(setting: str | None, model: str, vendor: str = "") -> str |
     if not reasoning_supported(vendor, model):
         return None
     if "gpt-oss" in model:
-        return "low" if setting in (None, "minimal") else setting
+        return "low" if setting in (None, "minimal", "none") else setting
     return setting
 
 
@@ -186,6 +195,8 @@ class OpenAICompatLLM:
             limits=httpx.Limits(max_connections=settings.llm_max_concurrency * 2, max_keepalive_connections=settings.llm_max_concurrency),
         )
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
+        # Parameters a model turned down once (e.g. a reasoning model that only takes the default temperature).
+        self._unsupported: dict[str, set[str]] = {}
 
     async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
         body: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
@@ -195,8 +206,10 @@ class OpenAICompatLLM:
         if effort and max_tokens > 16:
             body["reasoning_effort"] = effort
             body["max_tokens"] = max_tokens + 250  # room for brief reasoning without truncating JSON/answers
+        if self.settings.llm_vendor == "openai":
+            body["max_completion_tokens"] = body.pop("max_tokens")  # OpenAI's newer models refuse max_tokens
         t0 = time.perf_counter()
-        attempts = 2 + len(self.pool.keys)  # one try per key, plus the usual retries
+        attempts = 3 + len(self.pool.keys)  # one try per key, plus the usual retries (and one to drop a refused parameter)
         async with self._sem:
             async for attempt in AsyncRetrying(
                 stop=stop_after_attempt(attempts), wait=_wait, retry=retry_if_exception(lambda e: _retryable(e, max_wait)), reraise=True
@@ -205,6 +218,8 @@ class OpenAICompatLLM:
                     i, wait_s = self.pool.pick(model)
                     if wait_s > 0:
                         raise RateLimited(wait_s)
+                    for p in self._unsupported.get(model, ()):
+                        body.pop(p, None)
                     r = await self._client.post(
                         "/chat/completions",
                         json=body,
@@ -218,6 +233,10 @@ class OpenAICompatLLM:
                         log.info("llm.key_rate_limited", key=i, model=model, rest_s=round(reset, 1), others_free=free)
                         # Another key is free: switch to it at once instead of waiting.
                         raise RateLimited(0.0 if free else reset)
+                    if r.status_code == 400 and (p := _refused_param(r.text, body)):
+                        self._unsupported.setdefault(model, set()).add(p)
+                        log.info("llm.param_dropped", model=model, param=p)
+                        raise RateLimited(0.0)  # retry at once without it
                     r.raise_for_status()
         data = r.json()
         msg = data["choices"][0]["message"]

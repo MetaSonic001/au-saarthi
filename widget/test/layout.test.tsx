@@ -158,3 +158,22 @@ describe("scroll to the question", () => {
     expect(scrollToTurn({ clientHeight: 500, scrollHeight: 1292 }, 800, 392).spacer).toBe(392);
   });
 });
+
+describe("references open their evidence first", () => {
+  it("a reference shows the sentence's excerpt in the chat and opens no tab until the customer asks", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    const root = show(answer({ text: "Senior citizens get 7.75% p.a. [1][2]", citations: [cit(1, "https://www.au.bank.in/fd"), cit(2, "https://www.au.bank.in/rates")] }));
+    const ref = root.querySelector(".answer .cite") as HTMLButtonElement;
+    expect(ref.querySelector("svg")).toBeNull(); // a plain raised number, not a boxed chip
+    ref.click();
+    await new Promise((r) => setTimeout(r, 0));
+    const panel = root.querySelector(".claim-src");
+    expect(panel?.querySelectorAll(".src-q").length).toBe(2);
+    expect(panel?.textContent).toContain("Open on AU's page");
+    expect(open).not.toHaveBeenCalled();
+    expect([...root.querySelectorAll(".answer .cite")].map((b) => b.textContent)).toEqual(["1", "2"]); // no "+1"
+    (panel?.querySelector(".src-q") as HTMLButtonElement).click();
+    expect(open).toHaveBeenCalledTimes(1);
+    open.mockRestore();
+  });
+});

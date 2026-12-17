@@ -360,6 +360,11 @@ broader general knowledge and, on some questions, more caveats in one answer.
 | Hinglish gloss for short questions: misspelt Hinglish words are matched to the lexicon ("ktna", "amhine"), filler words dropped, common verbs added ("kholne", "rakhna", "galat") | "FD kholne ke liye minimum kitna paisa chahiye" and "galat transaction ... report kaise karu" were not found |
 | Every logged interaction records the config version, prompt revision, index, content revision, pins, provider and models | RBI RAAI paras 98-100, 104, 166 |
 | A citation that opens a hidden FAQ answer scrolls again once the page settles | the opened answer could end up just below the screen |
+| A new question clears the previous answer's highlight on AU's page | an old highlight (an AMB FAQ line, a 7.60% row) stayed lit beside the next, unrelated answer and read as a wrong citation |
+| FD calculator leads with the rate for the chosen tenure ("Rate for 18 months: 7.25%, 15 months 1 day to 18 months"); a higher band shows only as a separate "Higher rate" hint; notes say how interest compounds and that figures are before TDS | "Best rate 7.60%" sat above an 18-month calculation that used 7.25% |
+| "Compare tenures" in the calculator: 1, 2, 3 and 5 years plus the chosen tenure, each priced from its own cited row | reviewers asked to compare tenures without retyping |
+| "Which FD tenure gives the best returns for ₹1 lakh?" is answered from AU's table: the highest published rate with its maturity, the same amount at common tenures, and the calculator prefilled (figures only, no "best for you") | the question returned "couldn't find this reliably" |
+| Rate cards carry a "View in rate table" link; citation chips are a little larger with a border | the card's source and the chips were easy to miss |
 
 ### Engineering checks
 
