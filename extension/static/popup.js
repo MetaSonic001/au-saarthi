@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const DEFAULT_API = "http://127.0.0.1:8000";
+const DEFAULT_API = "https://d2qj2mhcqwtupj.cloudfront.net";
 
 async function check(base) {
   const s = $("status");

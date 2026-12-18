@@ -8,7 +8,7 @@ import { mount } from "../../widget/src/main";
 
 declare const chrome: any;
 
-const DEFAULT_API = "http://127.0.0.1:8000";
+const DEFAULT_API = "https://d2qj2mhcqwtupj.cloudfront.net";
 
 function toB64(buf: ArrayBuffer): string {
   let s = "";

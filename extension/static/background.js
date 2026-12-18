@@ -1,7 +1,7 @@
 // Relays the widget's API calls to the Saarthi server. AU's page CSP (connect-src) does not allow the page to
 // reach other hosts; an extension worker with host permission may. Only the public /v1 API is reachable, never
 // /v1/admin, and nothing else (no cookies, no other sites).
-const DEFAULT_API = "http://127.0.0.1:8000";
+const DEFAULT_API = "https://d2qj2mhcqwtupj.cloudfront.net";
 
 async function apiBase() {
   const { apiBase } = await chrome.storage.local.get({ apiBase: DEFAULT_API });

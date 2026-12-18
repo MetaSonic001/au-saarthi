@@ -1,0 +1,35 @@
+# Pilot: the API reads SQLite + embedded Qdrant from /data (the snapshot format); Valkey is the shared cache.
+services:
+  api:
+    build: .
+    image: au-saarthi:local
+    env_file: backend/.env
+    environment:
+      SAARTHI_REDIS_URL: redis://valkey:6379/0
+      SAARTHI_DATA_DIR: /data
+      SAARTHI_DATABASE_URL: sqlite+aiosqlite:////data/saarthi.db
+      SAARTHI_MODEL_CACHE_DIR: /models
+    ports: ["80:8000"]
+    volumes: ["saarthi-data:/data"]
+    depends_on: [valkey]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  saarthi-data:
