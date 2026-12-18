@@ -1,7 +1,8 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-/** Saarthi admin console. Local: X-Admin-Key. Production: sits behind the bank's SSO (OIDC bearer token). */
+/** Saarthi admin console. Proof of concept: username + password (server-side session cookie). Production: the
+ * bank's SSO (OIDC bearer token), already supported below. Team scripts may still use X-Admin-Key. */
 
 const API = (window as any).SAARTHI_API || location.origin;
 
@@ -57,9 +58,34 @@ async function ssoFinish(): Promise<string | null> {
   return SSO_PREFIX + tok.id_token;
 }
 
+// A password sign-in keeps no secret in the page: the session lives in an HttpOnly cookie; this marker only says so.
+const COOKIE_SESSION = "cookie-session";
+
+async function passwordLogin(username: string, password: string): Promise<string> {
+  const r = await fetch(`${API}/v1/admin/login`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "x-saarthi-admin": "1" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!r.ok) {
+    let msg = `Sign-in failed (${r.status})`;
+    try {
+      msg = (await r.json()).detail || msg;
+    } catch {}
+    throw new Error(msg);
+  }
+  return COOKIE_SESSION;
+}
+
+async function signOut(key: string) {
+  if (key === COOKIE_SESSION) await fetch(`${API}/v1/admin/logout`, { method: "POST", credentials: "same-origin", headers: { "x-saarthi-admin": "1" } }).catch(() => {});
+}
+
 async function call(key: string, path: string, init: RequestInit = {}) {
-  const auth: Record<string, string> = key.startsWith(SSO_PREFIX) ? { authorization: `Bearer ${key.slice(SSO_PREFIX.length)}` } : { "x-admin-key": key };
-  const r = await fetch(`${API}/v1/admin${path}`, { ...init, headers: { "content-type": "application/json", ...auth, ...(init.headers || {}) } });
+  const auth: Record<string, string> =
+    key === COOKIE_SESSION ? { "x-saarthi-admin": "1" } : key.startsWith(SSO_PREFIX) ? { authorization: `Bearer ${key.slice(SSO_PREFIX.length)}` } : { "x-admin-key": key };
+  const r = await fetch(`${API}/v1/admin${path}`, { ...init, credentials: "same-origin", headers: { "content-type": "application/json", ...auth, ...(init.headers || {}) } });
   if (r.status === 401) {
     sessionStorage.removeItem("saarthi-admin-key");
     location.reload();
@@ -887,11 +913,19 @@ function Versions({ k }: { k: string }) {
 function Admin() {
   const [key, setKey] = useKey();
   const [tab, setTab] = useState("overview");
-  const [draft, setDraft] = useState("");
+  const [user, setUser] = useState("");
+  const [pass, setPass] = useState("");
+  const [busy, setBusy] = useState(false);
   const [sso, setSso] = useState<any>(null);
   const [ssoErr, setSsoErr] = useState("");
   useEffect(() => {
     ssoConfig().then(setSso);
+    // A cookie session survives a reload of this tab; ask the server whether it is still good.
+    if (!key || key === COOKIE_SESSION)
+      fetch(`${API}/v1/admin/session`, { credentials: "same-origin" })
+        .then((r) => r.json())
+        .then((d) => setKey(d.signed_in ? COOKIE_SESSION : key === COOKIE_SESSION ? "" : key))
+        .catch(() => {});
     ssoFinish()
       .then((t) => t && setKey(t))
       .catch((e) => setSsoErr(String(e.message || e)));
@@ -900,12 +934,21 @@ function Admin() {
     return (
       <form
         class="login"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          setKey(draft);
+          setBusy(true);
+          setSsoErr("");
+          try {
+            setKey(await passwordLogin(user.trim(), pass));
+          } catch (err: any) {
+            setSsoErr(String(err.message || err));
+          } finally {
+            setPass("");
+            setBusy(false);
+          }
         }}
       >
-        <h1>Saarthi admin</h1>
+        <h1>AU Saarthi admin</h1>
         {sso ? (
           <p>
             <button type="button" class="primary" onClick={() => ssoStart(sso)}>
@@ -914,9 +957,21 @@ function Admin() {
           </p>
         ) : null}
         {ssoErr ? <p class="bad">{ssoErr}</p> : null}
-        <p class="muted">Enter the admin key (local). In production this console sits behind the bank's single sign-on.</p>
-        <input type="password" autoComplete="off" value={draft} onInput={(e) => setDraft((e.target as HTMLInputElement).value)} aria-label="Admin key" />
-        <button class="primary">Sign in</button>
+        <label>
+          Username
+          <input autoComplete="username" required value={user} onInput={(e) => setUser((e.target as HTMLInputElement).value)} />
+        </label>
+        <label>
+          Password
+          <input type="password" autoComplete="current-password" required value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} />
+        </label>
+        <button class="primary" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+        <p class="muted note">
+          <b>Pilot sign-in.</b> For production, this console signs in through AU's single sign-on (SSO, via OIDC: Azure AD / Entra ID, Okta, ADFS
+          or Cognito), with MFA and AU's own admin group. The server already accepts SSO tokens; only AU's identity-provider details are needed.
+        </p>
       </form>
     );
   }
@@ -939,7 +994,7 @@ function Admin() {
             </button>
           ))}
         </nav>
-        <button onClick={() => setKey("")}>Sign out</button>
+        <button onClick={async () => (await signOut(key), setKey(""))}>Sign out</button>
       </header>
       <main>
         {tab === "overview" && <Overview k={key} refresh={0} />}

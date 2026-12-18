@@ -14,6 +14,10 @@ figure cited. Answers lead with a one-line answer and short bullets, then two bu
 "FD calculator") and a one-line Sources strip. Nothing about a conversation is stored in the browser; only a
 per-tab session id.
 
+**Live pilot (AWS ap-south-1, behind CloudFront):** demo page https://d2qj2mhcqwtupj.cloudfront.net/static/demo.html ·
+admin console https://d2qj2mhcqwtupj.cloudfront.net/static/admin.html (pilot username and password, shared with AU
+only) · the Chrome extension (`extension/`) points at this server by default and shows Saarthi on the live au.bank.in.
+
 **Start here: [docs/EXPLAINER.md](docs/EXPLAINER.md)**: what was built, how it works, the AWS deployment
 plan, costs, scale and next ideas.
 
@@ -41,19 +45,21 @@ Prerequisites: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22, Git, 
 git clone https://github.com/MetaSonic001/au-saarthi.git
 cd au-saarthi\backend
 uv sync
-copy .env.example .env               # then add one LLM key and an admin key (see "LLM provider" below)
+copy .env.example .env               # then add one LLM key and an admin password hash (see below)
 uv run saarthi snapshot pull         # downloads the newest data snapshot (~0.6 GB) and installs it in backend\var
 uv run saarthi serve --port 8000
 ```
 Open http://127.0.0.1:8000 (demo page) and http://127.0.0.1:8000/static/admin.html (admin).
 
 **Admin console.** It is a separate page served by the same API: `http://127.0.0.1:8000/static/admin.html` (use the
-port you started `saarthi serve` on). There is no user account: it asks for the **admin key**, which is whatever you
-put in `SAARTHI_ADMIN_API_KEY` in `backend/.env` (generate a long random one, e.g.
-`python -c "import secrets; print(secrets.token_urlsafe(32))"`). The key is kept only in that browser tab
-(sessionStorage) and sent as the `x-admin-key` header. With no key set, the admin API refuses every request. In
-production the console sits behind the bank's single sign-on instead (`SAARTHI_ADMIN_OIDC_ISSUER` /
-`SAARTHI_ADMIN_OIDC_AUDIENCE`). Tabs: overview and crawl status, content radar (conflicts, stale pages), changes,
+port you started `saarthi serve` on). It signs in with a username and password: set `SAARTHI_ADMIN_USERNAME`
+(default `au-admin`) and `SAARTHI_ADMIN_PASSWORD_HASH` in `backend/.env`; `uv run saarthi admin-password` asks for a
+password and prints its hash (the server never stores the password). Sign-in gives an 8-hour session (HttpOnly,
+Secure, SameSite=Strict cookie, held server-side so sign-out ends it); 5 tries a minute and a 15-minute lockout after
+10 failures per address; every sign-in, failure and sign-out is in the audit log. Scripts can still call the admin API
+with the `x-admin-key` header (`SAARTHI_ADMIN_API_KEY`). With neither set, the admin API refuses every request. In
+production the console signs in through the bank's single sign-on instead (OIDC with MFA:
+`SAARTHI_ADMIN_OIDC_ISSUER` / `SAARTHI_ADMIN_OIDC_AUDIENCE`; the console shows a "Sign in with bank SSO" button). Tabs: overview and crawl status, content radar (conflicts, stale pages), changes,
 fixes queue, quality and funnel (claim-check pass rate, judge score, latency, top and unanswered questions, product
 interest, hand-offs, calculators, button clicks), config versions and audit log.
 The first start downloads the embedding model once (~2 GB), then answers in about a second.

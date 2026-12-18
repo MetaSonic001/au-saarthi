@@ -84,6 +84,7 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
     app.include_router(public.router)
     app.include_router(admin.router)
     app.include_router(admin.capture_router)
+    app.include_router(admin.login_router)
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
@@ -113,7 +114,11 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
     if settings.expose_metrics:
 
         @app.get("/metrics", include_in_schema=False)
-        async def metrics() -> PlainTextResponse:
+        async def metrics(request: Request) -> PlainTextResponse:
+            # Open to a scraper on the server itself; from anywhere else (e.g. through CloudFront) admin only.
+            host = request.client.host if request.client else ""
+            if request.headers.get("x-forwarded-for") or host not in ("127.0.0.1", "::1"):
+                await admin.admin(request)
             return PlainTextResponse(generate_latest().decode(), media_type=CONTENT_TYPE_LATEST)
 
     if WIDGET_DIST.exists():

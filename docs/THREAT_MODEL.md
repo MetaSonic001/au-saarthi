@@ -46,7 +46,7 @@ and [01 · Solution architecture](diagrams/01-solution-architecture.drawio).
 | Boundary | What crosses it | Main controls |
 | --- | --- | --- |
 | TB1 Customer → API | Questions, journey answers, clicks, feedback, voice audio | WAF managed rules + 300 req / 5 min per IP; app rate limits per session and IP (separate bucket for clicks and feedback); 1,000-character questions; 6 MB body cap; CORS allow-list; strict CSP; masking; injection classifier |
-| TB2 Admin → admin API | Config, crawls, fixes, pins, kill switch | OIDC bearer token (Cognito, MFA, `saarthi-admin` group), RS256 + audience + issuer checks; no admin key in production; every change audit-logged |
+| TB2 Admin → admin API | Config, crawls, fixes, pins, kill switch | Production: OIDC bearer token (bank SSO / Cognito, MFA, `saarthi-admin` group), RS256 + audience + issuer checks; no admin key or password. Pilot: one username + password (scrypt hash only, server-side 8 h sessions in an HttpOnly/Secure/SameSite=Strict cookie, 5 tries/min and 15-min lockout per IP, CSRF header on changes). Every sign-in and change audit-logged |
 | TB3 API → model / speech providers | Masked question, retrieved AU text, audio clip (voice only) | Masking first; no customer data beyond the masked question; timeouts, fallback model, circuit breaker, kill switch; provider region to confirm (see R2, R3) |
 | TB4 AU website → index | HTML, PDFs, images (OCR) | Host allow-list; robots.txt respected; planted-instruction scan → quarantine; offer-expiry and conflict checks; retrieved text fenced as data in prompts; index versions with rollback |
 | TB5 API → stores | Masked logs, config, index | Private subnets, KMS at rest, least-privilege IAM, 30-day purge |
@@ -97,7 +97,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 
 | | Threat | Control | Evidence |
 | --- | --- | --- | --- |
-| S | Stolen admin key or token | Production uses OIDC only (Cognito + MFA, short-lived tokens); the static key is a local-development convenience and is not deployed | `infra/terraform/compute.tf` secrets list |
+| S | Stolen admin key, token or password | Production uses OIDC only (Cognito / bank SSO + MFA, short-lived tokens). The pilot's password sign-in stores only a scrypt hash, rate-limits and locks out guessing, ends sessions on sign-out or password change, and audits every attempt; it is replaced by SSO before production | `infra/terraform/compute.tf` secrets list; `tests/test_admin_login.py` |
 | T | Malicious or mistaken config: phishing link in a button, broken regex, unknown product | `validate_config` refuses non-AU hosts, unknown references and bad patterns before publishing; versions can be rolled back | `test_config_rejects_unapproved_hosts_and_broken_references` |
 | R | Admin denies a change | Audit log with identity for config, crawl, kill switch, fixes, pins | `audit_log` table |
 | I | Logs reveal customer data | Masked before storage; retention purge | `pii` tests; purge job |

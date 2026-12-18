@@ -70,8 +70,9 @@ Why this shape:
   for a public API) and costs cents. A load balancer costs about $18 a month and is on the guide's list of budget
   drains. No NAT gateway, no EKS, no OpenSearch.
 * **No SSH.** Session Manager (in the browser console) instead: no port 22, no key pair.
-* **Admin console not public.** CloudFront refuses `/v1/admin/*` and `/static/admin.html`; the team reaches the
-  console through a Session Manager port forward.
+* **Admin console behind a password (pilot).** Reached at `/static/admin.html` with a username and a strong password
+  shared only with AU (scrypt hash in Parameter Store, server-side sessions, lockout, audit). Production uses AU's
+  SSO. See `DEPLOYMENT_PLAN_UPDATED.md`, section 6a.
 
 ## 2. Cost
 
@@ -113,6 +114,7 @@ Tag every resource: `Owner=<your name>`, `Project=au-saarthi`.
 4. **Systems Manager → Parameter Store** → Create parameter, type **SecureString** (default KMS key):
    * `/au-saarthi/openai-key`: the OpenAI project key.
    * `/au-saarthi/admin-key`: a new random admin key (`python -c "import secrets;print(secrets.token_urlsafe(32))"`).
+   * `/au-saarthi/admin-password-hash`: the admin console password's hash (`uv run saarthi admin-password`).
 5. **IAM → Roles → Create role** → trusted entity **AWS service: EC2** → attach **AmazonSSMManagedInstanceCore**
    (Session Manager). Add an inline policy allowing only `s3:GetObject` on
    `arn:aws:s3:::au-saarthi-deploy-<random>/*` and `ssm:GetParameter` on
@@ -149,6 +151,8 @@ Tag every resource: `Owner=<your name>`, `Project=au-saarthi`.
    SAARTHI_ENV=prod
    SAARTHI_LLM_API_KEY=$(get /au-saarthi/openai-key)
    SAARTHI_ADMIN_API_KEY=$(get /au-saarthi/admin-key)
+   SAARTHI_ADMIN_USERNAME=au-admin
+   SAARTHI_ADMIN_PASSWORD_HASH=$(get /au-saarthi/admin-password-hash)
    SAARTHI_LLM_MODEL_ANSWER=<model chosen in step 0>
    SAARTHI_LLM_MODEL_FALLBACK=<same or a smaller model>
    SAARTHI_LLM_MODEL_FAST=<model for the understand step>
@@ -171,10 +175,7 @@ Tag every resource: `Owner=<your name>`, `Project=au-saarthi`.
    * Default behaviour: **Redirect HTTP to HTTPS**; allowed methods **GET, HEAD, OPTIONS, PUT, POST, PATCH,
      DELETE**; cache policy **CachingDisabled**; origin request policy **AllViewerExceptHostHeader**.
    * Behaviour `/static/*`: cache policy **CachingOptimized** (widget files).
-   * Behaviours `/v1/admin/*` and `/static/admin.html`: a **CloudFront Function** (viewer request) that returns 403.
-     The team opens the admin console through Session Manager instead:
-     `aws ssm start-session --target <instance-id> --document-name AWS-StartPortForwardingSession --parameters portNumber=80,localPortNumber=8080`
-     then `http://localhost:8080/static/admin.html`.
+   * No admin-path function: the admin console signs in with the pilot password (section 6a of the updated plan).
    * WAF: **off** (paid; the app already rate-limits per IP). Price class: **North America, Europe, Asia** (includes
      India). Tags. Wait for "Deployed" (about 5 minutes).
 10. **Smoke and load test** from the laptop against `https://<cloudfront-domain>`:
@@ -187,8 +188,8 @@ Tag every resource: `Owner=<your name>`, `Project=au-saarthi`.
 12. **Extension for the organisers**: `cd widget; npm run build:extension`, zip `extension/dist` as
     `au-saarthi-extension.zip`, and send it with these steps:
     1. Unzip. Chrome → `chrome://extensions` → **Developer mode** on → **Load unpacked** → the unzipped folder.
-    2. Click the AU Saarthi toolbar icon → **Service Endpoint** → `https://<cloudfront-domain>` → **Save** → **Allow**
-       when Chrome asks for permission for that site.
+    2. Nothing to configure: the extension's default server is the CloudFront address, which is in its manifest.
+       (To check: toolbar icon → **Service Endpoint** shows `https://<cloudfront-domain>`.)
     3. Open https://www.au.bank.in/ and click the Saarthi button.
 
     The extension reaches only the public `/v1` API (its worker refuses `/v1/admin`, and so does CloudFront) and

@@ -31,7 +31,7 @@ Tester's browser / Chrome extension ──HTTPS──> CloudFront (*.cloudfront.
      behaviour /static/*  : GET/HEAD, CachingOptimized, compress on
      behaviour /v1/*      : all methods, CachingDisabled, AllViewerExceptHostHeader, compress off,
                             origin response timeout 60 s, keep-alive 60 s
-     function (viewer req): block /static/admin.html and /v1/admin/* unless the viewer IP is the team's
+     admin console: public URL, password sign-in (server-side session, lockout, audit); /metrics admin-only
                                                    │  origin = the Elastic IP's public DNS name, HTTP, port 80
                                                    ▼
             EC2 t4g.large (finale: t4g.xlarge), Amazon Linux 2023 ARM, ap-south-1, IMDSv2 hop limit 2
@@ -39,7 +39,7 @@ Tester's browser / Chrome extension ──HTTPS──> CloudFront (*.cloudfront.
                                                    │
                                                    ├── LLM: Bedrock Converse, ap-south-1, instance role
                                                    │        answer openai.gpt-oss-120b-1:0, fallback/fast openai.gpt-oss-20b-1:0
-                                                   ├── SSM Parameter Store: admin key (SecureString)
+                                                   ├── SSM Parameter Store: admin key + admin password hash (SecureString)
                                                    └── S3 (private): the data snapshot to import
 ```
 
@@ -60,6 +60,8 @@ SAARTHI_LLM_MODEL_ANSWER=openai.gpt-oss-120b-1:0
 SAARTHI_LLM_MODEL_FALLBACK=openai.gpt-oss-20b-1:0
 SAARTHI_LLM_MODEL_FAST=openai.gpt-oss-20b-1:0
 SAARTHI_ADMIN_API_KEY=<from Parameter Store>
+SAARTHI_ADMIN_USERNAME=au-admin
+SAARTHI_ADMIN_PASSWORD_HASH=<from Parameter Store: /au-saarthi/admin-password-hash>
 SAARTHI_SCHEDULER_ENABLED=false
 SAARTHI_SNAPSHOT_AUTO_EXPORT=false
 SAARTHI_ALLOWED_ORIGINS=["https://<distribution>.cloudfront.net"]
@@ -166,13 +168,14 @@ volumes:
 
 7. Write `backend/.env` from Parameter Store; `docker compose -f docker-compose.pilot.yml up -d --build`; import the
    snapshot into the `saarthi-data` volume; restart `api`; check `/healthz` and `/readyz`.
-8. CloudFront distribution with the two behaviours and the admin-path function from section 1.
+8. CloudFront distribution with the two behaviours from section 1. No admin-path function: the console is reached
+   at `/static/admin.html` and signs in with the pilot username and password (shared only with AU).
 9. Nightly stop rule and idle shutdown (section 2).
 10. Smoke test through the CloudFront URL:
     * the brief's scenarios;
     * a streamed answer arriving word by word (proves CloudFront isn't buffering `/v1/chat/stream`);
     * a citation opening the live AU page with the line highlighted;
-    * the admin console blocked from a non-team IP;
+    * the admin console: wrong password refused, right one signs in, sign-out ends the session; `/metrics` gives 401;
     * a stop/start cycle with everything coming back by itself.
 11. Run the 327-question benchmark and the 90-question full-answer evaluation on Bedrock, the load test at 10 and 50
     users, and the Hindi/Hinglish parity check. These are the numbers for the deck.
@@ -180,6 +183,18 @@ volumes:
     domain to the manifest and rebuild).
 
 Every session: check spend in Billing → Budgets → Team-Budget-100USD and stop the instance at the end.
+
+## 6a. Admin console sign-in (pilot)
+
+No SSM port-forward and no IP allow-list: the console is public at `https://<distribution>/static/admin.html` and
+asks for a username and password. The server stores only a scrypt hash of the password (Parameter Store), keeps
+sessions server-side in Valkey (8 hours, HttpOnly + Secure + SameSite=Strict cookie scoped to `/v1/admin`), slows
+guessing to 5 tries a minute per address and locks an address out for 15 minutes after 10 failures, and writes every
+sign-in, failure and sign-out to the audit log. Changes need a console-only header as a second CSRF guard.
+`/metrics` answers only on the server itself or to an admin. The password is shared only with AU, privately.
+
+**Production:** the same console signs in through AU's SSO (OIDC: Entra ID, Okta, ADFS or Cognito) with MFA and AU's
+admin group; set `SAARTHI_ADMIN_OIDC_ISSUER` / `SAARTHI_ADMIN_OIDC_AUDIENCE` and remove the password hash.
 
 ## 7. Before the finale
 

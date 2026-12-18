@@ -389,6 +389,9 @@ Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 
 ### Engineering checks
 
+* Admin sign-in for the AWS pilot (username + password, server-side sessions, lockout, audit; `/metrics` admin-only
+  through CloudFront): 297 backend tests pass (7 new); ruff clean. Widget: 48 tests pass, TypeScript clean.
+
 * After the re-test fixes: 288 backend tests pass; ruff check and format clean (`src`, `tests`, `scripts`); mypy 69
   older errors, none in `rag/` or `api/`. Widget: 45 tests pass, TypeScript clean, bundle 37.9 KB gzip (CI budget 40 KB).
 * After the review fixes: 286 backend tests pass; ruff and mypy (`rag/`, `api/`) clean. Widget: 45 tests pass,
@@ -406,7 +409,7 @@ Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 | --- | --- |
 | T1 Sitemap discovery, crawl, redirects, duplicates, exclusions, updates | Done. 3,922 URLs, duplicates and re-issued PDFs resolved. Live crawling from this laptop is blocked by AU's CDN, so pages were captured politely; production needs the crawler's IPs allow-listed |
 | T1 Refresh every 24 h; stale / outdated / conflicting content | Done (nightly ECS job, facts diff, conflicts, stale radar). Not yet run on AWS |
-| T1 Admin: on-demand refresh, crawl status, failures, last success | Done (API checked end to end; console UI sign-in left to you) |
+| T1 Admin: on-demand refresh, crawl status, failures, last success | Done (console with pilot password sign-in; SSO/OIDC for production) |
 | T2 Relevant multi-page content, grounded answers with citations | Done. Every sentence cited, number check before display; PDF citations open at the page |
 | T2 Follow-ups, "can't find reliably", never invent | Done (hallucination 2.7% on the sample; the checker blocks uncited numbers) |
 | T2 Secure-channel / human routing | Done (config v3, messages in all three languages) |
@@ -419,7 +422,7 @@ Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 | T5 Accessible, mobile-responsive UI, suggestions, journeys | Done (checked on desktop and a 375 px phone) |
 | T5 Embeddable widget (script / npm), branding, small footprint | Done (~36 KB gzip, 0.6 KB loader) |
 | T5 Secure, versioned APIs; rollback; controlled config/content updates | Done (`/v1`, index versions with switch / rollback, audited config versions) |
-| T6 AWS architecture, scaling, queues, caching, limits, retries | Designed in Terraform (dev/test/prod). **Not deployed**: needs the AWS sandbox credentials |
+| T6 AWS architecture, scaling, queues, caching, limits, retries | Pilot **deployed** on AWS ap-south-1 (EC2 ARM + CloudFront, `docker-compose.pilot.yml`); the full dev/test/prod design is in Terraform |
 | T6 Monitoring, alerting, dashboards, cost per interaction | Built (metrics, CloudWatch in Terraform, cost per answer); AWS dashboards not live until deployed |
 | T6 Separate environments, secrets, HA / DR | In Terraform; not deployed |
 | §6 Benchmark with every required metric | Done. Human ratings still to be collected |
@@ -427,8 +430,9 @@ Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 ## 5. Still pending
 
 1. **Human evaluation ratings**: the sheet is generated; it needs 2-3 people at AU to rate about 50 answers.
-2. **AWS deployment**: the pilot plan is in `docs/DEPLOYMENT_PLAN.md` (one small instance started only for test
-   sessions, about $6-8 before the finale, Bedrock for the LLM). The full Terraform design (dev → test → prod) is for after the pilot.
+2. **AWS deployment**: the pilot is live (one EC2 instance behind CloudFront, `docs/DEPLOYMENT_PLAN_UPDATED.md`).
+   Still to do there: the benchmark re-run on the deployed model, and the finale-size instance. The full Terraform
+   design (dev → test → prod) is for after the pilot.
 3. **Full-quality re-run with a paid LLM quota**: the free tier caps tokens per minute and per day; in Test 2, 36 of
    90 items fell back to sources only. Re-run on Bedrock in the pilot.
 4. **Crawler allow-listing**: AU's CDN returns 429 after a few quick page loads; production needs its fixed IPs

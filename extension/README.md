@@ -1,9 +1,7 @@
 # AU Saarthi: live demo on www.au.bank.in (local browser extension)
 
 This shows the real Saarthi widget on AU's **live** website, with no mock page and no change to AU's site.
-It runs only in the browser where you load it: other visitors see nothing. The widget carries a permanent label,
-"Local demo overlay: this assistant runs on your computer and is not part of AU's website", so a demo
-audience is never misled.
+It runs only in the browser where you load it: other visitors see nothing, and AU's site is not modified.
 
 ## How it works
 
@@ -11,9 +9,9 @@ audience is never misled.
 www.au.bank.in page ── content.js mounts <Saarthi> in a Shadow DOM (AU's CSS can't touch it)
         │  widget API calls (fetch over a runtime Port, streamed)
         ▼
-background.js (extension worker) ── only http://127.0.0.1:8000/v1/* (public API; /v1/admin is refused)
+background.js (extension worker) ── only <API>/v1/* (public API; /v1/admin is refused)
         ▼
-Saarthi API on your machine (answers from the indexed AU pages)
+Saarthi API: by default the team's AWS pilot (https://d2qj2mhcqwtupj.cloudfront.net); or one on your machine
 ```
 
 * AU's Content-Security-Policy `connect-src` only allows AU hosts, so the page itself can't call our API.
@@ -25,14 +23,16 @@ Saarthi API on your machine (answers from the indexed AU pages)
 
 ## Load it (2 minutes)
 
-1. Start the API: `cd backend; uv run saarthi serve --port 8000`. Check http://127.0.0.1:8000/readyz says ready.
-2. Build the extension (already built in `extension/dist`): `cd widget; npm run build:extension`.
+1. Build the extension: `cd widget; npm run build:extension` (output in `extension/dist`). It talks to the AWS pilot
+   by default, so nothing else needs to run.
+2. For local development instead: `cd backend; uv run saarthi serve --port 8000`, then in the toolbar popup set the
+   API address to `http://127.0.0.1:8000` and Save.
 3. Chrome or Edge → `chrome://extensions` (or `edge://extensions`) → turn on **Developer mode** → **Load unpacked** →
    select the `extension/dist` folder.
 4. Open https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates → click **Ask AU Saarthi (demo)**.
 
-The toolbar popup turns the overlay on/off and changes the API address (e.g. a deployed test API; Chrome asks for
-permission for that host).
+The toolbar popup turns the overlay on/off and changes the API address. The AWS pilot and localhost are already
+permitted; any other host makes Chrome ask for permission.
 
 ## Cover the whole site: "Learn pages as I browse" (optional)
 

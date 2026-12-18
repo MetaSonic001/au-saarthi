@@ -370,10 +370,25 @@ def main(argv: list[str] | None = None) -> int:
     ej = sub.add_parser("eval-journeys", help="run every path of every guided journey against the index and check the results")
     ej.add_argument("--lang", help="comma-separated: en,hi,hinglish")
 
+    sub.add_parser("admin-password", help="hash a new admin console password (prints SAARTHI_ADMIN_PASSWORD_HASH's value)")
     cd = sub.add_parser("config-defaults", help="reset chosen runtime-config keys to the shipped defaults (publishes a new, reversible version)")
     cd.add_argument("keys", help="comma-separated top-level or dotted keys, e.g. products,journeys,nudges.minors_keywords")
 
     args = p.parse_args(argv)
+    if args.cmd == "admin-password":
+        import getpass
+
+        from saarthi.api.security import hash_password
+
+        pw = getpass.getpass("New admin console password: ")
+        if len(pw) < 16:
+            print("Use at least 16 characters.", file=sys.stderr)
+            return 2
+        if getpass.getpass("Again: ") != pw:
+            print("The two entries differ.", file=sys.stderr)
+            return 2
+        print(hash_password(pw))
+        return 0
     if args.cmd == "eval-conversion":
         from saarthi.evals.conversion import run_conversion
 

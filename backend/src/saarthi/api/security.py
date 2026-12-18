@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import os
 import time
 import uuid
 from typing import Any
@@ -38,12 +40,82 @@ def _jwks_client(issuer: str) -> jwt.PyJWKClient:
     return client
 
 
+# ---- Password sign-in (proof of concept; production uses the bank's SSO) ----
+SESSION_COOKIE = "saarthi_admin"
+_SAFE = {"GET", "HEAD", "OPTIONS"}
+
+
+def _b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def _unb64(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def hash_password(password: str, *, n: int = 2**15, r: int = 8, p: int = 1) -> str:
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=128 * 1024 * 1024, dklen=32)
+    # "." separators: safe in .env files and shell heredocs (a "$" would be expanded there).
+    return f"scrypt.{n}.{r}.{p}.{_b64(salt)}.{_b64(dk)}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, n, r, p, salt, dk = stored.strip().split(".")
+        if algo != "scrypt":
+            return False
+        got = hashlib.scrypt(password.encode(), salt=_unb64(salt), n=int(n), r=int(r), p=int(p), maxmem=128 * 1024 * 1024, dklen=len(_unb64(dk)))
+        return hmac.compare_digest(got, _unb64(dk))
+    except (ValueError, TypeError):
+        return False
+
+
+def _session_key(settings: Settings) -> bytes:
+    # Derived from the stored hash: changing the password ends every session.
+    h = settings.admin_password_hash.get_secret_value() if settings.admin_password_hash else ""
+    return hashlib.sha256(b"saarthi-admin-session|" + h.encode()).digest()
+
+
+def make_session(settings: Settings, user: str) -> tuple[str, str]:
+    """Returns (cookie value, session id). The id must also exist server-side (cache) to be accepted."""
+    sid = _b64(os.urandom(18))
+    exp = int(time.time()) + settings.admin_session_hours * 3600
+    body = _b64(f"{user}|{exp}|{sid}".encode())
+    sig = _b64(hmac.new(_session_key(settings), body.encode(), hashlib.sha256).digest())
+    return f"{body}.{sig}", sid
+
+
+def read_session(settings: Settings, cookie: str) -> tuple[str, str] | None:
+    """(user, session id) for a valid, unexpired, correctly signed cookie; else None."""
+    try:
+        body, sig = cookie.split(".", 1)
+        want = _b64(hmac.new(_session_key(settings), body.encode(), hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, want):
+            return None
+        user, exp, sid = _unb64(body).decode().split("|")
+        if int(exp) < time.time():
+            return None
+        return user, sid
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
 def authenticate_admin(request: Request, settings: Settings) -> AdminPrincipal:
-    """Local: X-Admin-Key. Production: OIDC bearer token (e.g. Cognito / AU's IdP) with the admin group."""
+    """X-Admin-Key (team scripts); a password-sign-in session cookie (proof of concept); or an OIDC bearer token
+    from the bank's SSO (production) with the admin group."""
     key = request.headers.get("x-admin-key")
     if key and settings.admin_api_key:
         if hmac.compare_digest(hashlib.sha256(key.encode()).digest(), hashlib.sha256(settings.admin_api_key.get_secret_value().encode()).digest()):
             return AdminPrincipal(sub="admin-key")
+    cookie = request.cookies.get(SESSION_COOKIE)
+    if cookie and settings.admin_password_hash:
+        got = read_session(settings, cookie)
+        if got:
+            # SameSite=Strict already stops cross-site use; a custom header on changes is a second CSRF guard.
+            if request.method not in _SAFE and request.headers.get("x-saarthi-admin") != "1":
+                raise HTTPException(403, "missing admin request header")
+            return AdminPrincipal(sub=got[0], sid=got[1])
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer ") and settings.admin_oidc_issuer:
         token = auth.split(" ", 1)[1]

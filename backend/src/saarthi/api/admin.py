@@ -4,6 +4,7 @@ versions with rollback, audit log. Every state-changing call is written to the a
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import hmac
 import json
 from collections.abc import Sequence
@@ -13,10 +14,11 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 
-from saarthi.api.security import AdminPrincipal, authenticate_admin
+from saarthi.api.security import SESSION_COOKIE, AdminPrincipal, authenticate_admin, client_ip, make_session, verify_password
 from saarthi.ingest.pipeline import IngestPipeline, save_capture
 from saarthi.ops.config_store import validate_config
 from saarthi.ops.maintenance import purge_old_records
@@ -40,8 +42,16 @@ from saarthi.storage.db import (
 log = structlog.get_logger(__name__)
 
 
-def admin(request: Request) -> AdminPrincipal:
-    return authenticate_admin(request, request.app.state.rt.settings)
+async def _live_session(request: Request, who: AdminPrincipal) -> AdminPrincipal:
+    """A sign-in cookie counts only while its session is held server-side (signing out or expiry ends it)."""
+    sid = who.get("sid")
+    if sid and not await request.app.state.rt.cache.get(f"adminsess:{sid}"):
+        raise HTTPException(401, "session ended; sign in again")
+    return who
+
+
+async def admin(request: Request) -> AdminPrincipal:
+    return await _live_session(request, authenticate_admin(request, request.app.state.rt.settings))
 
 
 async def _drained(request: Request) -> None:
@@ -52,13 +62,83 @@ async def _drained(request: Request) -> None:
 router = APIRouter(prefix="/v1/admin", tags=["admin"], dependencies=[Depends(admin), Depends(_drained)])
 
 
-def capture_principal(request: Request) -> AdminPrincipal:
+async def capture_principal(request: Request) -> AdminPrincipal:
     """Admin, or the capture-only token (lets a browser tab upload pages without holding the admin key)."""
     s = request.app.state.rt.settings
     tok = request.headers.get("x-capture-token")
     if tok and s.capture_token and hmac.compare_digest(tok.encode(), s.capture_token.get_secret_value().encode()):
         return AdminPrincipal(sub="capture-token")
-    return authenticate_admin(request, s)
+    return await _live_session(request, authenticate_admin(request, s))
+
+
+# ---- Password sign-in (proof of concept). Production signs in through the bank's SSO (OIDC) instead. ----
+login_router = APIRouter(prefix="/v1/admin", tags=["admin"])
+_LOGIN_PER_MIN, _MAX_FAILS, _LOCK_S = 5, 10, 900
+
+
+class LoginIn(BaseModel):
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=256)
+
+
+@login_router.post("/login")
+async def login(request: Request, body: LoginIn) -> JSONResponse:
+    rt = _rt(request)
+    s = rt.settings
+    if not s.admin_password_hash:
+        raise HTTPException(404, "password sign-in is not enabled")
+    ipk = hashlib.sha256(client_ip(request, s.trusted_proxies).encode()).hexdigest()[:24]
+    fails_key = f"adminfail:{ipk}"
+    fails = int(await rt.cache.get(fails_key) or 0)
+    if fails >= _MAX_FAILS:
+        raise HTTPException(429, "Too many failed sign-ins. Try again in 15 minutes.", headers={"retry-after": str(_LOCK_S)})
+    if await rt.cache.incr_window(f"adminlogin:{ipk}", 60) > _LOGIN_PER_MIN:
+        raise HTTPException(429, "Too many sign-in attempts. Wait a minute.", headers={"retry-after": "60"})
+    user_ok = hmac.compare_digest(body.username.strip().lower().encode(), s.admin_username.lower().encode())
+    # Always run the (deliberately slow) hash check, so a wrong username takes as long as a wrong password.
+    pw_ok = await asyncio.to_thread(verify_password, body.password, s.admin_password_hash.get_secret_value())
+    if not (user_ok and pw_ok):
+        await rt.cache.set(fails_key, fails + 1, _LOCK_S)
+        await rt.db.audit(f"ip:{ipk[:8]}", "admin.login_failed")
+        raise HTTPException(401, "Wrong username or password.")
+    await rt.cache.delete(fails_key)
+    cookie, sid = make_session(s, s.admin_username)
+    ttl = s.admin_session_hours * 3600
+    await rt.cache.set(f"adminsess:{sid}", 1, ttl)
+    await rt.db.audit(s.admin_username, "admin.login")
+    resp = JSONResponse({"ok": True, "user": s.admin_username, "expires_in_s": ttl})
+    resp.set_cookie(
+        SESSION_COOKIE, cookie, max_age=ttl, path="/v1/admin", httponly=True, samesite="strict", secure=s.env == "prod" or request.url.scheme == "https"
+    )
+    return resp
+
+
+@login_router.post("/logout")
+async def logout(request: Request) -> JSONResponse:
+    rt = _rt(request)
+    try:
+        who = authenticate_admin(request, rt.settings)
+        if who.get("sid"):
+            await rt.cache.delete(f"adminsess:{who['sid']}")
+            await rt.db.audit(who.name, "admin.logout")
+    except HTTPException:
+        pass
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(SESSION_COOKIE, path="/v1/admin")
+    return resp
+
+
+@login_router.get("/session")
+async def session(request: Request) -> dict[str, Any]:
+    """Lets the console know whether its cookie is still good, and whether password sign-in is offered."""
+    rt = _rt(request)
+    out: dict[str, Any] = {"password_login": bool(rt.settings.admin_password_hash), "signed_in": False}
+    try:
+        who = await admin(request)
+        out.update(signed_in=True, user=who.name)
+    except HTTPException:
+        pass
+    return out
 
 
 capture_router = APIRouter(prefix="/v1/admin", tags=["admin"])

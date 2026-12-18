@@ -130,6 +130,11 @@ class Settings(BaseSettings):
     admin_api_key: SecretStr | None = None  # local; prod uses OIDC
     admin_oidc_issuer: str | None = None
     admin_oidc_audience: str | None = None
+    # Proof-of-concept sign-in for the admin console: one account, password stored only as a scrypt hash
+    # (`saarthi admin-password` makes one). Production replaces it with the bank's SSO (the OIDC settings above).
+    admin_username: str = "au-admin"
+    admin_password_hash: SecretStr | None = None
+    admin_session_hours: int = 8
     rate_limit_per_minute: int = 20
     max_question_chars: int = 1000
     session_ttl_s: int = 1800
