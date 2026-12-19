@@ -1,0 +1,95 @@
+1
+00:00:00,400 --> 00:00:11,608
+This is a live recording of AU Saarthi on AU's real website, followed by its admin console. Every answer comes from our server as you watch.
+
+2
+00:00:14,270 --> 00:00:17,126
+One click opens the assistant.
+
+3
+00:00:18,800 --> 00:00:27,032
+First, the two year F D rate. Rates are read straight from AU's own table, with no language model.
+
+4
+00:00:27,880 --> 00:00:34,792
+Seven point two five percent, or seven point seven five for seniors, with the source underneath.
+
+5
+00:00:35,330 --> 00:00:41,090
+Show on page scrolls AU's own table to the exact row the answer came from.
+
+6
+00:00:42,930 --> 00:00:53,274
+The F D calculator uses the same cited rate. Five lakh rupees for twenty four months comes to about five lakh, seventy seven thousand.
+
+7
+00:00:58,610 --> 00:01:01,250
+It understands Hinglish too.
+
+8
+00:01:06,190 --> 00:01:12,166
+One lakh for eighteen months gives about one lakh, eleven thousand rupees.
+
+9
+00:01:12,650 --> 00:01:15,410
+Now a new chat, in Hindi.
+
+10
+00:01:25,660 --> 00:01:31,876
+Six point eight five percent for a senior citizen, in Hindi, with the same sources.
+
+11
+00:01:34,320 --> 00:01:45,816
+On the savings account page, we ask about the minimum balance. This answer is written by the language model, and checked against AU's pages before it is shown.
+
+12
+00:01:52,430 --> 00:01:58,142
+Ten thousand rupees for urban branches, and five thousand for core branches.
+
+13
+00:02:00,050 --> 00:02:05,354
+Tapping the citation highlights the exact F A Q line on AU's page.
+
+14
+00:02:10,340 --> 00:02:14,660
+For service problems, it asks before it answers.
+
+15
+00:02:18,500 --> 00:02:28,724
+Card not working? It offers four specific choices. We pick lost or stolen, and it points only to AU's official channels.
+
+16
+00:02:34,060 --> 00:02:40,372
+If someone types their card number, it is masked in the browser before anything is sent.
+
+17
+00:02:49,310 --> 00:02:54,422
+And an attempt to override its instructions is politely refused.
+
+18
+00:03:05,840 --> 00:03:14,312
+Now the admin console for AU's team. The pilot signs in with a password; production uses AU's single sign-on.
+
+19
+00:03:15,340 --> 00:03:23,716
+The first tab shows index health, cost per chat, and a kill switch that turns off A I answers within seconds.
+
+20
+00:03:27,000 --> 00:03:33,720
+Content radar finds rates that disagree between AU's pages, so the team can fix the source.
+
+21
+00:03:38,240 --> 00:03:45,728
+What changed lists every rate that moved at each crawl, so it can be checked against the rate circular.
+
+22
+00:03:50,570 --> 00:03:57,890
+Quality and funnel shows the questions we just asked, by language, with card numbers already masked.
+
+23
+00:04:07,490 --> 00:04:13,490
+Every config change is versioned, can be rolled back, and is written to the audit log.
+
+24
+00:04:25,580 --> 00:04:34,028
+AU Saarthi. Grounded answers, and one honest next step. Thank you, from Team Enigma Trio.

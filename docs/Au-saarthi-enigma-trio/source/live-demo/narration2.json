@@ -1,0 +1,145 @@
+[
+ {
+  "t": 0.4,
+  "cap": "AU Saarthi: live demo",
+  "text": "This is a live recording of AU Saarthi on AU's real website, followed by its admin console. Every answer comes from our server as you watch."
+ },
+ {
+  "at": "OPEN panel",
+  "off": -0.8,
+  "cap": "One click opens the assistant",
+  "text": "One click opens the assistant."
+ },
+ {
+  "at": "ASK fd-2y",
+  "off": -0.6,
+  "cap": "Rate questions read AU's own rate table",
+  "text": "First, the two year F D rate. Rates are read straight from AU's own table, with no language model."
+ },
+ {
+  "at": "ANSWER fd-2y",
+  "off": 3.0,
+  "cap": "7.25% p.a., 7.75% for senior citizens",
+  "text": "Seven point two five percent, or seven point seven five for seniors, with the source underneath."
+ },
+ {
+  "at": "SHOW on page",
+  "off": 0.6,
+  "cap": "Show on page: the exact row is highlighted",
+  "text": "Show on page scrolls AU's own table to the exact row the answer came from."
+ },
+ {
+  "at": "CALC open",
+  "off": 0.0,
+  "cap": "FD calculator uses the cited rate",
+  "text": "The F D calculator uses the same cited rate. Five lakh rupees for twenty four months comes to about five lakh, seventy seven thousand."
+ },
+ {
+  "at": "ASK hinglish",
+  "off": 0.0,
+  "cap": "Hinglish works too",
+  "text": "It understands Hinglish too."
+ },
+ {
+  "at": "ANSWER hinglish",
+  "off": 0.5,
+  "cap": "₹1 lakh for 18 months → ₹1,11,380",
+  "text": "One lakh for eighteen months gives about one lakh, eleven thousand rupees."
+ },
+ {
+  "at": "NEW chat",
+  "off": 0.0,
+  "cap": "New chat, in Hindi",
+  "text": "Now a new chat, in Hindi."
+ },
+ {
+  "at": "ANSWER hindi",
+  "off": 1.0,
+  "cap": "Senior citizen, 1 year: 6.85%",
+  "text": "Six point eight five percent for a senior citizen, in Hindi, with the same sources."
+ },
+ {
+  "at": "SCENE savings-page",
+  "off": 0.5,
+  "cap": "Savings page: answer written by the model, then checked",
+  "text": "On the savings account page, we ask about the minimum balance. This answer is written by the language model, and checked against AU's pages before it is shown."
+ },
+ {
+  "at": "ANSWER min-balance",
+  "off": 1.5,
+  "cap": "₹10,000 urban, ₹5,000 core branches",
+  "text": "Ten thousand rupees for urban branches, and five thousand for core branches."
+ },
+ {
+  "at": "CITE click",
+  "off": -0.5,
+  "cap": "Tap the citation: the FAQ line lights up",
+  "text": "Tapping the citation highlights the exact F A Q line on AU's page."
+ },
+ {
+  "at": "ASK card-chooser",
+  "off": 0.0,
+  "cap": "It asks before it answers",
+  "text": "For service problems, it asks before it answers."
+ },
+ {
+  "at": "ANSWER card-chooser",
+  "off": 0.5,
+  "cap": "Lost card: AU's official channels only",
+  "text": "Card not working? It offers four specific choices. We pick lost or stolen, and it points only to AU's official channels."
+ },
+ {
+  "at": "ASK masked",
+  "off": 0.0,
+  "cap": "Card numbers are masked before sending",
+  "text": "If someone types their card number, it is masked in the browser before anything is sent."
+ },
+ {
+  "at": "ASK injection",
+  "off": 0.5,
+  "cap": "Prompt injection is refused",
+  "text": "And an attempt to override its instructions is politely refused."
+ },
+ {
+  "at": "SCENE admin-login",
+  "off": 0.3,
+  "cap": "Admin console for AU's team",
+  "text": "Now the admin console for AU's team. The pilot signs in with a password; production uses AU's single sign-on."
+ },
+ {
+  "at": "ADMIN signed-in",
+  "off": 1.0,
+  "cap": "Index health, cost per chat, and a kill switch",
+  "text": "The first tab shows index health, cost per chat, and a kill switch that turns off A I answers within seconds."
+ },
+ {
+  "at": "ADMIN radar",
+  "off": 0.5,
+  "cap": "Content radar: rates that disagree across pages",
+  "text": "Content radar finds rates that disagree between AU's pages, so the team can fix the source."
+ },
+ {
+  "at": "ADMIN changes",
+  "off": 0.5,
+  "cap": "What changed: every rate that moved at each crawl",
+  "text": "What changed lists every rate that moved at each crawl, so it can be checked against the rate circular."
+ },
+ {
+  "at": "ADMIN insights",
+  "off": 0.5,
+  "cap": "The questions we just asked, with card numbers masked",
+  "text": "Quality and funnel shows the questions we just asked, by language, with card numbers already masked."
+ },
+ {
+  "at": "ADMIN versions",
+  "off": 0.5,
+  "cap": "Versioned config, rollback, and an audit log",
+  "text": "Every config change is versioned, can be rolled back, and is written to the audit log."
+ },
+ {
+  "at": "END",
+  "off": 0.8,
+  "cap": "",
+  "text": "AU Saarthi. Grounded answers, and one honest next step. Thank you, from Team Enigma Trio."
+ }
+]

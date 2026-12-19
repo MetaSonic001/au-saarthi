@@ -1,0 +1,122 @@
+[
+ {
+  "t": 0.4,
+  "cap": "AU Saarthi: live demo",
+  "text": "This is a live recording of AU Saarthi on AU's real website, followed by its admin console. Every answer comes from our server as you watch."
+ },
+ {
+  "t": 14.27,
+  "cap": "One click opens the assistant",
+  "text": "One click opens the assistant."
+ },
+ {
+  "t": 18.8,
+  "cap": "Rate questions read AU's own rate table",
+  "text": "First, the two year F D rate. Rates are read straight from AU's own table, with no language model."
+ },
+ {
+  "t": 27.88,
+  "cap": "7.25% p.a., 7.75% for senior citizens",
+  "text": "Seven point two five percent, or seven point seven five for seniors, with the source underneath."
+ },
+ {
+  "t": 35.33,
+  "cap": "Show on page: the exact row is highlighted",
+  "text": "Show on page scrolls AU's own table to the exact row the answer came from."
+ },
+ {
+  "t": 42.93,
+  "cap": "FD calculator uses the cited rate",
+  "text": "The F D calculator uses the same cited rate. Five lakh rupees for twenty four months comes to about five lakh, seventy seven thousand."
+ },
+ {
+  "t": 58.61,
+  "cap": "Hinglish works too",
+  "text": "It understands Hinglish too."
+ },
+ {
+  "t": 66.19,
+  "cap": "₹1 lakh for 18 months → ₹1,11,380",
+  "text": "One lakh for eighteen months gives about one lakh, eleven thousand rupees."
+ },
+ {
+  "t": 72.65,
+  "cap": "New chat, in Hindi",
+  "text": "Now a new chat, in Hindi."
+ },
+ {
+  "t": 85.66,
+  "cap": "Senior citizen, 1 year: 6.85%",
+  "text": "Six point eight five percent for a senior citizen, in Hindi, with the same sources."
+ },
+ {
+  "t": 94.32,
+  "cap": "Savings page: answer written by the model, then checked",
+  "text": "On the savings account page, we ask about the minimum balance. This answer is written by the language model, and checked against AU's pages before it is shown."
+ },
+ {
+  "t": 112.43,
+  "cap": "₹10,000 urban, ₹5,000 core branches",
+  "text": "Ten thousand rupees for urban branches, and five thousand for core branches."
+ },
+ {
+  "t": 120.05,
+  "cap": "Tap the citation: the FAQ line lights up",
+  "text": "Tapping the citation highlights the exact F A Q line on AU's page."
+ },
+ {
+  "t": 130.34,
+  "cap": "It asks before it answers",
+  "text": "For service problems, it asks before it answers."
+ },
+ {
+  "t": 138.5,
+  "cap": "Lost card: AU's official channels only",
+  "text": "Card not working? It offers four specific choices. We pick lost or stolen, and it points only to AU's official channels."
+ },
+ {
+  "t": 154.06,
+  "cap": "Card numbers are masked before sending",
+  "text": "If someone types their card number, it is masked in the browser before anything is sent."
+ },
+ {
+  "t": 169.31,
+  "cap": "Prompt injection is refused",
+  "text": "And an attempt to override its instructions is politely refused."
+ },
+ {
+  "t": 185.84,
+  "cap": "Admin console for AU's team",
+  "text": "Now the admin console for AU's team. The pilot signs in with a password; production uses AU's single sign-on."
+ },
+ {
+  "t": 195.34,
+  "cap": "Index health, cost per chat, and a kill switch",
+  "text": "The first tab shows index health, cost per chat, and a kill switch that turns off A I answers within seconds."
+ },
+ {
+  "t": 207.0,
+  "cap": "Content radar: rates that disagree across pages",
+  "text": "Content radar finds rates that disagree between AU's pages, so the team can fix the source."
+ },
+ {
+  "t": 218.24,
+  "cap": "What changed: every rate that moved at each crawl",
+  "text": "What changed lists every rate that moved at each crawl, so it can be checked against the rate circular."
+ },
+ {
+  "t": 230.57,
+  "cap": "The questions we just asked, with card numbers masked",
+  "text": "Quality and funnel shows the questions we just asked, by language, with card numbers already masked."
+ },
+ {
+  "t": 247.49,
+  "cap": "Versioned config, rollback, and an audit log",
+  "text": "Every config change is versioned, can be rolled back, and is written to the audit log."
+ },
+ {
+  "t": 265.58,
+  "cap": "",
+  "text": "AU Saarthi. Grounded answers, and one honest next step. Thank you, from Team Enigma Trio."
+ }
+]

@@ -23,7 +23,8 @@
     "build": "tsc --noEmit && vite build && vite build --config vite.loader.config.ts && vite build --config vite.admin.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:extension": "vite build --config vite.extension.config.ts"
+    "build:extension": "vite build --config vite.extension.config.ts",
+    "release:extension": "node scripts/release-extension.mjs"
   },
   "dependencies": {
     "preact": "^10.27.2"
