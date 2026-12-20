@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import os
 import time
 import uuid
@@ -140,8 +141,31 @@ def client_ip(request: Request, trusted_proxies: int) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _origin_ok(request: Request) -> bool:
+    """With an origin secret set, only CloudFront (which adds the header) and calls made on the box itself get in."""
+    settings = getattr(getattr(request.app.state, "rt", None), "settings", None)
+    secret = settings.origin_secret.get_secret_value() if settings and settings.origin_secret else ""
+    if not secret:
+        return True
+    if hmac.compare_digest(request.headers.get("x-origin-verify", ""), secret):
+        return True
+    # The box itself, or the Docker host through the port mapping (a private address), without a proxy hop.
+    host = request.client.host if request.client else ""
+    if "x-forwarded-for" in request.headers:
+        return False
+    if host in ("localhost", "testclient"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private
+
+
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
+        if not _origin_ok(request):
+            return JSONResponse({"detail": "forbidden"}, status_code=403)
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex
         structlog.contextvars.bind_contextvars(request_id=rid)
         if int(request.headers.get("content-length") or 0) > 6_000_000:
@@ -190,7 +214,13 @@ async def rate_limit(request: Request, cache: Any, settings: Settings, session_i
     ip_key = hashlib.sha256(ip.encode()).hexdigest()[:24]
     n_ip = await cache.incr_window(f"{bucket}ip:{ip_key}", 60)
     n_sess = await cache.incr_window(f"{bucket}s:{session_id[:64]}", 60) if session_id else 0
-    # Per-IP allowance is wider: offices and mobile carriers put many customers behind one address.
-    if n_ip > limit * 5 or n_sess > limit:
+    # Per-IP allowance is wider: offices and mobile carriers put many customers behind one address. Questions have
+    # their own per-IP numbers (a new session id per request must not lift the limit); cheap writes keep 5x.
+    ip_limit = settings.rate_limit_ip_per_minute if not bucket else limit * 5
+    if n_ip > ip_limit or n_sess > limit:
         RATE_LIMITED.inc()
         raise HTTPException(429, "Too many requests. Please wait a moment.", headers={"retry-after": "30"})
+    if not bucket and settings.rate_limit_ip_per_day > 0:
+        if await cache.incr_window(f"day:ip:{ip_key}", 86400) > settings.rate_limit_ip_per_day:
+            RATE_LIMITED.inc()
+            raise HTTPException(429, "Daily question limit reached for this network. Please try again tomorrow.", headers={"retry-after": "3600"})

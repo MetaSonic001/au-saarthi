@@ -204,6 +204,25 @@ admin group; set `SAARTHI_ADMIN_OIDC_ISSUER` / `SAARTHI_ADMIN_OIDC_AUDIENCE` and
 * Keep Groq (or the organisers' ChatGPT key) as a written-down fallback: switching is one `.env` change and a
   restart.
 
+## 7a. Spend guards (code) and origin lock
+
+The API protects the model budget on its own:
+
+* **Daily model budget** `SAARTHI_LLM_DAILY_BUDGET_USD` (default 3): the day's estimated LLM cost is tracked from
+  token counts; once it reaches the budget, answers switch to search-only (AU's pages and quotes, no model) until
+  midnight IST. Rate questions are answered from AU's tables and never use the model.
+* **Question limits:** 10 a minute per chat session, 40 a minute and 600 a day per network address (a new session
+  id per request does not lift the address limits).
+* **Origin lock** `SAARTHI_ORIGIN_SECRET`: CloudFront → distribution → Origins → the EC2 origin → Edit → **Add
+  custom header** `x-origin-verify` = a long random value, and the same value in `backend/.env`. Requests that skip
+  CloudFront get 403; checks run on the instance itself (`curl localhost/readyz`) still work.
+* **Admin → Spend & limits** shows today's spend against the budget, 14 days of questions / model answers / cost,
+  the limits in force and, with `SAARTHI_AWS_COST_EXPLORER=true` and `ce:GetCostAndUsage` on the instance role,
+  the month's AWS bill by service (cached 6 h; each Cost Explorer call costs $0.01).
+
+Outside the code: a separate OpenAI project and key for the server with a project budget and alert, and an AWS
+Budgets alert.
+
 ## 8. After the hackathon (cleanup, before 31 December)
 
 Unchanged from the original:

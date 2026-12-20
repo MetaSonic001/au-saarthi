@@ -875,3 +875,14 @@ async def purge(request: Request, who: AdminPrincipal = Depends(admin)) -> dict[
     out = await purge_old_records(rt)
     await rt.db.audit(who.name, "retention.purge", **out)
     return out
+
+
+@router.get("/spend")
+async def spend_report(request: Request, days: int = 14, refresh_aws: bool = False) -> dict[str, Any]:
+    """Model spend per day (estimated from the interaction log), the daily cap, the limits, and AWS cost if enabled."""
+    from saarthi.ops import spend
+
+    rt = _rt(request)
+    out = await spend.report(rt, days)
+    out["aws"] = await spend.aws_cost(rt, refresh=refresh_aws)
+    return out

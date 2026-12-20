@@ -1,0 +1,163 @@
+"""Daily LLM spend: a running total per India day, a cap that switches answers to search-only, and a spend report.
+
+The total lives in the shared cache (fast, one read per question). On a cache miss (restart, new day) it is rebuilt
+from the interaction log, which records every answer's estimated cost, so a restart never resets the cap.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import func, select
+
+if TYPE_CHECKING:
+    from saarthi.runtime import Runtime
+
+IST = timedelta(hours=5, minutes=30)
+_KEY = "spend:day:"
+_TTL = 3 * 86400
+
+
+def day(now: datetime | None = None) -> str:
+    """The India calendar day (the cap resets at midnight IST)."""
+    return ((now or datetime.now(UTC)) + IST).strftime("%Y-%m-%d")
+
+
+def day_start_utc(d: str) -> datetime:
+    return datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=UTC) - IST
+
+
+async def _from_log(rt: Runtime, d: str) -> float:
+    from saarthi.storage.db import Interaction
+
+    start = day_start_utc(d)
+    async with rt.db.session() as s:
+        total = (await s.execute(select(func.sum(Interaction.cost_usd)).where(Interaction.at >= start, Interaction.at < start + timedelta(days=1)))).scalar()
+    return float(total or 0.0)
+
+
+async def today(rt: Runtime) -> float:
+    d = day()
+    v = await rt.cache.get(_KEY + d)
+    if v is None:
+        v = await _from_log(rt, d)
+        await rt.cache.set(_KEY + d, v, _TTL)
+    return float(v)
+
+
+_lock = asyncio.Lock()
+
+
+async def add(rt: Runtime, usd: float) -> None:
+    if usd <= 0:
+        return
+    async with _lock:  # one API worker: the lock makes read-add-write safe
+        total = await today(rt)
+        await rt.cache.set(_KEY + day(), total + usd, _TTL)
+
+
+async def over_budget(rt: Runtime) -> bool:
+    cap = rt.settings.llm_daily_budget_usd
+    return cap > 0 and await today(rt) >= cap
+
+
+async def report(rt: Runtime, days: int = 14) -> dict[str, Any]:
+    """Per-day questions, model answers and estimated LLM cost from the log, plus today's cap status."""
+    from saarthi.storage.db import Interaction
+
+    days = max(1, min(days, 60))
+    start = day_start_utc(day()) - timedelta(days=days - 1)
+    async with rt.db.session() as s:
+        rows = (await s.execute(select(Interaction.at, Interaction.cost_usd, Interaction.status).where(Interaction.at >= start))).all()
+    by_day: dict[str, dict[str, Any]] = {}
+    for i in range(days):
+        d = day(start + timedelta(days=i, hours=6))
+        by_day[d] = {"day": d, "questions": 0, "model_answers": 0, "search_only": 0, "cost_usd": 0.0}
+    for at, cost, status in rows:
+        at = at if at.tzinfo else at.replace(tzinfo=UTC)
+        r = by_day.get(day(at))
+        if r is None:
+            continue
+        r["questions"] += 1
+        r["cost_usd"] += cost or 0.0
+        r["model_answers"] += 1 if (cost or 0) > 0 else 0
+        r["search_only"] += 1 if status in ("search_only", "busy") else 0
+    series = [dict(v, cost_usd=round(v["cost_usd"], 4)) for v in by_day.values()]
+    month = day()[:7]
+    spent_today = await today(rt)
+    cap = rt.settings.llm_daily_budget_usd
+    answered = [r for r in series if r["model_answers"]]
+    per_answer = sum(r["cost_usd"] for r in answered) / max(1, sum(r["model_answers"] for r in answered)) if answered else None
+    return {
+        "day": day(),
+        "today_usd": round(spent_today, 4),
+        "daily_cap_usd": cap,
+        "capped": cap > 0 and spent_today >= cap,
+        "month_to_date_usd": round(sum(r["cost_usd"] for r in series if r["day"].startswith(month)), 4),
+        "window_days": days,
+        "window_usd": round(sum(r["cost_usd"] for r in series), 4),
+        "avg_cost_per_model_answer_usd": round(per_answer, 6) if per_answer is not None else None,
+        "series": series,
+        "limits": {
+            "per_session_per_minute": rt.settings.rate_limit_per_minute,
+            "per_ip_per_minute": rt.settings.rate_limit_ip_per_minute,
+            "per_ip_per_day": rt.settings.rate_limit_ip_per_day,
+        },
+        "llm": {"provider": rt.llm.name, "answer_model": rt.settings.llm_model_answer, "fast_model": rt.settings.llm_model_fast},
+        "note": "Estimated from token counts and the price table (SAARTHI_LLM_PRICES); the provider's bill is the final figure.",
+    }
+
+
+# ---- AWS cost (optional): Cost Explorer, cached, because each API call costs $0.01 and the data lags about a day.
+_aws_cache: dict[str, Any] = {"at": 0.0, "data": None}
+
+
+def _aws_cost_sync(tag_key: str, tag_value: str) -> dict[str, Any]:
+    import boto3
+
+    ce = boto3.client("ce", region_name="us-east-1")  # Cost Explorer has one endpoint
+    now = datetime.now(UTC).date()
+    start = now.replace(day=1)
+    end = now + timedelta(days=1)
+    q: dict[str, Any] = {
+        "TimePeriod": {"Start": start.isoformat(), "End": end.isoformat()},
+        "Granularity": "MONTHLY",
+        "Metrics": ["UnblendedCost"],
+        "GroupBy": [{"Type": "DIMENSION", "Key": "SERVICE"}],
+    }
+    if tag_key:
+        q["Filter"] = {"Tags": {"Key": tag_key, "Values": [tag_value]}}
+    res = ce.get_cost_and_usage(**q)
+    services = []
+    for period in res.get("ResultsByTime", []):
+        for g in period.get("Groups", []):
+            amt = float(g["Metrics"]["UnblendedCost"]["Amount"])
+            if amt >= 0.005:
+                services.append({"service": g["Keys"][0], "usd": round(amt, 2)})
+    services.sort(key=lambda x: -x["usd"])
+    return {
+        "enabled": True,
+        "month": start.isoformat()[:7],
+        "month_to_date_usd": round(sum(s["usd"] for s in services), 2),
+        "services": services,
+        "filter": f"tag {tag_key}={tag_value}" if tag_key else "whole account",
+        "note": "From AWS Cost Explorer; AWS updates it a few times a day and it lags up to 24 hours.",
+    }
+
+
+async def aws_cost(rt: Runtime, *, refresh: bool = False) -> dict[str, Any]:
+    s = rt.settings
+    if not s.aws_cost_explorer:
+        return {"enabled": False}
+    if not refresh and _aws_cache["data"] and time.time() - _aws_cache["at"] < 6 * 3600:
+        return {**_aws_cache["data"], "cached": True}
+    try:
+        data = await asyncio.to_thread(_aws_cost_sync, s.aws_cost_tag_key, s.aws_cost_tag_value)
+    except Exception as exc:  # no permission, no credentials, network
+        return {"enabled": True, "error": f"AWS cost not available: {type(exc).__name__}"}
+    data["fetched_at"] = datetime.now(UTC).isoformat()
+    _aws_cache.update(at=time.time(), data=data)
+    return data

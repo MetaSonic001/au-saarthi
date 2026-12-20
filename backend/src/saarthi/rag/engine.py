@@ -23,6 +23,7 @@ from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, I
 from saarthi.ingest.facts import pages_agree, stale_dates
 from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_to_english
 from saarthi.ops import metrics as m
+from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import prompts, rate_overview, rate_tables
 from saarthi.rag.compare import facets
@@ -248,6 +249,7 @@ class Engine:
         ans.interaction_id = iid
         ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
         ans.cost_usd = round(usage.cost, 6)
+        await spend.add(self.rt, usage.cost)
         if sess.get("minor") or ans.intent in (Intent.SECURE_CHANNEL, Intent.HUMAN, Intent.ATTACK, Intent.OUT_OF_SCOPE):
             ans.suggestion = None
             ans.journeys = []
@@ -343,6 +345,9 @@ class Engine:
         features = cfg.get("features", {})
         generation_on = features.get("generation", True) and not self.rt.settings.kill_switch
         m.KILL.set(1 if generation_on else 0)
+        if generation_on and await spend.over_budget(self.rt):
+            generation_on = False  # the day's model budget is used up: search-only until midnight IST
+            m.BUDGET_CAPPED.inc()
         history = sess.get("turns", [])[-3:]
         sess["_simple_req"] = bool(req.simple)
         await self.sync()

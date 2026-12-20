@@ -135,7 +135,22 @@ class Settings(BaseSettings):
     admin_username: str = "au-admin"
     admin_password_hash: SecretStr | None = None
     admin_session_hours: int = 8
-    rate_limit_per_minute: int = 20
+    # Questions (chat, voice, journeys) per chat session per minute; per address per minute and per day. The address
+    # limits are wider because offices and mobile carriers put many people behind one address.
+    rate_limit_per_minute: int = 10
+    rate_limit_ip_per_minute: int = 40
+    rate_limit_ip_per_day: int = 600
+    # Model spend guard: once the day's estimated LLM cost (India day) reaches this, answers switch to search-only
+    # (sources and quotes, no model) until midnight IST. 0 turns the cap off.
+    llm_daily_budget_usd: float = 3.0
+    # Origin lock: when set, every request must carry `x-origin-verify: <secret>` (CloudFront adds it as a custom
+    # origin header), so nobody can reach the server directly and skip CloudFront. Local calls on the box are exempt.
+    origin_secret: SecretStr | None = None
+    # Admin console spend view: AWS month-to-date cost from Cost Explorer (needs ce:GetCostAndUsage; $0.01 a call,
+    # cached 6 h). Optional tag filter, e.g. Project=au-saarthi.
+    aws_cost_explorer: bool = False
+    aws_cost_tag_key: str = ""
+    aws_cost_tag_value: str = ""
     max_question_chars: int = 1000
     session_ttl_s: int = 1800
     answer_cache_ttl_s: int = 6 * 3600

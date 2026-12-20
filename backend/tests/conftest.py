@@ -23,6 +23,8 @@ def make_settings(tmp: Path, **kw) -> Settings:  # type: ignore[no-untyped-def]
         min_rerank_score=-1.6,
         admin_api_key="test-admin-key",
         rate_limit_per_minute=1000,
+        rate_limit_ip_per_minute=100_000,
+        rate_limit_ip_per_day=0,
         crawl_delay_s=0,
     )
     base.update(kw)

@@ -30,3 +30,9 @@ demo/*.mp4
 
 # internal working notes (dated history, plans); never shipped
 notes/
+
+# videos and decks: shared outside git (too large for the repo)
+*.mp4
+*.mov
+*.pptx
+docs/Au-saarthi-enigma-trio/*.pdf

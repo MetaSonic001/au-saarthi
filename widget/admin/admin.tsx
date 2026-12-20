@@ -795,6 +795,112 @@ function Insights({ k }: { k: string }) {
   );
 }
 
+function Spend({ k }: { k: string }) {
+  const [d, setD] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const load = (refresh = false) => {
+    setBusy(true);
+    call(k, `/spend?days=14${refresh ? "&refresh_aws=true" : ""}`)
+      .then(setD)
+      .finally(() => setBusy(false));
+  };
+  useEffect(() => load(), []);
+  if (!d) return <p>Loading…</p>;
+  const usd = (v: number | null | undefined, dp = 2) => (v == null ? "—" : `$${v.toFixed(dp)}`);
+  const pct = d.daily_cap_usd > 0 ? Math.min(100, Math.round((d.today_usd / d.daily_cap_usd) * 100)) : null;
+  const max = Math.max(0.0001, ...d.series.map((r: any) => r.cost_usd));
+  const aws = d.aws || {};
+  return (
+    <>
+      <div class="stats">
+        <Stat label={`Model spend today (${d.day})`} value={usd(d.today_usd, 3)} tone={d.capped ? "bad" : pct != null && pct >= 80 ? "warn" : "ok"} />
+        <Stat label="Daily cap" value={d.daily_cap_usd > 0 ? `${usd(d.daily_cap_usd)}${pct != null ? ` · ${pct}% used` : ""}` : "off"} />
+        <Stat label="Month to date (model)" value={usd(d.month_to_date_usd, 3)} />
+        <Stat label="Avg cost per model answer" value={d.avg_cost_per_model_answer_usd == null ? "—" : `$${d.avg_cost_per_model_answer_usd.toFixed(5)}`} />
+        <Stat label="AWS month to date" value={aws.enabled ? (aws.error ? "unavailable" : usd(aws.month_to_date_usd)) : "not connected"} />
+      </div>
+      {d.capped ? (
+        <p class="warnbox">
+          Today's model budget is used up: answers are search-only (sources and quotes) until midnight IST. Raise
+          SAARTHI_LLM_DAILY_BUDGET_USD to lift it.
+        </p>
+      ) : null}
+      <div class="cols2">
+        <section>
+          <h3>Last {d.window_days} days (model cost, estimated)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Questions</th>
+                <th>Model answers</th>
+                <th>Search-only</th>
+                <th>Cost</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...d.series].reverse().map((r: any) => (
+                <tr>
+                  <td>{r.day}</td>
+                  <td>{r.questions}</td>
+                  <td>{r.model_answers}</td>
+                  <td>{r.search_only}</td>
+                  <td>{usd(r.cost_usd, 4)}</td>
+                  <td style="width:120px">
+                    <div class="bar" style={`width:${Math.round((r.cost_usd / max) * 100)}%`} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="muted">{d.note}</p>
+        </section>
+        <section>
+          <h3>Guards in force</h3>
+          <ul class="list">
+            <li>Daily model budget: {d.daily_cap_usd > 0 ? `${usd(d.daily_cap_usd)}, then search-only until midnight IST` : "off"}</li>
+            <li>Questions per chat session: {d.limits.per_session_per_minute} a minute</li>
+            <li>
+              Questions per network address: {d.limits.per_ip_per_minute} a minute, {d.limits.per_ip_per_day} a day
+            </li>
+            <li>
+              Model: {d.llm.answer_model} (fast: {d.llm.fast_model}) via {d.llm.provider}
+            </li>
+          </ul>
+          <h3>AWS cost</h3>
+          {!aws.enabled ? (
+            <p class="muted">
+              Not connected. Set SAARTHI_AWS_COST_EXPLORER=true and give the server role ce:GetCostAndUsage to show the
+              month's AWS bill by service here.
+            </p>
+          ) : aws.error ? (
+            <p class="muted">{aws.error}</p>
+          ) : (
+            <>
+              <ul class="list">
+                {(aws.services || []).map((x: any) => (
+                  <li>
+                    {x.service} <span class="count">{usd(x.usd)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p class="muted">
+                {aws.month} · {aws.filter}. {aws.note}
+              </p>
+            </>
+          )}
+          {aws.enabled ? (
+            <button disabled={busy} onClick={() => load(true)}>
+              {busy ? "Refreshing…" : "Refresh AWS cost"}
+            </button>
+          ) : null}
+        </section>
+      </div>
+    </>
+  );
+}
+
 function Versions({ k }: { k: string }) {
   const [cfg, setCfg] = useState<any>(null);
   const [idx, setIdx] = useState<any[]>([]);
@@ -981,6 +1087,7 @@ function Admin() {
     ["changes", "What changed"],
     ["fixes", "Fix suggestions"],
     ["insights", "Quality & funnel"],
+    ["spend", "Spend & limits"],
     ["versions", "Config, index & audit"],
   ];
   return (
@@ -1002,6 +1109,7 @@ function Admin() {
         {tab === "changes" && <Changes k={key} />}
         {tab === "fixes" && <Fixes k={key} />}
         {tab === "insights" && <Insights k={key} />}
+        {tab === "spend" && <Spend k={key} />}
         {tab === "versions" && <Versions k={key} />}
       </main>
     </div>

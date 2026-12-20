@@ -18,14 +18,25 @@ CACHE_HITS = Counter("saarthi_answer_cache_hits_total", "Answer cache hits")
 BLOCKED = Counter("saarthi_guard_blocks_total", "Guardrail interventions", ["kind"])
 KILL = Gauge("saarthi_generation_enabled", "1 if generation is enabled, 0 if search-only")
 BREAKER = Gauge("saarthi_breaker_open", "1 if the automatic breaker has forced search-only mode")
+BUDGET_CAPPED = Counter("saarthi_budget_capped_total", "Questions answered search-only because the daily LLM budget was used up")
 RATE_LIMITED = Counter("saarthi_rate_limited_total", "Requests rejected by rate limiting")
 
 
+def _norm(model: str) -> str:
+    """'openai.gpt-oss-120b-1:0' (Bedrock), 'openai/gpt-oss-120b' (Groq) and 'gpt-oss-120b' name the same model."""
+    m = model.lower().split("/")[-1]
+    m = m.removeprefix("openai.").removeprefix("us.").removeprefix("apac.")
+    return m.split(":")[0].removesuffix("-1")
+
+
 def cost_usd(prices: dict[str, tuple[float, float]], model: str, prompt_tokens: int, completion_tokens: int) -> float:
-    key = next((k for k in prices if k == model or k in model), None)
-    if key is None:
+    if not model or not (prompt_tokens or completion_tokens):
         return 0.0
-    pin, pout = prices[key]
+    nm = _norm(model)
+    # Longest matching name wins, so "gpt-luna-mini" is not priced as "gpt-luna".
+    key = next((k for k in sorted(prices, key=lambda k: -len(_norm(k))) if _norm(k) == nm or _norm(k) in nm), None)
+    # An unknown model is priced at the dearest known rate, so the spend cap can never read zero by mistake.
+    pin, pout = prices[key] if key else max(prices.values(), key=lambda p: p[0] + p[1], default=(1.0, 4.0))
     return prompt_tokens / 1e6 * pin + completion_tokens / 1e6 * pout
 
 
