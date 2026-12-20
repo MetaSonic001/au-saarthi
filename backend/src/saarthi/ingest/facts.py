@@ -160,6 +160,32 @@ def pages_agree(values: list[dict[str, Any]]) -> bool:
     return len(per_url) >= 2 and len({frozenset(s) for s in per_url.values()}) == 1
 
 
+# Pages whose figures are worked examples or history, never current terms: blogs (illustrations such as "at 6%"),
+# investor disclosures, annual reports, compliance filings and statutory notices.
+_NOT_TERMS = re.compile(
+    r"/blogs?/|/disclosures?/|/investors?/|annual-report|yearly-compliance|/reports/|reports?-presentation|investor-presentation|/press|/media/|payment-of-bonus",
+    re.I,
+)
+
+
+def comparable(f: Fact) -> bool:
+    """Only a rate or charge that belongs to a named tenure band can be compared across pages.
+
+    Lessons from false alarms: figures without a tenure ("1%" premature-closure charge vs "1.5%" pre-payment charge,
+    NRI minimum balances of two different accounts) describe different things that only share a product word, and
+    blog examples are illustrations. Requiring a tenure band, a percentage and an official source keeps every flag
+    checkable: the same row, on two official pages, with different figures.
+    """
+    if f.unit != "%" or f.attribute not in ("interest_rate", "charge"):
+        return False
+    return not _NOT_TERMS.search(f.url) and source_kind(f.url) != "blog"
+
+
+def _template(sentence: str) -> str:
+    """The sentence with its numbers taken out: two pages saying the same thing with a different figure match."""
+    return re.sub(r"\s+", " ", re.sub(r"[\d.,]+", "#", sentence.lower())).strip(" .")
+
+
 def find_conflicts(facts: list[Fact], rate_aliases: dict[str, str] | None = None) -> list[Conflict]:
     """Same product + attribute + qualifiers + tenure on different pages with different values.
 
@@ -171,6 +197,8 @@ def find_conflicts(facts: list[Fact], rate_aliases: dict[str, str] | None = None
     numbers: dict[str, dict[str, set[float]]] = {}
     sample: dict[tuple[str, str, str], Fact] = {}
     for f in facts:
+        if not comparable(f):
+            continue
         k = f.key
         for alias, target in rate_aliases.items():
             k = k.replace(alias, target)
@@ -182,9 +210,13 @@ def find_conflicts(facts: list[Fact], rate_aliases: dict[str, str] | None = None
         if len(per_url) < 2:
             continue
         nums = numbers[key]
-        has_tenure = key.endswith("|pct") and bool(key.split("|")[2])
-        if not has_tenure and any(len(v) > 1 for v in nums.values()):
-            continue  # non-specific key with several values per page: not comparable
+        if not key.split("|")[2]:
+            # No tenure band: only the same statement on both pages, differing only in the figure, is comparable
+            # ("Senior citizens get an additional 0.50% p.a." vs "... 0.75% p.a."). Different sentences that share a
+            # product word (a 1% closure charge vs a 1.5% pre-payment charge) describe different things.
+            templates = {_template(f.sentence) for (k2, _, _), f in sample.items() if k2 == key}
+            if len(templates) != 1:
+                continue
         if len({n for vals in nums.values() for n in vals}) <= 1:
             continue  # "₹1,50,000" and "Rs. 1.5 lakh" are the same amount
         if len({frozenset(vals) for vals in nums.values()}) <= 1:
@@ -194,29 +226,46 @@ def find_conflicts(facts: list[Fact], rate_aliases: dict[str, str] | None = None
             for u, vals in per_url.items()
             for v in sorted(vals)
         ]
-        severity = "high" if "interest_rate" in key or "charge" in key else "medium"
-        kinds = {v["source"] for v in values}
-        if kinds == {"blog"}:
-            severity = "low"  # two blog posts disagreeing: worth a look, never blocks an answer
-        elif "blog" in kinds:
-            # A blog post quoting a different figure than a product page / document: the blog is probably out of
-            # date. The answer already prefers the product page; the content team should update the blog.
-            severity = "medium"
+        severity = "high" if "interest_rate" in key else "medium"
         out.append(Conflict(key, values, severity))
     return out
 
 
+_END = re.compile(
+    r"(?:valid\s+(?:only\s+)?(?:till|until|up\s?to)|\btill\b|\buntil\b|\bup\s?to\b|\bends?\s+on\b|\bexpir\w*(?:\s+on)?|last\s+date\s*(?:is|:)?|\bto\b)"
+    r"\s*(?:the\s+)?$",
+    re.I,
+)
+_OFFER = re.compile(r"\boffer|valid|campaign|promo|cashback|voucher|scheme|last date|expir", re.I)
+_NOT_A_DEADLINE = re.compile(r"\bexample|\bscenario|\be\.g\.|for instance|until further|till further", re.I)
+
+
 def stale_dates(chunk: Chunk, today: date) -> list[dict[str, str]]:
-    """Sentences that talk about a validity/offer date that has passed."""
-    out = []
-    for s in chunk.sentences:
-        if not re.search(r"valid|till|until|upto|up to|ends?|expir|last date|offer period|w\.e\.f", s.text, re.I):
+    """Offers or terms whose END date has passed ("valid till 30 September 2026" in December).
+
+    Lessons from false alarms: a start date ("effective 5 April 2026, until further modified"), a worked example
+    ("if you opened on 10 December 2025...") or a historical report (AGM results) is not stale. Only a date that
+    closes a validity period counts, on a customer-facing page, in a sentence about an offer or validity.
+    """
+    return [
+        {"sentence_id": s.id, "sentence": s.text, "date": d.isoformat(), "url": chunk.url}
+        for s in chunk.sentences
+        for d in expired_dates(s.text, chunk.url, today)
+    ]
+
+
+def expired_dates(text: str, url: str, today: date) -> list[date]:
+    """End dates of validity periods in one sentence that are before `today` (see stale_dates)."""
+    if _NOT_TERMS.search(url) or not _OFFER.search(text) or _NOT_A_DEADLINE.search(text):
+        return []
+    out: list[date] = []
+    for m in _DATE.finditer(text):
+        if not _END.search(text[max(0, m.start() - 40) : m.start()]):
+            continue  # the date is not the end of a validity period
+        try:
+            d = date(int(m.group(3)), _MONTHS[m.group(2).lower()[:3]], int(m.group(1)))
+        except (ValueError, KeyError):
             continue
-        for m in _DATE.finditer(s.text):
-            try:
-                d = date(int(m.group(3)), _MONTHS[m.group(2).lower()[:3]], int(m.group(1)))
-            except (ValueError, KeyError):
-                continue
-            if d < today and re.search(r"valid|till|until|ends?|expir|last date|offer", s.text, re.I):
-                out.append({"sentence_id": s.id, "sentence": s.text, "date": d.isoformat(), "url": chunk.url})
+        if d < today and d not in out:
+            out.append(d)
     return out

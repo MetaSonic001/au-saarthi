@@ -126,7 +126,7 @@ async def _offline(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             d = route(q, cfg)
             sid = uuid.uuid4().hex
             if d.intent != Intent.INFORMATION or (d.journey_only and engine._journeys_on(cfg)) or (masked.has_credentials and len(q) < 30):
-                ans = await engine.ask(AskRequest(question=it["question"], session_id=sid))  # no LLM on these paths
+                ans = await engine.ask(AskRequest(question=it["question"], session_id=sid, channel="test"))  # no LLM on these paths
                 seen = observe(ans.model_dump(mode="json"))
             else:
                 lang = detect_lang(q)
@@ -154,7 +154,7 @@ async def _api(items: list[dict[str, Any]], base: str, gap: float) -> list[dict[
     import httpx
 
     rows = []
-    async with httpx.AsyncClient(base_url=base, timeout=120) as c:
+    async with httpx.AsyncClient(base_url=base, timeout=120, headers={"x-saarthi-test": "1"}) as c:
         for it in items:
             t = time.perf_counter()
             resp = await c.post("/v1/chat", json={"question": it["question"], "session_id": uuid.uuid4().hex})

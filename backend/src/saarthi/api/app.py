@@ -20,6 +20,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from saarthi.api import admin, public
 from saarthi.api.security import SecurityHeaders
 from saarthi.config import Settings, get_settings
+from saarthi.ingest.recheck import close_orphan_runs, recheck_radar
 from saarthi.ops.logging import setup_logging
 from saarthi.ops.maintenance import start_scheduler
 from saarthi.providers.llm import LLM
@@ -42,6 +43,12 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
         app.state.rt = rt
         app.state.engine = Engine(rt)
         app.state.bg = set()
+        # Flags stored under older rules (or made untrue by a later crawl) are re-checked before anyone sees them.
+        try:
+            await close_orphan_runs(rt)
+            await recheck_radar(rt)
+        except Exception as exc:
+            log.warning("api.radar_recheck_failed", error=repr(exc))
         await app.state.engine.refresh_conflicts()
         # Embedded mode builds its in-memory search mirror now (~40 s for 44k passages), not on the first customer's question.
         await rt.vectors.warm()

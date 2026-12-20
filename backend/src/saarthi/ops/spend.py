@@ -7,7 +7,6 @@ from the interaction log, which records every answer's estimated cost, so a rest
 from __future__ import annotations
 
 import asyncio
-import time
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -111,8 +110,11 @@ async def report(rt: Runtime, days: int = 14) -> dict[str, Any]:
     }
 
 
-# ---- AWS cost (optional): Cost Explorer, cached, because each API call costs $0.01 and the data lags about a day.
-_aws_cache: dict[str, Any] = {"at": 0.0, "data": None}
+# ---- AWS cost (optional): Cost Explorer charges $0.01 per call and its data lags about a day, so one lookup is
+# shared by every admin through the shared cache (Valkey) for 6 hours; nobody can force an extra paid call.
+_AWS_KEY = "aws:cost:month"
+_AWS_TTL = 6 * 3600
+_aws_lock = asyncio.Lock()
 
 
 def _aws_cost_sync(tag_key: str, tag_value: str) -> dict[str, Any]:
@@ -148,16 +150,24 @@ def _aws_cost_sync(tag_key: str, tag_value: str) -> dict[str, Any]:
     }
 
 
-async def aws_cost(rt: Runtime, *, refresh: bool = False) -> dict[str, Any]:
+async def aws_cost(rt: Runtime) -> dict[str, Any]:
     s = rt.settings
     if not s.aws_cost_explorer:
         return {"enabled": False}
-    if not refresh and _aws_cache["data"] and time.time() - _aws_cache["at"] < 6 * 3600:
-        return {**_aws_cache["data"], "cached": True}
-    try:
-        data = await asyncio.to_thread(_aws_cost_sync, s.aws_cost_tag_key, s.aws_cost_tag_value)
-    except Exception as exc:  # no permission, no credentials, network
-        return {"enabled": True, "error": f"AWS cost not available: {type(exc).__name__}"}
-    data["fetched_at"] = datetime.now(UTC).isoformat()
-    _aws_cache.update(at=time.time(), data=data)
-    return data
+    cached = await rt.cache.get(_AWS_KEY)
+    if cached:
+        return cached
+    async with _aws_lock:  # two admins opening the tab at once still make one call
+        cached = await rt.cache.get(_AWS_KEY)
+        if cached:
+            return cached
+        try:
+            data = await asyncio.to_thread(_aws_cost_sync, s.aws_cost_tag_key, s.aws_cost_tag_value)
+        except Exception as exc:  # no permission, no credentials, network: retry after an hour, not on every visit
+            err = {"enabled": True, "error": f"AWS cost not available: {type(exc).__name__}"}
+            await rt.cache.set(_AWS_KEY, err, 3600)
+            return err
+        data["fetched_at"] = datetime.now(UTC).isoformat()
+        data["next_refresh_hours"] = _AWS_TTL // 3600
+        await rt.cache.set(_AWS_KEY, data, _AWS_TTL)
+        return data

@@ -949,7 +949,7 @@ class Engine:
                         search_query=(pii.mask(ans.search_query).text[:500] if ans.search_query else None),
                         pages=[{"rank": p.rank, "url": p.url, "title": p.title, "snippet": p.snippet, "cited": p.cited} for p in ans.pages],
                         evidence=[{"n": c.n, "url": c.url, "quote": c.quote} for c in ans.citations],
-                        versions=versions,
+                        versions={**(versions or {}), "channel": req.channel},
                     )
                 )
                 slot_rows = [(a.id, "channel" if a.kind == "channel" else "primary") for a in ans.actions]

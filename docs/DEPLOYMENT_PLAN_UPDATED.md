@@ -218,7 +218,15 @@ The API protects the model budget on its own:
   CloudFront get 403; checks run on the instance itself (`curl localhost/readyz`) still work.
 * **Admin → Spend & limits** shows today's spend against the budget, 14 days of questions / model answers / cost,
   the limits in force and, with `SAARTHI_AWS_COST_EXPLORER=true` and `ce:GetCostAndUsage` on the instance role,
-  the month's AWS bill by service (cached 6 h; each Cost Explorer call costs $0.01).
+  the month's AWS bill by service. One Cost Explorer lookup ($0.01) is shared by every admin through Valkey
+  for 6 hours; there is no refresh button, so visits never add paid calls.
+
+**Radar accuracy.** Flags (conflicting values, offers past their end date, content gaps) are re-checked against the
+current rules at every start-up and after every crawl, so flags stored under older rules disappear on the server after
+a pull and restart. A reviewer then confirms, dismisses ("Not an issue") or closes ("Fixed on the site") each one;
+every decision is audit-logged. Conflicts compare only the same tenure row on two official pages (no blogs, reports or
+examples); expiry counts only an end date that has passed; content gaps leave out refused secrets, advice, off-topic
+and test questions.
 
 Outside the code: a separate OpenAI project and key for the server with a project budget and alert, and an AWS
 Budgets alert.

@@ -7,6 +7,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,6 +23,7 @@ from saarthi.api.security import SESSION_COOKIE, AdminPrincipal, authenticate_ad
 from saarthi.ingest.pipeline import IngestPipeline, save_capture
 from saarthi.ops.config_store import validate_config
 from saarthi.ops.maintenance import purge_old_records
+from saarthi.rag.engine import _PROMPT_REV
 from saarthi.rag.pins import pin_terms
 from saarthi.runtime import Runtime
 from saarthi.storage.db import (
@@ -58,6 +60,10 @@ async def _drained(request: Request) -> None:
     """Admin views read the interaction log, which is written just after each reply: wait for pending writes."""
     await request.app.state.rt.drain()
 
+
+# Customer activity only: benchmark and load-test questions are logged with channel "test" and left out of the
+# console's usage, quality and content-gap figures (they still count toward model spend, which is real money).
+_CUSTOMER = func.coalesce(Interaction.versions["channel"].as_string(), "widget") != "test"
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"], dependencies=[Depends(admin), Depends(_drained)])
 
@@ -173,7 +179,28 @@ class ConfigIn(BaseModel):
 
 
 class StatusIn(BaseModel):
-    status: str = Field(pattern="^(open|acknowledged|resolved)$")
+    # Maker-checker: the radar (maker) raises a flag; a person (checker) confirms it ("acknowledged": real, sent to
+    # the content team), dismisses it ("dismissed": not an issue) or closes it ("resolved": fixed on the site).
+    status: str = Field(pattern="^(open|acknowledged|dismissed|resolved)$")
+
+
+SHOWN = ("open", "acknowledged")
+_SECURE = re.compile(r"\[[A-Z ]+ hidden\]")
+_BANKING = re.compile(
+    r"bank|account|deposit|\bfd\b|\brd\b|loan|card|rate|interest|charge|fee|balance|branch|kyc|emi|nps|ppf|upi|cheque|"
+    r"locker|insurance|mutual|overdraft|atm|ifsc|net ?banking|savings|current|salary|pension|tds|nri|"
+    r"खाता|बैंक|ब्याज|जमा|लोन|ऋण|कार्ड|शुल्क|शाखा|बचत",
+    re.I,
+)
+_ADVICE = re.compile(r"\bstocks?\b|shares?\b|crypto|bitcoin|should i (put|invest|buy)|which (mutual fund|fund|stock|share)", re.I)
+
+
+def is_content_gap(question: str, last_missed: Any, answered_after: Any) -> bool:
+    """A real gap: a banking question, not a refused secret (OTP / card / password), not investment advice, and not
+    answered since (an old failure that today's build answers is not a gap)."""
+    if _SECURE.search(question) or _ADVICE.search(question) or not _BANKING.search(question):
+        return False
+    return not (answered_after and last_missed and answered_after >= last_missed)
 
 
 @router.get("/overview")
@@ -183,11 +210,15 @@ async def overview(request: Request) -> dict[str, Any]:
         by_status = dict((await s.execute(select(Page.status, func.count()).group_by(Page.status))).all())
         last_runs = (await s.execute(select(CrawlRun).order_by(CrawlRun.id.desc()).limit(10))).scalars().all()
         last_ok = (await s.execute(select(CrawlRun).where(CrawlRun.status.in_(["ok", "degraded"])).order_by(CrawlRun.id.desc()).limit(1))).scalar_one_or_none()
-        open_conflicts = (await s.execute(select(func.count()).select_from(ConflictRow).where(ConflictRow.status == "open"))).scalar_one()
-        stale = (await s.execute(select(func.count()).select_from(StaleItem).where(StaleItem.status == "open"))).scalar_one()
+        open_conflicts = (await s.execute(select(func.count()).select_from(ConflictRow).where(ConflictRow.status.in_(SHOWN)))).scalar_one()
+        stale = (await s.execute(select(func.count()).select_from(StaleItem).where(StaleItem.status.in_(SHOWN)))).scalar_one()
         since = datetime.now(UTC) - timedelta(days=7)
-        chats = (await s.execute(select(func.count(), func.avg(Interaction.cost_usd), func.avg(Interaction.latency_ms)).where(Interaction.at >= since))).one()
-        lat = [r[0] for r in (await s.execute(select(Interaction.latency_ms).where(Interaction.at >= since, Interaction.status == "answered"))).all()]
+        chats = (
+            await s.execute(select(func.count(), func.avg(Interaction.cost_usd), func.avg(Interaction.latency_ms)).where(Interaction.at >= since, _CUSTOMER))
+        ).one()
+        lat = [
+            r[0] for r in (await s.execute(select(Interaction.latency_ms).where(Interaction.at >= since, _CUSTOMER, Interaction.status == "answered"))).all()
+        ]
     lat.sort()
     p50 = lat[len(lat) // 2] if lat else None
     p95 = lat[int(len(lat) * 0.95) - 1] if len(lat) >= 20 else (lat[-1] if lat else None)
@@ -342,15 +373,11 @@ async def pages(request: Request, status: str | None = None, q: str | None = Non
 async def radar(request: Request) -> dict[str, Any]:
     async with _rt(request).db.session() as s:
         conflicts = (
-            (
-                await s.execute(
-                    select(ConflictRow).where(ConflictRow.status != "resolved").order_by(ConflictRow.severity, ConflictRow.last_seen.desc()).limit(200)
-                )
-            )
+            (await s.execute(select(ConflictRow).where(ConflictRow.status.in_(SHOWN)).order_by(ConflictRow.severity, ConflictRow.last_seen.desc()).limit(200)))
             .scalars()
             .all()
         )
-        stale = (await s.execute(select(StaleItem).where(StaleItem.status == "open").order_by(StaleItem.seen_at.desc()).limit(200))).scalars().all()
+        stale = (await s.execute(select(StaleItem).where(StaleItem.status.in_(SHOWN)).order_by(StaleItem.seen_at.desc()).limit(200))).scalars().all()
         dups = (await s.execute(select(Page).where(Page.status == "duplicate").limit(200))).scalars().all()
         near = (await s.execute(select(Page).where(Page.near_duplicate_of.is_not(None)).limit(200))).scalars().all()
         quarantined = (await s.execute(select(Page).where(Page.status == "quarantined"))).scalars().all()
@@ -371,17 +398,34 @@ async def radar(request: Request) -> dict[str, Any]:
         ).all()
         by_status = dict((await s.execute(select(Page.status, func.count()).group_by(Page.status))).all())
         since = datetime.now(UTC) - timedelta(days=7)
-        gaps = (
+        missed = (
             await s.execute(
-                select(Interaction.question_masked, func.count())
-                .where(Interaction.at >= since, Interaction.status == "not_found", Interaction.intent == "information")
+                select(Interaction.question_masked, func.count(), func.max(Interaction.at))
+                .where(
+                    Interaction.at >= since,
+                    _CUSTOMER,
+                    Interaction.status == "not_found",
+                    Interaction.intent == "information",
+                    # Only failures of the answer logic running now: an older build's miss may be answered today.
+                    Interaction.versions["prompt"].as_string() == _PROMPT_REV,
+                )
                 .group_by(Interaction.question_masked)
-                .order_by(func.count().desc())
-                .limit(15)
             )
         ).all()
+        answered_at = dict(
+            (
+                await s.execute(
+                    select(Interaction.question_masked, func.max(Interaction.at))
+                    .where(Interaction.question_masked.in_([q for q, _, _ in missed]), Interaction.status == "answered")
+                    .group_by(Interaction.question_masked)
+                )
+            ).all()
+        )
+        last_crawl = (await s.execute(select(func.max(CrawlRun.finished_at)))).scalar()
     usable = sum(n for st, n in by_status.items() if st not in ("excluded", "duplicate", "removed"))
+    gaps = sorted(((q, n) for q, n, last in missed if is_content_gap(q, last, answered_at.get(q))), key=lambda x: -x[1])[:15]
     return {
+        "as_of": last_crawl,
         "coverage": {
             "pages_by_status": by_status,
             "indexed": by_status.get("ok", 0),
@@ -397,7 +441,7 @@ async def radar(request: Request) -> dict[str, Any]:
             {"id": c.id, "key": c.key, "values": c.values, "severity": c.severity, "status": c.status, "first_seen": c.first_seen, "last_seen": c.last_seen}
             for c in conflicts
         ],
-        "stale": [{"id": x.id, "url": x.url, "sentence": x.sentence, "reason": x.reason, "detail": x.detail} for x in stale],
+        "stale": [{"id": x.id, "url": x.url, "sentence": x.sentence, "reason": x.reason, "detail": x.detail, "status": x.status} for x in stale],
         "duplicates": [{"url": p.url, "duplicate_of": p.duplicate_of} for p in dups],
         "near_duplicates": [{"url": p.url, "near_duplicate_of": p.near_duplicate_of} for p in near],
         "quarantined": [{"url": p.url, "flags": p.flags} for p in quarantined],
@@ -443,6 +487,15 @@ async def changes(request: Request, runs: int = 5) -> list[dict[str, Any]]:
     return out
 
 
+@router.post("/stale/{sid}")
+async def set_stale(sid: int, body: StatusIn, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, bool]:
+    rt = _rt(request)
+    async with rt.db.session() as s:
+        await s.execute(update(StaleItem).where(StaleItem.id == sid).values(status=body.status))
+    await rt.db.audit(who.name, "stale.status", id=sid, status=body.status)
+    return {"ok": True}
+
+
 @router.post("/conflicts/{cid}")
 async def set_conflict(cid: str, body: StatusIn, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, bool]:
     rt = _rt(request)
@@ -458,23 +511,27 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
     """Funnel, unanswered questions, per-language quality signals, safety and nudge log."""
     since = datetime.now(UTC) - timedelta(days=days)
     async with _rt(request).db.session() as s:
-        by_status = dict((await s.execute(select(Interaction.status, func.count()).where(Interaction.at >= since).group_by(Interaction.status))).all())
+        by_status = dict(
+            (await s.execute(select(Interaction.status, func.count()).where(Interaction.at >= since, _CUSTOMER).group_by(Interaction.status))).all()
+        )
         by_lang = (
             await s.execute(
-                select(Interaction.lang, Interaction.status, func.count()).where(Interaction.at >= since).group_by(Interaction.lang, Interaction.status)
+                select(Interaction.lang, Interaction.status, func.count())
+                .where(Interaction.at >= since, _CUSTOMER)
+                .group_by(Interaction.lang, Interaction.status)
             )
         ).all()
         fb = (
             await s.execute(
                 select(Interaction.lang, func.avg(Interaction.feedback), func.count(Interaction.feedback))
-                .where(Interaction.at >= since, Interaction.feedback.is_not(None))
+                .where(Interaction.at >= since, _CUSTOMER, Interaction.feedback.is_not(None))
                 .group_by(Interaction.lang)
             )
         ).all()
         unanswered = (
             await s.execute(
                 select(Interaction.question_masked, func.count())
-                .where(Interaction.at >= since, Interaction.status == "not_found")
+                .where(Interaction.at >= since, _CUSTOMER, Interaction.status == "not_found")
                 .group_by(Interaction.question_masked)
                 .order_by(func.count().desc())
                 .limit(30)
@@ -491,15 +548,17 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         safety = (
             await s.execute(
                 select(Interaction.intent, func.count())
-                .where(Interaction.at >= since, Interaction.intent.in_(["attack", "secure_channel", "out_of_scope", "human"]))
+                .where(Interaction.at >= since, _CUSTOMER, Interaction.intent.in_(["attack", "secure_channel", "out_of_scope", "human"]))
                 .group_by(Interaction.intent)
             )
         ).all()
-        journey_done = (await s.execute(select(Interaction.question_masked).where(Interaction.at >= since, Interaction.intent == "journey"))).scalars().all()
+        journey_done = (
+            (await s.execute(select(Interaction.question_masked).where(Interaction.at >= since, _CUSTOMER, Interaction.intent == "journey"))).scalars().all()
+        )
         top_q = (
             await s.execute(
                 select(Interaction.question_masked, func.count())
-                .where(Interaction.at >= since, Interaction.status == "answered")
+                .where(Interaction.at >= since, _CUSTOMER, Interaction.status == "answered")
                 .group_by(Interaction.question_masked)
                 .order_by(func.count().desc())
                 .limit(15)
@@ -508,7 +567,7 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         to_human = (
             await s.execute(
                 select(Interaction.question_masked, func.count())
-                .where(Interaction.at >= since, Interaction.intent.in_(["human", "secure_channel"]))
+                .where(Interaction.at >= since, _CUSTOMER, Interaction.intent.in_(["human", "secure_channel"]))
                 .group_by(Interaction.question_masked)
                 .order_by(func.count().desc())
                 .limit(15)
@@ -517,7 +576,7 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         recent = (
             await s.execute(
                 select(Interaction.status, Interaction.latency_ms, Interaction.verified, Interaction.judged, Interaction.citations)
-                .where(Interaction.at >= since)
+                .where(Interaction.at >= since, _CUSTOMER)
                 .order_by(Interaction.at.desc())
                 .limit(5000)
             )
@@ -878,11 +937,11 @@ async def purge(request: Request, who: AdminPrincipal = Depends(admin)) -> dict[
 
 
 @router.get("/spend")
-async def spend_report(request: Request, days: int = 14, refresh_aws: bool = False) -> dict[str, Any]:
+async def spend_report(request: Request, days: int = 14) -> dict[str, Any]:
     """Model spend per day (estimated from the interaction log), the daily cap, the limits, and AWS cost if enabled."""
     from saarthi.ops import spend
 
     rt = _rt(request)
     out = await spend.report(rt, days)
-    out["aws"] = await spend.aws_cost(rt, refresh=refresh_aws)
+    out["aws"] = await spend.aws_cost(rt)
     return out

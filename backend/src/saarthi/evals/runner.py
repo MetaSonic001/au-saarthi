@@ -194,7 +194,7 @@ async def _run_inprocess(items: list[dict[str, Any]], args: argparse.Namespace) 
                 if args.retrieval_only:
                     sid = str(uuid.uuid4())
                     for prev in it.get("turns") or []:  # follow-ups need the earlier turn in session memory
-                        await engine.ask(AskRequest(question=prev, session_id=sid))
+                        await engine.ask(AskRequest(question=prev, session_id=sid, channel="test"))
                     p = await engine.probe(it["question"], sid)
                     out = {"status": p["status"], "text": "", "citations": [], "timings_ms": {}, "cost_usd": p.get("cost_usd", 0.0)}
                     r = score(it, out, p["urls"])
@@ -209,8 +209,8 @@ async def _run_inprocess(items: list[dict[str, Any]], args: argparse.Namespace) 
                 retrieved = [h.chunk.url for h in hits]
                 sid = str(uuid.uuid4())
                 for prev in it.get("turns") or []:
-                    await engine.ask(AskRequest(question=prev, session_id=sid))
-                ans = await engine.ask(AskRequest(question=it["question"], session_id=sid))
+                    await engine.ask(AskRequest(question=prev, session_id=sid, channel="test"))
+                ans = await engine.ask(AskRequest(question=it["question"], session_id=sid, channel="test"))
                 out = ans.model_dump(mode="json")
                 if args.gap:
                     await asyncio.sleep(args.gap)
@@ -231,7 +231,7 @@ async def _run_api(items: list[dict[str, Any]], args: argparse.Namespace) -> lis
     import httpx
 
     rows: list[dict[str, Any]] = []
-    async with httpx.AsyncClient(base_url=args.api, timeout=90) as c:
+    async with httpx.AsyncClient(base_url=args.api, timeout=90, headers={"x-saarthi-test": "1"}) as c:
         for i, it in enumerate(items, 1):
             sid = str(uuid.uuid4())
             for prev in it.get("turns") or []:

@@ -1,6 +1,5 @@
 """Spend guards for the pilot: daily model budget, per-address question limits, CloudFront-only origin, spend report."""
 
-
 import httpx
 import pytest
 from pydantic import SecretStr

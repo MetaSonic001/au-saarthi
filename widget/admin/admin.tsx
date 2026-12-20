@@ -242,6 +242,8 @@ function Radar({ k }: { k: string }) {
   }, []);
   if (!r) return <p>Loading…</p>;
   const set = (id: string, status: string) => call(k, `/conflicts/${id}`, { method: "POST", body: JSON.stringify({ status }) }).then(load);
+  const setStale = (id: number, status: string) => call(k, `/stale/${id}`, { method: "POST", body: JSON.stringify({ status }) }).then(load);
+  const review = (status: string) => (status === "acknowledged" ? "confirmed by a reviewer" : "awaiting review");
   const List = ({ title, items, render: R, note }: any) => (
     <section>
       <h3>
@@ -254,6 +256,10 @@ function Radar({ k }: { k: string }) {
   const cov = r.coverage || {};
   return (
     <>
+      <p class="muted">
+        Flags are raised automatically from the crawl of {fmt(r.as_of)} and re-checked on every start-up and crawl. A
+        reviewer confirms or dismisses each one; dismissed and fixed flags are kept in the audit log.
+      </p>
       <section>
         <h3>Coverage</h3>
         <div class="stats">
@@ -269,8 +275,8 @@ function Radar({ k }: { k: string }) {
         </p>
       </section>
       <List
-        title="Questions the website doesn't answer (last 7 days)"
-        note="Content gaps: customers asked, Saarthi found nothing reliable. Candidates for new FAQs or page updates."
+        title="Banking questions Saarthi couldn't answer (last 7 days)"
+        note="Customer questions (not test runs) with no reliable answer in the indexed pages, and not answered since. Refused secrets (OTP, card, password), investment advice and off-topic questions are left out. Check each against the website before treating it as missing content."
         items={r.content_gaps || []}
         render={(x: any) => (
           <li>
@@ -280,11 +286,11 @@ function Radar({ k }: { k: string }) {
       />
       <List
         title="Conflicting values"
-        note="The same rate or fee shows different values on different pages. Saarthi answers from the authoritative page and shows both values with sources."
+        note="The same tenure row has different rates on two official AU pages (blogs, reports and examples are not compared). Saarthi answers from the authoritative page and shows both values with sources."
         items={r.conflicts}
         render={(c: any) => (
           <li>
-            <code>{c.key}</code> <span class={c.severity === "high" ? "bad" : "warn"}>{c.severity}</span> · {c.status}
+            <code>{c.key}</code> <span class={c.severity === "high" ? "bad" : "warn"}>{c.severity}</span> · {review(c.status)}
             <ul>
               {c.values.map((v: any) => (
                 <li>
@@ -297,22 +303,26 @@ function Radar({ k }: { k: string }) {
                 </li>
               ))}
             </ul>
-            <button onClick={() => set(c.id, "acknowledged")}>Acknowledge</button> <button onClick={() => set(c.id, "resolved")}>Mark resolved</button>
+            <button onClick={() => set(c.id, "acknowledged")}>Confirm</button> <button onClick={() => set(c.id, "dismissed")}>Not an issue</button>{" "}
+            <button onClick={() => set(c.id, "resolved")}>Fixed on the site</button>
           </li>
         )}
       />
       <List
-        title="Stale content (validity date has passed)"
-        note="Never used as evidence for answers. Ask the content team to update or remove it."
+        title="Offers past their end date"
+        note="An offer or validity period on a customer-facing page whose end date has passed (start dates, examples and historical reports are not counted). Never used as evidence for answers."
         items={r.stale}
         render={(x: any) => (
           <li>
             <a href={x.url} target="_blank">
               {x.url}
             </a>{" "}
-            — ended {x.detail}
+            — ended {x.detail} · {review(x.status)}
             <br />
             <small>“{x.sentence}”</small>
+            <br />
+            <button onClick={() => setStale(x.id, "acknowledged")}>Confirm</button> <button onClick={() => setStale(x.id, "dismissed")}>Not an issue</button>{" "}
+            <button onClick={() => setStale(x.id, "resolved")}>Fixed on the site</button>
           </li>
         )}
       />
@@ -335,8 +345,8 @@ function Radar({ k }: { k: string }) {
         render={(x: any) => <li>{x.url} — last seen {fmt(x.last_crawled)}</li>}
       />
       <List
-        title="Thin or script-only pages"
-        note="Little or no readable text (often rendered by JavaScript). Customers and Saarthi can't use them well; ask for server-rendered text."
+        title="Pages with little readable text"
+        note="One passage or less of text was found at the last crawl. Some are short by design; others render their text with JavaScript. Check each page before asking for changes."
         items={r.thin || []}
         render={(x: any) => (
           <li>
@@ -358,7 +368,7 @@ function Radar({ k }: { k: string }) {
           </li>
         )}
       />
-      <List title="Failing / blocked pages" items={r.failing} render={(x: any) => <li>{x.url} — {x.status} {x.http || ""} <small>{x.error}</small></li>} />
+      <List title="Pages that failed at the last crawl" items={r.failing} render={(x: any) => <li>{x.url} — {x.status} {x.http || ""} <small>{x.error}</small></li>} />
       <List title="Not refreshed in 48 hours" items={r.not_refreshed_48h} render={(x: any) => <li>{x.url} — {fmt(x.last_crawled)}</li>} />
       <List title="Exact duplicates" items={r.duplicates} render={(x: any) => <li>{x.url} → {x.duplicate_of}</li>} />
       <List title="Near duplicates" items={r.near_duplicates} render={(x: any) => <li>{x.url} ≈ {x.near_duplicate_of}</li>} />
@@ -797,14 +807,9 @@ function Insights({ k }: { k: string }) {
 
 function Spend({ k }: { k: string }) {
   const [d, setD] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
-  const load = (refresh = false) => {
-    setBusy(true);
-    call(k, `/spend?days=14${refresh ? "&refresh_aws=true" : ""}`)
-      .then(setD)
-      .finally(() => setBusy(false));
-  };
-  useEffect(() => load(), []);
+  useEffect(() => {
+    call(k, "/spend?days=14").then(setD);
+  }, []);
   if (!d) return <p>Loading…</p>;
   const usd = (v: number | null | undefined, dp = 2) => (v == null ? "—" : `$${v.toFixed(dp)}`);
   const pct = d.daily_cap_usd > 0 ? Math.min(100, Math.round((d.today_usd / d.daily_cap_usd) * 100)) : null;
@@ -854,7 +859,7 @@ function Spend({ k }: { k: string }) {
               ))}
             </tbody>
           </table>
-          <p class="muted">{d.note}</p>
+          <p class="muted">{d.note} Includes test runs: they use the model too.</p>
         </section>
         <section>
           <h3>Guards in force</h3>
@@ -886,15 +891,11 @@ function Spend({ k }: { k: string }) {
                 ))}
               </ul>
               <p class="muted">
-                {aws.month} · {aws.filter}. {aws.note}
+                {aws.month} · {aws.filter}. {aws.note} Looked up {fmt(aws.fetched_at)}; one shared lookup every{" "}
+                {aws.next_refresh_hours} hours (each costs $0.01).
               </p>
             </>
           )}
-          {aws.enabled ? (
-            <button disabled={busy} onClick={() => load(true)}>
-              {busy ? "Refreshing…" : "Refresh AWS cost"}
-            </button>
-          ) : null}
         </section>
       </div>
     </>

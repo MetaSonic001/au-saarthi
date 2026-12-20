@@ -27,6 +27,7 @@ from saarthi.ingest.discover import Discoverer, SitemapEntry, is_challenge
 from saarthi.ingest.extract import extract
 from saarthi.ingest.facts import extract_facts, find_conflicts, product_of, stale_dates
 from saarthi.ingest.pdf import PdfPolicy, extract_pdf, pdf_links_of, select_pdfs
+from saarthi.ingest.recheck import recheck_radar
 from saarthi.runtime import Runtime
 from saarthi.security.injection import implausible_deposit_rate, scan_document_text
 from saarthi.storage.blobs import key_for
@@ -691,7 +692,9 @@ class IngestPipeline:
                         s.add(ConflictRow(id=c.id, key=c.key, values=c.values, severity=c.severity))
                 for st in stale:
                     s.add(StaleItem(url=st["url"], sentence_id=st["sentence_id"], sentence=st["sentence"][:2000], reason="past_date", detail=st["date"]))
-            stats.facts, stats.conflicts, stats.stale = len(facts), len(conflicts), len(stale)
+            # A partial crawl only saw some pages: re-check every stored flag against all facts and today's date.
+            rc = await recheck_radar(rt)
+            stats.facts, stats.conflicts, stats.stale = len(facts), rc["conflicts_live"], len(stale)
             stats.fact_changes = await self._fact_diff(run_id, old_facts, facts, {u for u, p in existing.items()})
             await self._rate_table_check(run_id, all_chunks, stats)
 

@@ -129,7 +129,7 @@ def summarise(results: list[Result]) -> dict:
 async def run(api: str, base_users: int, spike_users: int, seconds: float) -> dict:
     load = Load(api.rstrip("/"))
     limits = httpx.Limits(max_connections=spike_users + base_users + 10, max_keepalive_connections=spike_users + base_users)
-    async with httpx.AsyncClient(timeout=60, limits=limits) as client:
+    async with httpx.AsyncClient(timeout=60, limits=limits, headers={"x-saarthi-test": "1"}) as client:
         await load.phase(client, "warmup", 2, min(20, seconds / 3), (0.5, 1.0))
         await load.phase(client, "baseline", base_users, seconds, (2.0, 5.0))
         await load.phase(client, "spike", spike_users, seconds, (0.5, 2.0))

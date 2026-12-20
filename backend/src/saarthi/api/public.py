@@ -73,8 +73,12 @@ def _engine(request: Request) -> Engine:
     return request.app.state.engine
 
 
-def _req(body: ChatIn) -> AskRequest:
-    return AskRequest(question=body.question, session_id=body.session_id, lang=body.lang, page_url=body.page_url, simple=body.simple)
+def _req(body: ChatIn, request: Request | None = None) -> AskRequest:
+    # Benchmarks and load tests send x-saarthi-test: 1, so their questions never count as customer activity.
+    test = request is not None and request.headers.get("x-saarthi-test") == "1"
+    return AskRequest(
+        question=body.question, session_id=body.session_id, lang=body.lang, page_url=body.page_url, simple=body.simple, channel="test" if test else "widget"
+    )
 
 
 @router.post("/chat", response_model=Answer)
@@ -82,7 +86,7 @@ async def chat(body: ChatIn, request: Request) -> Answer:
     rt = _rt(request)
     await rate_limit(request, rt.cache, rt.settings, body.session_id)
     try:
-        return await asyncio.wait_for(_engine(request).ask(_req(body)), timeout=rt.settings.request_timeout_s)
+        return await asyncio.wait_for(_engine(request).ask(_req(body, request)), timeout=rt.settings.request_timeout_s)
     except TimeoutError as exc:
         raise HTTPException(504, "The answer took too long. Please try again.") from exc
 
@@ -99,7 +103,7 @@ async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
 
     async def run() -> None:
         try:
-            ans = await asyncio.wait_for(_engine(request).ask(_req(body), emit), timeout=rt.settings.request_timeout_s)
+            ans = await asyncio.wait_for(_engine(request).ask(_req(body, request), emit), timeout=rt.settings.request_timeout_s)
             await queue.put({"type": "answer", "answer": ans.model_dump(mode="json")})
         except Exception as exc:
             log.exception("stream.failed")
