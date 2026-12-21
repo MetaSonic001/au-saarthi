@@ -1,0 +1,685 @@
+{
+ "attempts": 1,
+ "id": "R02",
+ "category": "rates",
+ "turns": [
+  {
+   "q": "Show me all the savings account interest rate slabs.",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "AU savings rates are **2.50%–3.50% p.a.** below ₹10 lakh and **6.50% p.a.** above ₹10 lakh (incremental slabs — each slice earns its own rate). [1][2][3][4][5]\n\nInterest is calculated daily and credited monthly. [9]",
+    "simple": null,
+    "citations": [
+     {
+      "n": 1,
+      "sentence_id": "a171ac917473c0d8757d:1",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less%20than%20INR%201%20Lakh",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 2,
+      "sentence_id": "a171ac917473c0d8757d:2",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 1 Lakh to less than INR 3 Lakhs | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A2:~:text=INR%201%20Lakh%20to%20less%20than%20INR%203%20Lakhs",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 3,
+      "sentence_id": "dc9b3eb889594084fa20:0",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 3 Lakhs to less than INR 5 Lakhs | Rate of Interest applicable (per annum): 2.75% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=dc9b3eb889594084fa20%3A0:~:text=INR%203%20Lakhs%20to%20less%20than%20INR%205%20Lakhs",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 4,
+      "sentence_id": "dc9b3eb889594084fa20:1",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 5 Lakhs to less than INR 10 Lakhs | Rate of Interest applicable (per annum): 3.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=dc9b3eb889594084fa20%3A1:~:text=INR%205%20Lakhs%20to%20less%20than%20INR%2010%20Lakhs",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 5,
+      "sentence_id": "176daf470bb0ea0ebfd6:0",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=176daf470bb0ea0ebfd6%3A0:~:text=INR%2010%20Lakhs%20to%20less%20than%20INR%2025%20Crores",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 6,
+      "sentence_id": "176daf470bb0ea0ebfd6:1",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 25 Crores to less than INR 100 Crores | Rate of Interest applicable (per annum): 6.75% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=176daf470bb0ea0ebfd6%3A1:~:text=INR%2025%20Crores%20to%20less%20than%20INR%20100%20Crores",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 7,
+      "sentence_id": "c1f42dfc97af42b89920:0",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 100 Crores to less than INR 750 Crores | Rate of Interest applicable (per annum): 7.00%* | Interest Calculation Methodology: - For balances below ₹1 Lakh, an interest rate of 2.50% p.a. will be applicable. - For balances of ₹1 Lakh to less than ₹750 Crores, flat rate of 7.00% will be applied to the entire balance. For e.g. : A/c Balance of ₹200 Crores Less than ₹1 Lakh (2.50%), next ₹199.99 Crores (7.00%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=c1f42dfc97af42b89920%3A0:~:text=INR%20100%20Crores%20to%20less%20than%20INR%20750%20Crores",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 8,
+      "sentence_id": "c1f42dfc97af42b89920:1",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "quote": "Balance Slab: INR 750 Crores & above | Rate of Interest applicable (per annum): 4.00%^ | Interest Calculation Methodology: - For balances below ₹1 Lakh, an interest rate of 2.50% p.a. will be applicable. - For balances from ₹1 Lakh to less than ₹750 Crores, flat rate of 7.00% will be applied to the entire balance. - For balances from ₹750 Crores and above, flat rate of 4.00% will be applied. For e.g. : A/c Balance of ₹800 Crores Less than ₹1 Lakh (2.50%), next ₹749.99 Crores (7.00%), next ₹50 Crores (4.00%)",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=c1f42dfc97af42b89920%3A1:~:text=INR%20750%20Crores%20%26%20above",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     },
+     {
+      "n": 9,
+      "sentence_id": "65baf81f65fc26afd9a8:0",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › How to Calculate Savings Account Interest Rate",
+      "quote": "Savings account interest is calculated on your daily closing balance and is credited monthly to your account.",
+      "last_crawled": "2026-12-13T17:23:40.212661",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=65baf81f65fc26afd9a8%3A0:~:text=Savings%20account%20interest%20is%20calculated,credited%20monthly%20to%20your%20account.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "1 October 2026"
+     }
+    ],
+    "cards": [
+     {
+      "type": "table",
+      "title": "AU Savings Account Interest Rate Slabs (p.a.)",
+      "data": {
+       "columns": [
+        "Balance slab",
+        "Rate (p.a.)"
+       ],
+       "rows": [
+        [
+         "< ₹1L",
+         "2.50%"
+        ],
+        [
+         "₹1L – < ₹3L",
+         "2.50%"
+        ],
+        [
+         "₹3L – < ₹5L",
+         "2.75%"
+        ],
+        [
+         "₹5L – < ₹10L",
+         "3.50%"
+        ],
+        [
+         "₹10L – < ₹25 Cr",
+         "6.50%"
+        ],
+        [
+         "₹25 Cr – < ₹100 Cr",
+         "6.75%"
+        ],
+        [
+         "₹100 Cr – < ₹750 Cr",
+         "7.00%*"
+        ],
+        [
+         "₹750 Cr+",
+         "4.00%^"
+        ]
+       ],
+       "caption": "Incremental slabs below ₹100 Cr · flat-rate exceptions marked * and ^",
+       "source": {
+        "n": 1,
+        "title": "Get High Savings Account Interest Rates In 2026",
+        "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+        "effective": "1 Oct 2026"
+       },
+       "notes": [
+        "* ₹100 Cr to < ₹750 Cr: 2.50% p.a. below ₹1 lakh, then flat 7.00% p.a. on the balance from ₹1 lakh to < ₹750 Cr.",
+        "^ ₹750 Cr & above: 2.50% p.a. below ₹1 lakh, 7.00% p.a. on ₹1 lakh to < ₹750 Cr, and 4.00% p.a. on the balance ≥ ₹750 Cr.",
+        "The headline 'up to 7%' applies only to balances of ₹100 crore to under ₹750 crore; smaller balances earn the incremental slab rates above."
+       ]
+      }
+     },
+     {
+      "type": "calc_result",
+      "title": "Example: Savings Account Interest (₹11,00,000)",
+      "data": {
+       "calculator": "savings_interest",
+       "title": "Example: Savings Account Interest (₹11,00,000)",
+       "inputs": {
+        "balance": 1100000.0,
+        "days_in_month": 30,
+        "category": "regular",
+        "methodology": "incremental"
+       },
+       "rate_used": {
+        "value": 3.3636,
+        "text": "3.36% p.a. effective",
+        "tenure_band": "Daily balance, monthly credit",
+        "compounding": 12,
+        "source": {
+         "n": 1,
+         "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+         "title": "Get High Savings Account Interest Rates In 2026",
+         "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+         "quote": "Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+         "effective": "1 October 2026",
+         "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less%20than%20INR%201%20Lakh"
+        }
+       },
+       "summary": {
+        "balance": 1100000.0,
+        "annual_interest": 37000.0,
+        "annual_interest_with_monthly_credit": 37575.78,
+        "monthly_interest": 3041.1,
+        "daily_interest": 101.37,
+        "effective_rate_pct": 3.3636,
+        "methodology": "incremental",
+        "effective_rate": 3.3636
+       },
+       "schedule": [
+        {
+         "period": "Slab 1",
+         "label": "Less than INR 1 Lakh",
+         "opening": null,
+         "deposit_or_emi": null,
+         "principal": 100000.0,
+         "interest": 2500.0,
+         "closing": null,
+         "rate_pct": 2.5,
+         "note": "Incremental portion"
+        },
+        {
+         "period": "Slab 2",
+         "label": "INR 1 Lakh to less than INR 3 Lakhs",
+         "opening": null,
+         "deposit_or_emi": null,
+         "principal": 200000.0,
+         "interest": 5000.0,
+         "closing": null,
+         "rate_pct": 2.5,
+         "note": "Incremental portion"
+        },
+        {
+         "period": "Slab 3",
+         "label": "INR 3 Lakhs to less than INR 5 Lakhs",
+         "opening": null,
+         "deposit_or_emi": null,
+         "principal": 200000.0,
+         "interest": 5500.0,
+         "closing": null,
+         "rate_pct": 2.75,
+         "note": "Incremental portion"
+        },
+        {
+         "period": "Slab 4",
+         "label": "INR 5 Lakhs to less than INR 10 Lakhs",
+         "opening": null,
+         "deposit_or_emi": null,
+         "principal": 500000.0,
+         "interest": 17500.0,
+         "closing": null,
+         "rate_pct": 3.5,
+         "note": "Incremental portion"
+        },
+        {
+         "period": "Slab 5",
+         "label": "INR 10 Lakhs to less than INR 25 Crores",
+         "opening": null,
+         "deposit_or_emi": null,
+         "principal": 100000.0,
+         "interest": 6500.0,
+         "closing": null,
+         "rate_pct": 6.5,
+         "note": "Incremental portion"
+        }
+       ],
+       "tax_and_safety": {
+        "estimated_tds": 0.0,
+        "tds_threshold": null,
+        "tds_rate": 0.0,
+        "form_15gh_eligible_note": "No TDS on domestic savings account interest under Sec 194A. Eligible deduction: Section 80TTA (₹10,000, old regime).",
+        "dicgc_covered": 500000.0,
+        "dicgc_excess": 637000.0,
+        "note": "Savings account interest is taxable at slab rate; Section 80TTA (₹10,000, old regime) may apply. Exceeds DICGC cover of ₹5,00,000 per depositor per bank by ₹6,37,000 (limit covers all deposits + interest combined across the bank)."
+       },
+       "alternatives": [],
+       "assumptions": [
+        "Calculated daily on end-of-day balance (actual/365 basis) and credited monthly.",
+        "Uses AU's incremental slab rule for balances below ₹100 crore (each portion earns only its slab's rate — the top rate does NOT apply to the full balance).",
+        "Monthly figure shown assumes a constant daily balance for 30 days (30/365 of annual simple interest)."
+       ],
+       "disclaimer": "Illustration only, not financial or tax advice; actual figures per AU Small Finance Bank at booking.",
+       "citations": [
+        {
+         "n": 1,
+         "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+         "title": "Get High Savings Account Interest Rates In 2026",
+         "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+         "quote": "Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+         "effective": "1 October 2026",
+         "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less%20than%20INR%201%20Lakh"
+        }
+       ],
+       "interactive": {
+        "kind": "savings",
+        "balance": 1100000.0,
+        "slabs": [
+         {
+          "lo": 0.0,
+          "hi": 100000.0,
+          "rate": 2.5,
+          "label": "< ₹1L",
+          "flat_above": false
+         },
+         {
+          "lo": 100000.0,
+          "hi": 300000.0,
+          "rate": 2.5,
+          "label": "₹1L – < ₹3L",
+          "flat_above": false
+         },
+         {
+          "lo": 300000.0,
+          "hi": 500000.0,
+          "rate": 2.75,
+          "label": "₹3L – < ₹5L",
+          "flat_above": false
+         },
+         {
+          "lo": 500000.0,
+          "hi": 1000000.0,
+          "rate": 3.5,
+          "label": "₹5L – < ₹10L",
+          "flat_above": false
+         },
+         {
+          "lo": 1000000.0,
+          "hi": 250000000.0,
+          "rate": 6.5,
+          "label": "₹10L – < ₹25 Cr",
+          "flat_above": false
+         },
+         {
+          "lo": 250000000.0,
+          "hi": 1000000000.0,
+          "rate": 6.75,
+          "label": "₹25 Cr – < ₹100 Cr",
+          "flat_above": false
+         },
+         {
+          "lo": 1000000000.0,
+          "hi": 7500000000.0,
+          "rate": 7.0,
+          "label": "₹100 Cr – < ₹750 Cr",
+          "flat_above": true
+         },
+         {
+          "lo": 7500000000.0,
+          "hi": null,
+          "rate": 4.0,
+          "label": "₹750 Cr+",
+          "flat_above": true
+         }
+        ],
+        "amount": 1100000.0,
+        "max_amount": 100000000
+       }
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open_savings",
+      "label": "Open a savings account online",
+      "url": "https://savingsaccount.au.bank.in/saself/mobile-number?utm_source=au_saarthi&utm_medium=chat&utm_campaign=savings&utm_content=open_savings",
+      "kind": "primary",
+      "description": "",
+      "role": "start",
+      "product": "savings"
+     },
+     {
+      "id": "savings_accounts",
+      "label": "Compare AU savings accounts",
+      "url": "https://www.au.bank.in/personal-banking/savings-account?utm_source=au_saarthi&utm_medium=chat&utm_campaign=savings&utm_content=savings_accounts",
+      "kind": "secondary",
+      "description": "",
+      "role": "learn",
+      "product": "savings"
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "Should I keep ₹11,00,000 in savings or put it in an FD for 1 year?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "snippet": "Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)",
+      "sentence_id": "a171ac917473c0d8757d:1",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less%20than%20INR%201%20Lakh",
+      "score": 3.142,
+      "cited": true,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/personal-banking/savings-account",
+      "title": "Savings Account - Open Bank Account Online Instantly",
+      "section": "AU Savings Account › Things to know › Savings Account Interest Rates",
+      "snippet": "Savings Account Interest Rates",
+      "sentence_id": "43b4706516f2c156eba0:0",
+      "highlight_url": "https://www.au.bank.in/personal-banking/savings-account#saarthi=43b4706516f2c156eba0%3A0:~:text=Savings%20Account%20Interest%20Rates",
+      "score": 0.826,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
+      "title": "English",
+      "section": "",
+      "snippet": "a. | Non Resident: NRE and NRO | Rate of Interest: Normal | Rate of Interest: Senior Citizen | Minimum Balance: Urban | Minimum Balance: Core",
+      "sentence_id": "e78c1e369d88b4bd5c09:3",
+      "highlight_url": "https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf#page=1",
+      "score": -0.047,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/blogs/best-saving-account-interest-rates",
+      "title": "Best Saving Account Interest Rates for You",
+      "section": "Savings Account interest income and taxes",
+      "snippet": "The interest rate on Savings Account is taxable as per the tax slab rates.",
+      "sentence_id": "04507c8145dfc4d8f94b:0",
+      "highlight_url": "https://www.au.bank.in/blogs/best-saving-account-interest-rates#saarthi=04507c8145dfc4d8f94b%3A0:~:text=The%20interest%20rate%20on%20Savings,per%20the%20tax%20slab%20rates.",
+      "score": -0.093,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/notice-board-language/schedule-of-charges--wheels/English.pdf",
+      "title": "SAVING ACCOUNT",
+      "section": "",
+      "snippet": "Interest Rate- Used Vehicle | Up to 28% | Up to 28% | Up to 26% | Up to 26% | Up to 28%",
+      "sentence_id": "66e73270b47f2b687281:0",
+      "highlight_url": "https://www.au.bank.in/notice-board-language/schedule-of-charges--wheels/English.pdf#page=4",
+      "score": -0.101,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 4
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/support/contact-us/retail/accounts/manage-account",
+      "title": "Manage Your Bank Account Settings & Services",
+      "section": "Couldn’t find what you’re looking for? › Raise a complaint",
+      "snippet": "Video call us",
+      "sentence_id": "e0500c0dc6d7ac1d3f8e:0",
+      "highlight_url": "https://www.au.bank.in/support/contact-us/retail/accounts/manage-account#saarthi=e0500c0dc6d7ac1d3f8e%3A0:~:text=Video%20call%20us",
+      "score": -0.167,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/support/contact-us/business/accounts/account-settings",
+      "title": "Account Settings & Banking Preferences",
+      "section": "Couldn’t find what you’re looking for? › Raise a complaint",
+      "snippet": "Video call us",
+      "sentence_id": "ee9c6014920f587f2cd3:0",
+      "highlight_url": "https://www.au.bank.in/support/contact-us/business/accounts/account-settings#saarthi=ee9c6014920f587f2cd3%3A0:~:text=Video%20call%20us",
+      "score": -0.173,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 8,
+      "url": "https://www.au.bank.in/blogs/top-5-ways-to-earn-returns-through-savings-account",
+      "title": "5 Ways to Earn More From Savings",
+      "section": "1. Choose a savings account with a competitive interest rate",
+      "snippet": "Interest rates on savings accounts vary widely between banks.",
+      "sentence_id": "51c4293a6d58f77aed4c:1",
+      "highlight_url": "https://www.au.bank.in/blogs/top-5-ways-to-earn-returns-through-savings-account#saarthi=51c4293a6d58f77aed4c%3A1:~:text=Interest%20rates%20on%20savings%20accounts%20vary%20widely%20between%20banks.",
+      "score": -0.182,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "6744b78fb9d4449ba207d0f344a13450",
+    "verified": true,
+    "timings_ms": {
+     "understand": 88.1,
+     "retrieve": 26160.7,
+     "total": 27566.3
+    }
+   },
+   "rendered": "AU savings rates are **2.50%–3.50% p.a.** below ₹10 lakh and **6.50% p.a.** above ₹10 lakh (incremental slabs — each slice earns its own rate). [1][2][3][4][5]\n\nInterest is calculated daily and credited monthly. [9]\n\n**AU Savings Account Interest Rate Slabs (p.a.)**\n| Balance slab | Rate (p.a.) |\n| --- | --- |\n| < ₹1L | 2.50% |\n| ₹1L – < ₹3L | 2.50% |\n| ₹3L – < ₹5L | 2.75% |\n| ₹5L – < ₹10L | 3.50% |\n| ₹10L – < ₹25 Cr | 6.50% |\n| ₹25 Cr – < ₹100 Cr | 6.75% |\n| ₹100 Cr – < ₹750 Cr | 7.00%* |\n| ₹750 Cr+ | 4.00%^ |\n- * ₹100 Cr to < ₹750 Cr: 2.50% p.a. below ₹1 lakh, then flat 7.00% p.a. on the balance from ₹1 lakh to < ₹750 Cr.\n- ^ ₹750 Cr & above: 2.50% p.a. below ₹1 lakh, 7.00% p.a. on ₹1 lakh to < ₹750 Cr, and 4.00% p.a. on the balance ≥ ₹750 Cr.\n- The headline 'up to 7%' applies only to balances of ₹100 crore to under ₹750 crore; smaller balances earn the incremental slab rates above.\n_Source: Get High Savings Account Interest Rates In 2026 · effective 1 Oct 2026_\n\n**Example: Savings Account Interest (₹11,00,000)**\nSummary: balance: 1100000.0 · annual interest: 37000.0 · annual interest with monthly credit: 37575.78 · monthly interest: 3041.1 · daily interest: 101.37 · effective rate pct: 3.3636 · methodology: incremental · effective rate: 3.3636\n| period | label | opening | deposit_or_emi | principal | interest | closing | rate_pct | note |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Slab 1 | Less than INR 1 Lakh | None | None | 100000.0 | 2500.0 | None | 2.5 | Incremental portion |\n| Slab 2 | INR 1 Lakh to less than INR 3 Lakhs | None | None | 200000.0 | 5000.0 | None | 2.5 | Incremental portion |\n| Slab 3 | INR 3 Lakhs to less than INR 5 Lakhs | None | None | 200000.0 | 5500.0 | None | 2.75 | Incremental portion |\n| Slab 4 | INR 5 Lakhs to less than INR 10 Lakhs | None | None | 500000.0 | 17500.0 | None | 3.5 | Incremental portion |\n| Slab 5 | INR 10 Lakhs to less than INR 25 Crores | None | None | 100000.0 | 6500.0 | None | 6.5 | Incremental portion |\n- Assumption: Calculated daily on end-of-day balance (actual/365 basis) and credited monthly.\n- Assumption: Uses AU's incremental slab rule for balances below ₹100 crore (each portion earns only its slab's rate — the top rate does NOT apply to the full balance).\n- Assumption: Monthly figure shown assumes a constant daily balance for 30 days (30/365 of annual simple interest).\n_Illustration only, not financial or tax advice; actual figures per AU Small Finance Bank at booking._\n\nSources:\n[1] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an increm\"\n[2] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 1 Lakh to less than INR 3 Lakhs | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculat\"\n[3] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 3 Lakhs to less than INR 5 Lakhs | Rate of Interest applicable (per annum): 2.75% | Interest Calculation Methodology: Interest will be calcula\"\n[4] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 5 Lakhs to less than INR 10 Lakhs | Rate of Interest applicable (per annum): 3.50% | Interest Calculation Methodology: Interest will be calcul\"\n[5] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calc\"\n[6] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 25 Crores to less than INR 100 Crores | Rate of Interest applicable (per annum): 6.75% | Interest Calculation Methodology: Interest will be ca\"\n[7] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 100 Crores to less than INR 750 Crores | Rate of Interest applicable (per annum): 7.00%* | Interest Calculation Methodology: - For balances be\"\n[8] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account (w.e.f. 1 October 2026): \"Balance Slab: INR 750 Crores & above | Rate of Interest applicable (per annum): 4.00%^ | Interest Calculation Methodology: - For balances below ₹1 Lakh, an inte\"\n[9] Get High Savings Account Interest Rates In 2026 › Savings Account Interest Rates › How to Calculate Savings Account Interest Rate (w.e.f. 1 October 2026): \"Savings account interest is calculated on your daily closing balance and is credited monthly to your account.\"\nButtons: Open a savings account online · Compare AU savings accounts\nSuggested: Should I keep ₹11,00,000 in savings or put it in an FD for 1 year?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 85.6,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 332.6,
+      "search_query": "Show me all the savings account interest rate slabs.",
+      "sub_questions": [],
+      "topic": "",
+      "lang": "en",
+      "model_rewrite": false
+     },
+     {
+      "stage": "retrieve",
+      "ms": 26494.0,
+      "queries": [
+       "Show me all the savings account interest rate slabs."
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+        "title": "Get High Savings Account Interest Rates In 2026",
+        "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+        "score": 3.1422,
+        "rerank": 0.9422,
+        "sentences": [
+         "Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falli",
+         "Balance Slab: INR 25 Crores to less than INR 100 Crores | Rate of Interest applicable (per annum): 6.75% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance fal"
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+        "title": "Get High Savings Account Interest Rates In 2026",
+        "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+        "score": 3.1306,
+        "rerank": 0.9306,
+        "sentences": [
+         "Balance Slab: INR 3 Lakhs to less than INR 5 Lakhs | Rate of Interest applicable (per annum): 2.75% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling ",
+         "Balance Slab: INR 5 Lakhs to less than INR 10 Lakhs | Rate of Interest applicable (per annum): 3.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling"
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+        "title": "Get High Savings Account Interest Rates In 2026",
+        "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+        "score": 3.0402,
+        "rerank": 0.8402,
+        "sentences": [
+         "Balance Slab: INR 100 Crores to less than INR 750 Crores | Rate of Interest applicable (per annum): 7.00%* | Interest Calculation Methodology: - For balances below ₹1 Lakh, an interest rate of 2.50% p.a. will be applicable. - For balances of ₹1 Lakh to less than ₹750 Crores, flat rate of 7.00% will ",
+         "Balance Slab: INR 750 Crores & above | Rate of Interest applicable (per annum): 4.00%^ | Interest Calculation Methodology: - For balances below ₹1 Lakh, an interest rate of 2.50% p.a. will be applicable. - For balances from ₹1 Lakh to less than ₹750 Crores, flat rate of 7.00% will be applied to the ",
+         "Please note:"
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/personal-banking/savings-account",
+        "title": "Savings Account - Open Bank Account Online Instantly",
+        "section": "AU Savings Account › Things to know › Savings Account Interest Rates",
+        "score": 0.8264,
+        "rerank": 0.8264,
+        "sentences": [
+         "Savings Account Interest Rates",
+         "Earn interest rate on savings account of up to 7%*p.a. with monthly interest payouts.",
+         "Know more about Savings Account Interest Rates",
+         "To learn more about the interest you can earn with AU Small Finance Bank, go to Savings Account Calculator ."
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
+        "title": "English",
+        "section": "",
+        "score": -0.0473,
+        "rerank": 0.5527,
+        "sentences": [
+         "Name of the Bank : AU Small Finance Bank",
+         "Rates at a Quick Glance",
+         "Efective from 1st October 2026",
+         "a. | Non Resident: NRE and NRO | Rate of Interest: Normal | Rate of Interest: Senior Citizen | Minimum Balance: Urban | Minimum Balance: Core",
+         "a. | Non Resident: (NRE+NRO) SavingsAccount | Minimum Balance: 10,000 | Minimum Balance: 10,000",
+         "a. | Non Resident: (NRE+NRO) Platinum World Savings | Minimum Balance: 1,00,000 | Minimum Balance: 1,00,000",
+         "a. | Non Resident: (NRE+NRO) Royale World Savings | Minimum Balance: 5,00,000 | Minimum Balance: 5,00,000",
+         "a. | Non Resident: (NRE+NRO) Eternity World Savings | Minimum Balance: AMB 10,00,000 | Minimum Balance: AMB 10,00,000",
+         "(f).",
+         "For incremental balances from INR 25 Crores to less than INR 100 Crores: 6.75% p.a.",
+         "(g) For balances from INR 100 Crores to less than INR 750 Crores: B.",
+         "7.00% p.a.* 1 (h) For incremental balances of INR 750 Crores and above: 4.00% p.a.",
+         "(NRE+NRO) iVY World Savings | AQB 25,00,000 | AQB 25,00,000",
+         "(NRE+NRO) Current Account | NA | 5,000 | 5,000",
+         "* Applicable on select slabs"
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/blogs/best-saving-account-interest-rates",
+        "title": "Best Saving Account Interest Rates for You",
+        "section": "Savings Account interest income and taxes",
+        "score": -0.0927,
+        "rerank": 1.1573,
+        "sentences": [
+         "The interest rate on Savings Account is taxable as per the tax slab rates.",
+         "Under Section 80TTA of the Income Tax Act, interest income up to INR 10,000 earned from all Savings Accounts is tax-free.",
+         "If the interest income exceeds the prescribed limit, the extra amount comes under taxation.",
+         "Tax Deducted at Source (TDS) is not applicable on interest earned from Savings Account.",
+         "This type of tax is only applicable for NRO Savings Accounts at the rate of 30% and not on NRE Savings Accounts."
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 27559.3,
+      "path": "model",
+      "status": "answered"
+     }
+    ],
+    "path": "model",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 27567,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [],
+ "auto_pass": true,
+ "blocked": false,
+ "path": "model",
+ "latency_ms": 27567,
+ "last_latency_ms": 27567,
+ "tokens": 0,
+ "models": []
+}

@@ -1,0 +1,1246 @@
+{
+ "attempts": 1,
+ "id": "M04",
+ "category": "multi_turn",
+ "turns": [
+  {
+   "q": "I have ₹15 lakh and want monthly income.",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "You can earn a regular monthly income by placing your **₹15,00,000** in an AU **monthly payout Fixed Deposit**. AU pays the interest out every month instead of adding it at maturity. [2]\n\nBased on AU's published monthly payout rates effective **16 December 2026**, the highest estimated payout for a regular customer is about **~₹9,438/month**, for **24 Months 1 Day to 30 Months** (monthly payout rate **7.55%**). [1] Eligible senior citizens could receive about **~₹10,063/month** for the same tenure. [1]\n\n**What this means**\n- Your **₹15,00,000** stays invested and is returned at maturity; only the interest is paid out each month.\n- These are estimates for a domestic retail FD below ₹3 crore, before TDS. The table shows every tenure.\n\n**Important things to know** (AU's terms):\n- Monthly Payout Fixed Deposits are available only for tenures above 3 months. [3]\n- Monthly Payout Fixed Deposits are available at discounted rates. [4]\n- The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1%. [5]\n- Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified. [6]\n- TDS will be applicable if the interest received or likely to be received, during the financial year, exceeds Rs. 50,000. [7]\n\nDo you need the income for a specific period, and are you eligible for senior-citizen rates? Tell me and I'll narrow it down.",
+    "simple": null,
+    "citations": [
+     {
+      "n": 1,
+      "sentence_id": "46fea8d0406d518ae97b:0",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 24 Months 1 Day to 30 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.55% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 8.05%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=46fea8d0406d518ae97b%3A0:~:text=24%20Months%201%20Day%20to%2030%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 2,
+      "sentence_id": "46d11aec2a5d67c5b347:1",
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits",
+      "title": "Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank",
+      "section": "AU Fixed Deposits › Frequently Asked Questions (FAQs) › Can I get monthly interest on my Fixed Deposit?",
+      "quote": "Yes, you can opt for your interest to be paid out every month.",
+      "last_crawled": "2026-12-13T17:23:41.233057",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits#saarthi=46d11aec2a5d67c5b347%3A1:~:text=Yes%2C%20you%20can%20opt%20for,be%20paid%20out%20every%20month.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 3,
+      "sentence_id": "63194865bdd31289e160:1",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "Monthly Payout Fixed Deposits are available only for tenures above 3 months 13.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=63194865bdd31289e160%3A1:~:text=Monthly%20Payout%20Fixed%20Deposits%20are,tenures%20above%203%20months%2013.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 4,
+      "sentence_id": "63194865bdd31289e160:3",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "Monthly Payout Fixed Deposits are available at discounted rates as mentioned above 15.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=63194865bdd31289e160%3A3:~:text=Monthly%20Payout%20Fixed%20Deposits%20are,rates%20as%20mentioned%20above%2015.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 5,
+      "sentence_id": "49a2d47e9b2e5eab1e0c:4",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1% 9.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=49a2d47e9b2e5eab1e0c%3A4:~:text=The%20penalty%20on%20premature%20closure,the%20rate%20of%201%25%209.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 6,
+      "sentence_id": "ea90b123626c14250f4a:9",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=ea90b123626c14250f4a%3A9:~:text=Only%20resident%20Indian%20individual%20Senior,Senior%20Citizen%20Interest%20rate%20specified.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 7,
+      "sentence_id": "9c55c1dba1fdc07aa17b:1",
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits",
+      "title": "Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank",
+      "section": "AU Fixed Deposits › Frequently Asked Questions (FAQs) › When is TDS liable to be deducted?",
+      "quote": "TDS will be applicable if the interest received or likely to be received, during the financial year, exceeds Rs. 50,000.",
+      "last_crawled": "2026-12-13T17:23:41.233057",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits#saarthi=9c55c1dba1fdc07aa17b%3A1:~:text=TDS%20will%20be%20applicable%20if,financial%20year%2C%20exceeds%20Rs.%2050%2C000.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     }
+    ],
+    "cards": [
+     {
+      "type": "table",
+      "title": "Estimated monthly income by FD tenure — ₹15,00,000",
+      "data": {
+       "columns": [
+        "FD tenure",
+        "Regular customer",
+        "Senior citizen"
+       ],
+       "rows": [
+        {
+         "cells": [
+          "3 Months 1 Day to 6 Months",
+          "~₹6,538",
+          "~₹7,150"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "6 Months 1 Day to 12 Months",
+          "~₹7,900",
+          "~₹8,513"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "12 Months 1 Day to 15 Months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "15 Months 1 Day to 18 Months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "18 months 1 days to 24 months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "24 Months 1 Day to 30 Months",
+          "~₹9,438",
+          "~₹10,063"
+         ],
+         "highlight": true
+        },
+        {
+         "cells": [
+          "30 Months 1 Day to 36 Months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "36 Months 1 Day to 45 Months",
+          "~₹8,700",
+          "~₹9,313"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "45 Months 1 Day to less than 60 Months",
+          "~₹8,388",
+          "~₹9,013"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "60 Months to 120 Months",
+          "~₹8,388",
+          "~₹9,013"
+         ],
+         "highlight": false
+        }
+       ],
+       "notes": [
+        "Monthly amount = ₹15,00,000 × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS.",
+        "Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.",
+        "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book."
+       ],
+       "source": {
+        "n": 1,
+        "title": "Check Current FD Interest Rates 2026",
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "effective": "16 Dec 2026"
+       }
+      }
+     },
+     {
+      "type": "calc_result",
+      "title": "FD Monthly Payout (30 months, Regular)",
+      "data": {
+       "calculator": "fd_payout",
+       "title": "FD Monthly Payout (30 months, Regular)",
+       "inputs": {
+        "principal": 1500000.0,
+        "months": 30.0,
+        "quarterly_rate_pct": 7.6,
+        "monthly_rate_pct": 7.55,
+        "payout": "monthly",
+        "category": "regular",
+        "nri": false
+       },
+       "rate_used": {
+        "value": 7.55,
+        "text": "7.55% p.a. (monthly payout)",
+        "tenure_band": "24 Months 1 Day to 30 Months",
+        "compounding": 12,
+        "source": null
+       },
+       "summary": {
+        "principal": 1500000.0,
+        "payout_frequency": "monthly",
+        "periodic_payout": 9437.5,
+        "annual_payout": 113250.0,
+        "total_interest": 283125.0,
+        "maturity_principal_returned": 1500000.0,
+        "effective_rate_pct": 7.55,
+        "effective_rate": 7.55
+       },
+       "schedule": [
+        {
+         "period": "Per month",
+         "label": "30 payouts over 30 months",
+         "opening": 1500000.0,
+         "deposit_or_emi": null,
+         "principal": 1500000.0,
+         "interest": 9437.5,
+         "closing": 1500000.0,
+         "rate_pct": 7.55,
+         "note": ""
+        }
+       ],
+       "tax_and_safety": {
+        "estimated_tds": 11325.0,
+        "tds_threshold": 50000.0,
+        "tds_rate": 10.0,
+        "form_15gh_eligible_note": "Eligible depositors with nil total tax liability may submit Form 15G (Form 121) to avoid TDS (subject to Income Tax Act conditions).",
+        "dicgc_covered": 500000.0,
+        "dicgc_excess": 1009437.5,
+        "note": "TDS applies if aggregate FY interest across AU deposits exceeds ₹50,000. Exceeds DICGC cover of ₹5,00,000 per depositor per bank by ₹10,09,438 (limit covers all deposits + interest combined across the bank)."
+       },
+       "alternatives": [],
+       "assumptions": [
+        "Principal is returned at maturity; interest is paid out periodically without compounding.",
+        "Monthly payout uses AU's published discounted rate (7.55% p.a.).",
+        "Pre-tax illustration; TDS is deducted per FY if aggregate interest crosses Section 194A thresholds."
+       ],
+       "disclaimer": "Illustration only, not financial or tax advice; actual figures per AU Small Finance Bank at booking.",
+       "citations": [],
+       "interactive": {
+        "kind": "fd_payout",
+        "amount": 1500000.0,
+        "months": 30,
+        "payout": "monthly",
+        "category": "regular",
+        "max_amount": 29999000.0
+       }
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open_fd",
+      "label": "Open an FD online",
+      "url": "https://fixed-deposit.au.bank.in/fdself/mobile-number/?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=open_fd",
+      "kind": "primary",
+      "description": "",
+      "role": "start",
+      "product": "fd"
+     },
+     {
+      "id": "fd_rates",
+      "label": "See all FD interest rates",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=fd_rates",
+      "kind": "secondary",
+      "description": "",
+      "role": "learn",
+      "product": "fd"
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "How much will I get for 2 years?",
+     "I'm a senior citizen, how much will I get?",
+     "How much to deposit for ₹50,000 monthly income?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+      "snippet": "Tenures: 24 Months 1 Day to 30 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.55% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 8.05%",
+      "sentence_id": "46fea8d0406d518ae97b:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=46fea8d0406d518ae97b%3A0:~:text=24%20Months%201%20Day%20to%2030%20Months",
+      "score": 3.721,
+      "cited": true,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+      "title": "Fixed Deposit Rates for Bulk Investments",
+      "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+      "snippet": "Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+      "sentence_id": "1091e99d77caf4aa8dbd:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates#saarthi=1091e99d77caf4aa8dbd%3A0:~:text=Applicable%20Interest%20Rates%20on%20Fixed%20Deposit%20w.e.f.%2016%2DDec%2D26",
+      "score": 3.824,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/interest-rates/green-fd-interest-rates",
+      "title": "AU Green Fixed Deposit Interest Rates",
+      "section": "Planet First - AU Green Fixed Deposit › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+      "snippet": "Applicable Interest Rates on Fixed Deposits w.e.f. 16 th December, 2026",
+      "sentence_id": "98e9a9dcfd77977ac4a6:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/green-fd-interest-rates#saarthi=98e9a9dcfd77977ac4a6%3A0:~:text=Applicable%20Interest%20Rates%20on%20Fixed%20Deposits%20w.e.f.%2016%20th%20December%2C%202026",
+      "score": 3.691,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit",
+      "title": "Monthly Interest Payout Fixed Deposit (FD) - Interest Rates & Advantages",
+      "section": "",
+      "snippet": "A Fixed Deposit with Monthly Interest Payout can be an excellent way to generate additional income.",
+      "sentence_id": "a5458a93ffb42a0a50f4:11",
+      "highlight_url": "https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit#saarthi=a5458a93ffb42a0a50f4%3A11:~:text=A%20Fixed%20Deposit%20with%20Monthly,way%20to%20generate%20additional%20income.",
+      "score": 1.223,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/blogs/how-to-get-monthly-income-from-fixed-deposits",
+      "title": "How to get Monthly Income on a Fixed Deposit?",
+      "section": "Fixed Deposits with Monthly Interest: Benefits",
+      "snippet": "Here are some benefits of availing monthly interest payouts from fixed deposits:",
+      "sentence_id": "0fba1bf7377706e77a6e:0",
+      "highlight_url": "https://www.au.bank.in/blogs/how-to-get-monthly-income-from-fixed-deposits#saarthi=0fba1bf7377706e77a6e%3A0:~:text=Here%20are%20some%20benefits%20of%20availing%20monthly%20interest%20payouts%20from%20fixed%20deposits%3A",
+      "score": 1.185,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/notice-board-language/domestic-non-callable-retail-fd-rates/English.pdf",
+      "title": "Au Small Finance Bank:",
+      "section": "Non-Callable Retail Fixed Deposit Rates › Terms & Conditions Applicable",
+      "snippet": "f) Interest on Fixed Deposit can be paid for a period of less than a quarter (monthly interest payout) at the discounted interest rates as per RBI directives.",
+      "sentence_id": "a5bedf942bb77df9c263:7",
+      "highlight_url": "https://www.au.bank.in/notice-board-language/domestic-non-callable-retail-fd-rates/English.pdf#page=1",
+      "score": 0.792,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/notice-board-language/recurring-deposit-rates/English.pdf",
+      "title": "Au Small Finance Bank:",
+      "section": "Non-Callable Retail Fixed Deposit Rates › Terms & Conditions Applicable",
+      "snippet": "f) Interest on Fixed Deposit can be paid for a period of less than a quarter (monthly interest payout) at the discounted interest rates as per RBI directives.",
+      "sentence_id": "53980e210c925cb52d42:8",
+      "highlight_url": "https://www.au.bank.in/notice-board-language/recurring-deposit-rates/English.pdf#page=1",
+      "score": 0.754,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 8,
+      "url": "https://www.au.bank.in/blogs/fixed-deposit-for-regular-income",
+      "title": "Fixed Deposit for Regular Income",
+      "section": "Creating a Steady Cash Flow › 1. Interest Payout Options",
+      "snippet": "Fixed deposits offer different interest payout options: cumulative and non-cumulative.",
+      "sentence_id": "fbd8f862e0cc64590f1d:1",
+      "highlight_url": "https://www.au.bank.in/blogs/fixed-deposit-for-regular-income#saarthi=fbd8f862e0cc64590f1d%3A1:~:text=Fixed%20deposits%20offer%20different%20interest%20payout%20options%3A%20cumulative%20and%20non%2Dcumulative.",
+      "score": 0.56,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "4124f54c9d4c4f3f9cf127c7004da54f",
+    "verified": true,
+    "timings_ms": {
+     "understand": 1568.7,
+     "retrieve": 382.1,
+     "total": 1975.8
+    }
+   },
+   "rendered": "You can earn a regular monthly income by placing your **₹15,00,000** in an AU **monthly payout Fixed Deposit**. AU pays the interest out every month instead of adding it at maturity. [2]\n\nBased on AU's published monthly payout rates effective **16 December 2026**, the highest estimated payout for a regular customer is about **~₹9,438/month**, for **24 Months 1 Day to 30 Months** (monthly payout rate **7.55%**). [1] Eligible senior citizens could receive about **~₹10,063/month** for the same tenure. [1]\n\n**What this means**\n- Your **₹15,00,000** stays invested and is returned at maturity; only the interest is paid out each month.\n- These are estimates for a domestic retail FD below ₹3 crore, before TDS. The table shows every tenure.\n\n**Important things to know** (AU's terms):\n- Monthly Payout Fixed Deposits are available only for tenures above 3 months. [3]\n- Monthly Payout Fixed Deposits are available at discounted rates. [4]\n- The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1%. [5]\n- Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified. [6]\n- TDS will be applicable if the interest received or likely to be received, during the financial year, exceeds Rs. 50,000. [7]\n\nDo you need the income for a specific period, and are you eligible for senior-citizen rates? Tell me and I'll narrow it down.\n\n**Estimated monthly income by FD tenure — ₹15,00,000**\n| FD tenure | Regular customer | Senior citizen |\n| --- | --- | --- |\n| 3 Months 1 Day to 6 Months | ~₹6,538 | ~₹7,150 |\n| 6 Months 1 Day to 12 Months | ~₹7,900 | ~₹8,513 |\n| 12 Months 1 Day to 15 Months | ~₹9,013 | ~₹9,625 |\n| 15 Months 1 Day to 18 Months | ~₹9,013 | ~₹9,625 |\n| 18 months 1 days to 24 months | ~₹9,013 | ~₹9,625 |\n| ➤ 24 Months 1 Day to 30 Months | ~₹9,438 | ~₹10,063 |\n| 30 Months 1 Day to 36 Months | ~₹9,013 | ~₹9,625 |\n| 36 Months 1 Day to 45 Months | ~₹8,700 | ~₹9,313 |\n| 45 Months 1 Day to less than 60 Months | ~₹8,388 | ~₹9,013 |\n| 60 Months to 120 Months | ~₹8,388 | ~₹9,013 |\n- Monthly amount = ₹15,00,000 × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS.\n- Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.\n- General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.\n_Source: Check Current FD Interest Rates 2026 · effective 16 Dec 2026_\n\n**FD Monthly Payout (30 months, Regular)**\nSummary: principal: 1500000.0 · payout frequency: monthly · periodic payout: 9437.5 · annual payout: 113250.0 · total interest: 283125.0 · maturity principal returned: 1500000.0 · effective rate pct: 7.55 · effective rate: 7.55\n| period | label | opening | deposit_or_emi | principal | interest | closing | rate_pct | note |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Per month | 30 payouts over 30 months | 1500000.0 | None | 1500000.0 | 9437.5 | 1500000.0 | 7.55 |  |\n- Assumption: Principal is returned at maturity; interest is paid out periodically without compounding.\n- Assumption: Monthly payout uses AU's published discounted rate (7.55% p.a.).\n- Assumption: Pre-tax illustration; TDS is deducted per FY if aggregate interest crosses Section 194A thresholds.\n_Illustration only, not financial or tax advice; actual figures per AU Small Finance Bank at booking._\n\nSources:\n[1] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 24 Months 1 Day to 30 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.55% | Senior Citizen Interest Rates for Monthly payout p.a.(\"\n[2] Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank › AU Fixed Deposits › Frequently Asked Questions (FAQs) › Can I get monthly interest on my Fixed Deposit?: \"Yes, you can opt for your interest to be paid out every month.\"\n[3] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"Monthly Payout Fixed Deposits are available only for tenures above 3 months 13.\"\n[4] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"Monthly Payout Fixed Deposits are available at discounted rates as mentioned above 15.\"\n[5] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1% 9.\"\n[6] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified.\"\n[7] Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank › AU Fixed Deposits › Frequently Asked Questions (FAQs) › When is TDS liable to be deducted?: \"TDS will be applicable if the interest received or likely to be received, during the financial year, exceeds Rs. 50,000.\"\nButtons: Open an FD online · See all FD interest rates\nSuggested: How much will I get for 2 years? · I'm a senior citizen, how much will I get? · How much to deposit for ₹50,000 monthly income?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 6.8,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": "regular_income",
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 1575.3,
+      "search_query": "fixed deposit monthly income payout option interest rate",
+      "sub_questions": [
+       "fixed deposit monthly income payout option",
+       "fixed deposit interest rate"
+      ],
+      "topic": "fixed deposit",
+      "lang": "en",
+      "model_rewrite": true
+     },
+     {
+      "stage": "retrieve",
+      "ms": 1957.8,
+      "queries": [
+       "fixed deposit monthly income payout option interest rate",
+       "fixed deposit monthly income payout option",
+       "fixed deposit interest rate",
+       "I have ₹15 lakh and want monthly income."
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+        "title": "Fixed Deposit Rates for Bulk Investments",
+        "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+        "score": 3.8244,
+        "rerank": 1.6244,
+        "sentences": [
+         "Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+         "Financial Callable Monthly Payout Rates · W.e.f. 16-Dec-26",
+         "Tenure: 3 months 1 day to 4 months | 3 Cr to <=5 Cr: 5.72% | >5 Cr to <=10 Cr: 6.32% | >10 Cr to <=15 Cr: 6.32% | >15 Cr to <=20 Cr: 6.32% | >20 Cr to <=25 Cr: 6.32% | >25 Cr to <=35 Cr: 6.32% | >35 Cr to <=50 Cr: 6.32% | >50 Cr to <=70 Cr: 6.32% | >70 Cr to <=95 Cr: 6.32% | >95 Cr to <=105 Cr: 6.32"
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "title": "Check Current FD Interest Rates 2026",
+        "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+        "score": 3.7207,
+        "rerank": 1.5207,
+        "sentences": [
+         "Interest compounding frequency and interest payout frequency, on our Fixed Deposits, is on anniversary basis 12.",
+         "Monthly Payout Fixed Deposits are available only for tenures above 3 months 13.",
+         "Monthly Payout Fixed Deposits are available for both individuals (Domestic, NRO, Senior Citizens) and non-individuals 14.",
+         "Monthly Payout Fixed Deposits are available at discounted rates as mentioned above 15.",
+         "For Interbank Deposit rates contact AU Small Finance Bank Branch 16.",
+         "Tax saver Fixed deposits can only be booked for a tenure of 60 months and interest rates as mentioned above for the tenure shall apply.",
+         "17.",
+         "AU Small Finance Bank also offers MIBOR linked Term Deposits.",
+         "For more details, please contact your Relationship Manager or visit your nearest AU Small Finance Bank branch."
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/interest-rates/green-fd-interest-rates",
+        "title": "AU Green Fixed Deposit Interest Rates",
+        "section": "Planet First - AU Green Fixed Deposit › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+        "score": 3.6905,
+        "rerank": 1.4905,
+        "sentences": [
+         "Applicable Interest Rates on Fixed Deposits w.e.f. 16 th December, 2026",
+         "Tenures: 7 Days to 1 Month 15 Days",
+         "Tenures: 1 Month 16 Days to 3 Months",
+         "Tenures: 3 Months 1 Day to 6 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 5.23% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 5.72%",
+         "Tenures: 6 Months 1 Day to 12 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.32% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 6.81%",
+         "Tenures: 12 Months 1 Day to 15 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+         "Tenures: 15 Months 1 Day to 18 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+         "Tenures: 18 months 1 days to 24 months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%"
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/interest-rates/green-fd-interest-rates",
+        "title": "AU Green Fixed Deposit Interest Rates",
+        "section": "Planet First - AU Green Fixed Deposit › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+        "score": 3.6752,
+        "rerank": 1.4752,
+        "sentences": [
+         "Tenures: 24 Months 1 Day to 30 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.55% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 8.05%",
+         "Tenures: 30 Months 1 Day to 36 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+         "Tenures: 36 Months 1 Day to 45 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.96% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.45%",
+         "Tenures: 45 Months 1 Day to less than 60 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.71% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.21%",
+         "Tenures: 60 Months to 120 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.71% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.21%"
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/interest-rates/green-fd-interest-rates",
+        "title": "AU Green Fixed Deposit Interest Rates",
+        "section": "Planet First - AU Green Fixed Deposit › Terms and Conditions",
+        "score": 3.5759,
+        "rerank": 1.3759,
+        "sentences": [
+         "Please read the Terms & Conditions for Fixed Deposits to know more",
+         "Interest compounding frequency and interest payout frequency, on our Fixed Deposits, is on anniversary basis",
+         "Monthly Payout Fixed Deposits are available only for tenures above 3 months",
+         "Monthly Payout Fixed Deposits are available for both individuals (Domestic, NRO, Senior Citizens) and non-individuals",
+         "Monthly Payout Fixed Deposits are available at discounted rates as mentioned above",
+         "For Interbank Deposit rates contact AU Small Finance Bank Branch",
+         "Disclaimer: Applicable on Senior Citizen Individuals (60 years and above) who are Resident Indians are eligible for senior citizen additional rates on deposits less than 3 cr (except for non-callable deposits)",
+         "**These rates are not applicable to Non-Resident Indians (NRI)"
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+        "title": "Fixed Deposit Rates for Bulk Investments",
+        "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+        "score": 3.0435,
+        "rerank": 0.8435,
+        "sentences": [
+         "Tenure: 25 days to 1 month | 3 Cr to <=5 Cr: 3.5% | >5 Cr to <=10 Cr: 6.6% | >10 Cr to <=15 Cr: 6.6% | >15 Cr to <=20 Cr: 6.6% | >20 Cr to <=25 Cr: 6.6% | >25 Cr to <=35 Cr: 6.6% | >35 Cr to <=50 Cr: 6.6% | >50 Cr to <=70 Cr: 6.6% | >70 Cr to <=95 Cr: 6.6% | >95 Cr to <=105 Cr: 6.6% | >105 Cr to <=1"
+        ]
+       },
+       {
+        "rank": 7,
+        "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+        "title": "Fixed Deposit Rates for Bulk Investments",
+        "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial and Non-Financial (for Domestic & NRE**) FD Rate for amount INR 3 Crore and Above without Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+        "score": 3.0349,
+        "rerank": 0.8349,
+        "sentences": [
+         "Tenure: 25 days to 1 month | 3 Cr to <=5 Cr: 3.5% | >5 Cr to <=10 Cr: 6.6% | >10 Cr to <=15 Cr: 6.6% | >15 Cr to <=20 Cr: 6.6% | >20 Cr to <=25 Cr: 6.6% | >25 Cr to <=35 Cr: 6.6% | >35 Cr to <=50 Cr: 6.6% | >50 Cr to <=70 Cr: 6.6% | >70 Cr to <=95 Cr: 6.6% | >95 Cr to <=105 Cr: 6.6% | >105 Cr to <=1"
+        ]
+       },
+       {
+        "rank": 8,
+        "url": "https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit",
+        "title": "Monthly Interest Payout Fixed Deposit (FD) - Interest Rates & Advantages",
+        "section": "",
+        "score": 1.2229,
+        "rerank": 2.4729,
+        "sentences": [
+         "What is a Fixed Deposit (FD)?",
+         "Fixed Deposit as an Investment Option",
+         "What is Monthly FD Payout?",
+         "How to Calculate FD Monthly Interest Payout?",
+         "Use a Calculator",
+         "Advantages of Monthly Interest Payout FD",
+         "Fixed Deposit Premature Withdrawal",
+         "AU Small Finance Bank FD Monthly Interest Payout",
+         "Generate Regular Income with Monthly Interest Payout FDs",
+         "FAQs",
+         "Whether you are a working professional, a retiree, or even a homemaker, the rising cost of living, might have started pinching your pockets too.",
+         "A Fixed Deposit with Monthly Interest Payout can be an excellent way to generate additional income.",
+         "Here's everything you should know about these FDs"
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 1974.2,
+      "path": "model",
+      "status": "answered"
+     }
+    ],
+    "path": "model",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 1976,
+   "models": [],
+   "tokens": 0
+  },
+  {
+   "q": "Can you calculate the income for a 2-year FD?",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "For a regular customer, **₹15,00,000** in an AU monthly payout FD for **18 months 1 days to 24 months** pays about **~₹9,013/month**. [1] The table shows every tenure.",
+    "simple": null,
+    "citations": [
+     {
+      "n": 1,
+      "sentence_id": "9e8f7f1c95dea6b1e32c:7",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 18 months 1 days to 24 months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=9e8f7f1c95dea6b1e32c%3A7:~:text=18%20months%201%20days%20to%2024%20months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 2,
+      "sentence_id": "46d11aec2a5d67c5b347:1",
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits",
+      "title": "Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank",
+      "section": "AU Fixed Deposits › Frequently Asked Questions (FAQs) › Can I get monthly interest on my Fixed Deposit?",
+      "quote": "Yes, you can opt for your interest to be paid out every month.",
+      "last_crawled": "2026-12-13T17:23:41.233057",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits#saarthi=46d11aec2a5d67c5b347%3A1:~:text=Yes%2C%20you%20can%20opt%20for,be%20paid%20out%20every%20month.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 3,
+      "sentence_id": "63194865bdd31289e160:1",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "Monthly Payout Fixed Deposits are available only for tenures above 3 months 13.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=63194865bdd31289e160%3A1:~:text=Monthly%20Payout%20Fixed%20Deposits%20are,tenures%20above%203%20months%2013.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 4,
+      "sentence_id": "63194865bdd31289e160:3",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "Monthly Payout Fixed Deposits are available at discounted rates as mentioned above 15.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=63194865bdd31289e160%3A3:~:text=Monthly%20Payout%20Fixed%20Deposits%20are,rates%20as%20mentioned%20above%2015.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 5,
+      "sentence_id": "49a2d47e9b2e5eab1e0c:4",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1% 9.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=49a2d47e9b2e5eab1e0c%3A4:~:text=The%20penalty%20on%20premature%20closure,the%20rate%20of%201%25%209.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 6,
+      "sentence_id": "ea90b123626c14250f4a:9",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+      "quote": "Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified.",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=ea90b123626c14250f4a%3A9:~:text=Only%20resident%20Indian%20individual%20Senior,Senior%20Citizen%20Interest%20rate%20specified.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 7,
+      "sentence_id": "9c55c1dba1fdc07aa17b:1",
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits",
+      "title": "Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank",
+      "section": "AU Fixed Deposits › Frequently Asked Questions (FAQs) › When is TDS liable to be deducted?",
+      "quote": "TDS will be applicable if the interest received or likely to be received, during the financial year, exceeds Rs. 50,000.",
+      "last_crawled": "2026-12-13T17:23:41.233057",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits#saarthi=9c55c1dba1fdc07aa17b%3A1:~:text=TDS%20will%20be%20applicable%20if,financial%20year%2C%20exceeds%20Rs.%2050%2C000.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     }
+    ],
+    "cards": [
+     {
+      "type": "table",
+      "title": "Estimated monthly income by FD tenure — ₹15,00,000",
+      "data": {
+       "columns": [
+        "FD tenure",
+        "Regular customer",
+        "Senior citizen"
+       ],
+       "rows": [
+        {
+         "cells": [
+          "3 Months 1 Day to 6 Months",
+          "~₹6,538",
+          "~₹7,150"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "6 Months 1 Day to 12 Months",
+          "~₹7,900",
+          "~₹8,513"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "12 Months 1 Day to 15 Months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "15 Months 1 Day to 18 Months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "18 months 1 days to 24 months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": true
+        },
+        {
+         "cells": [
+          "24 Months 1 Day to 30 Months",
+          "~₹9,438",
+          "~₹10,063"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "30 Months 1 Day to 36 Months",
+          "~₹9,013",
+          "~₹9,625"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "36 Months 1 Day to 45 Months",
+          "~₹8,700",
+          "~₹9,313"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "45 Months 1 Day to less than 60 Months",
+          "~₹8,388",
+          "~₹9,013"
+         ],
+         "highlight": false
+        },
+        {
+         "cells": [
+          "60 Months to 120 Months",
+          "~₹8,388",
+          "~₹9,013"
+         ],
+         "highlight": false
+        }
+       ],
+       "notes": [
+        "Monthly amount = ₹15,00,000 × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS.",
+        "Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.",
+        "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book."
+       ],
+       "source": {
+        "n": 1,
+        "title": "Check Current FD Interest Rates 2026",
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "effective": "16 Dec 2026"
+       }
+      }
+     },
+     {
+      "type": "calc_result",
+      "title": "FD Monthly Payout (24 months, Regular)",
+      "data": {
+       "calculator": "fd_payout",
+       "title": "FD Monthly Payout (24 months, Regular)",
+       "inputs": {
+        "principal": 1500000.0,
+        "months": 24.0,
+        "quarterly_rate_pct": 7.25,
+        "monthly_rate_pct": 7.21,
+        "payout": "monthly",
+        "category": "regular",
+        "nri": false
+       },
+       "rate_used": {
+        "value": 7.21,
+        "text": "7.21% p.a. (monthly payout)",
+        "tenure_band": "18 months 1 days to 24 months",
+        "compounding": 12,
+        "source": null
+       },
+       "summary": {
+        "principal": 1500000.0,
+        "payout_frequency": "monthly",
+        "periodic_payout": 9012.5,
+        "annual_payout": 108150.0,
+        "total_interest": 216300.0,
+        "maturity_principal_returned": 1500000.0,
+        "effective_rate_pct": 7.21,
+        "effective_rate": 7.21
+       },
+       "schedule": [
+        {
+         "period": "Per month",
+         "label": "24 payouts over 24 months",
+         "opening": 1500000.0,
+         "deposit_or_emi": null,
+         "principal": 1500000.0,
+         "interest": 9012.5,
+         "closing": 1500000.0,
+         "rate_pct": 7.21,
+         "note": ""
+        }
+       ],
+       "tax_and_safety": {
+        "estimated_tds": 10815.0,
+        "tds_threshold": 50000.0,
+        "tds_rate": 10.0,
+        "form_15gh_eligible_note": "Eligible depositors with nil total tax liability may submit Form 15G (Form 121) to avoid TDS (subject to Income Tax Act conditions).",
+        "dicgc_covered": 500000.0,
+        "dicgc_excess": 1009012.5,
+        "note": "TDS applies if aggregate FY interest across AU deposits exceeds ₹50,000. Exceeds DICGC cover of ₹5,00,000 per depositor per bank by ₹10,09,012 (limit covers all deposits + interest combined across the bank)."
+       },
+       "alternatives": [],
+       "assumptions": [
+        "Principal is returned at maturity; interest is paid out periodically without compounding.",
+        "Monthly payout uses AU's published discounted rate (7.21% p.a.).",
+        "Pre-tax illustration; TDS is deducted per FY if aggregate interest crosses Section 194A thresholds."
+       ],
+       "disclaimer": "Illustration only, not financial or tax advice; actual figures per AU Small Finance Bank at booking.",
+       "citations": [],
+       "interactive": {
+        "kind": "fd_payout",
+        "amount": 1500000.0,
+        "months": 24,
+        "payout": "monthly",
+        "category": "regular",
+        "max_amount": 29999000.0
+       }
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open_fd",
+      "label": "Open an FD online",
+      "url": "https://fixed-deposit.au.bank.in/fdself/mobile-number/?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=open_fd",
+      "kind": "primary",
+      "description": "",
+      "role": "start",
+      "product": "fd"
+     },
+     {
+      "id": "fd_rates",
+      "label": "See all FD interest rates",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=fd_rates",
+      "kind": "secondary",
+      "description": "",
+      "role": "learn",
+      "product": "fd"
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "What is the senior citizen FD rate?",
+     "Documents to open an account?",
+     "Where is the schedule of charges?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+      "snippet": "Tenures: 18 months 1 days to 24 months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+      "sentence_id": "9e8f7f1c95dea6b1e32c:7",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=9e8f7f1c95dea6b1e32c%3A7:~:text=18%20months%201%20days%20to%2024%20months",
+      "score": 3.54,
+      "cited": true,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits",
+      "title": "Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank",
+      "section": "AU Fixed Deposits › Frequently Asked Questions (FAQs) › Can I get monthly interest on my Fixed Deposit?",
+      "snippet": "Yes, you can opt for your interest to be paid out every month.",
+      "sentence_id": "46d11aec2a5d67c5b347:1",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits#saarthi=46d11aec2a5d67c5b347%3A1:~:text=Yes%2C%20you%20can%20opt%20for,be%20paid%20out%20every%20month.",
+      "score": 0.786,
+      "cited": true,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/personal-banking/interest-calculator/fd-calculator",
+      "title": "FD Calculator - Calculate Fixed Deposits Interest Rate",
+      "section": "Fixed Deposit (FD) Calculator",
+      "snippet": "Interest Payout Type",
+      "sentence_id": "d9888d4728ab25613128:5",
+      "highlight_url": "https://www.au.bank.in/personal-banking/interest-calculator/fd-calculator#saarthi=d9888d4728ab25613128%3A5:~:text=Interest%20Payout%20Type",
+      "score": 1.12,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit",
+      "title": "COVID Shield Deposit – Fixed Deposit Benefits",
+      "section": "AU Covid Shield FixedDeposits › Benefits that match your lifestyle › How is the Fixed Deposit (FD) Interest Rate calculated?",
+      "snippet": "How is the Fixed Deposit (FD) Interest Rate calculated?",
+      "sentence_id": "130dfe3416af111171ad:0",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit#saarthi=130dfe3416af111171ad%3A0:~:text=How%20is%20the%20Fixed%20Deposit%20%28FD%29%20Interest%20Rate%20calculated%3F",
+      "score": 0.857,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit",
+      "title": "Monthly Interest Payout Fixed Deposit (FD) - Interest Rates & Advantages",
+      "section": "",
+      "snippet": "A Fixed Deposit with Monthly Interest Payout can be an excellent way to generate additional income.",
+      "sentence_id": "a5458a93ffb42a0a50f4:11",
+      "highlight_url": "https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit#saarthi=a5458a93ffb42a0a50f4%3A11:~:text=A%20Fixed%20Deposit%20with%20Monthly,way%20to%20generate%20additional%20income.",
+      "score": 0.422,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/notice-board-language/basis-for-interest-calculation-on-term-deposits/English.pdf",
+      "title": "Basis For Interest Calculation On Term Deposits",
+      "section": "Basis For Interest Calculation On Term Deposits",
+      "snippet": "• For Traditional Fixed Deposits with quarterly payouts interest is calculated based on annual rates (simple interest).",
+      "sentence_id": "7b5142da7a6845bfb1c6:5",
+      "highlight_url": "https://www.au.bank.in/notice-board-language/basis-for-interest-calculation-on-term-deposits/English.pdf#page=1",
+      "score": 0.295,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
+      "title": "5 Year Tax Saving FD - Apply for Tax Saver Fixed Deposit",
+      "section": "AU 5-Year Tax Saving Fixed Deposit › AU 5-Year Tax Saving Fixed Deposit FAQs › Is Five-Year FD tax-free?",
+      "snippet": "However, You are eligible to claim deduction upto 1,50,000 Invested in this deposit under section 80C of Income Tax Act,1961.",
+      "sentence_id": "68acdf5f6f4a966f88ce:2",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit#saarthi=68acdf5f6f4a966f88ce%3A2:~:text=However%2C%20You%20are%20eligible%20to,80C%20of%20Income%20Tax%20Act%2C1961.",
+      "score": 0.284,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 8,
+      "url": "https://www.au.bank.in/blogs/how-to-get-monthly-income-from-fixed-deposits",
+      "title": "How to get Monthly Income on a Fixed Deposit?",
+      "section": "How to Calculate Monthly Interest in Fixed Deposit?",
+      "snippet": "The interest payable on fixed deposits with monthly payouts is generally computed on a simple interest basis.",
+      "sentence_id": "34b348fdb1a42e3e522f:0",
+      "highlight_url": "https://www.au.bank.in/blogs/how-to-get-monthly-income-from-fixed-deposits#saarthi=34b348fdb1a42e3e522f%3A0:~:text=The%20interest%20payable%20on%20fixed,on%20a%20simple%20interest%20basis.",
+      "score": 0.218,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "2ffb317c7d354b609e8f89a995ff1502",
+    "verified": true,
+    "timings_ms": {
+     "understand": 1951.0,
+     "retrieve": 224.2,
+     "total": 2199.9
+    }
+   },
+   "rendered": "For a regular customer, **₹15,00,000** in an AU monthly payout FD for **18 months 1 days to 24 months** pays about **~₹9,013/month**. [1] The table shows every tenure.\n\n**Estimated monthly income by FD tenure — ₹15,00,000**\n| FD tenure | Regular customer | Senior citizen |\n| --- | --- | --- |\n| 3 Months 1 Day to 6 Months | ~₹6,538 | ~₹7,150 |\n| 6 Months 1 Day to 12 Months | ~₹7,900 | ~₹8,513 |\n| 12 Months 1 Day to 15 Months | ~₹9,013 | ~₹9,625 |\n| 15 Months 1 Day to 18 Months | ~₹9,013 | ~₹9,625 |\n| ➤ 18 months 1 days to 24 months | ~₹9,013 | ~₹9,625 |\n| 24 Months 1 Day to 30 Months | ~₹9,438 | ~₹10,063 |\n| 30 Months 1 Day to 36 Months | ~₹9,013 | ~₹9,625 |\n| 36 Months 1 Day to 45 Months | ~₹8,700 | ~₹9,313 |\n| 45 Months 1 Day to less than 60 Months | ~₹8,388 | ~₹9,013 |\n| 60 Months to 120 Months | ~₹8,388 | ~₹9,013 |\n- Monthly amount = ₹15,00,000 × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS.\n- Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.\n- General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.\n_Source: Check Current FD Interest Rates 2026 · effective 16 Dec 2026_\n\n**FD Monthly Payout (24 months, Regular)**\nSummary: principal: 1500000.0 · payout frequency: monthly · periodic payout: 9012.5 · annual payout: 108150.0 · total interest: 216300.0 · maturity principal returned: 1500000.0 · effective rate pct: 7.21 · effective rate: 7.21\n| period | label | opening | deposit_or_emi | principal | interest | closing | rate_pct | note |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Per month | 24 payouts over 24 months | 1500000.0 | None | 1500000.0 | 9012.5 | 1500000.0 | 7.21 |  |\n- Assumption: Principal is returned at maturity; interest is paid out periodically without compounding.\n- Assumption: Monthly payout uses AU's published discounted rate (7.21% p.a.).\n- Assumption: Pre-tax illustration; TDS is deducted per FY if aggregate interest crosses Section 194A thresholds.\n_Illustration only, not financial or tax advice; actual figures per AU Small Finance Bank at booking._\n\nSources:\n[1] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 18 months 1 days to 24 months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.\"\n[2] Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank › AU Fixed Deposits › Frequently Asked Questions (FAQs) › Can I get monthly interest on my Fixed Deposit?: \"Yes, you can opt for your interest to be paid out every month.\"\n[3] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"Monthly Payout Fixed Deposits are available only for tenures above 3 months 13.\"\n[4] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"Monthly Payout Fixed Deposits are available at discounted rates as mentioned above 15.\"\n[5] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1% 9.\"\n[6] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions: \"Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified.\"\n[7] Regular Fixed Deposit Account - Apply for Regular FD - AU Small Finance Bank › AU Fixed Deposits › Frequently Asked Questions (FAQs) › When is TDS liable to be deducted?: \"TDS will be applicable if the interest received or likely to be received, during the financial year, exceeds Rs. 50,000.\"\nButtons: Open an FD online · See all FD interest rates\nSuggested: What is the senior citizen FD rate? · Documents to open an account? · Where is the schedule of charges?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 9.1,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 1959.8,
+      "search_query": "2-year fixed deposit interest rate income calculator monthly payout option 24 months",
+      "sub_questions": [],
+      "topic": "fixed deposit",
+      "lang": "en",
+      "model_rewrite": true
+     },
+     {
+      "stage": "retrieve",
+      "ms": 2184.5,
+      "queries": [
+       "2-year fixed deposit interest rate income calculator monthly payout option 24 months",
+       "Can you calculate the income for a 2-year FD?"
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "title": "Check Current FD Interest Rates 2026",
+        "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+        "score": 3.54,
+        "rerank": 1.34,
+        "sentences": [
+         "Tenures: 24 Months 1 Day to 30 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.55% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 8.05%",
+         "Tenures: 30 Months 1 Day to 36 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+         "Tenures: 36 Months 1 Day to 45 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.96% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.45%",
+         "Tenures: 45 Months 1 Day to less than 60 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.71% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.21%",
+         "Tenures: 60 Months to 120 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.71% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.21%"
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "title": "Check Current FD Interest Rates 2026",
+        "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 3. For Domestic, NRE** & NRO Retail Monthly Payout Fixed Deposits (for amounts less than INR 3 Crore)",
+        "score": 3.5214,
+        "rerank": 1.3214,
+        "sentences": [
+         "Applicable Interest Rates on Fixed Deposits w.e.f. 16 th December, 2026",
+         "Tenures: 7 Days to 1 Month 15 Days",
+         "Tenures: 1 Month 16 Days to 3 Months",
+         "Tenures: 3 Months 1 Day to 6 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 5.23% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 5.72%",
+         "Tenures: 6 Months 1 Day to 12 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 6.32% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 6.81%",
+         "Tenures: 12 Months 1 Day to 15 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+         "Tenures: 15 Months 1 Day to 18 Months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%",
+         "Tenures: 18 months 1 days to 24 months | Resident / NRO Interest Rates for Monthly payout p.a.(%): 7.21% | Senior Citizen Interest Rates for Monthly payout p.a.(%): 7.70%"
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "title": "Check Current FD Interest Rates 2026",
+        "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › Terms and Conditions",
+        "score": 3.045,
+        "rerank": 0.845,
+        "sentences": [
+         "1.",
+         "Retail Fixed Deposits are single Fixed Deposits booked for an amount less than INR 3 Crore w.e.f 8th June 2024.",
+         "2.",
+         "** For NRE Fixed Deposit: tenures of 12 months & above are applicable.",
+         "3.",
+         "Interest rates are subject to periodic changes.",
+         "The applicable interest rates will be offered based on the date and time of receipt of the funds by the Bank.",
+         "The depositor shall ascertain the rates on the booking date of Fixed Deposit.",
+         "4.",
+         "Only resident Indian individual Senior Citizen (of 60 years of age and above) are eligible for the Senior Citizen Interest rate specified.",
+         "The special rates are applicable only for Resident deposits.",
+         "5.",
+         "The Bank computes interest based on the actual number of months & days in a year.",
+         "In case, the deposit is spread over a leap and a non-leap year, the interest is calculated based on the number of days i.e. 366 days in a leap year & 365 days in a non-leap year.",
+         "The period of Fixed Deposit is calculated in number of months & days.",
+         "6."
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/personal-banking/interest-calculator/fd-calculator",
+        "title": "FD Calculator - Calculate Fixed Deposits Interest Rate",
+        "section": "Fixed Deposit (FD) Calculator",
+        "score": 1.1199,
+        "rerank": 1.1199,
+        "sentences": [
+         "Are you a senior citizen?",
+         "Investment amount",
+         "₹10000",
+         "₹ 1K ₹ 3Cr",
+         "Tenure",
+         "Interest Payout Type",
+         "At Maturity",
+         "Monthly",
+         "Quarterly",
+         "Invested",
+         "Interest earned at 7.1% p.a",
+         "Total Value",
+         "Maturity date",
+         "For monthly & quarterly payout, maturity amount will be invested amount"
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/personal-banking/interest-calculator/fd-calculator",
+        "title": "FD Calculator - Calculate Fixed Deposits Interest Rate",
+        "section": "Fixed Deposit (FD) Calculator",
+        "score": 1.117,
+        "rerank": 1.117,
+        "sentences": [
+         "Are you a senior citizen?",
+         "Investment amount",
+         "₹ 1K ₹ 3Cr",
+         "Tenure",
+         "Interest Payout Type",
+         "At Maturity",
+         "Monthly",
+         "Quarterly",
+         "Invested",
+         "Interest earned at 7.1% p.a",
+         "Total Value",
+         "Maturity date",
+         "For monthly & quarterly payout, maturity amount will be invested amount"
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit",
+        "title": "COVID Shield Deposit – Fixed Deposit Benefits",
+        "section": "AU Covid Shield FixedDeposits › Benefits that match your lifestyle › How is the Fixed Deposit (FD) Interest Rate calculated?",
+        "score": 0.857,
+        "rerank": 0.857,
+        "sentences": [
+         "How is the Fixed Deposit (FD) Interest Rate calculated?",
+         "· Manual Calculation: The Fixed Deposit interest calculation formula is as follows:",
+         "A = P (1+r/n) ^ (n * t)",
+         "· Online FD Interest Calculator: You can also use an online FD interest calculator to get accurate results.",
+         "It is best to use the algorithm-based tool as it can be used multiple times rather than calculating manually.",
+         "Explore our Fixed Deposit Calculator for more details",
+         "Note: FD interest is calculated and compounded based on the actual number of days in a quarter.",
+         "The calculation base also changes during a leap year from 365 to 366 days."
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 2198.6,
+      "path": "model",
+      "status": "answered"
+     }
+    ],
+    "path": "model",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 2200,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [],
+ "auto_pass": true,
+ "blocked": false,
+ "path": "model",
+ "latency_ms": 4176,
+ "last_latency_ms": 2200,
+ "tokens": 0,
+ "models": []
+}

@@ -45,6 +45,7 @@ def _split_provenance_segments(text: str) -> list[str]:
             segments.append(cur)
     return segments or ([text] if text else [])
 
+
 _POLICY: list[tuple[str, str]] = [
     (r"\b(i|we) (have|'ve)? ?(blocked|transferred|opened|booked|closed|activated|updated|cancelled|sent)\b", "claims_action"),
     (r"\bmaine .{0,20}(kar diya|block kar|transfer kar|khol diya)\b", "claims_action"),
@@ -66,7 +67,9 @@ _NOT_A_TYPE = set(
     "a an the my your any this that which what of for ka ki ke ko on in is are bank au new existing take taking get getting "
     "apply applying avail about kya mera meri mujhe to do can i how much eligible eligibility interest rate rates emi "
     "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own "
-    "lakh lakhs lac lacs crore crores cr thousand rs inr rupee rupees".split()
+    "lakh lakhs lac lacs crore crores cr thousand rs inr rupee rupees "
+    # words that ask about loans in general, never name a loan type: "types of loans", "need a loan", "all loans"
+    "types type kinds kind different various all other need want looking some".split()
 )
 _SYNONYMS = {
     "home": ("home", "housing"),

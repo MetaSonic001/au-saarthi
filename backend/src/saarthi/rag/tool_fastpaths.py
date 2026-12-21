@@ -104,7 +104,9 @@ def parse_tenure_months(question: str, search_query: str = "", default: float | 
 def savings_vs_fd_asked(question: str, search_query: str = "") -> tuple[float, float] | None:
     """Return `(balance_inr, months)` when the user asks to compare savings vs FD for an amount (defaults to 12m)."""
     text = f"{question} {search_query}"
-    if not (_SAVINGS.search(text) and _FD.search(text)):
+    # The products compared are the ones the customer named. The search rewrite may add "savings account" to an
+    # FD-or-RD question ("save for 2 years"), which must not turn it into a savings-vs-FD comparison.
+    if not (_SAVINGS.search(question) and _FD.search(text)) or _RD.search(question):
         return None
     if _SPECIAL_EXCLUDE.search(question):
         return None
@@ -275,7 +277,13 @@ async def build_savings_vs_fd(
     fd_yld = fd_table.yields.get(fd_row.sentence.id)
     delta = sm["fd_minus_savings_interest"]
     dur_lbl = _format_duration_short(months, L)
-    cat_note = (" (senior citizen)" if use_senior else "") if L == "en" else (" (वरिष्ठ नागरिक)" if use_senior else "") if L == "hi" else (" (senior citizen)" if use_senior else "")
+    cat_note = (
+        (" (senior citizen)" if use_senior else "")
+        if L == "en"
+        else (" (वरिष्ठ नागरिक)" if use_senior else "")
+        if L == "hi"
+        else (" (senior citizen)" if use_senior else "")
+    )
 
     # Also cite the best neighbouring longer-band alternative row if present
     alt_bullet = ""
@@ -293,11 +301,11 @@ async def build_savings_vs_fd(
         alt_cite_str = f" [{alt_n}]" if alt_n else f" [{fd_n}]"
         extra_days = int(alt0.get("extra_days") or 0)
         extra_lbl = (
-            "1 extra day" if extra_days == 1 else f"{extra_days} extra days"
-        ) if L == "en" else (
-            "1 अतिरिक्त दिन" if extra_days == 1 else f"{extra_days} अतिरिक्त दिन"
-        ) if L == "hi" else (
-            "1 extra din" if extra_days == 1 else f"{extra_days} extra din"
+            ("1 extra day" if extra_days == 1 else f"{extra_days} extra days")
+            if L == "en"
+            else ("1 अतिरिक्त दिन" if extra_days == 1 else f"{extra_days} अतिरिक्त दिन")
+            if L == "hi"
+            else ("1 extra din" if extra_days == 1 else f"{extra_days} extra din")
         )
         alt_band = alt0["tenure_band"]
         alt_rate = alt0["rate_pct"]
@@ -339,7 +347,7 @@ async def build_savings_vs_fd(
         text = (
             f"**{ro.inr(balance)}**, **{dur_lbl}**{cat_note} (sirf comparison, financial advice nahi):\n\n"
             + "\n".join(bullets)
-            + f"\n\nPremature FD exit par penalty; est. TDS **~{ro.inr(est_tds)}** ({ro.inr(tds_thr)}/FY se upar). DICGC cover **₹5 lakh** per bank ({excess_str})."
+            + f"\n\nPremature FD exit par penalty; {f'est. TDS **~{ro.inr(est_tds)}** (interest {ro.inr(tds_thr)}/FY se upar)' if est_tds > 0 else f'TDS nahi (interest {ro.inr(tds_thr)}/FY se kam)'}. DICGC cover **₹5 lakh** per bank ({excess_str})."
         )
     else:
         excess_str = f"**{ro.inr(dicgc_excess)}** above cover" if dicgc_excess > 0 else "fully covered"
@@ -352,7 +360,7 @@ async def build_savings_vs_fd(
         text = (
             f"**{ro.inr(balance)}**, **{dur_lbl}**{cat_note} (comparison only, not financial advice):\n\n"
             + "\n".join(bullets)
-            + f"\n\nPremature FD exit has a penalty; est. TDS **~{ro.inr(est_tds)}** (above {ro.inr(tds_thr)}/FY). DICGC covers **₹5 lakh** per bank ({excess_str})."
+            + f"\n\nPremature FD exit has a penalty; {f'est. TDS **~{ro.inr(est_tds)}** (interest above {ro.inr(tds_thr)}/FY)' if est_tds > 0 else f'no TDS expected (interest below {ro.inr(tds_thr)}/FY)'}. DICGC covers **₹5 lakh** per bank ({excess_str})."
         )
 
     # Comparison `table` card
@@ -637,7 +645,18 @@ def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float
         return None
     low = text.lower()
     loan_type = "loan"
-    for kw, lt in (("personal", "personal"), ("home", "home"), ("housing", "home"), ("car", "car"), ("auto", "car"), ("vehicle", "car"), ("business", "business"), ("msme", "business"), ("two wheeler", "two_wheeler"), ("bike", "two_wheeler")):
+    for kw, lt in (
+        ("personal", "personal"),
+        ("home", "home"),
+        ("housing", "home"),
+        ("car", "car"),
+        ("auto", "car"),
+        ("vehicle", "car"),
+        ("business", "business"),
+        ("msme", "business"),
+        ("two wheeler", "two_wheeler"),
+        ("bike", "two_wheeler"),
+    ):
         if kw in low:
             loan_type = lt
             break
@@ -928,6 +947,8 @@ _TERMS_SHOWN = (2, 3, 4, 5, 6)
 
 def _terms_urls(cfg: dict[str, Any]) -> list[str]:
     return list(((cfg.get("rate_tables") or {}).get("fd") or {}).get("terms_urls") or [])
+
+
 # "will I get it every month?", "when will I get the money?", "how is it paid?"
 _PAYOUT_HOW = re.compile(
     r"\b(when|how)\b[^?]{0,50}\b(get|receive|paid|pay|payout|credit\w*|come)\b|\bevery month\b|\b(which|what) date\b|\bfrequency\b"
@@ -1061,11 +1082,15 @@ async def build_monthly_income(
                  "hi": "प्रकाशित मासिक-भुगतान दरों" if published else "प्रकाशित FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
                  "hinglish": "published monthly payout rates" if published else "published FD rates (monthly payout, RBI discounted method)"}[L]  # fmt: skip
     m_txt = f"{focus['m_rate']:g}%"
-    sen_line = {
-        "en": f" Eligible senior citizens could receive about **~{ro.inr(focus['sen'])}/month** for the same tenure. [{n_sen}]",
-        "hi": f" पात्र वरिष्ठ नागरिकों को इसी अवधि पर लगभग **~{ro.inr(focus['sen'])}/माह** मिल सकते हैं। [{n_sen}]",
-        "hinglish": f" Eligible senior citizens ko isi tenure par lagbhag **~{ro.inr(focus['sen'])}/month** mil sakta hai. [{n_sen}]",
-    }[L] if focus["sen"] else ""
+    sen_line = (
+        {
+            "en": f" Eligible senior citizens could receive about **~{ro.inr(focus['sen'])}/month** for the same tenure. [{n_sen}]",
+            "hi": f" पात्र वरिष्ठ नागरिकों को इसी अवधि पर लगभग **~{ro.inr(focus['sen'])}/माह** मिल सकते हैं। [{n_sen}]",
+            "hinglish": f" Eligible senior citizens ko isi tenure par lagbhag **~{ro.inr(focus['sen'])}/month** mil sakta hai. [{n_sen}]",
+        }[L]
+        if focus["sen"]
+        else ""
+    )
     if asked_i is not None:
         fig = {
             "en": f"for **{tenure}** you could receive about **~{ro.inr(focus['reg'])}/month** (monthly payout rate **{m_txt}**). [{n_rate}]",
@@ -1082,11 +1107,11 @@ async def build_monthly_income(
                 "hinglish": f" (effective **{full_when}**)" if full_when else ""}[L]  # fmt: skip
     means = {
         "en": f"**What this means**\n- Your **{ro.inr(amount)}** stays invested and is returned at maturity; only the interest is paid out each month.\n"
-              f"- These are estimates for a domestic retail FD below ₹3 crore, before TDS. The table shows every tenure.",
+        f"- These are estimates for a domestic retail FD below ₹3 crore, before TDS. The table shows every tenure.",
         "hi": f"**इसका मतलब**\n- आपके **{ro.inr(amount)}** FD में जमा रहते हैं और मैच्योरिटी पर वापस मिलते हैं; हर महीने सिर्फ़ ब्याज मिलता है।\n"
-              f"- ये ₹3 करोड़ से कम की घरेलू रिटेल FD के अनुमान हैं, TDS से पहले। हर अवधि तालिका में है।",
+        f"- ये ₹3 करोड़ से कम की घरेलू रिटेल FD के अनुमान हैं, TDS से पहले। हर अवधि तालिका में है।",
         "hinglish": f"**Iska matlab**\n- Aapke **{ro.inr(amount)}** FD mein jama rehte hain aur maturity par wapas milte hain; har mahine sirf interest milta hai.\n"
-                    f"- Yeh ₹3 crore se kam ki domestic retail FD ke estimates hain, TDS se pehle. Har tenure table mein hai.",
+        f"- Yeh ₹3 crore se kam ki domestic retail FD ke estimates hain, TDS se pehle. Har tenure table mein hai.",
     }[L]
     text = {
         "en": (
@@ -1169,20 +1194,29 @@ async def build_monthly_income(
     ]
     notes = {
         "en": [
-            (f"Monthly amount = {ro.inr(amount)} × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS." if published else
-             f"Monthly amount = {ro.inr(amount)} × the monthly-payout equivalent of AU's quarterly card rate (RBI discounted method, as AU publishes it). Estimates before TDS."),
+            (
+                f"Monthly amount = {ro.inr(amount)} × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS."
+                if published
+                else f"Monthly amount = {ro.inr(amount)} × the monthly-payout equivalent of AU's quarterly card rate (RBI discounted method, as AU publishes it). Estimates before TDS."
+            ),
             "Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.",
             "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.",
         ],
         "hi": [
-            (f"मासिक राशि = {ro.inr(amount)} × उस अवधि की AU की प्रकाशित मासिक-भुगतान दर ÷ 12। TDS से पहले का अनुमान।" if published else
-             f"मासिक राशि = {ro.inr(amount)} × AU की तिमाही कार्ड दर के बराबर मासिक दर (RBI डिस्काउंटेड तरीका)। TDS से पहले का अनुमान।"),
+            (
+                f"मासिक राशि = {ro.inr(amount)} × उस अवधि की AU की प्रकाशित मासिक-भुगतान दर ÷ 12। TDS से पहले का अनुमान।"
+                if published
+                else f"मासिक राशि = {ro.inr(amount)} × AU की तिमाही कार्ड दर के बराबर मासिक दर (RBI डिस्काउंटेड तरीका)। TDS से पहले का अनुमान।"
+            ),
             "मासिक भुगतान 3 महीने से ज़्यादा की अवधि पर मिलता है; वरिष्ठ नागरिक कॉलम निवासी वरिष्ठ नागरिकों के लिए है।",
             "यह AU की प्रकाशित दरों पर आधारित सामान्य जानकारी है, व्यक्तिगत वित्तीय सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
         ],
         "hinglish": [
-            (f"Monthly amount = {ro.inr(amount)} × us tenure ki AU published monthly-payout rate ÷ 12. TDS se pehle ka estimate." if published else
-             f"Monthly amount = {ro.inr(amount)} × AU ki quarterly card rate ka monthly-payout equivalent (RBI discounted method). TDS se pehle ka estimate."),
+            (
+                f"Monthly amount = {ro.inr(amount)} × us tenure ki AU published monthly-payout rate ÷ 12. TDS se pehle ka estimate."
+                if published
+                else f"Monthly amount = {ro.inr(amount)} × AU ki quarterly card rate ka monthly-payout equivalent (RBI discounted method). TDS se pehle ka estimate."
+            ),
             "Monthly payout 3 mahine se zyada ki tenure par milta hai; senior column resident senior citizens ke liye hai.",
             "Yeh AU ki published rates par general information hai, personal financial advice nahi; booking ke din ki rate lagti hai.",
         ],
@@ -1447,7 +1481,11 @@ async def build_income_target(
         "hi": f"**{ro.inr(income)} हर महीने**" if period == "month" else f"**{ro.inr(income)} सालाना** (लगभग {ro.inr(round(monthly))} महीना)",
         "hinglish": f"**{ro.inr(income)} har mahine**" if period == "month" else f"**{ro.inr(income)} saalana** (lagbhag {ro.inr(round(monthly))} mahina)",
     }[L]
-    who = {"en": " as a senior citizen" if senior else "", "hi": " वरिष्ठ नागरिक के रूप में" if senior else "", "hinglish": " senior citizen ke taur par" if senior else ""}[L]
+    who = {
+        "en": " as a senior citizen" if senior else "",
+        "hi": " वरिष्ठ नागरिक के रूप में" if senior else "",
+        "hinglish": " senior citizen ke taur par" if senior else "",
+    }[L]
     text = {
         "en": (
             f"To get {goal} as interest from an AU **monthly payout FD**{who}, you would need to deposit about **{_short_inr(dep, L)}** "
@@ -1503,7 +1541,13 @@ async def build_income_target(
     notes = {
         "en": [
             f"Deposit needed = {ro.inr(round(monthly))} × 12 ÷ AU's published monthly-payout rate for the tenure, rounded up to the next ₹1,000. Before TDS.",
-            *(["Deposits of ₹3 crore and above use AU's bulk monthly-payout rates for that amount slab (non-financial depositors, premature withdrawal allowed)."] if any_bulk else []),
+            *(
+                [
+                    "Deposits of ₹3 crore and above use AU's bulk monthly-payout rates for that amount slab (non-financial depositors, premature withdrawal allowed)."
+                ]
+                if any_bulk
+                else []
+            ),
             "Monthly payout is available for tenures of more than 3 months.",
             "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.",
         ],
@@ -1571,6 +1615,7 @@ async def build_income_target(
         verified=vres.ok,
     )
 
+
 # ------------------------------------------------------------------------------------------ loan EMI by tenure
 # "₹50 lakh loan at 9%, how much will I pay?": the rate is the customer's own, so the answer is the EMI, total interest
 # and total payable over the usual tenures for that kind of loan, with the asked tenure highlighted when there is one.
@@ -1620,13 +1665,20 @@ def loan_tenure_table(principal: float, rate: float, months: float | None, short
         "hinglish": ["Tenure", "Monthly EMI", "Total interest", "Total payable"],
     }[L]
     rows = [
-        {"cells": [lbl(int(d["months"])), ro.inr(d["emi"]), ro.inr(d["interest"]), ro.inr(d["total"])], "highlight": bool(months) and int(d["months"]) == round(months or 0)}
+        {
+            "cells": [lbl(int(d["months"])), ro.inr(d["emi"]), ro.inr(d["interest"]), ro.inr(d["total"])],
+            "highlight": bool(months) and int(d["months"]) == round(months or 0),
+        }
         for d in data
     ]
     notes = {
-        "en": [f"Reducing-balance EMI at the {rate:g}% p.a. you gave; AU's actual rate and tenure depend on the loan type, your profile and the sanction. General information, not personalised financial advice."],
+        "en": [
+            f"Reducing-balance EMI at the {rate:g}% p.a. you gave; AU's actual rate and tenure depend on the loan type, your profile and the sanction. General information, not personalised financial advice."
+        ],
         "hi": [f"आपकी बताई {rate:g}% सालाना दर पर घटते बैलेंस वाली EMI; AU की असल दर और अवधि लोन के प्रकार, प्रोफ़ाइल और मंज़ूरी पर निर्भर है।"],
-        "hinglish": [f"Aapki di hui {rate:g}% p.a. rate par reducing-balance EMI; AU ki actual rate aur tenure loan type, profile aur sanction par depend karti hai."],
+        "hinglish": [
+            f"Aapki di hui {rate:g}% p.a. rate par reducing-balance EMI; AU ki actual rate aur tenure loan type, profile aur sanction par depend karti hai."
+        ],
     }[L]
     title = {"en": f"EMI by loan tenure — {ro.inr(principal)} at {rate:g}% p.a.", "hi": f"अवधि के अनुसार EMI — {ro.inr(principal)}, {rate:g}% सालाना",
              "hinglish": f"Tenure ke hisaab se EMI — {ro.inr(principal)} @ {rate:g}% p.a."}[L]  # fmt: skip

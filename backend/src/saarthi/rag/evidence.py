@@ -116,9 +116,7 @@ def discover_tables(chunks: list[Chunk]) -> list[SourceTable]:
             g["rows"].append((s, c, dict(cells)))
         if not groups:
             continue
-        notes = [
-            (s, c) for s, c in prose if 12 <= len(s.text) <= _NOTE_MAX and not _JUNK_NOTE.match(s.text.strip()) and not effective_date(s.text)
-        ]
+        notes = [(s, c) for s, c in prose if 12 <= len(s.text) <= _NOTE_MAX and not _JUNK_NOTE.match(s.text.strip()) and not effective_date(s.text)]
         for g in groups:
             if len(g["rows"]) < 2:
                 continue
@@ -154,6 +152,23 @@ def discover_tables(chunks: list[Chunk]) -> list[SourceTable]:
             t.moved_text = moved  # type: ignore[attr-defined]
             tables.append(t)
     return tables
+
+
+# Words every rate question and every rate table share; they say nothing about which product a table is for.
+_GENERIC = content_terms(
+    "what which current latest rate rates interest interests return returns p.a. per annum annum percent au bank "
+    "small finance month months year years day days tenure tenures different all show tell me get earn give"
+)
+
+
+def subject_match(question: str, table: SourceTable) -> bool:
+    """Does the table's own title, section or header name what the question is about? "MCLR rates for 1 month"
+    shares "rate" and "month" with an RD table, but its subject, MCLR, is nowhere in that table."""
+    subject = {t for t in content_terms(question) if not re.fullmatch(r"[\d.%]+", t)} - _GENERIC
+    if not subject:
+        return True
+    head = content_terms(f"{table.title} {table.section} {' '.join(table.columns)}")
+    return bool(subject & head)
 
 
 def _overlap(terms: set[str], text: str) -> float:

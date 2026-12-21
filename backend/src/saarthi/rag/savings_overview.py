@@ -53,7 +53,7 @@ def savings_rate_asked(question: str, search_query: str = "") -> bool:
     text = f"{question} {search_query}"
     if not _SAVINGS.search(text) or not _RATE_WORD.search(text):
         return False
-    if _EXCLUDE_SAVINGS.search(question):
+    if _EXCLUDE_SAVINGS.search(question) or ro.SPECIFIC_ASK.search(question):
         return False
     # If user explicitly gave an amount, handle via savings_calc_asked instead (which still shows full slabs).
     if ro.amount_asked(question) is not None:
@@ -76,6 +76,7 @@ def savings_calc_asked(question: str, search_query: str = "") -> float | None:
 
 def _short_slab_label(slab: rtab.SavingsSlab) -> str:
     """Compact human-readable slab label for the mobile-friendly table card."""
+
     def _fmt(v: float) -> str:
         if v >= 10_000_000:
             cr = v / 10_000_000
@@ -239,9 +240,9 @@ def _build_slab_footnotes(slabs: list[rtab.SavingsSlab], lang: str) -> list[str]
     if s_100cr:
         notes.append(
             {
-                "en": f"The headline 'up to {peak_r:g}%' applies only to institutional balances of ₹100 crore to under ₹750 crore — retail balances earn the incremental slab rates above.",
+                "en": f"The headline 'up to {peak_r:g}%' applies only to balances of ₹100 crore to under ₹750 crore; smaller balances earn the incremental slab rates above.",
                 "hi": f"'{peak_r:g}% तक' केवल ₹100 करोड़ से < ₹750 करोड़ के बड़े बैलेंस पर लागू होता है — रिटेल बैलेंस को ऊपर दिए गए इंक्रीमेंटल स्लैब रेट मिलते हैं।",
-                "hinglish": f"'Up to {peak_r:g}%' sirf ₹100 Cr se < ₹750 Cr ke institutional balance par lagu hota hai — retail balances par upar diye incremental slabs lagte hain.",
+                "hinglish": f"'Up to {peak_r:g}%' sirf ₹100 Cr se < ₹750 Cr ke balance par lagu hota hai; isse kam balance par upar diye incremental slabs lagte hain.",
             }[lang]
         )
     return notes
@@ -290,11 +291,7 @@ async def build_savings_overview(
                 item.effective = eff
 
     # Headline cites the retail bands (< ₹10L and ₹10L–<₹25Cr)
-    headline_ns = list(
-        dict.fromkeys(
-            n for s, n in zip(slabs, slab_cite_ns, strict=False) if s.rule == "incremental" and (s.lo < 10_000_000)
-        )
-    )
+    headline_ns = list(dict.fromkeys(n for s, n in zip(slabs, slab_cite_ns, strict=False) if s.rule == "incremental" and (s.lo < 10_000_000)))
     if not headline_ns:
         headline_ns = slab_cite_ns[:1]
     headline_refs = "".join(f"[{n}]" for n in headline_ns)
@@ -331,6 +328,10 @@ async def build_savings_overview(
         category="senior" if cat == "senior" else "regular",
         citation=cit_ref,
     )
+    if balance is None or balance < 0:
+        # No amount was given: the card is a worked example the customer can change, and says so.
+        ex = {"en": "Example", "hi": "उदाहरण", "hinglish": "Example"}[L]
+        sav_res = sav_res.model_copy(update={"title": f"{ex}: {sav_res.title}"})
 
     ann_int = sav_res.summary["annual_interest"]
     eff_rate = sav_res.summary["effective_rate_pct"]

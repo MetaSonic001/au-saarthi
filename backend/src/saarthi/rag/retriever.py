@@ -60,6 +60,14 @@ def internal_list(url: str, title: str = "") -> bool:
     return bool(_INTERNAL.search(url) or _INTERNAL.search(title or ""))
 
 
+_NOT_TERMS = re.compile(
+    r"/disclosures?/|/investors?/|annual-report|yearly-compliance|/reports/|reports?-presentation|investor-presentation"
+    r"|transcript|/press|/media/|payment-of-bonus",
+    re.I,
+)
+_INVESTOR_Q = re.compile(r"investor|sharehold|annual report|\bagm\b|dividend|financial results|quarterly results|disclosure|ipo\b", re.I)
+
+
 class Retriever:
     def __init__(self, rt: Runtime) -> None:
         self.rt = rt
@@ -164,6 +172,7 @@ class Retriever:
         wants_rate = bool(_RATE_Q.search(rerank_query) or _COMPARE_DEPOSIT_Q.search(rerank_query))
         wants_charge = bool(_CHARGE_Q.search(rerank_query))
         wants_blog = bool(_BLOG_Q.search(rerank_query))
+        wants_investor = bool(_INVESTOR_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
         this_year = datetime.now(UTC).year
         ranked: list[RetrievedChunk] = []
@@ -192,6 +201,11 @@ class Retriever:
                     boost -= 0.4  # facts about a product: its own page is the authority
             if _CROSS_SELL.search(chunk.section or ""):
                 boost -= 0.6  # "More from the world of AU" boxes name other products; that product's own page is the answer
+            if not wants_investor and _NOT_TERMS.search(chunk.url):
+                # Investor material (AGM transcripts, annual reports, disclosures, press) records what was said to
+                # shareholders, not the terms a customer gets: "our rate should be 0.5% more than other banks" in an AGM
+                # transcript is not an offer. It answers only questions about the bank itself.
+                boost -= 3.0
             if dated(chunk, this_year):
                 boost -= 0.5  # an old campaign / notice (newest year it mentions is 3+ years back): current pages win
             if chunk.url in pinned:

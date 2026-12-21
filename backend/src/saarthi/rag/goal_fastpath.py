@@ -1,0 +1,236 @@
+"""Savings-goal questions about a fixed deposit, answered from AU's own rate table (no model call, no stored rate).
+
+One family of questions, many wordings:
+  "Will ₹5 lakh become ₹6 lakh?" / "Can you guarantee ₹6 lakh at maturity on ₹5 lakh?"  -> shortest tenure that gets there
+  "How long will it take to double ₹2 lakh in an FD?"                                     -> same, target = 2 x amount
+  "Will ₹5 lakh in an FD for 2 years reach ₹6 lakh?"                                      -> that tenure, and if short, the one that does
+  "I need ₹10 lakh in 3 years. How much should I put in an FD now?"                       -> deposit needed today
+
+Every rate and tenure comes from the cited row of AU's published table; the arithmetic is the deposit calculator's
+(compounding as AU's own yield implies). Figures are estimates before TDS: a rate is fixed only when the deposit is booked.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from saarthi.calculators.deposits import _fd_maturity_exact
+from saarthi.conversion import journeys as jr
+from saarthi.domain import Answer, AnswerStatus, Card, Intent, Lang
+from saarthi.rag import rate_overview as ro
+from saarthi.rag import rate_tables as rtab
+from saarthi.rag.tenure import asked_tenure
+
+_FD_OR_DEPOSIT = re.compile(r"\b(fds?|fixed\s+deposits?|term\s+deposits?|deposit|invest\w*|put|park|keep)\b|एफडी|जमा|निवेश", re.I)
+_NOT_HERE = re.compile(
+    r"\b(rds?|recurring|sip|emi|loans?|mortgage|savings?\s+account|mutual|ppf|nps|gold|non[- ]?callable|fcnr|nr[eio]|nri|"
+    r"tax[- ]?saver|monthly\s+(?:income|payout|interest)|every\s+month|per\s+month|a\s+month|each\s+month|har\s+mahine)\b",
+    re.I,
+)
+_MULT = re.compile(r"\b(double|doubled|doubles|triple|tripled|triples|do\s*guna|teen\s*guna)\b|दोगुना|तीन\s*गुना", re.I)
+_GROW = re.compile(
+    r"\b(become|becomes|grow\w*|turn\w*\s+into|reach\w*|get|receive|have|make|at\s+maturity|maturity\s+(?:amount|value)|target|goal|corpus|"
+    r"guarantee\w*|ban\s+jaye|ban\s+jayega|ho\s+jaye|ho\s+jayega|milenge|milega|banega)\b|बन\s+जाए|मिलेगा|मिलेंगे",
+    re.I,
+)
+_NEED_NOW = re.compile(
+    r"\bhow\s+much\b[^?.]{0,40}\b(deposit|invest|put|park|keep|need|start)\b|\bkitna\b[^?.]{0,30}\b(daalu|dalu|lagau|lagana|jama|rakhu|rakhna)\b|कितना",
+    re.I,
+)
+_NEED_TARGET = re.compile(r"\b(need|want|require|goal|target|plan\w*|chahiye|chahta|chahti)\b|चाहिए", re.I)
+
+
+@dataclass(frozen=True)
+class GoalAsk:
+    principal: float | None  # today's deposit, when the customer names it
+    target: float  # the maturity amount they want
+    months: float | None  # a tenure they named
+
+
+def _amounts(q: str) -> list[float]:
+    out: list[float] = []
+    for m in ro._AMOUNT.finditer(q):
+        if (v := ro.amount_asked(m.group(0))) and v >= 1000:
+            out.append(v)
+    return out
+
+
+def goal_asked(question: str, search_query: str = "") -> GoalAsk | None:
+    q = question
+    if _NOT_HERE.search(q) or not _FD_OR_DEPOSIT.search(q):
+        return None
+    amts = _amounts(q)
+    months = asked_tenure(q)
+    if len(amts) >= 2 and _GROW.search(q):
+        p, t = min(amts[0], amts[1]), max(amts[0], amts[1])
+        return GoalAsk(p, t, months) if t > p else None
+    if len(amts) == 1 and (m := _MULT.search(q)):
+        k = 3 if re.search(r"trip|teen|तीन", m.group(0), re.I) else 2
+        return GoalAsk(amts[0], amts[0] * k, months)
+    if len(amts) == 1 and months and _NEED_NOW.search(q) and _NEED_TARGET.search(q):
+        return GoalAsk(None, amts[0], months)
+    return None
+
+
+T: dict[str, dict[str, str]] = {
+    "reach": {
+        "en": "At AU's current rate, **{p}** grows to about **{m}** in **{d}** ({t}, **{r}** p.a.), the shortest published tenure that reaches **{g}**.",
+        "hi": "AU की मौजूदा दर पर **{p}** लगभग **{d}** में **{m}** हो जाता है ({t}, **{r}** सालाना); **{g}** तक पहुँचने वाली यह सबसे छोटी अवधि है।",
+        "hinglish": "AU ki current rate par **{p}** lagbhag **{d}** mein **{m}** ho jata hai ({t}, **{r}** p.a.); **{g}** tak pahunchne wali yeh sabse chhoti tenure hai.",
+    },
+    "short_all": {
+        "en": "At AU's current rates no single FD tenure takes **{p}** to **{g}**: the most it reaches is about **{m}** in **{d}** ({t}, **{r}** p.a.).",
+        "hi": "AU की मौजूदा दरों पर कोई भी FD अवधि **{p}** को **{g}** तक नहीं पहुँचाती: अधिकतम लगभग **{m}**, **{d}** में ({t}, **{r}** सालाना)।",
+        "hinglish": "AU ki current rates par koi bhi FD tenure **{p}** ko **{g}** tak nahi pahunchati: maximum lagbhag **{m}**, **{d}** mein ({t}, **{r}** p.a.).",
+    },
+    "at_tenure": {
+        "en": "In **{d}** at **{r}** p.a. ({t}), **{p}** grows to about **{m}**: {verdict}",
+        "hi": "**{d}** में **{r}** सालाना ({t}) पर **{p}** लगभग **{m}** होता है: {verdict}",
+        "hinglish": "**{d}** mein **{r}** p.a. ({t}) par **{p}** lagbhag **{m}** hota hai: {verdict}",
+    },
+    "yes": {"en": "that reaches **{g}**.", "hi": "यह **{g}** तक पहुँचता है।", "hinglish": "yeh **{g}** tak pahunchta hai."},
+    "no": {"en": "about **{s}** short of **{g}**.", "hi": "**{g}** से लगभग **{s}** कम।", "hinglish": "**{g}** se lagbhag **{s}** kam."},
+    "need": {
+        "en": "To have **{g}** in **{d}**, put about **{n}** in an AU FD today ({t}, **{r}** p.a.).",
+        "hi": "**{d}** में **{g}** पाने के लिए आज AU FD में लगभग **{n}** जमा करें ({t}, **{r}** सालाना)।",
+        "hinglish": "**{d}** mein **{g}** paane ke liye aaj AU FD mein lagbhag **{n}** jama karein ({t}, **{r}** p.a.).",
+    },
+    "need_senior": {
+        "en": " A senior citizen would need about **{n}** (**{r}** p.a.).",
+        "hi": " वरिष्ठ नागरिक को लगभग **{n}** चाहिए (**{r}** सालाना)।",
+        "hinglish": " Senior citizen ko lagbhag **{n}** chahiye (**{r}** p.a.).",
+    },
+    "estimate": {
+        "en": "This is an estimate at today's published rates, before TDS, not a guarantee: the rate is fixed when you book, and AU's figure at booking is final.",
+        "hi": "यह आज की प्रकाशित दरों पर TDS से पहले का अनुमान है, गारंटी नहीं: दर बुकिंग के समय तय होती है और AU का आँकड़ा ही अंतिम है।",
+        "hinglish": "Yeh aaj ki published rates par TDS se pehle ka estimate hai, guarantee nahi: rate booking ke time fix hoti hai aur AU ka figure hi final hai.",
+    },
+    "table": {"en": "What {p} grows to, by tenure", "hi": "{p} अवधि के अनुसार कितना होगा", "hinglish": "{p} tenure ke hisaab se kitna banega"},
+    "table_need": {"en": "Deposit needed today for {g}", "hi": "{g} के लिए आज ज़रूरी जमा", "hinglish": "{g} ke liye aaj zaroori deposit"},
+    "rate": {"en": "Rate (p.a.)", "hi": "दर (सालाना)", "hinglish": "Rate (p.a.)"},
+    "maturity": {"en": "Maturity", "hi": "परिपक्वता राशि", "hinglish": "Maturity"},
+    "deposit": {"en": "Deposit today", "hi": "आज जमा", "hinglish": "Aaj deposit"},
+    "tenure": {"en": "Tenure", "hi": "अवधि", "hinglish": "Tenure"},
+}
+
+
+def _t(k: str, L: str) -> str:
+    return T[k].get(L) or T[k]["en"]
+
+
+def _end_month(t: rtab.RateTable, r: jr.RateRow) -> float:
+    """The longest whole-month tenure inside the band (its upper end), so a band's figure is what it can reach."""
+    m = math.floor(r.band[1] + 1e-6)
+    return float(m) if m >= 1 and t.at(m) is r else float(r.band[1])
+
+
+def _maturity(t: rtab.RateTable, r: jr.RateRow, p: float, months: float) -> float:
+    return _fd_maturity_exact(p, r.rate, months / 12.0, t.compounding(r))
+
+
+async def build_goal(
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    ask: GoalAsk,
+    lang: Lang,
+    *,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    category: str | None = None,
+) -> Answer | None:
+    if max(ask.principal or 0, ask.target) >= rtab.RETAIL_FD_MAX_EXCLUSIVE:
+        return None  # bulk deposits have their own table; the model and agent handle those
+    tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
+    reg = rtab.pick(tables, "fd", "regular")
+    if not reg:
+        return None
+    sen = rtab.pick(tables, "fd", "senior")
+    lead = sen if category == "senior" and sen else reg
+    L = lang.value
+    cites = jr.Cites()
+    dur = lambda m: ro._duration(m, L)  # noqa: E731
+    sen_tag = {"en": ", senior-citizen rate", "hi": ", वरिष्ठ नागरिक दर", "hinglish": ", senior citizen rate"}[L] if lead is sen else ""
+    ten = lambda r: ro._tenure(r) + sen_tag  # noqa: E731
+    rows = sorted((r for r in lead.rows if _end_month(lead, r) >= 6), key=lambda r: r.band[0])
+    if not rows:
+        return None
+    lines: list[str] = []
+    table: list[dict[str, Any]] = []
+    seed_months, seed_amount = rows[-1].band[1], ask.principal or ask.target
+
+    if ask.principal is None:  # deposit needed today for a target in a named tenure
+        assert ask.months is not None
+        r = lead.at(ask.months)
+        if not r:
+            return None
+        n = cites.add(r.sentence, r.chunk)
+        need = math.ceil(ask.target / _maturity(lead, r, 1.0, ask.months) / 100) * 100
+        lines.append(_t("need", L).format(g=ro.inr(ask.target), d=dur(ask.months), n=ro.inr(need), t=ten(r), r=r.rate_text) + f" [{n}]")
+        if lead is reg and sen and (rs := sen.at(ask.months)):
+            ns = cites.add(rs.sentence, rs.chunk)
+            need_s = math.ceil(ask.target / _maturity(sen, rs, 1.0, ask.months) / 100) * 100
+            lines.append(_t("need_senior", L).format(n=ro.inr(need_s), r=rs.rate_text) + f" [{ns}]")
+        seed_months, seed_amount = ask.months, need
+        for x in rows:
+            m = _end_month(lead, x)
+            dep = math.ceil(ask.target / _maturity(lead, x, 1.0, m) / 100) * 100
+            table.append(
+                {
+                    "label": dur(m),
+                    "cells": [{"text": x.rate_text, "cite": cites.add(x.sentence, x.chunk)}, {"text": ro.inr(dep)}],
+                    "highlight": x is r,
+                }
+            )
+        title, cols = _t("table_need", L).format(g=ro.inr(ask.target)), [_t("rate", L), _t("deposit", L)]
+    else:
+        p, g = ask.principal, ask.target
+        first = None
+        for x in rows:
+            m = _end_month(lead, x)
+            mat = _maturity(lead, x, p, m)
+            table.append({"row": x, "m": m, "mat": mat})
+            if first is None and mat >= g:
+                first = table[-1]
+        if ask.months and (r := lead.at(ask.months)):
+            mat = _maturity(lead, r, p, ask.months)
+            verdict = _t("yes", L).format(g=ro.inr(g)) if mat >= g else _t("no", L).format(g=ro.inr(g), s=ro.inr(g - mat))
+            n = cites.add(r.sentence, r.chunk)
+            lines.append(_t("at_tenure", L).format(d=dur(ask.months), r=r.rate_text, t=ten(r), p=ro.inr(p), m=ro.inr(mat), verdict=verdict) + f" [{n}]")
+            seed_months = ask.months
+            if mat >= g:
+                first = None  # already answered
+        if first is not None:
+            n = cites.add(first["row"].sentence, first["row"].chunk)
+            lines.append(
+                _t("reach", L).format(p=ro.inr(p), m=ro.inr(first["mat"]), d=dur(first["m"]), t=ten(first["row"]), r=first["row"].rate_text, g=ro.inr(g))
+                + f" [{n}]"
+            )
+            seed_months = seed_months if ask.months else first["m"]
+        elif not ask.months or lead.at(ask.months) is None:
+            best = max(table, key=lambda x: x["mat"])
+            n = cites.add(best["row"].sentence, best["row"].chunk)
+            lines.append(
+                _t("short_all", L).format(p=ro.inr(p), g=ro.inr(g), m=ro.inr(best["mat"]), d=dur(best["m"]), t=ten(best["row"]), r=best["row"].rate_text)
+                + f" [{n}]"
+            )
+            seed_months = best["m"]
+        hit = first["row"] if first else None
+        table = [
+            {
+                "label": dur(x["m"]),
+                "cells": [{"text": x["row"].rate_text, "cite": cites.add(x["row"].sentence, x["row"].chunk)}, {"text": ro.inr(x["mat"])}],
+                "highlight": x["row"] is hit,
+            }
+            for x in table
+        ]
+        title, cols = _t("table", L).format(p=ro.inr(p)), [_t("rate", L), _t("maturity", L)]
+    lines.append(_t("estimate", L))
+    src = {"title": lead.title, "url": lead.url, "effective": rtab.short_date(lead.effective)}
+    cards = [
+        Card(type="comparison", title=title, data={"columns": cols, "rows": table, "source": src, "first_column": _t("tenure", L)}),
+        ro.calculator_card("fd", reg, sen, "senior" if lead is sen else "regular", seed_months, seed_amount, L, cites),
+    ]
+    ro._stamp(cites, tables)
+    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)

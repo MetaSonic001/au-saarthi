@@ -56,3 +56,10 @@ items from the indexed rate tables instead of writing them by hand.
 context (`companion_searches`), but `gpt-oss-120b` still often answers with the 1% penalty alone. Options: a
 deterministic "Good to know" card for configured conditions (as the rate overview does), or a verifier check that
 asks for a regeneration when a configured condition is in the context and missing from the answer.
+
+## Rate data freshness
+
+Rate data up to a week old is acceptable; re-crawl the rate pages at least weekly (admin console → crawl, scope
+"urls", or `saarthi crawl --url ...`). AU revises tables without notice: the bulk FD page (₹3 crore and above) changed
+its tenure bands and the ₹3–5 crore 12-month rate between two crawls a day apart. A scheduled weekly re-crawl of
+the interest-rate pages would keep this inside the window without anyone remembering to run it.

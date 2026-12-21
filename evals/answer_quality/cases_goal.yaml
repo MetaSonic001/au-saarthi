@@ -1,0 +1,30 @@
+# Savings-goal and bulk-deposit questions: several wordings of each, in English, Hinglish and Hindi.
+goals:
+- id: G01
+  turns:
+  - How long will it take to double ₹2 lakh in an FD?
+  checks: {}
+- id: G02
+  turns:
+  - Will ₹5 lakh in an FD for 2 years become ₹6 lakh?
+  checks: {}
+- id: G03
+  turns:
+  - I need ₹10 lakh in 3 years. How much should I put in an FD now?
+  checks: {}
+- id: G04
+  turns:
+  - agar main 3 lakh FD mein daalu to kab 4 lakh ban jayega?
+  checks: {}
+- id: G05
+  turns:
+  - मुझे 5 साल बाद 20 लाख चाहिए, आज FD में कितना जमा करूँ?
+  checks: {}
+- id: G06
+  turns:
+  - I am 66. Can my ₹4 lakh FD grow to ₹5 lakh?
+  checks: {}
+- id: B01
+  turns:
+  - What will I get on ₹5 crore FD for 1 year?
+  checks: {}

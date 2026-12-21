@@ -47,6 +47,7 @@ _SUBJECTS: list[tuple[str, re.Pattern[str]]] = [
         ("loan", r"\bloans?\b"),
     ]
 ]
+_BANK = content_terms("au small finance bank bank's banks au's")
 _FILLER = {
     "here",
     "there",
@@ -132,7 +133,10 @@ def _claims(answer: str, card: dict[str, Any] | None) -> list[tuple[str, list[st
     """(claim text, cited ids, extra context: the card row label + column) for each cited sentence and card cell."""
     out: list[tuple[str, list[str], str]] = []
     # "p.a." / "Rs." / "e.g." end with a dot but don't end a sentence, and keep trailing [S#]/[T#] citations attached.
-    for sent in re.split(r"(?<!\bp\.a\.)(?<!\bRs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bapprox\.)(?<!\bNo\.)(?<=[.!?।])\s+(?!\[[ST]\d+\])|(?<=\d\])\s+(?=[A-Z₹\u0900-\u097F])|\n+", answer):
+    for sent in re.split(
+        r"(?<!\bp\.a\.)(?<!\bRs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bapprox\.)(?<!\bNo\.)(?<=[.!?।])\s+(?!\[[ST]\d+\])|(?<=\d\])\s+(?=[A-Z₹\u0900-\u097F])|\n+",
+        answer,
+    ):
         ids = CITE.findall(sent)
         if ids:
             out.append((CITE.sub("", sent).strip(), ids, ""))
@@ -189,7 +193,8 @@ def check_claims(
         # 3. wording: a claim shares at least one content word with what it cites.
         # English claims are checked on every content word; Hindi and Hinglish claims on their Latin-script terms
         # (KYC, PAN, Aadhaar, product and feature names), which AU's English pages use too, and only when there are enough of them to judge.
-        terms = content_terms(claim) - _FILLER - names - content_terms(question)  # words that only echo the question are no claim
+        # The bank's own name ("AU Small Finance Bank's") says nothing about what a source supports.
+        terms = content_terms(claim.replace("’", "'")) - _FILLER - _BANK - names - content_terms(question)  # words that only echo the question are no claim
         terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
         if lang != "en":
             terms = {t for t in terms if len(t) >= 3}

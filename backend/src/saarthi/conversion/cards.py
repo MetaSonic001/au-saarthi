@@ -74,6 +74,10 @@ def _years_in(text: str) -> float | None:
     return round(n, 2) if 0.25 <= n <= 10 else None
 
 
+_TENURE = re.compile(r"\b\d+\s*(?:days?|months?|years?)\b", re.I)
+_NOT_FD_RATE = re.compile(r"\bup\s*to\b|\btds\b|\btax\b|savings|deducted|penalty|bulk|crore|\bcr\b", re.I)
+
+
 def fd_calculator_card(question: str, search_query: str, citations: list[Citation]) -> Card | None:
     """An illustrative FD calculator seeded with a rate quoted from a cited sentence."""
     if not (_FD_Q.search(question) or _FD_Q.search(search_query)) or _RD_Q.search(search_query):
@@ -81,7 +85,12 @@ def fd_calculator_card(question: str, search_query: str, citations: list[Citatio
     for c in citations:
         if not re.search(r"interest|rate|p\.?a|per annum|yield", c.quote, re.I):
             continue
-        m = _RATE.search(c.quote)
+        # Only a row of a tenure rate table can seed the calculator: "Tenures: 24 Months 1 Day to 30 Months | Interest
+        # Rates (per annum): 7.60% | …". A headline ("FD rates up to 7.40%*"), a tax rule ("10% of the Total Interest
+        # Earned will be deducted") or a savings rate is not an FD rate for any tenure.
+        if "|" not in c.quote or not _TENURE.search(c.quote.split("|", 1)[0]) or _NOT_FD_RATE.search(c.quote):
+            continue
+        m = _RATE.search(c.quote.split("|", 1)[1])
         if not m:
             continue
         rate = float(m.group(1))
@@ -93,6 +102,7 @@ def fd_calculator_card(question: str, search_query: str, citations: list[Citatio
             data={
                 "rate": rate,
                 "rate_text": m.group(0),
+                "tenure": c.quote.split("|", 1)[0].split(":", 1)[-1].strip(),
                 "citation_n": c.n,
                 "quote": c.quote,
                 "amount": 100000,

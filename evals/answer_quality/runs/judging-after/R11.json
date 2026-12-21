@@ -1,0 +1,958 @@
+{
+ "attempts": 1,
+ "id": "R11",
+ "category": "rates",
+ "turns": [
+  {
+   "q": "Do senior citizens get additional interest on recurring deposits?",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "Yes: senior citizens get **0.50%** p.a. more than other customers at each tenure. AU's highest RD rate for senior citizens is **8.10%** p.a. (7.60% for other customers), for 25 months to 30 months. [1] Rates start at **5.25%** p.a. (4.75% for other customers) for 3 months. [2]",
+    "simple": null,
+    "citations": [
+     {
+      "n": 1,
+      "sentence_id": "123c4aba79f6314fe4f5:0",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 25 Months to 30 months | ROI p.a.: 7.60% | Senior Citizen ROI p.a.*: 8.10%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A0:~:text=25%20Months%20to%2030%20months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 2,
+      "sentence_id": "a25d66f03fe1c7a39e8a:1",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 3 Months | ROI p.a.: 4.75% | Senior Citizen ROI p.a.*: 5.25%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=a25d66f03fe1c7a39e8a%3A1:~:text=3%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 3,
+      "sentence_id": "a25d66f03fe1c7a39e8a:2",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=a25d66f03fe1c7a39e8a%3A2:~:text=4%20Months%20to%206%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 4,
+      "sentence_id": "a25d66f03fe1c7a39e8a:3",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 7 Months to 12 Months | ROI p.a.: 6.35% | Senior Citizen ROI p.a.*: 6.85%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=a25d66f03fe1c7a39e8a%3A3:~:text=7%20Months%20to%2012%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 5,
+      "sentence_id": "a25d66f03fe1c7a39e8a:4",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 13 Months to 15 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=a25d66f03fe1c7a39e8a%3A4:~:text=13%20Months%20to%2015%20months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 6,
+      "sentence_id": "a25d66f03fe1c7a39e8a:5",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 16 Months to 18 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=a25d66f03fe1c7a39e8a%3A5:~:text=16%20Months%20to%2018%20months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 7,
+      "sentence_id": "a25d66f03fe1c7a39e8a:6",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 19 Months to 24 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=a25d66f03fe1c7a39e8a%3A6:~:text=19%20Months%20to%2024%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 8,
+      "sentence_id": "123c4aba79f6314fe4f5:1",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 31 Months to 36 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A1:~:text=31%20Months%20to%2036%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 9,
+      "sentence_id": "123c4aba79f6314fe4f5:2",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 37 Months to 45 Months | ROI p.a.: 7.00% | Senior Citizen ROI p.a.*: 7.50%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A2:~:text=37%20Months%20to%2045%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 10,
+      "sentence_id": "123c4aba79f6314fe4f5:3",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 46 Months to 59 Months | ROI p.a.: 6.75% | Senior Citizen ROI p.a.*: 7.25%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A3:~:text=46%20Months%20to%2059%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 11,
+      "sentence_id": "123c4aba79f6314fe4f5:4",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 60 Months to 120 Months | ROI p.a.: 6.75% | Senior Citizen ROI p.a.*: 7.25%",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A4:~:text=60%20Months%20to%20120%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 12,
+      "sentence_id": "123c4aba79f6314fe4f5:5",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "*Only domestic individual Senior Citizen customers of AU Small Finance Bank are eligible for the mentioned rates",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A5:~:text=%2AOnly%20domestic%20individual%20Senior%20Citizen,eligible%20for%20the%20mentioned%20rates",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 13,
+      "sentence_id": "120a6a6492be3781e243:0",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "The applicable interest rates will be offered based on the date and time of receipt of the funds by the Bank.",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=120a6a6492be3781e243%3A0:~:text=The%20applicable%20interest%20rates%20will,the%20funds%20by%20the%20Bank.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     },
+     {
+      "n": 14,
+      "sentence_id": "120a6a6492be3781e243:3",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "quote": "For Recurring Deposits, the interest rate applicable on premature closure of deposits will be the base rate applicable for the tenure for which the deposit has been in force with the Bank.",
+      "last_crawled": "2026-12-16T13:52:52.885577",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=120a6a6492be3781e243%3A3:~:text=For%20Recurring%20Deposits%2C%20the%20interest,in%20force%20with%20the%20Bank.",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": null
+     }
+    ],
+    "cards": [
+     {
+      "type": "comparison",
+      "title": "All RD rates by tenure (p.a.)",
+      "data": {
+       "columns": [
+        "Regular",
+        "Senior citizen"
+       ],
+       "rows": [
+        {
+         "label": "3 months",
+         "cells": [
+          {
+           "text": "4.75%",
+           "cite": 2
+          },
+          {
+           "text": "5.25%",
+           "cite": 2
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "4 months to 6 months",
+         "cells": [
+          {
+           "text": "5.25%",
+           "cite": 3
+          },
+          {
+           "text": "5.75%",
+           "cite": 3
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "7 months to 12 months",
+         "cells": [
+          {
+           "text": "6.35%",
+           "cite": 4
+          },
+          {
+           "text": "6.85%",
+           "cite": 4
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "13 months to 15 months",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 5
+          },
+          {
+           "text": "7.75%",
+           "cite": 5
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "16 months to 18 months",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 6
+          },
+          {
+           "text": "7.75%",
+           "cite": 6
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "19 months to 24 months",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 7
+          },
+          {
+           "text": "7.75%",
+           "cite": 7
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "25 months to 30 months",
+         "cells": [
+          {
+           "text": "7.60%",
+           "cite": 1
+          },
+          {
+           "text": "8.10%",
+           "cite": 1
+          }
+         ],
+         "highlight": true
+        },
+        {
+         "label": "31 months to 36 months",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 8
+          },
+          {
+           "text": "7.75%",
+           "cite": 8
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "37 months to 45 months",
+         "cells": [
+          {
+           "text": "7.00%",
+           "cite": 9
+          },
+          {
+           "text": "7.50%",
+           "cite": 9
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "46 months to 59 months",
+         "cells": [
+          {
+           "text": "6.75%",
+           "cite": 10
+          },
+          {
+           "text": "7.25%",
+           "cite": 10
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "60 months to 120 months",
+         "cells": [
+          {
+           "text": "6.75%",
+           "cite": 11
+          },
+          {
+           "text": "7.25%",
+           "cite": 11
+          }
+         ],
+         "highlight": false
+        }
+       ],
+       "source": {
+        "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+        "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+        "effective": "16 Dec 2026"
+       },
+       "first_column": "Tenure"
+      }
+     },
+     {
+      "type": "checklist",
+      "title": "Good to know",
+      "data": {
+       "items": [
+        {
+         "text": "Only domestic individual Senior Citizen customers of AU Small Finance Bank are eligible for the mentioned rates",
+         "cite": 12
+        },
+        {
+         "text": "The applicable interest rates will be offered based on the date and time of receipt of the funds by the Bank.",
+         "cite": 13
+        },
+        {
+         "text": "For Recurring Deposits, the interest rate applicable on premature closure of deposits will be the base rate applicable for the tenure for which the deposit has been in force with the Bank.",
+         "cite": 14
+        },
+        {
+         "text": "AU's table covers every tenure from 3 months to 10 years.",
+         "cite": 11
+        }
+       ],
+       "collapsed": true
+      }
+     },
+     {
+      "type": "rd_calculator",
+      "title": "RD savings · illustration",
+      "data": {
+       "rate": 8.1,
+       "rate_text": "8.10%",
+       "citation_n": 1,
+       "quote": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 25 Months to 30 months | ROI p.a.: 7.60% | Senior Citizen ROI p.a.*: 8.10%",
+       "tenure": "25 Months to 30 months",
+       "months": 30.0,
+       "category": "senior",
+       "table": [
+        {
+         "lo": 3.0,
+         "hi": 3.0,
+         "rate": 4.75,
+         "rate_text": "4.75%",
+         "tenure": "3 Months",
+         "n": 4,
+         "cite": 2
+        },
+        {
+         "lo": 4.0,
+         "hi": 6.0,
+         "rate": 5.25,
+         "rate_text": "5.25%",
+         "tenure": "4 Months to 6 Months",
+         "n": 4,
+         "cite": 3
+        },
+        {
+         "lo": 7.0,
+         "hi": 12.0,
+         "rate": 6.35,
+         "rate_text": "6.35%",
+         "tenure": "7 Months to 12 Months",
+         "n": 4,
+         "cite": 4
+        },
+        {
+         "lo": 13.0,
+         "hi": 15.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "13 Months to 15 months",
+         "n": 4,
+         "cite": 5
+        },
+        {
+         "lo": 16.0,
+         "hi": 18.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "16 Months to 18 months",
+         "n": 4,
+         "cite": 6
+        },
+        {
+         "lo": 19.0,
+         "hi": 24.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "19 Months to 24 Months",
+         "n": 4,
+         "cite": 7
+        },
+        {
+         "lo": 25.0,
+         "hi": 30.0,
+         "rate": 7.6,
+         "rate_text": "7.60%",
+         "tenure": "25 Months to 30 months",
+         "n": 4,
+         "cite": 1
+        },
+        {
+         "lo": 31.0,
+         "hi": 36.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "31 Months to 36 Months",
+         "n": 4,
+         "cite": 8
+        },
+        {
+         "lo": 37.0,
+         "hi": 45.0,
+         "rate": 7.0,
+         "rate_text": "7.00%",
+         "tenure": "37 Months to 45 Months",
+         "n": 4,
+         "cite": 9
+        },
+        {
+         "lo": 46.0,
+         "hi": 59.0,
+         "rate": 6.75,
+         "rate_text": "6.75%",
+         "tenure": "46 Months to 59 Months",
+         "n": 4,
+         "cite": 10
+        },
+        {
+         "lo": 60.0,
+         "hi": 120.0,
+         "rate": 6.75,
+         "rate_text": "6.75%",
+         "tenure": "60 Months to 120 Months",
+         "n": 4,
+         "cite": 11
+        }
+       ],
+       "table_senior": [
+        {
+         "lo": 3.0,
+         "hi": 3.0,
+         "rate": 5.25,
+         "rate_text": "5.25%",
+         "tenure": "3 Months",
+         "n": 4,
+         "cite": 2
+        },
+        {
+         "lo": 4.0,
+         "hi": 6.0,
+         "rate": 5.75,
+         "rate_text": "5.75%",
+         "tenure": "4 Months to 6 Months",
+         "n": 4,
+         "cite": 3
+        },
+        {
+         "lo": 7.0,
+         "hi": 12.0,
+         "rate": 6.85,
+         "rate_text": "6.85%",
+         "tenure": "7 Months to 12 Months",
+         "n": 4,
+         "cite": 4
+        },
+        {
+         "lo": 13.0,
+         "hi": 15.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "13 Months to 15 months",
+         "n": 4,
+         "cite": 5
+        },
+        {
+         "lo": 16.0,
+         "hi": 18.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "16 Months to 18 months",
+         "n": 4,
+         "cite": 6
+        },
+        {
+         "lo": 19.0,
+         "hi": 24.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "19 Months to 24 Months",
+         "n": 4,
+         "cite": 7
+        },
+        {
+         "lo": 25.0,
+         "hi": 30.0,
+         "rate": 8.1,
+         "rate_text": "8.10%",
+         "tenure": "25 Months to 30 months",
+         "n": 4,
+         "cite": 1
+        },
+        {
+         "lo": 31.0,
+         "hi": 36.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "31 Months to 36 Months",
+         "n": 4,
+         "cite": 8
+        },
+        {
+         "lo": 37.0,
+         "hi": 45.0,
+         "rate": 7.5,
+         "rate_text": "7.50%",
+         "tenure": "37 Months to 45 Months",
+         "n": 4,
+         "cite": 9
+        },
+        {
+         "lo": 46.0,
+         "hi": 59.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "46 Months to 59 Months",
+         "n": 4,
+         "cite": 10
+        },
+        {
+         "lo": 60.0,
+         "hi": 120.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "60 Months to 120 Months",
+         "n": 4,
+         "cite": 11
+        }
+       ],
+       "effective": "16 December 2026",
+       "source_title": "Check highest RD Interest Rates - AU Small Finance Bank",
+       "source_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+       "disclaimer": "An illustration from AU's published rates, not an offer. The bank's own figure at booking is final.",
+       "mode": "save",
+       "monthly": 5000,
+       "target": 100000
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open_rd",
+      "label": "Start an RD on a video call",
+      "url": "https://video-bank.au.bank.in/AU_VB/?utm_source=au_saarthi&utm_medium=chat&utm_campaign=rd&utm_content=open_rd",
+      "kind": "primary",
+      "description": "",
+      "role": "start",
+      "product": "rd"
+     },
+     {
+      "id": "rd_page",
+      "label": "See RD interest rates",
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates?utm_source=au_saarthi&utm_medium=chat&utm_campaign=rd&utm_content=rd_page",
+      "kind": "secondary",
+      "description": "",
+      "role": "learn",
+      "product": "rd"
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "What is the senior citizen FD rate?",
+     "Documents to open an account?",
+     "Where is the schedule of charges?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+      "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+      "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+      "snippet": "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 25 Months to 30 months | ROI p.a.: 7.60% | Senior Citizen ROI p.a.*: 8.10%",
+      "sentence_id": "123c4aba79f6314fe4f5:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates#saarthi=123c4aba79f6314fe4f5%3A0:~:text=25%20Months%20to%2030%20months",
+      "score": 3.852,
+      "cited": true,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/term-deposits-faq",
+      "title": "Term Deposits FAQs – Key Information for Depositors",
+      "section": "Fixed Deposits › Recurring Deposit › Are there any extra benefits for senior citizens?",
+      "snippet": "Yes, senior citizen customers get an additional 0.50% rate of interest (per annum) over and above the interest payable to regular customers.",
+      "sentence_id": "5c34c2685faa3de3c7e0:1",
+      "highlight_url": "https://www.au.bank.in/term-deposits-faq#saarthi=5c34c2685faa3de3c7e0%3A1:~:text=Yes%2C%20senior%20citizen%20customers%20get,interest%20payable%20to%20regular%20customers.",
+      "score": 2.643,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
+      "title": "Recurring Deposit Account – Start RD Online",
+      "section": "AU Recurring Deposits (RD) › Frequently Asked Questions (FAQs) › What is the amount of interest that can be earned by investing in an AU Recurring Deposit?",
+      "snippet": "What is the amount of interest that can be earned by investing in an AU Recurring Deposit?",
+      "sentence_id": "fa5e621a7a4128a85304:0",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits#saarthi=fa5e621a7a4128a85304%3A0:~:text=What%20is%20the%20amount%20of,in%20an%20AU%20Recurring%20Deposit%3F",
+      "score": 2.25,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/interest-rates",
+      "title": "AU Small Finance Bank Interest Rates",
+      "section": "Bank Interest Rates › Earn High Interest Rate with AU Accounts",
+      "snippet": "FD rates up to 8.10% p.a. interest for senior citizens",
+      "sentence_id": "5da8e1e65e01538e15e2:6",
+      "highlight_url": "https://www.au.bank.in/interest-rates#saarthi=5da8e1e65e01538e15e2%3A6:~:text=FD%20rates%20up%20to%208.10%25%20p.a.%20interest%20for%20senior%20citizens",
+      "score": 1.88,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/faq/tax-on-deposits",
+      "title": "Tax on Term Deposit/Recurring Deposit",
+      "section": "Is TDS deductible on the interest earned on Term Deposits?",
+      "snippet": "For Fixed Deposits / Recurring Deposits, TDS is not applicable on the interest earned up to Rs. 50,000 (Rs. 1,00,000 for senior citizen) under section 393(1) (earlier 194A).",
+      "sentence_id": "6b662ba0673544e2e4e5:2",
+      "highlight_url": "https://www.au.bank.in/faq/tax-on-deposits#saarthi=6b662ba0673544e2e4e5%3A2:~:text=For%20Fixed%20Deposits%20%2F%20Recurring,under%20section%20393%281%29%20%28earlier%20194A%29.",
+      "score": 1.771,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/personal-banking/term-deposits",
+      "title": "Term Deposits – Fixed & Recurring Deposits",
+      "section": "Deposits › Earn High Returns With Secured Deposit Investment",
+      "snippet": "FD rates up to 8.10%* interest p.a. for Senior Citizens",
+      "sentence_id": "d34d25c0582331bedcfb:2",
+      "highlight_url": "https://www.au.bank.in/personal-banking/term-deposits#saarthi=d34d25c0582331bedcfb%3A2:~:text=FD%20rates%20up%20to%208.10%25%2A%20interest%20p.a.%20for%20Senior%20Citizens",
+      "score": 1.677,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
+      "title": "Senior Citizen Savings Account Online",
+      "section": "AU Senior Citizen Savings Account › Benefits that match your lifestyle",
+      "snippet": "Extra 0.50% p.a. Interest On AU Fixed Deposits",
+      "sentence_id": "dd50874d084772b34d73:2",
+      "highlight_url": "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account#saarthi=dd50874d084772b34d73%3A2:~:text=Extra%200.50%25%20p.a.%20Interest%20On%20AU%20Fixed%20Deposits",
+      "score": 1.255,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 8,
+      "url": "https://www.au.bank.in/blogs/what-is-recurring-deposit-and-how-to-calculate-its-returns",
+      "title": "Recurring Deposit & How to Calculate Returns",
+      "section": "Key Features of RD",
+      "snippet": "Senior citizens (60 years & above) are allocated additional interest of 0.50% over and above the existing RD interest rates offered by the bank.",
+      "sentence_id": "3d8c8e7e33f1e8901d79:5",
+      "highlight_url": "https://www.au.bank.in/blogs/what-is-recurring-deposit-and-how-to-calculate-its-returns#saarthi=3d8c8e7e33f1e8901d79%3A5:~:text=Senior%20citizens%20%2860%20years%20%26,rates%20offered%20by%20the%20bank.",
+      "score": 0.88,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "d4db02997b9343bfad35d4bc9e1cf8aa",
+    "verified": true,
+    "timings_ms": {
+     "understand": 0.6,
+     "retrieve": 203.5,
+     "total": 213.5
+    }
+   },
+   "rendered": "Yes: senior citizens get **0.50%** p.a. more than other customers at each tenure. AU's highest RD rate for senior citizens is **8.10%** p.a. (7.60% for other customers), for 25 months to 30 months. [1] Rates start at **5.25%** p.a. (4.75% for other customers) for 3 months. [2]\n\n**All RD rates by tenure (p.a.)**\n| Tenure | Regular | Senior citizen |\n| --- | --- | --- |\n| 3 months | 4.75% [2] | 5.25% [2] |\n| 4 months to 6 months | 5.25% [3] | 5.75% [3] |\n| 7 months to 12 months | 6.35% [4] | 6.85% [4] |\n| 13 months to 15 months | 7.25% [5] | 7.75% [5] |\n| 16 months to 18 months | 7.25% [6] | 7.75% [6] |\n| 19 months to 24 months | 7.25% [7] | 7.75% [7] |\n| ➤ 25 months to 30 months | 7.60% [1] | 8.10% [1] |\n| 31 months to 36 months | 7.25% [8] | 7.75% [8] |\n| 37 months to 45 months | 7.00% [9] | 7.50% [9] |\n| 46 months to 59 months | 6.75% [10] | 7.25% [10] |\n| 60 months to 120 months | 6.75% [11] | 7.25% [11] |\n_Source: Check highest RD Interest Rates - AU Small Finance Bank · w.e.f. 16 Dec 2026_\n\n**Good to know** (collapsed)\n- Only domestic individual Senior Citizen customers of AU Small Finance Bank are eligible for the mentioned rates [12]\n- The applicable interest rates will be offered based on the date and time of receipt of the funds by the Bank. [13]\n- For Recurring Deposits, the interest rate applicable on premature closure of deposits will be the base rate applicable for the tenure for which the deposit has been in force with the Bank. [14]\n- AU's table covers every tenure from 3 months to 10 years. [11]\n\n**RD savings · illustration** (interactive)\n₹5,000 a month for 30 months at 8.10% p.a. → maturity ₹1,66,649, interest ₹16,649\nw.e.f. 16 December 2026\n\nSources:\n[1] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 25 Months to 30 months | ROI p.a.: 7.60% | Senior Citizen ROI p.a.*: 8.10%\"\n[2] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 3 Months | ROI p.a.: 4.75% | Senior Citizen ROI p.a.*: 5.25%\"\n[3] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%\"\n[4] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 7 Months to 12 Months | ROI p.a.: 6.35% | Senior Citizen ROI p.a.*: 6.85%\"\n[5] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 13 Months to 15 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\"\n[6] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 16 Months to 18 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\"\n[7] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 19 Months to 24 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\"\n[8] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 31 Months to 36 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\"\n[9] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 37 Months to 45 Months | ROI p.a.: 7.00% | Senior Citizen ROI p.a.*: 7.50%\"\n[10] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 46 Months to 59 Months | ROI p.a.: 6.75% | Senior Citizen ROI p.a.*: 7.25%\"\n[11] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026 (w.e.f. 16 December 2026): \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 60 Months to 120 Months | ROI p.a.: 6.75% | Senior Citizen ROI p.a.*: 7.25%\"\n[12] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026: \"*Only domestic individual Senior Citizen customers of AU Small Finance Bank are eligible for the mentioned rates\"\n[13] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026: \"The applicable interest rates will be offered based on the date and time of receipt of the funds by the Bank.\"\n[14] Check highest RD Interest Rates - AU Small Finance Bank › Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026: \"For Recurring Deposits, the interest rate applicable on premature closure of deposits will be the base rate applicable for the tenure for which the deposit has \"\nButtons: Start an RD on a video call · See RD interest rates\nSuggested: What is the senior citizen FD rate? · Documents to open an account? · Where is the schedule of charges?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 1.2,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 1.6,
+      "search_query": "Do senior citizens get additional interest on recurring deposits?",
+      "sub_questions": [],
+      "topic": "",
+      "lang": "en",
+      "model_rewrite": false
+     },
+     {
+      "stage": "retrieve",
+      "ms": 205.5,
+      "queries": [
+       "Do senior citizens get additional interest on recurring deposits?"
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+        "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+        "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+        "score": 3.8524,
+        "rerank": 1.6524,
+        "sentences": [
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 25 Months to 30 months | ROI p.a.: 7.60% | Senior Citizen ROI p.a.*: 8.10%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 31 Months to 36 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 37 Months to 45 Months | ROI p.a.: 7.00% | Senior Citizen ROI p.a.*: 7.50%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 46 Months to 59 Months | ROI p.a.: 6.75% | Senior Citizen ROI p.a.*: 7.25%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 60 Months to 120 Months | ROI p.a.: 6.75% | Senior Citizen ROI p.a.*: 7.25%",
+         "*Only domestic individual Senior Citizen customers of AU Small Finance Bank are eligible for the mentioned rates",
+         "**For NRE Recurring Deposit tenures of 12 months & above are applicable Terms and Conditions 1.",
+         "Interest rates are subject to periodic changes."
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+        "title": "Check highest RD Interest Rates - AU Small Finance Bank",
+        "section": "Recurring Deposits › Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+        "score": 3.8271,
+        "rerank": 1.6271,
+        "sentences": [
+         "Applicable Interest Rates on Recurring Deposits w.e.f. 16 th December, 2026",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 3 Months | ROI p.a.: 4.75% | Senior Citizen ROI p.a.*: 5.25%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 7 Months to 12 Months | ROI p.a.: 6.35% | Senior Citizen ROI p.a.*: 6.85%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 13 Months to 15 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 16 Months to 18 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%",
+         "For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 19 Months to 24 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%"
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/term-deposits-faq",
+        "title": "Term Deposits FAQs – Key Information for Depositors",
+        "section": "Fixed Deposits › Recurring Deposit › Are there any extra benefits for senior citizens?",
+        "score": 2.6428,
+        "rerank": 2.6428,
+        "sentences": [
+         "Are there any extra benefits for senior citizens?",
+         "Yes, senior citizen customers get an additional 0.50% rate of interest (per annum) over and above the interest payable to regular customers."
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
+        "title": "Recurring Deposit Account – Start RD Online",
+        "section": "AU Recurring Deposits (RD) › Frequently Asked Questions (FAQs) › What is the amount of interest that can be earned by investing in an AU Recurring Deposit?",
+        "score": 2.2502,
+        "rerank": 2.2502,
+        "sentences": [
+         "What is the amount of interest that can be earned by investing in an AU Recurring Deposit?",
+         "The interest rate varies from one bank to another on the tenure selected for the Recurring Deposit account.",
+         "Senior citizens also receive an additional 0.50%* extra interest.",
+         "For more information on our interest rates, please click here ."
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
+        "title": "Recurring Deposit Account – Start RD Online",
+        "section": "AU Recurring Deposits (RD) › Benefits that match your lifestyle",
+        "score": 1.9051,
+        "rerank": 1.9051,
+        "sentences": [
+         "Attractive interest rates",
+         "Flexible tenure options",
+         "Senior citizens^ get 0.50% extra interest",
+         "Attractive interest rates",
+         "Flexible tenure options",
+         "Senior citizens^ get up to 0.50% extra interest on their recurring deposits",
+         "Disclaimers",
+         "^Applicable for resident Indian senior citizen customers (60 years and above) on deposits below ₹3 Crore (except non-callable deposits).",
+         "*For Resident Indian Individual Senior Citizens on Recurring Deposits tenure of 31 to 36 Months.",
+         "Terms and Conditions apply.",
+         "For more FAQs, please click here ."
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/interest-rates",
+        "title": "AU Small Finance Bank Interest Rates",
+        "section": "Bank Interest Rates › Earn High Interest Rate with AU Accounts",
+        "score": 1.8796,
+        "rerank": 1.3796,
+        "sentences": [
+         "Search",
+         "Interest Rate",
+         "Earn interest of up to 7%* p.a.",
+         "Balance-Based Interest",
+         "Digital-first banking with AU 0101 App",
+         "FD rates up to 7.60% p.a. interest",
+         "FD rates up to 8.10% p.a. interest for senior citizens",
+         "Flexible tenures from 7 days to 10 years",
+         "Earn Interest of up to 4.50% p.a.",
+         "Rates across major currencies.",
+         "Tax-free interest & easy repatriation",
+         "Know the latest MCLR offered by AU small finance bank from 7th November 2020 for different tenures.",
+         "Click here to know more.",
+         "Earn returns while contributing to a sustainable future",
+         "Invest in eco-friendly sectors",
+         "Making your money work for both you and the planet",
+         "Earn high interest rates on Recurring Deposits",
+         "Senior citizens get up to 0.50% extra interest",
+         "Save for long-term growth",
+         "Explore the Return on Investment (ROI) details for AU Small Finance Bank’s previous quarter.",
+         "View Quarterly ROI Details",
+         "*On account balances from ₹100 Crores to less than ₹750 Crores.",
+         "Rates are subject to change at the sole discretion of AU Small Finance Bank.",
+         "T&C Apply."
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 212.2,
+      "path": "rate_overview.build",
+      "status": "answered"
+     }
+    ],
+    "path": "rate_overview.build",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 214,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [],
+ "auto_pass": true,
+ "blocked": false,
+ "path": "rate_overview.build",
+ "latency_ms": 214,
+ "last_latency_ms": 214,
+ "tokens": 0,
+ "models": []
+}

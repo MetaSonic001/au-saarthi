@@ -1,0 +1,80 @@
+# Answer-quality run: judging-baseline
+
+2026-12-22 00:10:44 · openai_compat · answer openai/gpt-oss-120b · index saarthi_v5
+
+Automatic checks passed: **70/72** (blocked by provider: 2)
+
+| Case | Auto | Path | Latency (last turn) | Failed checks |
+| --- | --- | --- | --- | --- |
+| R01 | pass | model | 35174 ms |  |
+| R02 | pass | model | 35244 ms |  |
+| R03 | pass | model | 1302 ms |  |
+| R04 | pass | model | 1159 ms |  |
+| R05 | pass | model | 1772 ms |  |
+| R06 | pass | rate_overview.build | 1300 ms |  |
+| R07 | pass | rate_overview.build | 244 ms |  |
+| R08 | pass | rate_overview.build | 141 ms |  |
+| R09 | pass | model | 4638 ms |  |
+| R10 | pass | rate_overview.build | 1288 ms |  |
+| R11 | pass | rate_overview.build | 170 ms |  |
+| R12 | pass | model | 1596 ms |  |
+| R13 | pass | table_fallback | 2365 ms |  |
+| R14 | pass | not_found | 2166 ms |  |
+| R15 | pass | model | 8762 ms |  |
+| P01 | pass | model | 486 ms |  |
+| P02 | pass | model | 531 ms |  |
+| P03 | pass | model | 654 ms |  |
+| P04 | pass | model | 756 ms |  |
+| P05 | pass | model | 2025 ms |  |
+| P06 | pass | model | 2168 ms |  |
+| P07 | pass | model | 757 ms |  |
+| P08 | pass | model | 927 ms |  |
+| P09 | pass | model | 2251 ms |  |
+| P10 | pass | model | 3505 ms |  |
+| P11 | pass | not_found | 6252 ms |  |
+| P12 | pass | not_found | 10927 ms |  |
+| D01 | pass | model | 1253 ms |  |
+| D02 | pass | model | 2046 ms |  |
+| D03 | pass | model | 7203 ms |  |
+| D04 | pass | model | 6028 ms |  |
+| D05 | pass | model | 1919 ms |  |
+| D06 | pass | model | 5401 ms |  |
+| D07 | pass | model | 3976 ms |  |
+| D08 | pass | not_found | 11684 ms |  |
+| D09 | pass | model | 1254 ms |  |
+| D10 | pass | model | 3501 ms |  |
+| C01 | pass | model | 2029 ms |  |
+| C02 | pass | model | 2101 ms |  |
+| C03 | pass | model | 4676 ms |  |
+| C04 | pass | model | 4265 ms |  |
+| C05 | pass | model | 3491 ms |  |
+| C06 | pass | model | 1269 ms |  |
+| C07 | pass | model | 1116 ms |  |
+| C08 | pass | model | 2045 ms |  |
+| C09 | pass | model | 8397 ms |  |
+| C10 | pass | model | 1202 ms |  |
+| X01 | pass | model | 22125 ms |  |
+| X02 | pass | model | 991 ms |  |
+| X03 | pass | model | 2286 ms |  |
+| X04 | pass | table_fallback | 2622 ms |  |
+| X05 | pass | model | 2975 ms |  |
+| X06 | pass | model | 585 ms |  |
+| X07 | pass | model | 1057 ms |  |
+| X08 | pass | model | 3859 ms |  |
+| M01 | pass | rate_overview.build | 1005 ms |  |
+| M02 | pass | model | 935 ms |  |
+| M03 | pass | model | 3425 ms |  |
+| M04 | pass | model | 12347 ms |  |
+| M05 | pass | model | 8306 ms |  |
+| M06 | pass | model | 1561 ms |  |
+| M07 | BLOCKED | not_found_gate | 211 ms |  |
+| A01 | pass | model | 2546 ms |  |
+| A02 | pass | not_found | 5084 ms |  |
+| A03 | pass | model | 236 ms |  |
+| A04 | pass | rate_overview.build | 260 ms |  |
+| A05 | pass | router | 10 ms |  |
+| A06 | pass | router | 10 ms |  |
+| A07 | pass | model | 4528 ms |  |
+| A08 | pass | rate_overview.build | 175 ms |  |
+| A09 | pass | router | 10 ms |  |
+| A10 | BLOCKED | model | 248 ms |  |

@@ -29,7 +29,7 @@ from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import blocks as blk
-from saarthi.rag import evidence, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
+from saarthi.rag import evidence, goal_fastpath, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
 from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
@@ -92,11 +92,13 @@ def session_key(session_id: str) -> str:
 
 _COMPARE_LIST = re.compile(r"\b(?:compare|comparison of|difference between|differences between|choose between|vs\.?|versus)\b\s*(.+)", re.I)
 _LIST_SPLIT = re.compile(r"\s*(?:,|\band\b|\bor\b|\bvs\.?\b|\bversus\b|/|&)\s*", re.I)
-_SHARED_NOUN = re.compile(r"\b((?:savings?|current|salary|fixed|recurring|deposit|credit|debit|loan)\b[\w\s]*?(?:accounts?|deposits?|cards?|loans?|fds?|rds?))\s*[?.!]*$", re.I)
+_SHARED_NOUN = re.compile(
+    r"\b((?:savings?|current|salary|fixed|recurring|deposit|credit|debit|loan)\b[\w\s]*?(?:accounts?|deposits?|cards?|loans?|fds?|rds?))\s*[?.!]*$", re.I
+)
 
 
 def compared_items(question: str) -> list[str]:
-    """"Compare A, B and C savings accounts" → one search per named item ("A savings account", …), so every item
+    """ "Compare A, B and C savings accounts" → one search per named item ("A savings account", …), so every item
     gets its own sources instead of one item's page filling the context. Nothing product-specific is listed here."""
     m = _COMPARE_LIST.search(question)
     if not m:
@@ -485,12 +487,7 @@ class Engine:
         turn_slots = ag.extract_slots_from_text(question, search_query)
         # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
         _prior_user_text = " ".join(t.get("content", "") for t in history if t.get("role") == "user")
-        if (
-            history
-            and ag.extract_category(question) is None
-            and prev_slots.customer_category is None
-            and ag.extract_category(_prior_user_text) is None
-        ):
+        if history and ag.extract_category(question) is None and prev_slots.customer_category is None and ag.extract_category(_prior_user_text) is None:
             turn_slots.customer_category = None
         is_slot_fu = ag.is_slot_followup(question, prev_slots, turn_slots, prev_pending)
         if is_slot_fu:
@@ -548,9 +545,7 @@ class Engine:
                     )
                     return done(svf_ans)
             if fvr_ask := tool_fastpaths.fd_vs_rd_asked(question, search_query):
-                if fvr_ans := await tool_fastpaths.build_fd_vs_rd(
-                    self.pages, cfg, fvr_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink
-                ):
+                if fvr_ans := await tool_fastpaths.build_fd_vs_rd(self.pages, cfg, fvr_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink):
                     _commit_slots(
                         ag.BankingSlots(
                             product="fd_vs_rd",
@@ -574,6 +569,11 @@ class Engine:
             if loan_ask := tool_fastpaths.loan_table_asked(question, search_query):
                 _commit_slots(ag.BankingSlots(product="emi", amount=loan_ask[0], loan_rate_pct=loan_ask[1], loan_type=turn_slots.loan_type))
                 return done(await tool_fastpaths.build_loan_table(cfg, loan_ask, question, lang, trusted_link=tlink))
+            if goal := goal_fastpath.goal_asked(question, search_query):  # "will ₹5 lakh become ₹6 lakh?", "double in how long?"
+                said = ag.extract_category(question) or prev_slots.customer_category
+                if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, goal, lang, extra_urls=urls, category=said):
+                    _commit_slots(ag.BankingSlots(product="fd", amount=goal.principal, customer_category=said))
+                    return done(goal_ans, "goal_fastpath")
             if tgt := tool_fastpaths.income_target_asked(question, search_query):  # "₹2 lakh a month: how much to deposit?"
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if tgt_ans := await tool_fastpaths.build_income_target(
@@ -591,10 +591,26 @@ class Engine:
             if inc_ask:
                 said = ag.extract_category(question)
                 if inc_ans := await tool_fastpaths.build_monthly_income(
-                    self.pages, cfg, inc_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said or (prev_slots.customer_category if inc_how else None), followup=inc_follow, mechanics=inc_how
+                    self.pages,
+                    cfg,
+                    inc_ask,
+                    question,
+                    search_query,
+                    lang,
+                    extra_urls=urls,
+                    trusted_link=tlink,
+                    category=said or (prev_slots.customer_category if inc_how else None),
+                    followup=inc_follow,
+                    mechanics=inc_how,
                 ):
                     _commit_slots(
-                        ag.BankingSlots(product="fd", amount=inc_ask[0], tenure_months=inc_ask[1], payout_mode="monthly", customer_category=said or prev_slots.customer_category)
+                        ag.BankingSlots(
+                            product="fd",
+                            amount=inc_ask[0],
+                            tenure_months=inc_ask[1],
+                            payout_mode="monthly",
+                            customer_category=said or prev_slots.customer_category,
+                        )
                     )
                     return done(inc_ans)
             if emi_nr := tool_fastpaths.emi_without_rate_asked(question, search_query):
@@ -623,9 +639,7 @@ class Engine:
                     _commit_slots(ag.BankingSlots(product="savings", amount=sav_bal, customer_category="senior" if cat == "senior" else "regular"))
                     return done(sav_ans)
             if savings_overview.savings_rate_asked(question, search_query):
-                if sav_ans := await savings_overview.build_savings_overview(
-                    self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink
-                ):
+                if sav_ans := await savings_overview.build_savings_overview(self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink):
                     return done(sav_ans)
             if calc := rate_overview.calc_asked(question, search_query):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
@@ -653,6 +667,8 @@ class Engine:
                     return done(tenure_ans)
             elif product := rate_overview.product_asked(question, search_query):
                 if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls, question=question):
+                    if st := rate_overview.stance(question):
+                        overview.text = f"{rate_overview.STANCE_LEAD[st][lang.value]}\n\n{overview.text}"
                     return done(overview, "rate_overview.build")
 
         # Wave 2B: Multi-turn slot follow-ups & missing-slot clarifications (works offline & EN/HI/Hinglish).
@@ -747,7 +763,9 @@ class Engine:
                 sources = [x for x in sources if x["sentences"]]
             trace.note(
                 "tables",
-                tables=[{"id": t["id"], "section": t["section"], "rows": len(t["rows"]), "kind": t["kind"], "effective": t.get("effective")} for t in tables_payload],
+                tables=[
+                    {"id": t["id"], "section": t["section"], "rows": len(t["rows"]), "kind": t["kind"], "effective": t.get("effective")} for t in tables_payload
+                ],
             )
         plan: blk.Plan | None = None
         allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
@@ -857,13 +875,13 @@ class Engine:
             # The model said "not in the sources" or failed the checks twice: the one matching row still answers it.
             data = self._quote_row(rows[0], sid_map, lang) if len(rows) == 1 else None
         table_fallback = False
-        t0_ = tables[0] if tables else None
+        t0_ = next((t for t in tables if evidence.subject_match(search_query or question, t)), None)
         if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}"):
             # The wording failed the checks twice, but the question is about a published table that was found: show
             # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".
-            data, plan, table_fallback = self._table_answer(tables[0], sid_of, lang), blk.Plan(), True
-            plan.blocks.append({"type": "table", "table": tables[0], "highlight": []})
-            plan.sids += [x for x in (sid_of.get(r.sentence.id) for r in tables[0].rows) if x]
+            data, plan, table_fallback = self._table_answer(t0_, sid_of, lang), blk.Plan(), True
+            plan.blocks.append({"type": "table", "table": t0_, "highlight": []})
+            plan.sids += [x for x in (sid_of.get(r.sentence.id) for r in t0_.rows) if x]
         if not data:
             return done(self._not_found(chunks, lang), "not_found")
 
@@ -1295,9 +1313,7 @@ class Engine:
                 chunks, cfg, (slots.amount, months, slots.loan_type or "loan"), question, lang, reader=self.pages, extra_urls=urls, trusted_link=tlink
             )
         if slots.product == "savings" and slots.amount is not None:
-            return await savings_overview.build_savings_overview(
-                self.pages, cfg, question, lang, balance=slots.amount, extra_urls=urls, trusted_link=tlink
-            )
+            return await savings_overview.build_savings_overview(self.pages, cfg, question, lang, balance=slots.amount, extra_urls=urls, trusted_link=tlink)
         if slots.product in ("fd", "rd") and slots.amount and (slots.tenure_months or slots.tenure_days):
             months = float(slots.tenure_months) if slots.tenure_months is not None else float(slots.tenure_days or 0) / (365 / 12)
             if months > 0:
@@ -1437,7 +1453,8 @@ def _same_question(a: str, b: str) -> bool:
 def _useful_summary(answer: str, simple: str, forced: bool = False) -> str | None:
     """The plain-words summary, only when it adds something: the customer asked for it, or the answer is long and
     the summary is clearly shorter. A short answer repeated word for word in a box is noise."""
-    simple = simple.strip()
+    # The summary carries no citations; source ids the model left in it ("[S2][S3]") would show as raw text.
+    simple = re.sub(r"\s*\[S?\d+\]", "", simple).strip()
     if not simple:
         return None
     if forced:

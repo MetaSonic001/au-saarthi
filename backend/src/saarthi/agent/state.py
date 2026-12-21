@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from saarthi.domain import Answer, AnswerStatus, Card, Intent, Lang
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import tool_fastpaths as tf
-from saarthi.rag.tenure import asked_category, asked_tenure_days
+from saarthi.rag.tenure import _iter_tenures, asked_category, asked_tenure_days
 
 
 class BankingSlots(BaseModel):
@@ -77,11 +77,24 @@ _EXCLUDE_CALC_CLARIFY = re.compile(
     r"\b(penalty|premature|break|early|close|closure|minimum|min\s+deposit|max|limit|documents?|kyc|pan|tds|tax\s+rule|"
     r"auto[- ]?renew|eligibility|eligible|how\s+to\s+open|steps|process|nominee|overdraft|loan\s+against|sweep|nri|nre|nro|fcnr|"
     r"pre[- ]?pay|prepayment|part[- ]?pay\w*|foreclos\w*|post[- ]?tax|after[- ]?tax|tax\s+slab|real\s+return|inflation|"
-    r"effective\s+(?:annual\s+)?yield|annuali[sz]ed\s+yield|simple\s+(?:vs|versus|and)\s+compound)\b"
+    r"effective\s+(?:annual\s+)?yield|annuali[sz]ed\s+yield|simple\s+(?:vs|versus|and)\s+compound|"
+    # yes/no questions about who qualifies or what is promised are not a calculation to collect inputs for
+    r"qualif\w*|guarantee\w*)\b"
     r"|पेनल्टी|समय\s+से\s+पहले|दस्तावेज़|नियम|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब",
     re.I,
 )
-_BROAD_RATE_ONLY = re.compile(r"^\s*(?:what\s+(?:are|is)\s+(?:the\s+)?)?(?:au\s+)?(?:fd|rd|fixed\s+deposit|recurring\s+deposit|savings?)\s+(?:account\s+)?(?:interest\s+)?rates?\s*\??\s*$", re.I)
+_BROAD_RATE_ONLY = re.compile(
+    r"^\s*(?:what\s+(?:are|is)\s+(?:the\s+)?)?(?:au\s+)?(?:fd|rd|fixed\s+deposit|recurring\s+deposit|savings?)\s+(?:account\s+)?(?:interest\s+)?rates?\s*\??\s*$",
+    re.I,
+)
+
+
+# A stated age: "I am 66", "I'm 62 years old", "age 70", "meri umar 65 saal", "मेरी उम्र 65"
+_AGE = re.compile(
+    r"\b(?:i\s*am|i'm|im|i\s+m|aged?|my\s+age\s+is|umar|umr)\s*(?:is\s*)?(\d{2,3})\b(?!\s*(?:lakh|lac|k\b|crore|%|months?|days?))"
+    r"|\b(\d{2,3})\s*(?:years?|yrs?|saal)\s*(?:old|ka|ki|ke)\b|उम्र\s*(\d{2,3})",
+    re.I,
+)
 
 
 def extract_category(text: str) -> Literal["regular", "senior"] | None:
@@ -94,6 +107,8 @@ def extract_category(text: str) -> Literal["regular", "senior"] | None:
         return "senior"
     if _REGULAR_PAT.search(text):
         return "regular"
+    if (m := _AGE.search(text)) and 18 <= (age := int(next(g for g in m.groups() if g))) <= 110:
+        return "senior" if age >= 60 else "regular"  # AU's senior rates start at 60
     cat = asked_category(text)
     if cat == "senior":
         return "senior"
@@ -256,8 +271,7 @@ def is_slot_followup(
         return False
     # If user explicitly named a completely unrelated topic, don't force slot reuse.
     has_patch = any(
-        getattr(patch, f) is not None
-        for f in ("amount", "tenure_months", "tenure_days", "customer_category", "payout_mode", "loan_rate_pct", "tax_saver")
+        getattr(patch, f) is not None for f in ("amount", "tenure_months", "tenure_days", "customer_category", "payout_mode", "loan_rate_pct", "tax_saver")
     )
     if pending and (has_patch or len(words) <= 4):
         return True
@@ -283,6 +297,8 @@ def missing_slots_for(question: str, slots: BankingSlots, *, is_followup: bool =
     if not is_followup and not _CALC_START_INTENT.search(question):
         return []
 
+    if len({m for m, _ in _iter_tenures(question)}) >= 2:
+        return []  # "a 1-year FD and a 2-year FD": the tenures are given (two of them), so nothing to ask
     missing: list[str] = []
     if slots.product == "fd":
         if slots.amount is None:
@@ -329,22 +345,48 @@ def build_clarification(
     if primary_missing == "tenure":
         if slots.product == "emi":
             options = [
-                {"label": {"en": "1 year", "hi": "1 साल", "hinglish": "1 saal"}[L], "ask": {"en": "for 1 year", "hi": "1 साल के लिए", "hinglish": "1 saal ke liye"}[L]},
-                {"label": {"en": "3 years", "hi": "3 साल", "hinglish": "3 saal"}[L], "ask": {"en": "for 3 years", "hi": "3 साल के लिए", "hinglish": "3 saal ke liye"}[L]},
-                {"label": {"en": "5 years", "hi": "5 साल", "hinglish": "5 saal"}[L], "ask": {"en": "for 5 years", "hi": "5 साल के लिए", "hinglish": "5 saal ke liye"}[L]},
-                {"label": {"en": "10 years", "hi": "10 साल", "hinglish": "10 saal"}[L], "ask": {"en": "for 10 years", "hi": "10 साल के लिए", "hinglish": "10 saal ke liye"}[L]},
+                {
+                    "label": {"en": "1 year", "hi": "1 साल", "hinglish": "1 saal"}[L],
+                    "ask": {"en": "for 1 year", "hi": "1 साल के लिए", "hinglish": "1 saal ke liye"}[L],
+                },
+                {
+                    "label": {"en": "3 years", "hi": "3 साल", "hinglish": "3 saal"}[L],
+                    "ask": {"en": "for 3 years", "hi": "3 साल के लिए", "hinglish": "3 saal ke liye"}[L],
+                },
+                {
+                    "label": {"en": "5 years", "hi": "5 साल", "hinglish": "5 saal"}[L],
+                    "ask": {"en": "for 5 years", "hi": "5 साल के लिए", "hinglish": "5 saal ke liye"}[L],
+                },
+                {
+                    "label": {"en": "10 years", "hi": "10 साल", "hinglish": "10 saal"}[L],
+                    "ask": {"en": "for 10 years", "hi": "10 साल के लिए", "hinglish": "10 saal ke liye"}[L],
+                },
             ]
         else:
             options = [
-                {"label": {"en": "12 months", "hi": "12 महीने", "hinglish": "12 mahine"}[L], "ask": {"en": "for 12 months", "hi": "12 महीने के लिए", "hinglish": "12 mahine ke liye"}[L]},
-                {"label": {"en": "18 months", "hi": "18 महीने", "hinglish": "18 mahine"}[L], "ask": {"en": "for 18 months", "hi": "18 महीने के लिए", "hinglish": "18 mahine ke liye"}[L]},
-                {"label": {"en": "24 months", "hi": "24 महीने", "hinglish": "24 mahine"}[L], "ask": {"en": "for 24 months", "hi": "24 महीने के लिए", "hinglish": "24 mahine ke liye"}[L]},
-                {"label": {"en": "36 months", "hi": "36 महीने", "hinglish": "36 mahine"}[L], "ask": {"en": "for 36 months", "hi": "36 महीने के लिए", "hinglish": "36 mahine ke liye"}[L]},
+                {
+                    "label": {"en": "12 months", "hi": "12 महीने", "hinglish": "12 mahine"}[L],
+                    "ask": {"en": "for 12 months", "hi": "12 महीने के लिए", "hinglish": "12 mahine ke liye"}[L],
+                },
+                {
+                    "label": {"en": "18 months", "hi": "18 महीने", "hinglish": "18 mahine"}[L],
+                    "ask": {"en": "for 18 months", "hi": "18 महीने के लिए", "hinglish": "18 mahine ke liye"}[L],
+                },
+                {
+                    "label": {"en": "24 months", "hi": "24 महीने", "hinglish": "24 mahine"}[L],
+                    "ask": {"en": "for 24 months", "hi": "24 महीने के लिए", "hinglish": "24 mahine ke liye"}[L],
+                },
+                {
+                    "label": {"en": "36 months", "hi": "36 महीने", "hinglish": "36 mahine"}[L],
+                    "ask": {"en": "for 36 months", "hi": "36 महीने के लिए", "hinglish": "36 mahine ke liye"}[L],
+                },
             ]
         text = {
             "en": f"Sure — to calculate your **{prod_lbl}**" + (f" for **{amt_txt}**" if amt_txt else "") + ", what tenure do you have in mind?",
             "hi": f"ज़रूर — **{prod_lbl}**" + (f" (**{amt_txt}**)" if amt_txt else "") + " की गणना के लिए आप कौन सी अवधि सोच रहे हैं?",
-            "hinglish": f"Bilkul — **{prod_lbl}**" + (f" (**{amt_txt}**)" if amt_txt else "") + " calculate karne ke liye kitne time ke liye rakhna chahte hain?",
+            "hinglish": f"Bilkul — **{prod_lbl}**"
+            + (f" (**{amt_txt}**)" if amt_txt else "")
+            + " calculate karne ke liye kitne time ke liye rakhna chahte hain?",
         }[L]
     elif primary_missing == "rate":
         options = [

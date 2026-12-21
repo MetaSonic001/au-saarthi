@@ -220,11 +220,58 @@ def _tenure(r: jr.RateRow) -> str:
     return re.sub(r"\b1 months\b", "1 month", t)
 
 
+# A question that asks something specific about rates is not a request for the rate list: how often interest is
+# credited, whether a stated figure is available ("can I get 8%?"), what rates will be in future, whether AU can match
+# another bank, or which of two published figures is right. The rate overview would show the table without answering
+# it; the answer path (which still gets the full table as evidence) answers the actual question.
+SPECIFIC_ASK = re.compile(
+    r"how\s+(?:often|frequent)|frequen|credited|paid\s+out|quarterly|monthly\s+or|"
+    r"\b\d+(?:\.\d+)?\s*%|"
+    r"other\s+bank|another\s+bank|\bmatch\b",
+    re.I,
+)
+# Questions that need the bank's stance before the figures: a future rate, a guaranteed amount, or two published
+# figures that disagree. The answer states the stance and then shows the rates in force today with their date.
+STANCE_ASK = re.compile(
+    r"future|from\s+now|next\s+(?:week|month|quarter|year)|will\s+(?:the\s+)?(?:fd\s+|rd\s+)?rates?\b|predict|guarantee|"
+    r"(?:another|other|different)\s+(?:au\s+)?(?:web)?page|which\s+(?:one\s+)?is\s+(?:correct|right)|conflict",
+    re.I,
+)
+STANCE_LEAD = {
+    "future": {
+        "en": "AU publishes only the rates in force today; it doesn't announce future rates, and rates can change at any time. Today's rates:",
+        "hi": "AU सिर्फ़ आज लागू दरें प्रकाशित करता है; आगे की दरें घोषित नहीं होतीं और दरें कभी भी बदल सकती हैं। आज की दरें:",
+        "hinglish": "AU sirf aaj ki lagu rates publish karta hai; future rates announce nahi hoti aur rates kabhi bhi badal sakti hain. Aaj ki rates:",
+    },
+    "guarantee": {
+        "en": "A figure worked out here is an estimate, not a guarantee: the rate is fixed when the deposit is booked, and the bank's own figure at booking is final. Today's rates:",
+        "hi": "यहाँ का आँकड़ा एक अनुमान है, गारंटी नहीं: दर जमा बुक होते समय तय होती है और बैंक का आँकड़ा ही अंतिम है। आज की दरें:",
+        "hinglish": "Yahan ka figure ek estimate hai, guarantee nahi: rate deposit book hote waqt fix hoti hai aur bank ka figure hi final hai. Aaj ki rates:",
+    },
+    "conflict": {
+        "en": "When two AU pages show different rates, the one with the latest effective date applies; older PDFs and notices can show earlier rates. The current table, with its effective date:",
+        "hi": "जब AU के दो पेज अलग दरें दिखाएँ, तो सबसे नई प्रभावी तारीख वाली दर लागू होती है; पुराने PDF और नोटिस पहले की दरें दिखा सकते हैं। मौजूदा तालिका:",
+        "hinglish": "Jab AU ke do pages alag rates dikhayein, to sabse nayi effective date wali rate lagu hoti hai; purane PDF aur notices pehle ki rates dikha sakte hain. Current table:",
+    },
+}
+
+
+def stance(question: str) -> str | None:
+    m = STANCE_ASK.search(question)
+    if not m:
+        return None
+    w = m.group(0).lower()
+    return "guarantee" if "guarantee" in w else "conflict" if re.search(r"page|correct|right|conflict", w) else "future"
+
+
 def product_asked(question: str, search_query: str = "") -> str | None:
     """'fd' / 'rd' when the question is a broad rate question about that deposit, else None."""
     text = f"{question} {search_query}"
-    if _AGENT_ONLY_MATH.search(question):
+    if _AGENT_ONLY_MATH.search(question) or SPECIFIC_ASK.search(question):
         return None
+    if STANCE_ASK.search(question) and (_FD.search(text) or _RD.search(text)):
+        # "Can you guarantee ₹6 lakh on ₹5 lakh?", "the FD rate six months from now": today's table under the stance
+        return "rd" if _RD.search(text) and not _FD.search(text) else "fd"
     if not _RATE.search(text) or _NARROW.search(question) or _ON_DEPOSIT.search(question) or asked_tenure(question, search_query) is not None:
         return None
     if len(facets(question)) >= 2:
@@ -572,7 +619,9 @@ async def build(
         cols = [_t("regular", L)] + ([_t("senior", L)] if sen else [])
         src = {"title": reg.title, "url": reg.url, "effective": rtab.short_date(reg.effective)}
         cards.append(
-            Card(type="comparison", title=_t("table", L).format(p=name), data={"columns": cols, "rows": rows, "source": src, "first_column": _t("tenure_col", L)})
+            Card(
+                type="comparison", title=_t("table", L).format(p=name), data={"columns": cols, "rows": rows, "source": src, "first_column": _t("tenure_col", L)}
+            )
         )
     # Terms that change what the customer gets, each from the page's own terms (English: the page's words).
     chunks = await reader.chunks(reg.url)
@@ -622,6 +671,8 @@ async def compare(
     """'Which FD tenure gives the best returns for ₹1 lakh?' → the highest published rate with its maturity, the same
     amount at common tenures (each at its own row's rate) and a calculator. Figures only, never "best for you"."""
     product, amount = ask
+    if product == "fd" and amount >= rtab.RETAIL_FD_MAX_EXCLUSIVE:
+        return await bulk_answer(reader, cfg, amount, None, lang)
     tables = await rtab.tables_for(reader, cfg, product, extra_urls)
     reg = rtab.pick(tables, product, "regular")
     if not reg:
@@ -674,11 +725,106 @@ async def compare(
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=cites.items, cards=cards, verified=True)
 
 
+T_BULK = {
+    "lead": {
+        "en": "**{amt}** is a bulk deposit (₹3 crore and above), so AU's retail FD rates don't apply; bulk deposits have their own published rates.",
+        "hi": "**{amt}** बल्क जमा है (₹3 करोड़ और अधिक), इसलिए AU की रिटेल FD दरें लागू नहीं होतीं; बल्क जमा की अपनी प्रकाशित दरें हैं।",
+        "hinglish": "**{amt}** bulk deposit hai (₹3 crore aur usse zyada), isliye AU ki retail FD rates lagu nahi hoti; bulk deposits ki apni published rates hain.",
+    },
+    "at": {
+        "en": "For **{t}**, AU's bulk rate for {slab} is **{r}%** p.a. (non-financial depositors), so {amt} would grow to about **{mat}**.",
+        "hi": "**{t}** के लिए {slab} पर AU की बल्क दर **{r}%** सालाना है (गैर-वित्तीय जमाकर्ता), यानी {amt} लगभग **{mat}** होगा।",
+        "hinglish": "**{t}** ke liye {slab} par AU ki bulk rate **{r}%** p.a. hai (non-financial depositors), yaani {amt} lagbhag **{mat}** banega.",
+    },
+    "best": {
+        "en": "AU's highest bulk rate for {slab} is **{r}%** p.a., for **{t}** (non-financial depositors).",
+        "hi": "{slab} के लिए AU की सबसे ऊँची बल्क दर **{r}%** सालाना है, **{t}** के लिए (गैर-वित्तीय जमाकर्ता)।",
+        "hinglish": "{slab} ke liye AU ki sabse oonchi bulk rate **{r}%** p.a. hai, **{t}** ke liye (non-financial depositors).",
+    },
+    "note": {
+        "en": "Financial institutions have a separate bulk table, and bulk rates are confirmed by AU at booking.",
+        "hi": "वित्तीय संस्थानों की अलग बल्क तालिका है, और बल्क दरें बुकिंग के समय AU तय करता है।",
+        "hinglish": "Financial institutions ki alag bulk table hai, aur bulk rates booking ke time AU confirm karta hai.",
+    },
+    "title": {"en": "Bulk FD rates for {slab}", "hi": "{slab} के लिए बल्क FD दरें", "hinglish": "{slab} ke liye bulk FD rates"},
+}
+
+
+async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float, months: float | None, lang: Lang) -> Answer | None:
+    """An FD of ₹3 crore or more: AU's cited bulk rate for the amount's slab (never the retail table), and the maturity."""
+    url = ((cfg.get("rate_tables") or {}).get("fd_bulk") or {}).get("url")
+    if not url:
+        return None
+    try:
+        chunks = await reader.chunks(url)
+    except Exception:
+        return None
+    sents = {s.id: (s, c) for c in chunks for s in c.sentences}
+    cands = [
+        t
+        for t in rtab.discover_bulk_fd(chunks)
+        if re.search(r"non[- ]?financial", t.section, re.I) and not re.search(r"monthly|quarterly|payout|without", t.section, re.I)
+    ]
+    if not cands:
+        return None
+    tbl = max(cands, key=lambda t: len(t.rows))
+    slab = next(((lo, hi) for (lo, hi), _lbl in tbl.slabs if amount >= lo - 1e-6 and (hi is None or amount <= hi + 1e-6)), None)
+    if slab is None:
+        return None
+    label = next(lbl for k, lbl in tbl.slabs if k == slab)
+    rows = [r for r in tbl.rows if r["rates"].get(slab)]
+    if not rows:
+        return None
+    L = lang.value
+    tb = lambda k: T_BULK[k].get(L) or T_BULK[k]["en"]  # noqa: E731
+    cites = jr.Cites()
+
+    def cite(r: dict[str, Any]) -> int | None:
+        hit = sents.get(r["sentence_id"])
+        return cites.add(*hit) if hit else None
+
+    lines = [tb("lead").format(amt=inr(amount))]
+    at = None
+    if months:
+        hits = [r for r in rows if r["band"][0] - 1e-6 <= months <= r["band"][1] + 1e-6]
+        at = min(hits, key=lambda r: r["band"][1] - r["band"][0]) if hits else None
+    if at:
+        rate = at["rates"][slab]
+        mat = rtab.maturity(amount, rate, months, 4 if months > 6 else 0)
+        n = cite(at)
+        lines.append(tb("at").format(t=_duration(months, L), slab=label, r=f"{rate:g}", amt=inr(amount), mat=inr(mat)) + (f" [{n}]" if n else ""))
+    else:
+        best = max(rows, key=lambda r: (r["rates"][slab], -r["band"][0]))
+        n = cite(best)
+        lines.append(tb("best").format(slab=label, r=f"{best['rates'][slab]:g}", t=best["tenure"]) + (f" [{n}]" if n else ""))
+    lines.append(tb("note"))
+    table = [
+        {
+            "label": r["tenure"],
+            "cells": [{"text": f"{r['rates'][slab]:g}%", "cite": cite(r)}],
+            "highlight": r is at,
+        }
+        for r in sorted(rows, key=lambda r: r["band"][0])
+        if r["band"][1] >= 3
+    ]
+    src = {"title": tbl.title, "url": tbl.url, "effective": rtab.short_date(tbl.effective) if tbl.effective else None}
+    cards = [
+        Card(
+            type="comparison",
+            title=tb("title").format(slab=label),
+            data={"columns": [_t("col_rate", L)], "rows": table, "source": src, "first_column": _t("tenure_col", L)},
+        )
+    ]
+    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)
+
+
 async def calculate(
     reader: jr.PageReader, cfg: dict[str, Any], ask: tuple[str, float, float], lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
 ) -> Answer | None:
     """'₹1,500 for 4 months' → the row for 4 months, the maturity from AU's rate and compounding, and a calculator."""
     product, amount, months = ask
+    if product == "fd" and amount >= rtab.RETAIL_FD_MAX_EXCLUSIVE:
+        return await bulk_answer(reader, cfg, amount, months, lang)
     tables = await rtab.tables_for(reader, cfg, product, extra_urls)
     reg = rtab.pick(tables, product, "regular")
     if not reg:
@@ -717,7 +863,9 @@ async def calculate(
             comp = lead.compounding(row)
             mat = rtab.maturity(amount, row.rate, months, comp)
             text = (
-                _t("calc_fd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount))
+                _t("calc_fd", L).format(
+                    r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount)
+                )
                 + f" [{n}]"
             )
             if comp == 0:
@@ -786,7 +934,9 @@ async def calculate(
             comp = lead.compounding(row)
             mat = rtab.maturity(amount, row.rate, months, comp)
             text = (
-                _t("calc_fd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount))
+                _t("calc_fd", L).format(
+                    r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount)
+                )
                 + f" [{n}]"
             )
             if comp == 0:
@@ -799,7 +949,9 @@ async def calculate(
             mat = sum(amount * (1 + row.rate / 400) ** (k / 3) for k in range(1, n_mo + 1))
             paid = amount * n_mo
             text = (
-                _t("calc_rd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), paid=inr(paid), int=inr(mat - paid))
+                _t("calc_rd", L).format(
+                    r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), paid=inr(paid), int=inr(mat - paid)
+                )
                 + f" [{n}]"
             )
             value, label = inr(mat), _duration(months, L)
