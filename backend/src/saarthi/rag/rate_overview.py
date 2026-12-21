@@ -41,6 +41,14 @@ _CALC = re.compile(
     r"kitne (milenge|banenge)|कितना (मिलेगा|ब्याज|बनेगा)|कितने मिलेंगे",
     re.I,
 )
+# "₹10,000 every month", "a monthly deposit of", "har mahine 5000 jama": a monthly instalment is a recurring deposit,
+# whatever the customer calls it. "monthly income / payout / interest" is the opposite (a lump sum paying out).
+_INSTALMENT = re.compile(
+    r"\b(every|each|per|a) month\b|\bmonthly (deposit|instal|saving|contribution|investment)|\bhar (mahine|mahina)\b|हर महीने",
+    re.I,
+)
+_YES_NO = re.compile(r"^\s*(are|is|do|does|will|can|kya)\b|\b(different|differ|additional|extra|more|higher)\b.*\?", re.I)
+_PAYOUT = re.compile(r"\b(income|payout|pay ?out|interest (paid|payment)|pension)\b", re.I)
 _UNIT = r"(lakhs?|lacs?|l\b|crores?|cr\b|k\b|thousand|hazaar|hazar|हज़ार|हजार|लाख|करोड़)"
 _AMOUNT = re.compile(
     rf"(?:₹|\brs\.?|\binr\b|rupees?)\s*([\d,]+(?:\.\d+)?)\s*{_UNIT}?|([\d,]+(?:\.\d+)?)\s*{_UNIT}|([\d,]{{3,}}(?:\.\d+)?)\s*(?:rs\b|rs\.|rupees?|rupaye|₹|inr\b|रुपये)",
@@ -58,7 +66,13 @@ T: dict[str, dict[str, str]] = {
     "good": {"en": "Good to know", "hi": "ध्यान रखें", "hinglish": "Dhyan rakhein"},
     "regular": {"en": "Regular", "hi": "सामान्य", "hinglish": "Regular"},
     "senior": {"en": "Senior citizen", "hi": "वरिष्ठ नागरिक", "hinglish": "Senior citizen"},
-    "table": {"en": "Rates at common tenures (p.a.)", "hi": "आम अवधियों पर दरें (सालाना)", "hinglish": "Common tenures par rates (p.a.)"},
+    "table": {"en": "All {p} rates by tenure (p.a.)", "hi": "हर अवधि की {p} दरें (सालाना)", "hinglish": "Har tenure ki {p} rates (p.a.)"},
+    "yes_senior": {
+        "en": "Yes: senior citizens get **{d}** p.a. more than other customers at each tenure.",
+        "hi": "हाँ: वरिष्ठ नागरिकों को हर अवधि पर दूसरे ग्राहकों से **{d}** सालाना ज़्यादा मिलता है।",
+        "hinglish": "Haan: senior citizens ko har tenure par baaki customers se **{d}** p.a. zyada milta hai.",
+    },
+    "tenure_col": {"en": "Tenure", "hi": "अवधि", "hinglish": "Tenure"},
     "under": {"en": " for deposits under {limit}", "hi": " ({limit} से कम की जमा पर)", "hinglish": " ({limit} se kam deposit par)"},
     "high": {
         "en": "AU's highest {p} rate{scope} is **{r}** p.a.{s}, for {t}.",
@@ -115,9 +129,9 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "**{r}** p.a. par (AU ki {t} wali rate{who}), {amt} {dur} mein lagbhag **{mat}** ho jaate hain: lagbhag {int} byaj.",
     },
     "calc_rd": {
-        "en": "AU's RD rate for {dur}{who} is **{r}** p.a. ({t}). Use the calculator to see what {amt} a month adds up to.",
-        "hi": "{dur} के लिए AU की RD दर{who} **{r}** सालाना है ({t})। {amt} महीना कितना बनेगा, कैलकुलेटर में देखें।",
-        "hinglish": "{dur} ke liye AU ki RD rate{who} **{r}** p.a. hai ({t}). {amt} mahina kitna banega, calculator mein dekhiye.",
+        "en": "At **{r}** p.a. (AU's RD rate for {t}{who}), {amt} a month for {dur} grows to about **{mat}**: you pay in {paid} and earn about {int} interest (compounded every quarter).",
+        "hi": "**{r}** सालाना दर पर (AU की {t} की RD दर{who}), {dur} तक हर महीने {amt} लगभग **{mat}** हो जाते हैं: आप {paid} जमा करते हैं और लगभग {int} ब्याज मिलता है (हर तिमाही जुड़कर)।",
+        "hinglish": "**{r}** p.a. par (AU ki {t} wali RD rate{who}), {dur} tak har mahine {amt} lagbhag **{mat}** ho jaate hain: aap {paid} jama karte hain aur lagbhag {int} byaj milta hai (har quarter judkar).",
     },
     "at": {
         "en": "AU's {p} rate for {dur} ({t}) is **{r}** p.a.{s}.",
@@ -371,18 +385,29 @@ def compare_asked(question: str, search_query: str = "") -> tuple[str, float] | 
     return ("fd", amount) if amount else None
 
 
-def calc_asked(question: str, search_query: str = "") -> tuple[str, float, float] | None:
-    """(product, amount, months) for "how much will I get" questions that give an amount and a tenure."""
-    if not _CALC.search(question):
+def calc_asked(question: str, search_query: str = "", context_amount: float | None = None) -> tuple[str, float, float] | None:
+    """(product, amount, months) for "how much will I get" questions that give an amount and a tenure.
+
+    context_amount: the amount the customer stated earlier in the conversation ("I have ₹10 lakh…" then "What about
+    18 months?"): a follow-up naming only a tenure is the same calculation for the new tenure."""
+    follow_up = bool(context_amount) and not amount_asked(question) and asked_tenure(question) is not None
+    if not _CALC.search(question) and not follow_up:
         return None
-    amount, months = amount_asked(question), asked_tenure(question, search_query)
+    amount, months = amount_asked(question) or (context_amount if follow_up else None), asked_tenure(question, search_query)
     if not amount or not months:
         return None
     text = f"{question} {search_query}"
-    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|\bnri?\b|fcnr", question, re.I) or _ON_DEPOSIT.search(question):
+    instalment = bool(_INSTALMENT.search(question)) and not _PAYOUT.search(question)
+    q_variant = _INSTALMENT.sub(" ", question) if instalment else question
+    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|\bnri?\b|fcnr", q_variant, re.I) or _ON_DEPOSIT.search(question):
         return None  # special variants: the model answers from their own tables
-    product = "rd" if _RD.search(text) and not _FD.search(text) else "fd"
+    product = "rd" if (_RD.search(text) and not _FD.search(text)) or (instalment and not _FD.search(question)) else "fd"
     return product, amount, months
+
+
+def rd_maturity(monthly: float, rate: float, months: int) -> float:
+    """Each instalment compounds quarterly from its deposit month to maturity (the widget's rdFactor, the same sum)."""
+    return sum(monthly * (1 + rate / 400) ** (k / 3) for k in range(1, months + 1))
 
 
 def _scope(t: rtab.RateTable, lang: str) -> str:
@@ -451,7 +476,13 @@ def _stamp(cites: jr.Cites, tables: list[rtab.RateTable]) -> None:
 
 
 async def build(
-    reader: jr.PageReader, cfg: dict[str, Any], product: str, lang: Lang, category: str | None = None, extra_urls: list[str] | tuple[str, ...] = ()
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    product: str,
+    lang: Lang,
+    category: str | None = None,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    question: str = "",
 ) -> Answer | None:
     """The overview answer for `product` ('fd' or 'rd'), or None when its table can't be read (the model answers)."""
     tables = await rtab.tables_for(reader, cfg, product, extra_urls)
@@ -472,12 +503,21 @@ async def build(
         return (" " + "".join(f"[{n}]" for n in ns)) if ns else ""
 
     hi, lo = lead.highest, lead.lowest
+    # "Do senior citizens get more?": a yes/no question gets its yes/no first, with the difference worked out row by
+    # row from the two cited tables (never a figure from the prompt or code).
+    direct = ""
+    if sen and category == "senior" and _YES_NO.search(question):
+        diffs = sorted({round(rs.rate - r.rate, 2) for r in reg.rows if (rs := sen.at((r.band[0] + r.band[1]) / 2))})
+        if diffs and diffs[0] > 0:
+            d = f"{diffs[0]:.2f}%" if len(diffs) == 1 else f"{diffs[0]:.2f}% to {diffs[-1]:.2f}%"
+            direct = _t("yes_senior", L).format(d=d) + " "
     hi_o = other.at((hi.band[0] + hi.band[1]) / 2) if other else None
     lo_o = other.at((lo.band[0] + lo.band[1]) / 2) if other else None
     other_key = "reg" if senior_first else "sen"
     name = _t(product, L)
     lines = [
-        _t("high_senior" if senior_first else "high", L).format(
+        direct
+        + _t("high_senior" if senior_first else "high", L).format(
             p=name, scope=_scope(reg, L), r=hi.rate_text, s=_t(other_key, L).format(r=hi_o.rate_text) if hi_o else "", t=_tenure(hi)
         )
         + ref(hi, hi_o),
@@ -486,20 +526,19 @@ async def build(
     # The two lead sentences carry the headline (highest and lowest); a separate big-figure card would repeat them
     # and push the table and buttons below the fold. Single-tenure and calculation answers use that card instead.
     cards: list[Card] = []
-    # Common tenures as a small table; the widget shows one source line for it (page + effective date).
+    # The complete published table, every tenure band (regular and senior side by side), the highest row marked; the
+    # widget shows one source line for it (page + effective date) and scrolls it on narrow screens.
     rows = []
-    for months, key in COMMON:
-        r, rs = reg.at(months), (sen.at(months) if sen else None)
-        if not r:
-            continue
+    for r in sorted(reg.rows, key=lambda x: x.band[0]):
+        rs = sen.at((r.band[0] + r.band[1]) / 2) if sen else None
         cells = [{"text": r.rate_text, "cite": cites.add(r.sentence, r.chunk)}]
         if sen:
             cells.append({"text": rs.rate_text if rs else "—", "cite": cites.add(rs.sentence, rs.chunk) if rs else None})
-        rows.append({"label": _t(key, L), "cells": cells})
+        rows.append({"label": _tenure(r), "cells": cells, "highlight": r is hi or (senior_first and rs is hi)})
     if rows:
         cols = [_t("regular", L)] + ([_t("senior", L)] if sen else [])
         src = {"title": reg.title, "url": reg.url, "effective": rtab.short_date(reg.effective)}
-        cards.append(Card(type="comparison", title=_t("table", L), data={"columns": cols, "rows": rows, "source": src}))
+        cards.append(Card(type="comparison", title=_t("table", L).format(p=name), data={"columns": cols, "rows": rows, "source": src, "first_column": _t("tenure_col", L)}))
     # Terms that change what the customer gets, each from the page's own terms (English: the page's words).
     chunks = await reader.chunks(reg.url)
     notes: list[dict[str, Any]] = []
@@ -630,17 +669,22 @@ async def calculate(
             text += " " + _t("simple_interest", L)
         value, label = inr(mat), _duration(months, L)
     else:
-        text = _t("calc_rd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L)) + f" [{n}]"
-        value, label = row.rate_text, _duration(months, L)
+        mat = rd_maturity(amount, row.rate, int(round(months)))
+        paid = amount * int(round(months))
+        text = (
+            _t("calc_rd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), paid=inr(paid), int=inr(mat - paid))
+            + f" [{n}]"
+        )
+        value, label = inr(mat), _duration(months, L)
     cards = [
         Card(
             type="rate_highlight",
             data={
                 "label": label,
                 "value": value,
-                "unit": "" if product == "fd" else "p.a.",
+                "unit": "",
                 "tenure": row.tenure,
-                "other": f"{row.rate_text} p.a." if product == "fd" else "",
+                "other": f"{row.rate_text} p.a.",
                 "effective": _t("wef", L).format(d=rtab.short_date(lead.effective)) if lead.effective else "",
                 "cite": n,
             },

@@ -123,7 +123,8 @@ def subjects_in(text: str) -> set[str]:
 def _claims(answer: str, card: dict[str, Any] | None) -> list[tuple[str, list[str], str]]:
     """(claim text, cited ids, extra context: the card row label + column) for each cited sentence and card cell."""
     out: list[tuple[str, list[str], str]] = []
-    for sent in re.split(r"(?<=[.!?।])\s+|\n+", answer):
+    # "p.a." / "Rs." / "e.g." end with a dot but don't end a sentence (the widget splits the same way).
+    for sent in re.split(r"(?<!\bp\.a\.)(?<!\bRs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bapprox\.)(?<!\bNo\.)(?<=[.!?।])\s+|\n+", answer):
         ids = CITE.findall(sent)
         if ids:
             out.append((CITE.sub("", sent).strip(), ids, ""))

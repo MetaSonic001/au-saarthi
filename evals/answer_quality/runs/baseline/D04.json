@@ -1,0 +1,107 @@
+{
+ "attempts": 1,
+ "id": "D04",
+ "category": "discovery",
+ "turns": [
+  {
+   "q": "I am an NRI. What deposit options does AU offer?",
+   "answer": {
+    "status": "answered",
+    "intent": "journey",
+    "lang": "en",
+    "text": "Who is the account for?",
+    "simple": null,
+    "citations": [],
+    "cards": [
+     {
+      "type": "journey",
+      "title": "For my child, a senior citizen or an NRI",
+      "data": {
+       "id": "life_stage",
+       "intro": "Who is the account for?",
+       "steps": [
+        {
+         "id": "who",
+         "label": "Who is it for?",
+         "options": [
+          {
+           "id": "child",
+           "label": "My child (under 18)"
+          },
+          {
+           "id": "senior",
+           "label": "A senior citizen (60+)"
+          },
+          {
+           "id": "nri",
+           "label": "An NRI"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "actions": [],
+    "suggestion": null,
+    "followups": [],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [],
+    "conflicts": [],
+    "interaction_id": "c0d5be316bac4f0493af65d8099d6be5",
+    "verified": true,
+    "timings_ms": {
+     "total": 5.2
+    },
+    "cost_usd": 0.0
+   },
+   "rendered": "Who is the account for?\n\n[journey card] For my child, a senior citizen or an NRI",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 5.1,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": "life_stage",
+      "troubleshoot": false,
+      "lang": "en"
+     }
+    ],
+    "path": "router",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 5,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [
+  {
+   "check": "status",
+   "ok": true,
+   "detail": "answered"
+  },
+  {
+   "check": "mentions[0]",
+   "ok": false,
+   "detail": "nre"
+  },
+  {
+   "check": "mentions[1]",
+   "ok": false,
+   "detail": "nro"
+  }
+ ],
+ "auto_pass": false,
+ "blocked": false,
+ "path": "router",
+ "latency_ms": 5,
+ "last_latency_ms": 5,
+ "tokens": 0,
+ "models": []
+}

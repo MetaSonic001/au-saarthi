@@ -1,0 +1,559 @@
+{
+ "meta": {
+  "label": "after-v1",
+  "when": "2026-12-21 15:46:16",
+  "answer_model": "openai/gpt-oss-120b (Groq, unchanged)",
+  "note": "rebuilt from case files"
+ },
+ "cases": [
+  {
+   "id": "S01",
+   "category": "savings",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 15984,
+   "last_latency_ms": 15984,
+   "tokens": 5228,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "S02",
+   "category": "savings",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2067,
+   "last_latency_ms": 2067,
+   "tokens": 5003,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "S03",
+   "category": "savings",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3728,
+   "last_latency_ms": 3728,
+   "tokens": 9361,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "S04",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 2923,
+   "last_latency_ms": 2923,
+   "tokens": 8861,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "mentions[0]: \\bno\\b|not the (entire|whole|full)|only the (part|portion|amount)|incremental",
+    "calc: expected one of [43500, 44820] (±2%); found None"
+   ]
+  },
+  {
+   "id": "S05",
+   "category": "savings",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1927,
+   "last_latency_ms": 1927,
+   "tokens": 4772,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F01",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 1000,
+   "last_latency_ms": 1000,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "F02",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 206,
+   "last_latency_ms": 206,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "F03",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 152,
+   "last_latency_ms": 152,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "F04",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3149,
+   "last_latency_ms": 3149,
+   "tokens": 6403,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F05",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3990,
+   "last_latency_ms": 3990,
+   "tokens": 7162,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F06",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.calculate",
+   "latency_ms": 566,
+   "last_latency_ms": 566,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "RD01",
+   "category": "recurring_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 2035,
+   "last_latency_ms": 2035,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "RD02",
+   "category": "recurring_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.calculate",
+   "latency_ms": 124,
+   "last_latency_ms": 124,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "RD03",
+   "category": "recurring_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 269,
+   "last_latency_ms": 269,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P01",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2799,
+   "last_latency_ms": 2799,
+   "tokens": 10485,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "mentions[0]: daily",
+    "mentions[1]: monthly|every month",
+    "mentions[2]: assum|estimate|approx|if the balance",
+    "calc: expected one of [37000, 38122] (±2%); found None"
+   ]
+  },
+  {
+   "id": "P02",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2520,
+   "last_latency_ms": 2520,
+   "tokens": 5341,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "mentions[2]: premature|withdraw|liquid|access",
+    "calc: expected one of [37000, 38122] (±3%); found None"
+   ]
+  },
+  {
+   "id": "P03",
+   "category": "personal_calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.calculate",
+   "latency_ms": 858,
+   "last_latency_ms": 858,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P04",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 2607,
+   "last_latency_ms": 2607,
+   "tokens": 5771,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "calc: expected one of [4358, 5267, 6008, 6008, 6008, 6292, 6008, 5800, 5592, 5592, 2917, 3958, 4375, 5292, 6042, 6042, 6042, 6333, 6042, 5833, 5625, 5625] (±3%); found None"
+   ]
+  },
+  {
+   "id": "P05",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3870,
+   "last_latency_ms": 3870,
+   "tokens": 10175,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "mentions[1]: 0\\.5|additional|extra|higher"
+   ]
+  },
+  {
+   "id": "D01",
+   "category": "discovery",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 10729,
+   "last_latency_ms": 10729,
+   "tokens": 11240,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "D02",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 4206,
+   "last_latency_ms": 4206,
+   "tokens": 10105,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "status: not_found",
+    "mentions[2]: shakti",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "D03",
+   "category": "discovery",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 11371,
+   "last_latency_ms": 11371,
+   "tokens": 3855,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "D04",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 11284,
+   "last_latency_ms": 11284,
+   "tokens": 5125,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "mentions[1]: nro"
+   ]
+  },
+  {
+   "id": "C01",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 8730,
+   "last_latency_ms": 8730,
+   "tokens": 4053,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C02",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 4486,
+   "last_latency_ms": 4486,
+   "tokens": 4755,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C03",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 1533,
+   "last_latency_ms": 1533,
+   "tokens": 7247,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C04",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2391,
+   "last_latency_ms": 2391,
+   "tokens": 6393,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C05",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 1436,
+   "last_latency_ms": 1436,
+   "tokens": 4105,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "M01",
+   "category": "multi_turn",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 920,
+   "last_latency_ms": 786,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "M02",
+   "category": "multi_turn",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 2,
+   "path": "rate_overview.calculate",
+   "latency_ms": 2600,
+   "last_latency_ms": 819,
+   "tokens": 4962,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "M03",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": true,
+   "attempts": 4,
+   "path": "busy",
+   "latency_ms": 240,
+   "last_latency_ms": 104,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "M04",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": true,
+   "attempts": 0,
+   "path": "not run",
+   "latency_ms": 0,
+   "last_latency_ms": 0,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "not run (stopped: provider rate limit)"
+   ]
+  },
+  {
+   "id": "A01",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": true,
+   "attempts": 0,
+   "path": "not run",
+   "latency_ms": 0,
+   "last_latency_ms": 0,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "not run (stopped: provider rate limit)"
+   ]
+  },
+  {
+   "id": "A02",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": true,
+   "attempts": 0,
+   "path": "not run",
+   "latency_ms": 0,
+   "last_latency_ms": 0,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "not run (stopped: provider rate limit)"
+   ]
+  },
+  {
+   "id": "A03",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": true,
+   "attempts": 0,
+   "path": "not run",
+   "latency_ms": 0,
+   "last_latency_ms": 0,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "not run (stopped: provider rate limit)"
+   ]
+  },
+  {
+   "id": "A04",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": true,
+   "attempts": 0,
+   "path": "not run",
+   "latency_ms": 0,
+   "last_latency_ms": 0,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "not run (stopped: provider rate limit)"
+   ]
+  }
+ ]
+}

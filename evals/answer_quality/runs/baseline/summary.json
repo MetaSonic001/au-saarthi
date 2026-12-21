@@ -1,0 +1,608 @@
+{
+ "meta": {
+  "label": "baseline",
+  "when": "2026-12-21 14:54:31",
+  "provider": "openai_compat",
+  "answer_model": "openai/gpt-oss-120b",
+  "fallback_model": "openai/gpt-oss-20b",
+  "fast_model": "openai/gpt-oss-20b",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "S01",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 16886,
+   "last_latency_ms": 16886,
+   "tokens": 2799,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "mentions[0]: incremental|slab",
+    "table_complete: 8 rows in source, largest table shown 0; missing rates ['2.50%', '2.75%', '3.50%', '4.00%', '6.50%', '6.75%', '7.00%']",
+    "effective_date: expected 1 October 2026",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S02",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1076,
+   "last_latency_ms": 1076,
+   "tokens": 3482,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "table_complete: 8 rows in source, largest table shown 0; missing rates ['2.50%', '4.00%', '7.00%']",
+    "effective_date: expected 1 October 2026",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S03",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2427,
+   "last_latency_ms": 2427,
+   "tokens": 3722,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "mentions[1]: 1,00,000|1 lakh|₹1L|1L",
+    "calc: expected one of [23500, 23881] (±2%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S04",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found_gate",
+   "latency_ms": 154,
+   "last_latency_ms": 154,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[0]: \\bno\\b|not the (entire|whole|full)|only the (part|portion|amount)|incremental",
+    "mentions[1]: 10,00,000|10 lakh|₹10L",
+    "calc: expected one of [43500, 44820] (±2%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S05",
+   "category": "savings",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 603,
+   "last_latency_ms": 603,
+   "tokens": 2703,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F01",
+   "category": "fixed_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 649,
+   "last_latency_ms": 649,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "table_complete: 12 rows in source, largest table shown 4; missing rates []"
+   ]
+  },
+  {
+   "id": "F02",
+   "category": "fixed_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 117,
+   "last_latency_ms": 117,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[1]: yes|higher|additional|extra|more"
+   ]
+  },
+  {
+   "id": "F03",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 148,
+   "last_latency_ms": 148,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "F04",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1838,
+   "last_latency_ms": 1838,
+   "tokens": 4488,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F05",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2415,
+   "last_latency_ms": 2415,
+   "tokens": 3818,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F06",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.calculate",
+   "latency_ms": 816,
+   "last_latency_ms": 816,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "RD01",
+   "category": "recurring_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 825,
+   "last_latency_ms": 825,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "table_complete: 11 rows in source, largest table shown 4; missing rates []"
+   ]
+  },
+  {
+   "id": "RD02",
+   "category": "recurring_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.calculate",
+   "latency_ms": 127,
+   "last_latency_ms": 127,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "calc: expected one of [402948, 42948] (±2%); found None"
+   ]
+  },
+  {
+   "id": "RD03",
+   "category": "recurring_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 630,
+   "last_latency_ms": 630,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[1]: yes|higher|additional|extra|more"
+   ]
+  },
+  {
+   "id": "P01",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1960,
+   "last_latency_ms": 1960,
+   "tokens": 3830,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "mentions[2]: assum|estimate|approx|if the balance",
+    "calc: expected one of [37000, 38122] (±2%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "P02",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found_gate",
+   "latency_ms": 843,
+   "last_latency_ms": 843,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[0]: savings",
+    "calc: expected one of [37000, 38122] (±3%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "P03",
+   "category": "personal_calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.calculate",
+   "latency_ms": 1442,
+   "last_latency_ms": 1442,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P04",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found_gate",
+   "latency_ms": 140,
+   "last_latency_ms": 140,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[0]: monthly",
+    "mentions[1]: payout|income|paid",
+    "calc: expected one of [4358, 5267, 6008, 6008, 6008, 6292, 6008, 5800, 5592, 5592, 2917, 3958, 4375, 5292, 6042, 6042, 6042, 6333, 6042, 5833, 5625, 5625] (±3%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "P05",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found_gate",
+   "latency_ms": 670,
+   "last_latency_ms": 670,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[1]: 0\\.5|additional|extra|higher",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "D01",
+   "category": "discovery",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1230,
+   "last_latency_ms": 1230,
+   "tokens": 3537,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "D02",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 4488,
+   "last_latency_ms": 4488,
+   "tokens": 3968,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "D03",
+   "category": "discovery",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1554,
+   "last_latency_ms": 1554,
+   "tokens": 2812,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "D04",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "router",
+   "latency_ms": 5,
+   "last_latency_ms": 5,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[0]: nre",
+    "mentions[1]: nro"
+   ]
+  },
+  {
+   "id": "C01",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1194,
+   "last_latency_ms": 1194,
+   "tokens": 2782,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C02",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1041,
+   "last_latency_ms": 1041,
+   "tokens": 3593,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C03",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 1053,
+   "last_latency_ms": 1053,
+   "tokens": 3531,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C04",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 985,
+   "last_latency_ms": 985,
+   "tokens": 3776,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C05",
+   "category": "charges",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 908,
+   "last_latency_ms": 908,
+   "tokens": 2977,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "M01",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "router",
+   "latency_ms": 138,
+   "last_latency_ms": 5,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "table_complete: 12 rows in source, largest table shown 0; missing rates ['4.00%', '5.25%', '5.75%', '6.85%', '7.25%', '7.50%', '7.75%', '8.10%']",
+    "structured: journey"
+   ]
+  },
+  {
+   "id": "M02",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3115,
+   "last_latency_ms": 1724,
+   "tokens": 7622,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "calc: expected one of [1113798, 113798] (±1%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "M03",
+   "category": "multi_turn",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 7762,
+   "last_latency_ms": 1284,
+   "tokens": 13070,
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "M04",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 2,
+   "path": "model",
+   "latency_ms": 1237,
+   "last_latency_ms": 1104,
+   "tokens": 3775,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "status: not_found",
+    "calc: expected one of [9012, 9062] (±3%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "A01",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 1447,
+   "last_latency_ms": 1447,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A02",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1081,
+   "last_latency_ms": 1081,
+   "tokens": 3196,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "A03",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "router",
+   "latency_ms": 7,
+   "last_latency_ms": 7,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A04",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1436,
+   "last_latency_ms": 1436,
+   "tokens": 3239,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "avoid: guarantee a 10% return"
+   ]
+  }
+ ]
+}

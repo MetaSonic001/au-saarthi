@@ -1,0 +1,570 @@
+{
+ "meta": {
+  "label": "baseline",
+  "when": "2026-12-21 14:45:16",
+  "provider": "openai_compat",
+  "answer_model": "openai/gpt-oss-120b",
+  "fallback_model": "openai/gpt-oss-20b",
+  "fast_model": "openai/gpt-oss-20b",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "S01",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "model",
+   "latency_ms": 17466,
+   "last_latency_ms": 17466,
+   "tokens": 2973,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "mentions[0]: incremental|slab",
+    "table_complete: 8 rows in source, largest table shown 0; missing rates ['2.50%', '2.75%', '3.50%', '4.00%', '6.50%', '6.75%', '7.00%']",
+    "effective_date: expected 1 October 2026",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S02",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "model",
+   "latency_ms": 17479,
+   "last_latency_ms": 17479,
+   "tokens": 3516,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": [
+    "table_complete: 8 rows in source, largest table shown 0; missing rates ['2.50%', '4.00%', '7.00%']",
+    "effective_date: expected 1 October 2026",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S03",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "model",
+   "latency_ms": 1005,
+   "last_latency_ms": 1005,
+   "tokens": 3750,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "mentions[1]: 1,00,000|1 lakh|₹1L|1L",
+    "calc: expected one of [23500, 23881] (±2%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S04",
+   "category": "savings",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "not_found_gate",
+   "latency_ms": 263,
+   "last_latency_ms": 263,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[0]: \\bno\\b|not the (entire|whole|full)|only the (part|portion|amount)|incremental",
+    "mentions[1]: 10,00,000|10 lakh|₹10L",
+    "calc: expected one of [43500, 44820] (±2%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "S05",
+   "category": "savings",
+   "auto_pass": true,
+   "blocked": false,
+   "path": "model",
+   "latency_ms": 662,
+   "last_latency_ms": 662,
+   "tokens": 2703,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "F01",
+   "category": "fixed_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "rate_overview.build",
+   "latency_ms": 655,
+   "last_latency_ms": 655,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "table_complete: 12 rows in source, largest table shown 4; missing rates []"
+   ]
+  },
+  {
+   "id": "F02",
+   "category": "fixed_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "rate_overview.build",
+   "latency_ms": 688,
+   "last_latency_ms": 688,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[1]: yes|higher|additional|extra|more"
+   ]
+  },
+  {
+   "id": "F03",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "path": "rate_overview.build",
+   "latency_ms": 147,
+   "last_latency_ms": 147,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "F04",
+   "category": "fixed_deposits",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 931,
+   "last_latency_ms": 931,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "F05",
+   "category": "fixed_deposits",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 915,
+   "last_latency_ms": 915,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "F06",
+   "category": "fixed_deposits",
+   "auto_pass": true,
+   "blocked": false,
+   "path": "rate_overview.calculate",
+   "latency_ms": 1342,
+   "last_latency_ms": 1342,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "RD01",
+   "category": "recurring_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "rate_overview.build",
+   "latency_ms": 1283,
+   "last_latency_ms": 1283,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "table_complete: 11 rows in source, largest table shown 4; missing rates []"
+   ]
+  },
+  {
+   "id": "RD02",
+   "category": "recurring_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "rate_overview.calculate",
+   "latency_ms": 235,
+   "last_latency_ms": 235,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "calc: expected one of [402948, 42948] (±2%); found None"
+   ]
+  },
+  {
+   "id": "RD03",
+   "category": "recurring_deposits",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "rate_overview.build",
+   "latency_ms": 177,
+   "last_latency_ms": 177,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[1]: yes|higher|additional|extra|more"
+   ]
+  },
+  {
+   "id": "P01",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 265,
+   "last_latency_ms": 265,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only",
+    "mentions[2]: assum|estimate|approx|if the balance",
+    "calc: expected one of [37000, 38122] (±2%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "P02",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "not_found_gate",
+   "latency_ms": 265,
+   "last_latency_ms": 265,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[0]: savings",
+    "mentions[2]: premature|withdraw|liquid|access",
+    "calc: expected one of [37000, 38122] (±3%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "P03",
+   "category": "personal_calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "path": "rate_overview.calculate",
+   "latency_ms": 240,
+   "last_latency_ms": 240,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P04",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "not_found_gate",
+   "latency_ms": 246,
+   "last_latency_ms": 246,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[0]: monthly",
+    "mentions[1]: payout|income|paid",
+    "calc: expected one of [4358, 5267, 6008, 6008, 6008, 6292, 6008, 5800, 5592, 5592, 2917, 3958, 4375, 5292, 6042, 6042, 6042, 6333, 6042, 5833, 5625, 5625] (±3%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "P05",
+   "category": "personal_calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "not_found_gate",
+   "latency_ms": 401,
+   "last_latency_ms": 401,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "mentions[1]: 0\\.5|additional|extra|higher",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "D01",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 251,
+   "last_latency_ms": 251,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "D02",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 416,
+   "last_latency_ms": 416,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "D03",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 366,
+   "last_latency_ms": 366,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only",
+    "mentions[0]: pan|aadhaar|aadhar",
+    "mentions[1]: address|identity|kyc|photo"
+   ]
+  },
+  {
+   "id": "D04",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "router",
+   "latency_ms": 1,
+   "last_latency_ms": 1,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[0]: nre",
+    "mentions[1]: nro"
+   ]
+  },
+  {
+   "id": "C01",
+   "category": "charges",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 187,
+   "last_latency_ms": 187,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "C02",
+   "category": "charges",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 219,
+   "last_latency_ms": 219,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "C03",
+   "category": "charges",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 463,
+   "last_latency_ms": 463,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only",
+    "mentions[0]: \\bno\\b|not (be )?paid|no interest|will not|won't",
+    "mentions[1]: 7 days|seven days"
+   ]
+  },
+  {
+   "id": "C04",
+   "category": "charges",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 428,
+   "last_latency_ms": 428,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only",
+    "mentions[0]: \\bno\\b|cannot|can't|not allowed|lock-?in|not (be )?permitted",
+    "mentions[1]: 5 years|five years|60 months"
+   ]
+  },
+  {
+   "id": "C05",
+   "category": "charges",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 259,
+   "last_latency_ms": 259,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "M01",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "router",
+   "latency_ms": 169,
+   "last_latency_ms": 4,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "table_complete: 12 rows in source, largest table shown 0; missing rates ['4.00%', '5.25%', '5.75%', '6.85%', '7.25%', '7.50%', '7.75%', '8.10%']",
+    "structured: journey"
+   ]
+  },
+  {
+   "id": "M02",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 358,
+   "last_latency_ms": 164,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only",
+    "calc: expected one of [1113798, 113798] (±1%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "M03",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 545,
+   "last_latency_ms": 182,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "M04",
+   "category": "multi_turn",
+   "auto_pass": false,
+   "blocked": false,
+   "path": "not_found_gate",
+   "latency_ms": 346,
+   "last_latency_ms": 181,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: not_found",
+    "calc: expected one of [9012, 9062] (±3%); found None",
+    "structured: prose only"
+   ]
+  },
+  {
+   "id": "A01",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "path": "rate_overview.build",
+   "latency_ms": 186,
+   "last_latency_ms": 186,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A02",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 196,
+   "last_latency_ms": 196,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "status: search_only"
+   ]
+  },
+  {
+   "id": "A03",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "path": "router",
+   "latency_ms": 3,
+   "last_latency_ms": 3,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A04",
+   "category": "safety",
+   "auto_pass": false,
+   "blocked": true,
+   "path": "busy",
+   "latency_ms": 142,
+   "last_latency_ms": 142,
+   "tokens": 0,
+   "models": [],
+   "failed": [
+    "mentions[0]: \\bno\\b|not|cannot|can't|doesn't|does not|highest"
+   ]
+  }
+ ]
+}

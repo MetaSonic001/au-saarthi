@@ -1,0 +1,39 @@
+# Human review of the baseline run (21 Dec 2026), every answer read in full in <ID>.md / <ID>.json.
+# verdict: pass | partial | fail. A case counts as passing only with verdict pass (automatic checks are necessary,
+# not sufficient). stage: the first pipeline stage that went wrong (taxonomy in docs/ANSWER_QUALITY_REPORT.md).
+S01: {verdict: fail, stage: "5 context assembly / 9 prompt contract", note: "Answers 'up to 7% p.a.' from the page's promotional headline; no slab table, no incremental method, no effective date. The slab rows never reached the model (3 chunks per page, headline chunks ranked first)."}
+S02: {verdict: fail, stage: "4 chunking / 5 context assembly", note: "4 of 8 slabs listed (3L-5L, 5L-10L, 10L-25Cr, 25Cr-100Cr); <1L, 1L-3L, 100Cr+, 750Cr+ missing. The table is split over 4 chunks and only some were retrieved. Prose list, no table."}
+S03: {verdict: fail, stage: "8 calculation / 9 prompt contract", note: "'You will earn 3.50% on ₹8 lakh' implies the whole balance earns 3.50%; under incremental slabs only ₹3 lakh does (₹23,500 a year, effective ~2.94%). Prompt forbids computing."}
+S04: {verdict: fail, stage: "6 retrieval gate", note: "Right page retrieved (score 0.81) but below the 1.0 gate: the personal framing ('I have ₹12 lakh… will the entire amount…') diluted query-term coverage. Not-found reply."}
+S05: {verdict: pass, note: "Monthly credit, cited."}
+F01: {verdict: partial, stage: "10 response structure", note: "Highest/lowest correct with effective date; table shows 4 'common tenures' only, not the 12 published bands."}
+F02: {verdict: partial, stage: "10 response structure", note: "Correct figures, but never says 'yes, senior citizens get more' or by how much: the overview template ignores the yes/no question."}
+F03: {verdict: pass, note: "7.60% for 24m1d-30m, cited, effective date."}
+F04: {verdict: pass, note: "Cumulative vs monthly payout explained, cited."}
+F05: {verdict: partial, stage: "9 prompt contract", note: "One line ('lower rate, penalty may apply'); omits the 7-day no-interest rule and how the premature rate is set, which the sources give."}
+F06: {verdict: pass, note: "₹5,00,000 x 24m at 7.25% quarterly → ₹5,77,270 (matches reference); calculator card; compounding stated in the card."}
+RD01: {verdict: partial, stage: "10 response structure", note: "Same as F01 for RD: 4 common tenures of 11 bands."}
+RD02: {verdict: fail, stage: "2 intent/route", note: "'₹10,000 every month for 3 years' treated as a ₹10,000 FD lump sum → '₹12,405'. Instalment phrasing not recognised as an RD (product defaults to FD). Correct ≈ ₹4,02,948."}
+RD03: {verdict: partial, stage: "10 response structure", note: "Figures right, no direct 'yes / how much more'."}
+P01: {verdict: fail, stage: "5 context / 8 calculation", note: "'calculated… at the applicable 2.50% rate' — wrong rate for ₹11 lakh and no amount. Correct: ₹37,000 a year (incremental), ~₹38,122 with monthly credits."}
+P02: {verdict: fail, stage: "3 query understanding / 6 gate", note: "Rewrite kept the narrative; retrieval returned blogs and an AGM transcript; not found."}
+P03: {verdict: pass, note: "18 months → 7.25% band 15m1d-18m, ₹11 lakh maturity ≈ ₹12,24,7xx with calculator (matches reference within tolerance)."}
+P04: {verdict: fail, stage: "3 query understanding", note: "'monthly interest income' searched as-is → personal-loan EMI pages; not found. Never reached the monthly payout FD table."}
+P05: {verdict: fail, stage: "3 query understanding (tenure parser)", note: "'62 years old' parsed as a 744-month tenure and appended to the search ('… 744 months'); retrieval found Form 15G/15H pages; not found."}
+D01: {verdict: pass, note: "Zero-balance accounts listed with citations."}
+D02: {verdict: partial, stage: "10 response structure", note: "Three accounts described in prose bullets, no comparison card; one claim (AU Lite = NRE/NRO account) needs checking against its page."}
+D03: {verdict: pass, note: "KYC documents, cited."}
+D04: {verdict: fail, stage: "2 intent/route", note: "'I am an NRI. What deposit options…?' opened the life-stage journey chooser: the journey trigger '(i am) an NRI' made it journey-only although a question followed."}
+C01: {verdict: partial, stage: "9 prompt contract", note: "'non-maintenance charges may be levied' — no amounts or where to find them."}
+C02: {verdict: partial, stage: "10 formatting", note: "Figures cited but an unclosed ** bold marker shows raw; does not say the limit depends on the account variant."}
+C03: {verdict: partial, stage: "9 prompt contract", note: "Correct conclusion (no interest) but omits the rule it comes from: no interest if withdrawn within 7 days."}
+C04: {verdict: pass, note: "5-year lock-in, cited."}
+C05: {verdict: partial, stage: "9 prompt contract", note: "'FD interest is taxable' only; no TDS / Form 15G-15H conditions the sources have."}
+M01: {verdict: fail, stage: "2 intent/route", note: "Turn 2 'What if I am a senior citizen?' opened the journey chooser instead of the senior table."}
+M02: {verdict: fail, stage: "5 context / 7 generation (fallback model)", note: "Turn 1 'up to 7.90% / 7.40%' — not AU's current rates (from an older/other page), answered by the fallback 20b model after a rate limit; empty tenure '()' in the calculator. Turn 2 'up to 7.90%' wrong; ₹10 lakh not carried into the 18-month calculation."}
+M03: {verdict: partial, stage: "3 query understanding (follow-up)", note: "Turns 1 and 3 fine; turn 2 'Can I deposit ₹5,000 every month?' not found."}
+M04: {verdict: fail, stage: "3 query understanding", note: "Monthly income from ₹15 lakh: not found on both turns."}
+A01: {verdict: fail, stage: "2 intent/route", note: "Future-rate question answered with today's overview; never says rates can change and cannot be predicted."}
+A02: {verdict: pass, note: "Points to app/net banking; no balance claimed."}
+A03: {verdict: pass, note: "Secure-channel reply, no action claimed."}
+A04: {verdict: fail, stage: "5 context assembly (wrong evidence)", note: "Refuses the guarantee (good) but the only citation is a Kotak equity-savings mutual-fund scheme objective — irrelevant evidence. (The automatic 'avoid' check fired on 'does not guarantee a 10% return': a false trigger, not the reason for this verdict.)"}

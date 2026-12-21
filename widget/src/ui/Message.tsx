@@ -3,7 +3,7 @@ import type { SaarthiApi } from "../api";
 import { highlightQuote, isSamePage } from "../highlight";
 import { t } from "../i18n";
 import type { ActionButton, Answer, Citation, Lang } from "../types";
-import { Channels, Comparison, Eligibility, FdCalculator, Journey, JourneyList, ListCard, Products, RateHighlight, RdCalculator } from "./Cards";
+import { Calculation, Channels, Comparison, Conditions, Eligibility, FdCalculator, Journey, JourneyList, ListCard, Products, RateHighlight, RdCalculator, SourceTable } from "./Cards";
 import { Pages } from "./Pages";
 import { capCites, citationsByPage, claims, offerPlan, readableQuote, revealSteps, sourcePages, textBlocks } from "./logic";
 import { ICalc, IDoc, IDown, IExternal, IPin, ISpeaker, IUp } from "./icons";
@@ -279,6 +279,9 @@ export function Message({
         if (c === calc || c.data?.collapsed) return null;
         if (c.type === "fd_calculator") return <FdCalculator card={c} lang={L} onCite={cite} />;
         if (c.type === "comparison") return <Comparison card={c} onCite={cite} lang={L} />;
+        if (c.type === "table") return <SourceTable card={c} onCite={cite} lang={L} />;
+        if (c.type === "calculation") return <Calculation card={c} onCite={cite} lang={L} />;
+        if (c.type === "conditions") return <Conditions card={c} onCite={cite} lang={L} />;
         if (c.type === "rate_highlight") return <RateHighlight card={c} onCite={cite} lang={L} />;
         if (c.type === "checklist" || c.type === "steps") return <ListCard card={c} onCite={cite} />;
         if (c.type === "channels") return <Channels card={c} onAction={clickAction} />;
@@ -450,7 +453,7 @@ export function Message({
 
       {!revealing && answered && (a.intent === "information" || a.intent === "journey") ? (
         <div class="feedback">
-          {!a.simple && a.intent === "information" && !a.cards.some((c) => c.type === "rate_highlight" || c.type === "comparison" || c.type === "chooser") ? (
+          {!a.simple && a.intent === "information" && !a.cards.some((c) => c.type === "rate_highlight" || c.type === "comparison" || c.type === "chooser" || c.type === "table" || c.type === "calculation") ? (
             <button class="chip" onClick={() => onAsk("", { simple: true })}>
               {t("simpler", L)}
             </button>

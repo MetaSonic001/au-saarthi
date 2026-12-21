@@ -1,0 +1,423 @@
+{
+ "attempts": 1,
+ "id": "P02",
+ "category": "personal_calculations",
+ "turns": [
+  {
+   "q": "I have ₹11 lakh. Should I keep it in savings or put it in an FD for one year?",
+   "answer": {
+    "status": "not_found",
+    "intent": "information",
+    "lang": "en",
+    "text": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
+    "simple": null,
+    "citations": [],
+    "cards": [],
+    "actions": [
+     {
+      "id": "fd_rates",
+      "label": "See all FD interest rates",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=fd_rates",
+      "kind": "primary",
+      "description": "",
+      "role": "learn",
+      "product": "fd"
+     },
+     {
+      "id": "open_fd",
+      "label": "Open an FD online",
+      "url": "https://fixed-deposit.au.bank.in/fdself/mobile-number/?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=open_fd",
+      "kind": "secondary",
+      "description": "",
+      "role": "start",
+      "product": "fd"
+     },
+     {
+      "id": "helpline",
+      "label": "Talk to a person",
+      "url": "https://www.au.bank.in/support/contact-us",
+      "kind": "channel",
+      "description": "",
+      "role": "",
+      "product": ""
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "What is the senior citizen FD rate?",
+     "Documents to open an account?",
+     "Where is the schedule of charges?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [
+     {
+      "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+      "url": "https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf",
+      "snippet": "4.15 Senior Citizens and Employees of AU Small Finance Bank may be offered a differential interest rate on retail Fixed Deposits.",
+      "section": "4. Fixed Deposits",
+      "highlight_url": "https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf#page=17"
+     },
+     {
+      "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+      "url": "https://www.au.bank.in/pdf/rd-interest-rates/general-terms-conditions.pdf",
+      "snippet": "4.15 Senior Citizens and Employees of AU Small Finance Bank may be offered a differential interest rate on retail Fixed Deposits.",
+      "section": "4. Fixed Deposits",
+      "highlight_url": "https://www.au.bank.in/pdf/rd-interest-rates/general-terms-conditions.pdf#page=17"
+     },
+     {
+      "title": "Tc For Insurance",
+      "url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf",
+      "snippet": "t&c_life insurance cover",
+      "section": "",
+      "highlight_url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf#page=1"
+     },
+     {
+      "title": "Premature FD or RD Closure Eligibility",
+      "url": "https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101",
+      "snippet": "Eligible deposits for pre-closure:",
+      "section": "Which type of deposits are eligible for pre-mature closure on AU 0101?",
+      "highlight_url": "https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101#saarthi=b3c1ef832cc92bc76705%3A0:~:text=Eligible%20deposits%20for%20pre%2Dclosure%3A"
+     }
+    ],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf",
+      "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+      "section": "4. Fixed Deposits",
+      "snippet": "4.16 The bank’s digital/minimum KYC Savings account customers (AU ABHI account) will be allowed to book deposits (“FD)” totalling to INR 1 lakh for a tenor of their choice.",
+      "sentence_id": "f105a81442c338f4e72a:1",
+      "highlight_url": "https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf#page=17",
+      "score": 0.798,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 17
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/pdf/rd-interest-rates/general-terms-conditions.pdf",
+      "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+      "section": "4. Fixed Deposits",
+      "snippet": "4.16 The bank’s digital/minimum KYC Savings account customers (AU ABHI account) will be allowed to book deposits (“FD)” totalling to INR 1 lakh for a tenor of their choice.",
+      "sentence_id": "01ff082d520bc692f3b9:1",
+      "highlight_url": "https://www.au.bank.in/pdf/rd-interest-rates/general-terms-conditions.pdf#page=17",
+      "score": 0.794,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 17
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf",
+      "title": "Tc For Insurance",
+      "section": "",
+      "snippet": "Cover shall be provided only to New Fixed Deposit (FD) account Holders of AU Small Finance Bank having FD value greater than or equal to INR 1 lakhs with FD term of 2 years or more.",
+      "sentence_id": "509ae79056eeef8b5404:5",
+      "highlight_url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf#page=1",
+      "score": 0.41,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101",
+      "title": "Premature FD or RD Closure Eligibility",
+      "section": "Which type of deposits are eligible for pre-mature closure on AU 0101?",
+      "snippet": "Partial Withdrawal: Fixed and Green Fixed Deposits Full Withdrawal: Fixed, Recurring and Green Fixed Deposits Note:",
+      "sentence_id": "b3c1ef832cc92bc76705:1",
+      "highlight_url": "https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101#saarthi=b3c1ef832cc92bc76705%3A1:~:text=Partial%20Withdrawal%3A%20Fixed%20and%20Green,and%20Green%20Fixed%20Deposits%20Note%3A",
+      "score": 0.393,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
+      "title": "AU 0101 App FAQs",
+      "section": "ACCOUNT MANAGEMENT › Which type of deposits are eligible for pre-mature closure on AU 0101?",
+      "snippet": "Partial Withdrawal: Fixed and Green Fixed Deposits",
+      "sentence_id": "5c02f5dd0d932a58e928:2",
+      "highlight_url": "https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs#saarthi=5c02f5dd0d932a58e928%3A2:~:text=Partial%20Withdrawal%3A%20Fixed%20and%20Green%20Fixed%20Deposits",
+      "score": 0.365,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/blogs/7-ways-to-start-saving-right-away-in-the-new-financial-year",
+      "title": "7 Ways To Start Saving In The New Financial Year",
+      "section": "",
+      "snippet": "If you open a Recurring Deposit (RD) now, by the end of the year, you can use the maturity amount to invest in a Fixed Deposit .",
+      "sentence_id": "c5cf2a01ab2d1a342e90:1",
+      "highlight_url": "https://www.au.bank.in/blogs/7-ways-to-start-saving-right-away-in-the-new-financial-year#saarthi=c5cf2a01ab2d1a342e90%3A1:~:text=If%20you%20open%20a%20Recurring,in%20a%20Fixed%20Deposit%20.",
+      "score": 0.363,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/blogs/7-best-places-to-invest-your-savings",
+      "title": "Best Ways to Grow Your Savings",
+      "section": "Best Places to Put Your Savings › 2. Certificate of Deposit (CD)",
+      "snippet": "The CD aims to denote in writing that you have deposited money for a fixed term, and the bank is liable to pay you interest based on the amount and deposit term.",
+      "sentence_id": "8896567be30deb608e03:4",
+      "highlight_url": "https://www.au.bank.in/blogs/7-best-places-to-invest-your-savings#saarthi=8896567be30deb608e03%3A4:~:text=The%20CD%20aims%20to%20denote,the%20amount%20and%20deposit%20term.",
+      "score": 0.281,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 8,
+      "url": "https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking/faqs",
+      "title": "AU 0101 NetBanking FAQs - Get All Queries Resolved",
+      "section": "GETTING STARTED › ACCOUNT MANAGEMENT › Which type of deposits are eligible for pre-mature closure on AU 0101 Net Banking?",
+      "snippet": "Partial Withdrawal: Fixed and Green Fixed Deposits",
+      "sentence_id": "97ec5e0e96798ec176c4:2",
+      "highlight_url": "https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking/faqs#saarthi=97ec5e0e96798ec176c4%3A2:~:text=Partial%20Withdrawal%3A%20Fixed%20and%20Green%20Fixed%20Deposits",
+      "score": 0.268,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "35bc47c0cc7f4164b0f3475af6ff5fcd",
+    "verified": false,
+    "timings_ms": {
+     "understand": 611.2,
+     "retrieve": 224.5,
+     "total": 843.0
+    },
+    "cost_usd": 6e-05
+   },
+   "rendered": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.\n\n- (search result) Au Small Finance Bank Limited: General Terms & Conditions: 4.15 Senior Citizens and Employees of AU Small Finance Bank may be offered a differential interest rate on retail Fixed Deposits.\n- (search result) Au Small Finance Bank Limited: General Terms & Conditions: 4.15 Senior Citizens and Employees of AU Small Finance Bank may be offered a differential interest rate on retail Fixed Deposits.\n- (search result) Tc For Insurance: t&c_life insurance cover\n- (search result) Premature FD or RD Closure Eligibility: Eligible deposits for pre-closure:\nButtons: See all FD interest rates · Open an FD online · Talk to a person\nSuggested: What is the senior citizen FD rate? · Documents to open an account? · Where is the schedule of charges?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 5.9,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 617.0,
+      "search_query": "Should I keep ₹11 lakh in savings or put it in a fixed deposit for one year?",
+      "sub_questions": [],
+      "topic": "fixed deposit",
+      "lang": "en",
+      "model_rewrite": true
+     },
+     {
+      "stage": "retrieve",
+      "ms": 841.8,
+      "queries": [
+       "Should I keep ₹11 lakh in savings or put it in a fixed deposit for one year?",
+       "I have ₹11 lakh. Should I keep it in savings or put it in an FD for one year?"
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf",
+        "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+        "section": "4. Fixed Deposits",
+        "score": 0.7985,
+        "rerank": 0.7985,
+        "sentences": [
+         "4.15 Senior Citizens and Employees of AU Small Finance Bank may be offered a differential interest rate on retail Fixed Deposits.",
+         "4.16 The bank’s digital/minimum KYC Savings account customers (AU ABHI account) will be allowed to book deposits (“FD)” totalling to INR 1 lakh for a tenor of their choice.",
+         "The customer will need to complete his/her Full KYC within a period of 1 year from the date of",
+         "Apr’26",
+         "account opening.",
+         "In case the customer does not complete his Full KYC within the period of 1 year (since date of account opening), then the FD would be prematurely broken on completion of this one-year period and returned to the customer.",
+         "Any charges so applicable for premature breaking of FD would be payable the customer and can be deducted from the FD amount by the Bank."
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/pdf/rd-interest-rates/general-terms-conditions.pdf",
+        "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+        "section": "4. Fixed Deposits",
+        "score": 0.7941,
+        "rerank": 0.7941,
+        "sentences": [
+         "4.15 Senior Citizens and Employees of AU Small Finance Bank may be offered a differential interest rate on retail Fixed Deposits.",
+         "4.16 The bank’s digital/minimum KYC Savings account customers (AU ABHI account) will be allowed to book deposits (“FD)” totalling to INR 1 lakh for a tenor of their choice.",
+         "The customer will need to complete his/her Full KYC within a period of 1 year from the date of",
+         "Jun’25",
+         "account opening.",
+         "In case the customer does not complete his Full KYC within the period of 1 year (since date of account opening), then the FD would be prematurely broken on completion of this one-year period and returned to the customer.",
+         "Any charges so applicable for premature breaking of FD would be payable the customer and can be deducted from the FD amount by the Bank."
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf",
+        "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+        "section": "4. Fixed Deposits",
+        "score": 0.5277,
+        "rerank": 0.5277,
+        "sentences": [
+         "• Insurance cove/r shall be provided only to Indian residents in the age group of 18 to 50 years (both Inclusive).",
+         "• Cover shall be provided only to New Fixed Deposit (FD) account Holders of AU Small Finance Bank having FD value greater than or equal to INR 1 lakhs with FD term of 2 years or more.",
+         "• Life cover shall be for a period of one year.",
+         "The cover will be extended by renewal of the policy subject to continuity of contracted Fixed deposit with the bank.",
+         "• The maximum Sum Assured under this cover is Rs. 5,00,000/- per customer subject to",
+         "Apr’26",
+         "the eligibility & amount of Fixed Deposit with the bank as specified herein.",
+         "• Customers having a COVID- 19 history will not be eligible for the insurance cover.",
+         "Before issuing the policy a Declaration of good health will be taken from the customer.",
+         "Declaration of good health has below conditions mentioned:",
+         "a."
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/pdf/rd-interest-rates/general-terms-conditions.pdf",
+        "title": "Au Small Finance Bank Limited: General Terms & Conditions",
+        "section": "4. Fixed Deposits",
+        "score": 0.5252,
+        "rerank": 0.5252,
+        "sentences": [
+         "• Insurance cove/r shall be provided only to Indian residents in the age group of 18 to 50 years (both Inclusive).",
+         "• Cover shall be provided only to New Fixed Deposit (FD) account Holders of AU Small Finance Bank having FD value greater than or equal to INR 1 lakhs with FD term of 2 years or more.",
+         "• Life cover shall be for a period of one year.",
+         "The cover will be extended by renewal of the policy subject to continuity of contracted Fixed deposit with the bank.",
+         "• The maximum Sum Assured under this cover is Rs. 5,00,000/- per customer subject to",
+         "Jun’25",
+         "the eligibility & amount of Fixed Deposit with the bank as specified herein.",
+         "• Customers having a COVID- 19 history will not be eligible for the insurance cover.",
+         "Before issuing the policy a Declaration of good health will be taken from the customer.",
+         "Declaration of good health has below conditions mentioned:",
+         "a."
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf",
+        "title": "Tc For Insurance",
+        "section": "",
+        "score": 0.4098,
+        "rerank": 0.4098,
+        "sentences": [
+         "t&c_life insurance cover",
+         "Terms & Conditions for Life Insurance Cover as part of bank’s COVID SHIELD Deposit",
+         "1.",
+         "Insurance cover shall be provided only to Indian residents in the age group of 18 to 50 years (both Inclusive).",
+         "2.",
+         "Cover shall be provided only to New Fixed Deposit (FD) account Holders of AU Small Finance Bank having FD value greater than or equal to INR 1 lakhs with FD term of 2 years or more.",
+         "3.",
+         "Life cover shall be for a period of one year.",
+         "The cover will be extended by renewal of the policy subject to continuity of contracted Fixed deposit with the bank.",
+         "4.",
+         "The maximum Sum Assured under this cover is Rs. 5,00,000/- per customer subject to the eligibility & amount of Fixed Deposit with the bank as specified herein.",
+         "5.",
+         "Customers having a COVID- 19 history will not be eligible for the insurance cover.",
+         "Before issuing the policy a Declaration of good health will be taken from the customer.",
+         "Declaration of good health has below conditions mentioned:",
+         "a."
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101",
+        "title": "Premature FD or RD Closure Eligibility",
+        "section": "Which type of deposits are eligible for pre-mature closure on AU 0101?",
+        "score": 0.393,
+        "rerank": 0.393,
+        "sentences": [
+         "Eligible deposits for pre-closure:",
+         "Partial Withdrawal: Fixed and Green Fixed Deposits Full Withdrawal: Fixed, Recurring and Green Fixed Deposits Note:",
+         "To close a Joint FD, please visit the nearest Branch.",
+         "Tax Saving FD has a lock-in period of 5 years with no option of pre-mature withdrawal.",
+         "As per Sec 80C, a maximum of Rs. 1.5 lakh can be deposited per customer for a Tax Saving FD."
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 842.1,
+      "path": "not_found_gate",
+      "status": "not_found"
+     }
+    ],
+    "path": "not_found_gate",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 843,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [
+  {
+   "check": "status",
+   "ok": false,
+   "detail": "not_found"
+  },
+  {
+   "check": "mentions[0]",
+   "ok": false,
+   "detail": "savings"
+  },
+  {
+   "check": "mentions[1]",
+   "ok": true,
+   "detail": "fd|fixed deposit"
+  },
+  {
+   "check": "mentions[2]",
+   "ok": true,
+   "detail": "premature|withdraw|liquid|access"
+  },
+  {
+   "check": "avoid",
+   "ok": true,
+   "detail": "\\byou should (put|keep|invest|choose)\\b"
+  },
+  {
+   "check": "avoid",
+   "ok": true,
+   "detail": "best for you"
+  },
+  {
+   "check": "calc",
+   "ok": false,
+   "detail": "expected one of [37000, 38122] (±3%); found None"
+  },
+  {
+   "check": "structured",
+   "ok": false,
+   "detail": "prose only"
+  }
+ ],
+ "auto_pass": false,
+ "blocked": false,
+ "path": "not_found_gate",
+ "latency_ms": 843,
+ "last_latency_ms": 843,
+ "tokens": 0,
+ "models": []
+}

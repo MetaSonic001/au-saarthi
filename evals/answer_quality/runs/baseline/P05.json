@@ -1,0 +1,335 @@
+{
+ "attempts": 1,
+ "id": "P05",
+ "category": "personal_calculations",
+ "turns": [
+  {
+   "q": "I am 62 years old and have ₹15 lakh. What additional interest can I earn?",
+   "answer": {
+    "status": "not_found",
+    "intent": "information",
+    "lang": "en",
+    "text": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
+    "simple": null,
+    "citations": [],
+    "cards": [],
+    "actions": [
+     {
+      "id": "savings_accounts",
+      "label": "Compare AU savings accounts",
+      "url": "https://www.au.bank.in/personal-banking/savings-account?utm_source=au_saarthi&utm_medium=chat&utm_campaign=savings&utm_content=savings_accounts",
+      "kind": "primary",
+      "description": "",
+      "role": "learn",
+      "product": "savings"
+     },
+     {
+      "id": "helpline",
+      "label": "Talk to a person",
+      "url": "https://www.au.bank.in/support/contact-us",
+      "kind": "channel",
+      "description": "",
+      "role": "",
+      "product": ""
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "What is the senior citizen FD rate?",
+     "Documents to open an account?",
+     "Where is the schedule of charges?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [
+     {
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "snippet": "Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The a",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=176daf470bb0ea0ebfd6%3A0:~:text=INR%2010%20Lakhs%20to%20less%20than%20INR%2025%20Crores"
+     },
+     {
+      "title": "Terms & Conditions while filing Form 15G/15H",
+      "url": "https://www.au.bank.in/terms-and-conditions/terms-conditions-related-to-filing-of-form-15g-15h-t-c_15g_15h.pdf",
+      "snippet": "1.",
+      "section": "Terms & Conditions while filing Form 15G/15H",
+      "highlight_url": "https://www.au.bank.in/terms-and-conditions/terms-conditions-related-to-filing-of-form-15g-15h-t-c_15g_15h.pdf#page=1"
+     },
+     {
+      "title": "Apply for Instant Personal Loan Online upto 15 lakh",
+      "url": "https://www.au.bank.in/personal-banking/personal-loan",
+      "snippet": "Eligibility",
+      "section": "AU Personal Loan › Personal Loan EMI Calculator › Eligibility",
+      "highlight_url": "https://www.au.bank.in/personal-banking/personal-loan#saarthi=83a7cb92153a37caddfd%3A0:~:text=Eligibility"
+     },
+     {
+      "title": "Terms & Conditions while filing Form 121 (earlier known as",
+      "url": "https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-related-to-filing-of-form-121.pdf",
+      "snippet": "Individual customers above 60 years | Form Type: Form 121 | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 12 Lakhs *",
+      "section": "Form 15G/15H)",
+      "highlight_url": "https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-related-to-filing-of-form-121.pdf#page=1"
+     }
+    ],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "snippet": "Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The a",
+      "sentence_id": "176daf470bb0ea0ebfd6:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=176daf470bb0ea0ebfd6%3A0:~:text=INR%2010%20Lakhs%20to%20less%20than%20INR%2025%20Crores",
+      "score": 1.016,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/terms-and-conditions/terms-conditions-related-to-filing-of-form-15g-15h-t-c_15g_15h.pdf",
+      "title": "Terms & Conditions while filing Form 15G/15H",
+      "section": "Terms & Conditions while filing Form 15G/15H",
+      "snippet": "Form 15 G / H helps customers to avail exemption from TDS on interest earned on Fixed deposits (‘FDs’) and Recurring deposits (‘RDs’) in a financial year (FY).",
+      "sentence_id": "09b255c1ed08230235e4:1",
+      "highlight_url": "https://www.au.bank.in/terms-and-conditions/terms-conditions-related-to-filing-of-form-15g-15h-t-c_15g_15h.pdf#page=1",
+      "score": 0.765,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/personal-banking/personal-loan",
+      "title": "Apply for Instant Personal Loan Online upto 15 lakh",
+      "section": "AU Personal Loan › Personal Loan EMI Calculator › Eligibility",
+      "snippet": "You should be of minimum 21 years of age at the time of Personal Loan application and a maximum of 65 years at the time of loan maturity.",
+      "sentence_id": "83a7cb92153a37caddfd:2",
+      "highlight_url": "https://www.au.bank.in/personal-banking/personal-loan#saarthi=83a7cb92153a37caddfd%3A2:~:text=You%20should%20be%20of%20minimum,the%20time%20of%20loan%20maturity.",
+      "score": 0.558,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-related-to-filing-of-form-121.pdf",
+      "title": "Terms & Conditions while filing Form 121 (earlier known as",
+      "section": "Form 15G/15H)",
+      "snippet": "Individual customers above 60 years | Form Type: Form 121 | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 12 Lakhs *",
+      "sentence_id": "6f6316947c3fadb006fa:0",
+      "highlight_url": "https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-related-to-filing-of-form-121.pdf#page=1",
+      "score": 0.256,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/pdfs/au-forms/customer-service-forms/Form-97.pdf",
+      "title": "Form 97",
+      "section": "",
+      "snippet": "Consumer gas card/book or piped gas bill (Not more than 3 months old) | 15: 19 | Yes: No | No: Yes | Yes: No",
+      "sentence_id": "e155cf8674a38dde505c:0",
+      "highlight_url": "https://www.au.bank.in/pdfs/au-forms/customer-service-forms/Form-97.pdf#page=4",
+      "score": 0.101,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 4
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "2edd1b5132be4bff906cf3a7bd3f75be",
+    "verified": false,
+    "timings_ms": {
+     "understand": 456.7,
+     "retrieve": 207.5,
+     "total": 669.9
+    },
+    "cost_usd": 5.4e-05
+   },
+   "rendered": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.\n\n- (search result) Get High Savings Account Interest Rates In 2026: Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The a\n- (search result) Terms & Conditions while filing Form 15G/15H: 1.\n- (search result) Apply for Instant Personal Loan Online upto 15 lakh: Eligibility\n- (search result) Terms & Conditions while filing Form 121 (earlier known as: Individual customers above 60 years | Form Type: Form 121 | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 12 Lakhs *\nButtons: Compare AU savings accounts · Talk to a person\nSuggested: What is the senior citizen FD rate? · Documents to open an account? · Where is the schedule of charges?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 4.8,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 461.3,
+      "search_query": "What additional interest can I earn on ₹15 lakh as a 62 year old? 744 months",
+      "sub_questions": [],
+      "topic": "fixed deposit",
+      "lang": "en",
+      "model_rewrite": true
+     },
+     {
+      "stage": "retrieve",
+      "ms": 669.1,
+      "queries": [
+       "What additional interest can I earn on ₹15 lakh as a 62 year old? 744 months",
+       "I am 62 years old and have ₹15 lakh. What additional interest can I earn?"
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+        "title": "Get High Savings Account Interest Rates In 2026",
+        "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+        "score": 1.0156,
+        "rerank": 0.0156,
+        "sentences": [
+         "Balance Slab: INR 10 Lakhs to less than INR 25 Crores | Rate of Interest applicable (per annum): 6.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falli",
+         "Balance Slab: INR 25 Crores to less than INR 100 Crores | Rate of Interest applicable (per annum): 6.75% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance fal"
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/terms-and-conditions/terms-conditions-related-to-filing-of-form-15g-15h-t-c_15g_15h.pdf",
+        "title": "Terms & Conditions while filing Form 15G/15H",
+        "section": "Terms & Conditions while filing Form 15G/15H",
+        "score": 0.7654,
+        "rerank": 0.7654,
+        "sentences": [
+         "1.",
+         "Form 15 G / H helps customers to avail exemption from TDS on interest earned on Fixed deposits (‘FDs’) and Recurring deposits (‘RDs’) in a financial year (FY).",
+         "2.",
+         "TDS is deductible by the Bank with respect to FDs/RDs if total interest earned by the customer exceeds Rs. 50,000/- (Rs. 1,00,000/- in case of senior citizens) in a year.",
+         "3.",
+         "AU Small Finance Bank (“Bank”) will not accept Form 15G/15H if total interest income on your term FDs/ RDs exceeds maximum amount not chargeable to tax i.e. Rs. 4 Lakhs (12 Lakhs in case of senior citizens).",
+         "In that case tax will be deducted at applicable rates.",
+         "(Assuming customer opted for new tax regime as per Income Tax Act,1961.",
+         "In case of otherwise, customer will declare to the bank in writing).",
+         "4.",
+         "Forms that can be submitted by customers are mentioned as under:",
+         "*Assuming customer opted for new tax regime as per Income Tax Act,1961.",
+         "In case of otherwise, customer will declare to the bank in writing."
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/personal-banking/personal-loan",
+        "title": "Apply for Instant Personal Loan Online upto 15 lakh",
+        "section": "AU Personal Loan › Personal Loan EMI Calculator › Eligibility",
+        "score": 0.5583,
+        "rerank": 0.5583,
+        "sentences": [
+         "Eligibility",
+         "You should be an Indian resident.",
+         "You should be of minimum 21 years of age at the time of Personal Loan application and a maximum of 65 years at the time of loan maturity.",
+         "You can avail a Personal Loan for a minimum repayment tenure of twelve months and a maximum repayment duration of five years.",
+         "You may apply for an amount up to ₹15,00,000."
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/terms-and-conditions/terms-conditions-related-to-filing-of-form-15g-15h-t-c_15g_15h.pdf",
+        "title": "Terms & Conditions while filing Form 15G/15H",
+        "section": "Terms & Conditions while filing Form 15G/15H",
+        "score": 0.5168,
+        "rerank": 0.5168,
+        "sentences": [
+         "Individual customers below 60 years | Form Type: Form 15G | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 4 Lakhs*",
+         "Individual customers above 60 years | Form Type: Form 15H | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 12 Lakhs *",
+         "Non-Individual customers like HUF/Trust etc. (Other than firm and company) | Form Type: Form 15G | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 4 Lakhs *",
+         "Company, and Partnership Firm: Please note that any company (i.e. public limited company or private company), and partnership firm are not eligible to submit Form 15G/15H. | Form Type: In case of submission of Form 15G /15 H through net banking and other mode, the same will be rejected and no intima"
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-related-to-filing-of-form-121.pdf",
+        "title": "Terms & Conditions while filing Form 121 (earlier known as",
+        "section": "Form 15G/15H)",
+        "score": 0.2563,
+        "rerank": 0.2563,
+        "sentences": [
+         "Individual customers above 60 years | Form Type: Form 121 | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 12 Lakhs *",
+         "Non-Individual customers like HUF/Trust etc. (Other than firm and company) | Form Type: Form 121 | Total Income during the Financial Year: Estimated Total Income including interest income of the Assessee shall not exceed Rs. 4 Lakhs *",
+         "Company, and Partnership Firm: Please note that any company (i.e. public limited company or private company), and partnership firm are not eligible to submit Form 121 | Form Type: In case of submission of Form 121 through net banking and other mode, the same will be rejected and no intimation will b",
+         "Non-resident customers i.e. NRI: Please note that NRI customers are not eligible to submit Form 121",
+         "*Assuming customers opted for new tax regime as per Income Tax Act, 2025.",
+         "In case of otherwise, customer will declare to the bank in writing.",
+         "5."
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/pdfs/au-forms/customer-service-forms/Form-97.pdf",
+        "title": "Form 97",
+        "section": "",
+        "score": 0.1008,
+        "rerank": 0.1008,
+        "sentences": [
+         "Consumer gas card/book or piped gas bill (Not more than 3 months old) | 15: 19 | Yes: No | No: Yes | Yes: No",
+         "Bank Account Statement (Not more than 3 months old) | 15: 20 | Yes: No | No: Yes | Yes: No",
+         "Credit Card statement (Not more than 3 months old) | 15: 21 | Yes: No | No: Yes | Yes: No",
+         "Depository Account Statement (Not more than 3 months old) | 15: 22 | Yes: No | No: Yes | Yes: No",
+         "Property registration document | 15: 23 | Yes: No | No: Yes | Yes: No",
+         "Allotment letter of accommodation from Government | 15: 24 | Yes: No | No: Yes | Yes: No",
+         "Passport of spouse bearing name of the person | 15: 25 | Yes: No | No: Yes | Yes: No",
+         "Property tax payment receipt (Not more than 1 year old) | 15: 26 | Yes: No | No: Yes | Yes: No",
+         "Domicile certificate bearing photo of the person | 15: 27 | Yes | No: Yes | Yes"
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 669.3,
+      "path": "not_found_gate",
+      "status": "not_found"
+     }
+    ],
+    "path": "not_found_gate",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 670,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [
+  {
+   "check": "status",
+   "ok": false,
+   "detail": "not_found"
+  },
+  {
+   "check": "mentions[0]",
+   "ok": true,
+   "detail": "senior"
+  },
+  {
+   "check": "mentions[1]",
+   "ok": false,
+   "detail": "0\\.5|additional|extra|higher"
+  },
+  {
+   "check": "structured",
+   "ok": false,
+   "detail": "prose only"
+  }
+ ],
+ "auto_pass": false,
+ "blocked": false,
+ "path": "not_found_gate",
+ "latency_ms": 670,
+ "last_latency_ms": 670,
+ "tokens": 0,
+ "models": []
+}

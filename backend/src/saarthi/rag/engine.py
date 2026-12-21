@@ -25,13 +25,16 @@ from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_
 from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
-from saarthi.rag import prompts, rate_overview, rate_tables
+from saarthi.rag import blocks as blk
+from saarthi.rag import calc as calcmod
+from saarthi.rag import evidence, prompts, rate_overview, rate_tables, trace
 from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import Retriever, internal_list
 from saarthi.rag.router import RouteDecision, route
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_slab
+from saarthi.rag.retriever import _RATE_Q
 from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security import pii
@@ -39,7 +42,9 @@ from saarthi.security.injection import detect
 from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog
 
 # A prompt change must not serve answers written under the old prompt (or old answer cards) from the cache.
-_PROMPT_REV = hashlib.sha256(Path(prompts.__file__).read_bytes() + Path(rate_overview.__file__).read_bytes()).hexdigest()[:12]
+_PROMPT_REV = hashlib.sha256(
+    b"".join(Path(m.__file__).read_bytes() for m in (prompts, rate_overview, blk, calcmod, evidence))  # type: ignore[arg-type]
+).hexdigest()[:12]
 log = structlog.get_logger(__name__)
 
 Emit = Callable[[dict[str, Any]], Awaitable[None]]
@@ -128,6 +133,15 @@ class Engine:
             m.BLOCKED.labels("credentials").inc()
 
         decision = route(question, cfg)
+        trace.note(
+            "route",
+            intent=decision.intent.value,
+            labels=list(decision.labels),
+            topic=(decision.topic or {}).get("id") if decision.topic else None,
+            journey=decision.journey,
+            troubleshoot=bool(decision.troubleshoot),
+            lang=lang.value,
+        )
         if decision.minor:
             sess["minor"] = True
         await emit({"type": "status", "stage": "understanding"})
@@ -268,7 +282,9 @@ class Engine:
         # The understand call (rewrite, follow-up resolution, splitting) is skipped for short, self-contained
         # questions: rules handle them (the Hindi/Hinglish word map below for those), saving a model call.
         words = len(question.split())
-        needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8)
+        # A question told through the customer's own situation ("I have ₹11 lakh…", "I am 62…") searches far better as
+        # the products and facts it needs, without the personal figures diluting relevance (see _PERSONAL).
+        needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8) or bool(_PERSONAL.search(question))
         if not needs_llm:
             search_query = correct_spelling(question)
         elif generation_on and not self.breaker.is_open:
@@ -288,6 +304,7 @@ class Engine:
             except Exception as exc:
                 m.LLM_ERRORS.labels(self.rt.settings.llm_model_fast).inc()
                 log.warning("understand.failed", error=repr(exc))
+                trace.note("model_error", stage_of="understand", error=repr(exc)[:300])
         if search_query == question and lang in (Lang.HINGLISH, Lang.HI):
             search_query = hinglish_to_english(question)
         # AU's rate tables list tenures in months ("12 Months 1 Day to 15 Months"); a question in years ("1 year",
@@ -304,6 +321,7 @@ class Engine:
         if asked_category(question, search_query) == "regular":
             search_query = re.sub(r"\bsenior( citizens?)?\b|\bregular\b|\bcustomers?\b", " ", search_query, flags=re.I)
             search_query = re.sub(r"\s+", " ", f"{search_query} retail").strip()
+        trace.note("understand", search_query=search_query, sub_questions=subs, topic=topic, lang=lang.value, model_rewrite=needs_llm)
         return search_query, subs, topic, lang
 
     async def probe(self, question: str, session_id: str = "") -> dict[str, Any]:
@@ -392,7 +410,10 @@ class Engine:
         fc = facets(question) or facets(search_query) or companions(question, search_query, cfg)
         chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs or fc else 0), pages_out=ranked_pages, facets=fc)
 
-        def done(a: Answer) -> Answer:
+        trace.note("retrieve", queries=queries, facets=fc, chunks=trace.chunks_summary(chunks), gate=self.retriever.gate)
+
+        def done(a: Answer, path: str = "model") -> Answer:
+            trace.note("answer_path", path=path, status=a.status.value)
             a.pages = _page_hits(ranked_pages, a)
             a.search_query = search_query
             return a
@@ -407,34 +428,54 @@ class Engine:
             cat = asked_category(question, search_query)
             urls = [p["url"] for p in ranked_pages[:5]]
             if variant := await rate_overview.fixed_tenure_variant(self.pages, cfg, question, search_query, lang, cat, urls):
-                return done(variant)
-            if calc := rate_overview.calc_asked(question, search_query):
+                return done(variant, "rate_overview.fixed_tenure_variant")
+            # The amount the customer stated in this conversation carries over to a follow-up about another tenure.
+            if stated := rate_overview.amount_asked(question):
+                sess["amount"] = stated
+            if calc := rate_overview.calc_asked(question, search_query, sess.get("amount") if history else None):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
-                    return done(calc_ans)
+                    return done(calc_ans, "rate_overview.calculate")
             elif cmp_ask := rate_overview.compare_asked(question, search_query):
                 if cmp_ans := await rate_overview.compare(self.pages, cfg, cmp_ask, lang, cat, urls):
-                    return done(cmp_ans)
+                    return done(cmp_ans, "rate_overview.compare")
             elif tr_ask := rate_overview.tenure_rate_asked(question, search_query):
                 if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
-                    return done(tenure_ans)
+                    return done(tenure_ans, "rate_overview.at_tenure")
             elif product := rate_overview.product_asked(question, search_query):
-                if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls):
-                    return done(overview)
+                if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls, question=question):
+                    return done(overview, "rate_overview.build")
         if not generation_on or self.breaker.is_open:
-            return done(self._search_only(chunks, lang, "search_only"))
+            return done(self._search_only(chunks, lang, "search_only"), "search_only")
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
         if not chunks or best < self.retriever.gate:
             # "Where can I find X?" asks for a page, not a fact: no sentence answers it, but a strong official page
             # match (authority boosts included) does. Point to those pages; nothing is generated.
             if chunks and _NAV.search(question) and max(c.score for c in chunks) >= self.retriever.gate:
-                return done(self._navigate(chunks, lang))
-            return done(self._not_found(chunks, lang))
+                return done(self._navigate(chunks, lang), "navigate")
+            return done(self._not_found(chunks, lang), "not_found_gate")
 
         # 3. generate + verify (one regeneration on failure). The pages being read go out first, so the customer sees
         # where the answer comes from while it is written and checked; the text itself is shown only once verified.
         await emit({"type": "sources", "pages": [{"title": p["title"], "url": p["url"], "section": p["section"]} for p in ranked_pages[:4]]})
         await emit({"type": "status", "stage": "checking"})
         sources, sid_map, neighbours = self._sources(chunks)
+        # Complete source tables for the question (a table split over several chunks is put back together), each
+        # row citable; the model plans table / calculation blocks over them and never retypes their numbers.
+        tables: list[evidence.SourceTable] = []
+        tables_payload: list[dict[str, Any]] = []
+        sid_of: dict[str, str] = {}
+        if features.get("evidence_tables", True):
+            tables = await evidence.select_tables(self.pages, chunks, question, search_query)
+            tables_payload, sid_of = blk.register(tables, sid_map)
+            # A table row is sent once, inside its table: drop it from SOURCES (same id), saving prompt tokens.
+            in_tables = {r["id"] for t in tables_payload for r in t["rows"]}
+            if in_tables and not self.rt.llm_is_fake:
+                for src in sources:
+                    src["sentences"] = [x for x in src["sentences"] if x["id"] not in in_tables]
+                sources = [x for x in sources if x["sentences"]]
+            trace.note("tables", tables=[{"id": t["id"], "section": t["section"], "rows": len(t["rows"]), "kind": t["kind"], "effective": t.get("effective")} for t in tables_payload])
+        plan: blk.Plan | None = None
+        calc_plan: blk.Plan | None = None
         allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
         t = time.perf_counter()
         feedback = None
@@ -459,10 +500,13 @@ class Engine:
                 feedback=feedback,
                 simple=req.simple,
                 tenure_rows=rows,
+                tables=tables_payload,
             )
+            trace.note("prompt", attempt=attempt, messages=msgs)
             try:
                 r = await self._generate(msgs)
             except Exception as exc:
+                trace.note("model_error", attempt=attempt, error=repr(exc)[:300])
                 log.warning("generate.failed", error=repr(exc))
                 # A rate limit is the provider pacing us, not an outage: it must not open the breaker for minutes.
                 if not isinstance(exc, RateLimited):
@@ -470,8 +514,9 @@ class Engine:
                 if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
                     data, vres = quoted, None
                     break
-                return done(self._search_only(chunks, lang, "busy"))
+                return done(self._search_only(chunks, lang, "busy"), "busy")
             usage.add(r, self.rt.settings.llm_prices)
+            trace.note("model_output", attempt=attempt, model=r.model, text=r.text, prompt_tokens=r.prompt_tokens, completion_tokens=r.completion_tokens)
             try:
                 data = parse_json(r.text)
             except Exception:
@@ -488,7 +533,9 @@ class Engine:
             # so it is replaced by a fixed intro and the (checked) card carries the answer.
             if card_text and not CITE.search(str(data.get("answer", ""))) and _card_fully_cited(data.get("card")):
                 data["answer"], data["simple"] = msg("compare_intro", lang.value), None
-            extra = [str(data.get("simple") or ""), card_text]
+            plan = blk.plan(data.get("blocks"), tables, sid_of, sid_map, str(data.get("answer", "")), rate_overview.amount_asked(question))
+            trace.note("plan", attempt=attempt, blocks=[{k: v for k, v in b.items() if k in ("type", "id")} for b in plan.blocks], problems=plan.problems)
+            extra = [str(data.get("simple") or ""), card_text, *plan.verify_texts]
             lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
             vres = verify_answer(
                 str(data.get("answer", "")),
@@ -506,6 +553,10 @@ class Engine:
             )
             if lang_problem:
                 vres.problems.append(lang_problem)
+            if plan.problems:
+                vres.problems.extend(plan.problems)
+                vres.ok = False
+            trace.note("verify", attempt=attempt, ok=vres.ok and not lang_problem, problems=list(vres.problems))
             if vres.ok and not lang_problem:
                 break
             log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
@@ -519,6 +570,13 @@ class Engine:
                 data, vres = quoted, None
                 break
             feedback = "; ".join(vres.problems)
+            if plan and (plan.calcs or any("calculation" in x for x in plan.problems)):
+                feedback += (
+                    ". Keep the calculation block(s); write the results only as references like {C1.total} (never type a ₹ figure "
+                    "you worked out, in answer or simple); end every sentence with [S#] ids"
+                )
+            if plan and not plan.problems and plan.calcs:
+                calc_plan = plan  # a valid calculation: kept as the fallback if the wording fails again
             data = None if attempt == 1 else data
         timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
         m.STAGE.labels("generate").observe(timings["generate"] / 1000)
@@ -528,14 +586,56 @@ class Engine:
         if not model_ok and not (data and data.get("quoted_row")):
             # The model said "not in the sources" or failed the checks twice: the one matching row still answers it.
             data = self._quote_row(rows[0], sid_map, lang) if len(rows) == 1 else None
+        table_fallback = False
+        if not data and calc_plan is not None and calc_plan.calcs:
+            # The wording failed twice but the calculation was valid: show the computed result (from the cited table)
+            # under a one-line intro; nothing the model wrote is shown.
+            data, plan, table_fallback = self._calc_answer(calc_plan, sid_map, lang), calc_plan, True
+            plan.blocks = [b for b in plan.blocks if b["type"] != "conditions"]
+        t0_ = tables[0] if tables else None
+        if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}"):
+            # The wording failed the checks twice, but the question is about a published table that was found: show
+            # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".
+            data, plan, table_fallback = self._table_answer(tables[0], sid_of, lang), blk.Plan(), True
+            plan.blocks.append({"type": "table", "table": tables[0], "highlight": []})
+            plan.sids += [x for x in (sid_of.get(r.sentence.id) for r in tables[0].rows) if x]
         if not data:
             return done(self._not_found(chunks, lang))
 
+        if plan is None or not (model_ok or table_fallback):
+            plan = blk.Plan()
+        data["_plan"], data["_sid_of"] = plan, sid_of
         ans = done(self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision))
         await rate_tables.stamp_effective(self.pages, ans.citations)
         if cache_key and ans.status == AnswerStatus.ANSWERED:
             await self.rt.cache.set(cache_key, ans.model_dump(mode="json"), self.rt.settings.answer_cache_ttl_s)
         return ans
+
+    @staticmethod
+    def _calc_answer(p: blk.Plan, sid_map: dict[str, dict[str, Any]], lang: Lang) -> dict[str, Any]:
+        cid, c = next(iter(p.calcs.items()))
+        cite = f"[{c.cites[0]}]" if c.cites else ""
+        src = getattr(c, "source", None) or {}
+        when = f", effective {src['effective']}" if src.get("effective") else ""
+        text = {
+            "en": f"{c.result_label}: about **{{{cid}.total}}**, worked out from AU's published rates{when} (an illustration; the working is below). {cite}",
+            "hi": f"{c.result_label}: लगभग **{{{cid}.total}}**, AU की प्रकाशित दरों से{when} (एक उदाहरण; हिसाब नीचे है)। {cite}",
+            "hinglish": f"{c.result_label}: lagbhag **{{{cid}.total}}**, AU ki published rates se{when} (ek illustration; hisaab neeche hai). {cite}",
+        }[lang.value]
+        return {"answerable": True, "answer": text, "simple": None, "followups": [], "action_ids": [], "quoted_row": True}
+
+    @staticmethod
+    def _table_answer(t: evidence.SourceTable, sid_of: dict[str, str], lang: Lang) -> dict[str, Any]:
+        eff = sid_of.get(t.effective_ref[0].id) if t.effective_ref else None
+        first = sid_of.get(t.rows[0].sentence.id) if t.rows else None
+        cite = f"[{eff or first}]" if (eff or first) else ""
+        when = f" ({t.effective})" if t.effective else ""
+        text = {
+            "en": f"Here is AU's published table: {t.heading}{when}. {cite}",
+            "hi": f"AU की प्रकाशित तालिका: {t.heading}{when}। {cite}",
+            "hinglish": f"AU ki published table: {t.heading}{when}. {cite}",
+        }[lang.value]
+        return {"answerable": True, "answer": text, "simple": None, "followups": [], "action_ids": [], "quoted_row": True}
 
     @staticmethod
     def _quote_row(sid: str, sid_map: dict[str, dict[str, Any]], lang: Lang) -> dict[str, Any] | None:
@@ -619,9 +719,13 @@ class Engine:
         return (sources if not self.rt.llm_is_fake else flat), sid_map, neighbours
 
     def _compose(self, data, sid_map, lang, question, search_query, topic, cfg, sess, decision) -> Answer:  # type: ignore[no-untyped-def]
-        answer = str(data.get("answer", "")).strip()
+        plan: blk.Plan = data.get("_plan") or blk.Plan()
+        # Result references ({C1.total}) are filled in only now, after the text passed verification: the figures
+        # come from the calculation engine, not from the model.
+        answer = calcmod.fill(str(data.get("answer", "")).strip(), plan.calcs)
+        answer = calcmod.REF.sub("", answer)
         order: dict[str, int] = {}
-        for sid in CITE.findall(answer + " " + _card_text(data.get("card"))):
+        for sid in [*CITE.findall(answer + " " + _card_text(data.get("card"))), *plan.sids]:
             if sid in sid_map and sid not in order:
                 order[sid] = len(order) + 1
         citations = []
@@ -645,11 +749,12 @@ class Engine:
         text = CITE.sub(lambda mt: f"[{order[mt.group(1)]}]" if mt.group(1) in order else "", answer)
         text = tidy_text(re.sub(r"(\[\d+\])(\s*\1)+", r"\1", text))
 
-        cards: list[Card] = []
+        cards: list[Card] = blk.cards(plan, order, data.get("_sid_of") or {})
         card = data.get("card")
         if isinstance(card, dict) and card.get("type") in ("comparison", "checklist", "steps"):
             cards.append(Card(type=card["type"], title=str(card.get("title") or ""), data=_renumber_card(card, order)))
-        fd = conv.fd_calculator_card(question, search_query, citations)
+        # The generic FD calculator only when the answer has no calculation or table of its own.
+        fd = None if any(c.type in ("calculation", "table") for c in cards) else conv.fd_calculator_card(question, search_query, citations)
         if fd:
             cards.append(fd)
 
@@ -677,7 +782,7 @@ class Engine:
             intent=Intent.INFORMATION,
             lang=lang,
             text=text,
-            simple=_useful_summary(text, str(data.get("simple") or ""), forced=bool(sess.get("_simple_req"))),
+            simple=_useful_summary(text, calcmod.REF.sub("", calcmod.fill(str(data.get("simple") or ""), plan.calcs)), forced=bool(sess.get("_simple_req"))),
             citations=citations,
             cards=cards,
             actions=actions,
@@ -1044,6 +1149,7 @@ _STYLE = re.compile(
     r"|\b(aasan|asaan|aasaan|saral|simple)\s+(bhasha|bhaasha|shabdon|words|language)\s*(mein|me)?\b|(आसान|सरल) (भाषा|शब्दों) में",
     re.I,
 )
+_PERSONAL = re.compile(r"\b(i have|i've|i hold|i am|i'm|my|mere paas|mera|meri)\b.{0,60}(\d|₹|lakh|crore|years? old)", re.I)
 _MULTI = re.compile(r"\b(compare|comparison|vs\.?|versus|difference|both|and also|as well as)\b|\?.+\?", re.I)
 
 

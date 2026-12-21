@@ -11,7 +11,11 @@ import re
 
 _DAYS_PER_MONTH = 365 / 12
 _UNIT = r"(years?|yrs?|saal|sal|varsh|वर्ष|साल|months?|mahine|mahina|maheene|महीने|महीना|days?|din|दिन)"
-_QTY = re.compile(rf"(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\b", re.I)
+# "62 years old", "aged 62 years", "62 saal ki umar", "62 वर्ष की उम्र": an age, not a deposit tenure.
+_QTY = re.compile(
+    rf"(?<![\d.])(?<!\bage )(?<!\baged )(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\b(?!\s*(old\b|of age|young|(ka|ki|ke)\s+(umar|umr|age)\b|(की|का|के)\s*उम्र))",
+    re.I,
+)
 _PART = re.compile(r"(\d+)\s*(years?|months?|days?)\b", re.I)
 _RANGE = re.compile(r"^(.*?)\s+to\s+(less than\s+|upto\s+|up to\s+)?(.*)$", re.I)
 _FILLER = re.compile(r"\b(to|and|less|than|up|upto|above|below|days?|months?|years?|from|over|of)\b|[-–,&]", re.I)

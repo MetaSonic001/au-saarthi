@@ -29,7 +29,7 @@ export interface ActionButton {
 }
 
 export interface Card {
-  type: "rate_highlight" | "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources" | "journey" | "journeys" | "products" | "chooser";
+  type: "rate_highlight" | "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources" | "journey" | "journeys" | "products" | "chooser" | "table" | "calculation" | "conditions";
   title: string;
   data: any;
 }

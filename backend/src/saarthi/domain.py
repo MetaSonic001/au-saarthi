@@ -118,6 +118,9 @@ class Card(BaseModel):
         "journeys",
         "chooser",
         "products",
+        "table",  # a complete source table (rag/blocks.py)
+        "calculation",  # a deterministic calculation with inputs, steps, rows used and assumptions (rag/calc.py)
+        "conditions",  # conditions that change the answer, each cited
     ]
     title: str = ""
     data: dict[str, Any] = Field(default_factory=dict)

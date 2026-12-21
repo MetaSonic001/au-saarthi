@@ -95,3 +95,13 @@ robots.txt → sitemap index → sitemaps → URL normalise + exclusion rules + 
   "Learn pages as I browse".
 - **Admin SSO:** `GET /v1/auth/config` exposes the IdP endpoints; the console signs in with OIDC code + PKCE.
   The API checks the ID token (issuer, audience, `saarthi-admin` group). The console page has a strict CSP.
+
+## Answer framework (December 2026)
+
+Rate and calculation answers follow [ANSWER_STANDARD.md](ANSWER_STANDARD.md):
+- complete source tables (`rag/evidence.py`);
+- an LLM answer plan with table, calculation and conditions blocks (`rag/blocks.py`);
+- deterministic calculations (`rag/calc.py`);
+- generic widget renderers.
+
+The investigation, benchmark and results are in [ANSWER_QUALITY_REPORT.md](ANSWER_QUALITY_REPORT.md).

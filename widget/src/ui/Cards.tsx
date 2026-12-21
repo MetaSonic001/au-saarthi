@@ -204,16 +204,27 @@ function CiteBtn({ n, onCite }: { n: number | null | undefined; onCite: (n: numb
   );
 }
 
-export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) => void; lang?: Lang }) {
+/** "Source: page · w.e.f. date [n]" under a table that cites its rows once, through its source. */
+function SourceLine({ src, lang, onCite }: { src: any; lang: Lang; onCite: (n: number) => void }) {
+  if (!src?.title) return null;
+  return (
+    <p class="fine src-line">
+      {t("source", lang)}: {src.title}
+      {src.effective ? ` · ${t("wefShort", lang)} ${src.effective}` : ""} <CiteBtn n={src.cite} onCite={onCite} />
+    </p>
+  );
+}
+
+export function Comparison({ card, onCite, lang = "en" }: { card: Card; onCite: (n: number) => void; lang?: Lang }) {
   const cols: string[] = card.data.columns ?? [];
   return (
     <div class="card">
       <h4>{card.title}</h4>
-      <div style={{ overflowX: "auto" }}>
+      <div class="tbl-scroll">
         <table class="cmp">
           <thead>
             <tr>
-              <th scope="col"></th>
+              <th scope="col">{card.data.first_column ?? ""}</th>
               {cols.map((c) => (
                 <th scope="col">{stripSourceIds(c)}</th>
               ))}
@@ -221,7 +232,7 @@ export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) =
           </thead>
           <tbody>
             {(card.data.rows ?? []).map((r: any) => (
-              <tr>
+              <tr class={r.highlight ? "hl" : undefined}>
                 <th scope="row">{stripSourceIds(r.label)}</th>
                 {r.cells.map((c: any) => (
                   <td>
@@ -233,6 +244,142 @@ export function Comparison({ card, onCite }: { card: Card; onCite: (n: number) =
           </tbody>
         </table>
       </div>
+      <SourceLine src={card.data.source} lang={lang} onCite={onCite} />
+    </div>
+  );
+}
+
+/** A complete table from an AU page, exactly as published (rows cited one by one); rows that apply to the customer
+ * are highlighted. Long text cells wrap; the table scrolls sideways on narrow screens. */
+export function SourceTable({ card, onCite, lang }: { card: Card; onCite: (n: number) => void; lang: Lang }) {
+  const cols: string[] = card.data.columns ?? [];
+  return (
+    <div class="card" role="group" aria-label={card.title}>
+      <h4>{card.title}</h4>
+      <div class="tbl-scroll">
+        <table class="cmp src">
+          <thead>
+            <tr>
+              {cols.map((c) => (
+                <th scope="col">{c}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(card.data.rows ?? []).map((r: any) => (
+              <tr class={r.highlight ? "hl" : undefined}>
+                {r.cells.map((c: any, i: number) =>
+                  i === 0 ? (
+                    <th scope="row">{c.text}</th>
+                  ) : (
+                    <td>
+                      {c.text}
+                      {i === r.cells.length - 1 ? <CiteBtn n={r.cite} onCite={onCite} /> : null}
+                    </td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <SourceLine src={card.data.source} lang={lang} onCite={onCite} />
+    </div>
+  );
+}
+
+/** A worked calculation: the result first, then the inputs, the rows used (cited), every step, and the assumptions. */
+export function Calculation({ card, onCite, lang }: { card: Card; onCite: (n: number) => void; lang: Lang }) {
+  const d = card.data;
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="card calc-res" role="group" aria-label={card.title}>
+      <h4>{card.title}</h4>
+      {d.result?.value ? (
+        <div class="res-hero" aria-live="polite">
+          <span>{d.result.label}</span>
+          <b>{d.result.value}</b>
+          {d.result.detail ? <small>{d.result.detail}</small> : null}
+        </div>
+      ) : null}
+      {d.inputs?.length ? (
+        <dl class="kv">
+          {d.inputs.map((i: any) => (
+            <>
+              <dt>{i.label}</dt>
+              <dd>{i.value}</dd>
+            </>
+          ))}
+        </dl>
+      ) : null}
+      {d.columns?.length && d.rows?.length ? (
+        <div class="tbl-scroll">
+          <table class="cmp">
+            <thead>
+              <tr>
+                {d.columns.map((c: string) => (
+                  <th scope="col">{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {d.rows.map((r: any) => (
+                <tr>
+                  {r.cells.map((c: any, i: number) =>
+                    i === 0 ? (
+                      <th scope="row">{c.text}</th>
+                    ) : (
+                      <td>
+                        {c.text}
+                        {i === r.cells.length - 1 ? <CiteBtn n={r.cite} onCite={onCite} /> : null}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <button class="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? t("hideWorking", lang) : t("showWorking", lang)}
+      </button>
+      {open ? (
+        <div class="working">
+          <ol class="steps">
+            {(d.steps ?? []).map((st: any) => (
+              <li>
+                {st.text} <CiteBtn n={st.cite} onCite={onCite} />
+              </li>
+            ))}
+          </ol>
+          {d.method ? <p class="fine">{d.method}</p> : null}
+        </div>
+      ) : null}
+      {(d.assumptions ?? []).length ? (
+        <ul class="fine assume">
+          {d.assumptions.map((a: string) => (
+            <li>{a}</li>
+          ))}
+        </ul>
+      ) : null}
+      <SourceLine src={d.source} lang={lang} onCite={onCite} />
+    </div>
+  );
+}
+
+/** Conditions that change the answer for some customers, each with its source. */
+export function Conditions({ card, onCite, lang }: { card: Card; onCite: (n: number) => void; lang: Lang }) {
+  return (
+    <div class="card cond" role="note" aria-label={t("conditions", lang)}>
+      <h4>{card.title || t("conditions", lang)}</h4>
+      <ul>
+        {(card.data.items ?? []).map((i: any) => (
+          <li>
+            {stripSourceIds(i.text)} <CiteBtn n={i.cite} onCite={onCite} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

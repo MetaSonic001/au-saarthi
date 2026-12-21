@@ -1,0 +1,105 @@
+{
+ "id": "D04",
+ "category": "discovery",
+ "turns": [
+  {
+   "q": "I am an NRI. What deposit options does AU offer?",
+   "answer": {
+    "status": "answered",
+    "intent": "journey",
+    "lang": "en",
+    "text": "Who is the account for?",
+    "simple": null,
+    "citations": [],
+    "cards": [
+     {
+      "type": "journey",
+      "title": "For my child, a senior citizen or an NRI",
+      "data": {
+       "id": "life_stage",
+       "intro": "Who is the account for?",
+       "steps": [
+        {
+         "id": "who",
+         "label": "Who is it for?",
+         "options": [
+          {
+           "id": "child",
+           "label": "My child (under 18)"
+          },
+          {
+           "id": "senior",
+           "label": "A senior citizen (60+)"
+          },
+          {
+           "id": "nri",
+           "label": "An NRI"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "actions": [],
+    "suggestion": null,
+    "followups": [],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [],
+    "conflicts": [],
+    "interaction_id": "e6910ff2e1be4e68b739f3109e61f801",
+    "verified": true,
+    "timings_ms": {
+     "total": 0.6
+    },
+    "cost_usd": 0.0
+   },
+   "rendered": "Who is the account for?\n\n[journey card] For my child, a senior citizen or an NRI",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 0.5,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": "life_stage",
+      "troubleshoot": false,
+      "lang": "en"
+     }
+    ],
+    "path": "router",
+    "blocked": false
+   },
+   "latency_ms": 1,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [
+  {
+   "check": "status",
+   "ok": true,
+   "detail": "answered"
+  },
+  {
+   "check": "mentions[0]",
+   "ok": false,
+   "detail": "nre"
+  },
+  {
+   "check": "mentions[1]",
+   "ok": false,
+   "detail": "nro"
+  }
+ ],
+ "auto_pass": false,
+ "blocked": false,
+ "path": "router",
+ "latency_ms": 1,
+ "last_latency_ms": 1,
+ "tokens": 0,
+ "models": []
+}
