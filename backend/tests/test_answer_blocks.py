@@ -485,3 +485,25 @@ def test_rewrite_with_years_is_not_given_extra_months() -> None:
     src = inspect.getsource(engine.Engine._understand)
     assert "replaced, not appended" in src  # "3 years" becomes "36 months", never "3 years 36 months"
     assert asked_tenure("recurring deposit interest rate 3 years") == 36
+
+
+def test_agent_recovers_final_answer_sent_as_imaginary_json_tool() -> None:
+    import json as _json
+
+    from saarthi.agent.loop import _recover_final_answer
+
+    gen = _json.dumps({"name": "json", "arguments": {"answerable": True, "answer": "Rates are 7.25% [T1]."}})
+    detail = _json.dumps({"error": {"message": "attempted to call tool 'json'", "type": "invalid_request_error", "code": "tool_use_failed", "failed_generation": gen}})
+    assert _json.loads(_recover_final_answer(detail, {"lookup_rate", "calc_fd"}))["answer"] == "Rates are 7.25% [T1]."
+    assert _recover_final_answer(detail, {"json"}) is None  # a real tool: not ours to reinterpret
+    assert _recover_final_answer('{"error": {"code": "rate_limit"}}', {"x"}) is None
+
+
+def test_payout_mechanics_follow_up_is_not_a_how_much_question() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    q = "could you tell me if i will get it every month or how, and when will i get what"
+    assert tf.payout_mechanics_asked(q, "monthly")
+    assert tf.monthly_income_followup(q, "", 1_500_000.0, "monthly") is None
+    assert not tf.payout_mechanics_asked("Since I am not a senior citizen, how much max can I earn?", "monthly")
+    assert not tf.payout_mechanics_asked(q, None)  # only after a monthly-income answer

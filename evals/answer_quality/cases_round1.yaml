@@ -199,6 +199,20 @@ calculations:
     checks:
       status: [answered]
       calc: {kind: fd_monthly_best, amount: 1500000, tolerance: 0.002}
+  - id: U02
+    turns: ["I have ₹15 lakh and want monthly income.", "could you tell me if i will get it every month or how, and when will i get what"]
+    source_url: https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates
+    source_available: yes
+    effective_date: 16 December 2026
+    required_info: AU's payout terms (interest paid every month; payout frequency on an anniversary basis; tenures above 3 months; discounted rate)
+    calculation: yes
+    expected: Explains how and when the monthly interest is paid, quoting AU's terms with citations, then the monthly amount
+    conditions: Anniversary basis; monthly payout only above 3 months; discounted monthly rate
+    checks:
+      status: [answered]
+      mentions: [["every month|each month|monthly"], ["anniversary"]]
+      calc: {kind: fd_monthly_best, amount: 1500000, tolerance: 0.002}
+      min_citations: 2
 
 conditions:
   - id: C01

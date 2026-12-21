@@ -574,15 +574,17 @@ class Engine:
             if loan_ask := tool_fastpaths.loan_table_asked(question, search_query):
                 _commit_slots(ag.BankingSlots(product="emi", amount=loan_ask[0], loan_rate_pct=loan_ask[1], loan_type=turn_slots.loan_type))
                 return done(await tool_fastpaths.build_loan_table(cfg, loan_ask, question, lang, trusted_link=tlink))
-            inc_follow = False
+            inc_follow = inc_how = False
             inc_ask = tool_fastpaths.monthly_income_asked(question, search_query)
+            if not inc_ask and history and prev_slots.amount and tool_fastpaths.payout_mechanics_asked(question, prev_slots.payout_mode):
+                inc_ask, inc_how = (prev_slots.amount, prev_slots.tenure_months), True  # "when / how will I get it?"
             if not inc_ask and history:
                 inc_ask = tool_fastpaths.monthly_income_followup(question, search_query, prev_slots.amount, prev_slots.payout_mode)
                 inc_follow = inc_ask is not None
             if inc_ask:
                 said = ag.extract_category(question)
                 if inc_ans := await tool_fastpaths.build_monthly_income(
-                    self.pages, cfg, inc_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said, followup=inc_follow
+                    self.pages, cfg, inc_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said or (prev_slots.customer_category if inc_how else None), followup=inc_follow, mechanics=inc_how
                 ):
                     _commit_slots(
                         ag.BankingSlots(product="fd", amount=inc_ask[0], tenure_months=inc_ask[1], payout_mode="monthly", customer_category=said or prev_slots.customer_category)

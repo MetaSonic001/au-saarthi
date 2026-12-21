@@ -901,9 +901,56 @@ def monthly_income_followup(question: str, search_query: str, prev_amount: float
         return None
     if ro.amount_asked(question) or _EMI.search(question) or _LOAN.search(question) or _RD.search(question) or _SAVINGS.search(question):
         return None
-    if not _INCOME_FOLLOWUP.search(question):
+    if not _INCOME_FOLLOWUP.search(question) or payout_mechanics_asked(question, prev_payout):
         return None
     return prev_amount, parse_tenure_months(question, search_query, default=None)
+
+
+# How AU pays a monthly-payout FD, in AU's own words: each pattern finds one kind of policy sentence on the FD pages
+# (never text written here). Order = order shown.
+_PAYOUT_TERMS = [
+    re.compile(r"\b(paid out every month|interest to be paid out|opt for (your )?(monthly )?interest)", re.I),
+    re.compile(r"\bpayout frequency\b[^.]*\banniversary\b|\banniversary basis\b", re.I),
+    re.compile(r"\bmonthly pay\s*-?out\b[^.]*\b(only|available)\b[^.]*\btenures?\b", re.I),
+    re.compile(r"\bdiscounted\b[^.]*\b(rate|rbi)\b", re.I),
+]
+# "will I get it every month?", "when will I get the money?", "how is it paid?"
+_PAYOUT_HOW = re.compile(
+    r"\b(when|how)\b[^?]{0,50}\b(get|receive|paid|pay|payout|credit\w*|come)\b|\bevery month\b|\b(which|what) date\b|\bfrequency\b"
+    r"|\bkab\b|\bkaise\b|कब|कैसे",
+    re.I,
+)
+_HOW_MUCH = re.compile(r"\bhow much\b|\bmax(imum)?\b|\bhighest\b|\bmost\b|\bkitna\b|\bkitni\b|\bcalculate\b|कितना|कितनी", re.I)
+
+
+def payout_mechanics_asked(question: str, prev_payout: str | None) -> bool:
+    """After a monthly-income answer: a question about how / when the payout comes, not about how much."""
+    return prev_payout == "monthly" and bool(_PAYOUT_HOW.search(question)) and not _HOW_MUCH.search(question) and not ro.amount_asked(question)
+
+
+async def _payout_terms(reader: Any, urls: list[str]) -> list[tuple[Any, Any]]:
+    found: list[tuple[Any, Any] | None] = [None] * len(_PAYOUT_TERMS)
+    for u in dict.fromkeys(x for x in urls if x):
+        try:
+            chunks = await reader.chunks(u)
+        except Exception:  # noqa: BLE001 - a page that can't be read only means fewer terms
+            continue
+        for ch in chunks:
+            for sent in ch.sentences:
+                if len(sent.text) > 320:
+                    continue
+                for i, pat in enumerate(_PAYOUT_TERMS):
+                    if found[i] is None and pat.search(sent.text):
+                        found[i] = (sent, ch)
+        if all(found):
+            break
+    return [f for f in found if f]
+
+
+def _clean_term(text: str) -> str:
+    t = re.sub(r"\s+\d{1,2}\.?\s*$", "", text.strip())  # list numbering stuck to the end ("… basis 12.")
+    t = re.sub(r"^[a-z]\)\s*|^\d{1,2}[.)]\s*", "", t)
+    return t if t.endswith((".", "!", "?")) else t + "."
 
 
 def _monthly_payout(amount: float, card_rate: float) -> tuple[float, float]:
@@ -926,6 +973,7 @@ async def build_monthly_income(
     trusted_link: Any = lambda _u: True,
     category: str | None = None,
     followup: bool = False,
+    mechanics: bool = False,
 ) -> Answer | None:
     """`category`: "regular" or "senior" when the customer said which they are (the answer leads with that column)."""
     amount, months = ask
@@ -935,16 +983,32 @@ async def build_monthly_income(
     if not reg:
         return None
     sen = rtab.pick(tables, "fd", "senior")
+    # AU's own monthly-payout table (same effective date) is used as published; without one, the card rate is turned
+    # into its monthly equivalent with the RBI discounted method (rounded the way AU publishes it).
+    m_reg, m_sen = rtab.pick(tables, "fd", "regular", "monthly"), rtab.pick(tables, "fd", "senior", "monthly")
+    same_date = lambda t: t is not None and (not reg.effective or not t.effective or t.effective == reg.effective)  # noqa: E731
+    m_reg = m_reg if same_date(m_reg) else None
+    m_sen = m_sen if same_date(m_sen) else None
+    published = m_reg is not None
+
+    def pay(card_row: Any, pub: Any, mid: float) -> tuple[float | None, Any, float | None]:
+        if card_row is None:
+            return None, None, None
+        pr = pub.at(mid) if pub else None
+        if pr:
+            return float(int(amount * pr.rate / 1200 + 0.5)), pr, pr.rate
+        m_rate, val = _monthly_payout(amount, card_row.rate)
+        return val, card_row, m_rate
 
     rows: list[dict[str, Any]] = []
     for r in reg.rows:
         lo, hi = r.band
         if hi <= 3 + 1e-6:  # monthly payout needs a tenure of more than 3 months
             continue
-        s_row = sen.at((lo + hi) / 2) if sen else None
-        _, reg_pm = _monthly_payout(amount, r.rate)
-        sen_pm = _monthly_payout(amount, s_row.rate)[1] if s_row else None
-        rows.append({"row": r, "s_row": s_row, "reg": reg_pm, "sen": sen_pm})
+        mid = (lo + hi) / 2
+        reg_pm, r_cite, r_rate = pay(r, m_reg, mid)
+        sen_pm, s_cite, _ = pay(sen.at(mid) if sen else None, m_sen, mid)
+        rows.append({"row": r, "s_row": s_cite, "r_cite": r_cite, "reg": reg_pm, "sen": sen_pm, "m_rate": r_rate})
     if not rows:
         return None
 
@@ -956,21 +1020,20 @@ async def build_monthly_income(
     focus = rows[focus_i]
 
     cites = jr.Cites()
-    n_rate = cites.add(focus["row"].sentence, focus["row"].chunk)
+    n_rate = cites.add(focus["r_cite"].sentence, focus["r_cite"].chunk)
     n_sen = cites.add(focus["s_row"].sentence, focus["s_row"].chunk) if focus["s_row"] else n_rate
     for item in cites.items:
         if reg.effective:
             item.effective = reg.effective
-    # a sentence on the table's own pages about monthly / discounted payouts, when the index has one
-    payout_note = None
-    for r in reg.rows:
-        for s in r.chunk.sentences:
-            if re.search(r"monthly\s+(interest\s+)?pay\s*-?out|discounted", s.text, re.I):
-                payout_note = (s, r.chunk)
-                break
-        if payout_note:
-            break
-    n_note = cites.add(*payout_note) if payout_note else n_rate
+    terms = await _payout_terms(reader, [reg.url, m_reg.url if m_reg else "", *extra_urls[:5]])
+    term_n = [(cites.add(sent, ch), _clean_term(sent.text)) for sent, ch in terms]
+    n_note = term_n[0][0] if term_n else n_rate
+    # in the "how is it paid" answer the first term is the lead sentence: not repeated as a bullet
+    shown = term_n[1:] if mechanics and len(term_n) > 1 and _PAYOUT_TERMS[0].search(terms[0][0].text) else term_n
+    how_lines = "\n".join(f"- {t} [{n}]" for n, t in shown)
+    how_head = {"en": "**How AU pays a monthly payout FD** (from AU's terms):", "hi": "**AU मासिक ब्याज FD का भुगतान कैसे करता है** (AU की शर्तें):",
+                "hinglish": "**AU monthly payout FD ka payment kaise karta hai** (AU ki terms):"}[L]  # fmt: skip
+    how_block = f"\n\n{how_head}\n{how_lines}" if shown else ""
 
     if category and not followup:
         followup = False
@@ -1031,6 +1094,22 @@ async def build_monthly_income(
             tail = {"en": f" Senior-citizen rates do not apply to you (they would pay ~{ro.inr(other)}).", "hi": "", "hinglish": ""}[L]
         text = lead + tail + {"en": " The table shows every tenure.", "hi": " हर अवधि तालिका में है।", "hinglish": " Har tenure table mein hai."}[L]
 
+    if mechanics:
+        fig = focus["sen" if senior else "reg"]
+        lead = {
+            "en": f"Yes: with an AU monthly payout FD the interest is paid out to you every month instead of at maturity. [{n_note}]",
+            "hi": f"हाँ: AU मासिक ब्याज FD में ब्याज मैच्योरिटी के बजाय हर महीने आपको मिलता है। [{n_note}]",
+            "hinglish": f"Haan: AU monthly payout FD mein interest maturity ke bajaye har mahine aapko milta hai. [{n_note}]",
+        }[L]
+        amt_line = {
+            "en": f"On **{ro.inr(amount)}** that is about **~{ro.inr(fig)}** a month for **{tenure}**. [{n_sen if senior else n_rate}]",
+            "hi": f"**{ro.inr(amount)}** पर **{tenure}** के लिए यह लगभग **~{ro.inr(fig)}** हर महीने है। [{n_sen if senior else n_rate}]",
+            "hinglish": f"**{ro.inr(amount)}** par **{tenure}** ke liye yeh lagbhag **~{ro.inr(fig)}** har mahine hai. [{n_sen if senior else n_rate}]",
+        }[L]
+        text = f"{lead}{how_block}\n\n{amt_line}"
+    elif not followup:
+        text = text + how_block
+
     has_sen = any(x["sen"] for x in rows)
     cols = {
         "en": ["FD tenure", "Regular customer", "Senior citizen"],
@@ -1043,16 +1122,22 @@ async def build_monthly_income(
     ]
     notes = {
         "en": [
-            f"Monthly amount = {ro.inr(amount)} × the monthly-payout equivalent of AU's quarterly card rate (RBI discounted method, as AU publishes it). Estimates before TDS.",
+            (f"Monthly amount = {ro.inr(amount)} × AU's published monthly-payout rate for each tenure ÷ 12. Estimates before TDS." if published else
+             f"Monthly amount = {ro.inr(amount)} × the monthly-payout equivalent of AU's quarterly card rate (RBI discounted method, as AU publishes it). Estimates before TDS."),
             "Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.",
+            "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.",
         ],
         "hi": [
-            f"मासिक राशि = {ro.inr(amount)} × AU की तिमाही कार्ड दर के बराबर मासिक दर (RBI डिस्काउंटेड तरीका)। TDS से पहले का अनुमान।",
+            (f"मासिक राशि = {ro.inr(amount)} × उस अवधि की AU की प्रकाशित मासिक-भुगतान दर ÷ 12। TDS से पहले का अनुमान।" if published else
+             f"मासिक राशि = {ro.inr(amount)} × AU की तिमाही कार्ड दर के बराबर मासिक दर (RBI डिस्काउंटेड तरीका)। TDS से पहले का अनुमान।"),
             "मासिक भुगतान 3 महीने से ज़्यादा की अवधि पर मिलता है; वरिष्ठ नागरिक कॉलम निवासी वरिष्ठ नागरिकों के लिए है।",
+            "यह AU की प्रकाशित दरों पर आधारित सामान्य जानकारी है, व्यक्तिगत वित्तीय सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
         ],
         "hinglish": [
-            f"Monthly amount = {ro.inr(amount)} × AU ki quarterly card rate ka monthly-payout equivalent (RBI discounted method). TDS se pehle ka estimate.",
+            (f"Monthly amount = {ro.inr(amount)} × us tenure ki AU published monthly-payout rate ÷ 12. TDS se pehle ka estimate." if published else
+             f"Monthly amount = {ro.inr(amount)} × AU ki quarterly card rate ka monthly-payout equivalent (RBI discounted method). TDS se pehle ka estimate."),
             "Monthly payout 3 mahine se zyada ki tenure par milta hai; senior column resident senior citizens ke liye hai.",
+            "Yeh AU ki published rates par general information hai, personal financial advice nahi; booking ke din ki rate lagti hai.",
         ],
     }[L]
     title = {"en": f"Estimated monthly income by FD tenure — {ro.inr(amount)}", "hi": f"FD अवधि के अनुसार अनुमानित मासिक आय — {ro.inr(amount)}",
@@ -1064,7 +1149,7 @@ async def build_monthly_income(
             "columns": cols,
             "rows": table_rows,
             "notes": notes,
-            "source": {"n": n_rate, "title": reg.title, "url": reg.url, "effective": when},
+            "source": {"n": n_rate, "title": (m_reg or reg).title, "url": (m_reg or reg).url, "effective": when},
         },
     )
 
@@ -1075,7 +1160,7 @@ async def build_monthly_income(
             "principal": amount,
             "months": calc_months,
             "quarterly_rate_pct": focus["row"].rate,
-            "monthly_rate_pct": _monthly_payout(amount, focus["row"].rate)[0],  # the same published-style rate as the table
+            "monthly_rate_pct": focus["m_rate"],  # the same monthly rate as the table (published, or RBI method)
             "payout": "monthly",
             "category": "regular",
             "tenure_band": tenure,
@@ -1168,7 +1253,7 @@ def loan_tenure_table(principal: float, rate: float, months: float | None, short
         for d in data
     ]
     notes = {
-        "en": [f"Reducing-balance EMI at the {rate:g}% p.a. you gave; AU's actual rate and tenure depend on the loan type, your profile and the sanction."],
+        "en": [f"Reducing-balance EMI at the {rate:g}% p.a. you gave; AU's actual rate and tenure depend on the loan type, your profile and the sanction. General information, not personalised financial advice."],
         "hi": [f"आपकी बताई {rate:g}% सालाना दर पर घटते बैलेंस वाली EMI; AU की असल दर और अवधि लोन के प्रकार, प्रोफ़ाइल और मंज़ूरी पर निर्भर है।"],
         "hinglish": [f"Aapki di hui {rate:g}% p.a. rate par reducing-balance EMI; AU ki actual rate aur tenure loan type, profile aur sanction par depend karti hai."],
     }[L]

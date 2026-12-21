@@ -33,6 +33,13 @@ _AGENT_TRIGGER = re.compile(
     re.I,
 )
 _HAS_NUMBER = re.compile(r"[\d\u0966-\u096f]")
+# Words that also appear in plain information questions ("difference between cumulative and payout FDs", "compare
+# these accounts"): they start the (costly) tool loop only with a figure in the question or a calculation word.
+_SOFT_TRIGGER = re.compile(
+    r"compare|comparison|vs\.?|versus|difference|payout|monthly\s+payout|quarterly\s+payout|break|premature|what\s+if|tax[- ]?saver|80c",
+    re.I,
+)
+_HARD_TRIGGER = re.compile(r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|afford)\b", re.I)
 _DERIVED_TRIGGER = re.compile(
     r"\b(total|difference|more|less|save|saving|after[- ]?tax|post[- ]?tax|tax\s+slab|inflation|real\s+return|"
     r"pre[- ]?pay|prepayment|part[- ]?pay|foreclose|yield|effective|double|how\s+long|"
@@ -46,7 +53,8 @@ def should_run_agent(question: str, search_query: str = "", *, is_slot_followup:
     if is_slot_followup:
         return True
     combined = f"{question} {search_query}"
-    if _AGENT_TRIGGER.search(combined):
+    m = _AGENT_TRIGGER.search(combined)
+    if m and not (_SOFT_TRIGGER.fullmatch(m.group(0)) and not _HAS_NUMBER.search(question) and not _HARD_TRIGGER.search(combined)):
         return True
     return bool(_HAS_NUMBER.search(question) and _DERIVED_TRIGGER.search(combined))
 
@@ -353,15 +361,23 @@ class AgentRunner:
                     timeout=min(15.0, max(2.0, self.total_timeout_s - (time.monotonic() - t0))),
                 )
             except Exception as exc:
-                log.warning("agent.llm_failed", step=step, error=repr(exc))
-                fb = _render_tool_fallback(ledger, lang, trusted_link)
-                if fb:
-                    outcome.answer = fb
-                    outcome.reason = "llm_error_tool_fallback"
+                detail = getattr(getattr(exc, "response", None), "text", "") or ""
+                recovered = _recover_final_answer(detail, {t["function"]["name"] for t in schemas if "function" in t})
+                if recovered is not None:
+                    # gpt-oss sent its final JSON answer as a call to a tool that does not exist ("json"); the provider
+                    # refused it (tool_use_failed) but returned the generation: use it as the final message.
+                    log.info("agent.final_answer_recovered", step=step)
+                    res = LLMResult(text=recovered, model=model)
+                else:
+                    log.warning("agent.llm_failed", step=step, error=repr(exc), detail=detail[:400])
+                    fb = _render_tool_fallback(ledger, lang, trusted_link)
+                    if fb:
+                        outcome.answer = fb
+                        outcome.reason = "llm_error_tool_fallback"
+                        return outcome
+                    outcome.fell_back = True
+                    outcome.reason = "llm_error"
                     return outcome
-                outcome.fell_back = True
-                outcome.reason = "llm_error"
-                return outcome
 
             outcome.llm_results.append(res)
 
@@ -576,3 +592,18 @@ class AgentRunner:
             ),
             [],
         )
+
+
+def _recover_final_answer(detail: str, tool_names: set[str]) -> str | None:
+    """The JSON answer inside a provider `tool_use_failed` error, when the model called a tool that does not exist
+    (gpt-oss on Groq calls an imaginary `json` tool for its final answer). Anything else returns None."""
+    if "tool_use_failed" not in detail:
+        return None
+    try:
+        gen = json.loads(json.loads(detail)["error"]["failed_generation"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(gen, dict) or gen.get("name") in tool_names or not isinstance(gen.get("arguments"), dict):
+        return None
+    args = gen["arguments"]
+    return json.dumps(args, ensure_ascii=False) if "answer" in args else None

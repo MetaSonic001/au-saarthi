@@ -1,0 +1,333 @@
+{
+ "meta": {
+  "label": "round1-final",
+  "when": "2026-12-21 18:41:25",
+  "provider": "openai_compat",
+  "answer_model": "openai/gpt-oss-120b",
+  "fallback_model": "openai/gpt-oss-20b",
+  "fast_model": "openai/gpt-oss-20b",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "R01",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 14325,
+   "last_latency_ms": 14325,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R03",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 780,
+   "last_latency_ms": 780,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R04",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 551,
+   "last_latency_ms": 551,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R06",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 599,
+   "last_latency_ms": 599,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R08",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 113,
+   "last_latency_ms": 113,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R09",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2658,
+   "last_latency_ms": 2658,
+   "tokens": 5675,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "R10",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 527,
+   "last_latency_ms": 527,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R12",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2508,
+   "last_latency_ms": 2508,
+   "tokens": 4897,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "P01",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 629,
+   "last_latency_ms": 629,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P02",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 951,
+   "last_latency_ms": 951,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P03",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 724,
+   "last_latency_ms": 724,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P05",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2481,
+   "last_latency_ms": 2481,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P07",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 729,
+   "last_latency_ms": 729,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "U01",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 4497,
+   "last_latency_ms": 2330,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "U02",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1793,
+   "last_latency_ms": 1083,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "C01",
+   "category": "conditions",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2109,
+   "last_latency_ms": 2109,
+   "tokens": 4503,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C02",
+   "category": "conditions",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1623,
+   "last_latency_ms": 1623,
+   "tokens": 6369,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "C06",
+   "category": "conditions",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 14682,
+   "last_latency_ms": 14682,
+   "tokens": 3417,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "D02",
+   "category": "discovery",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2896,
+   "last_latency_ms": 2896,
+   "tokens": 4408,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "M02",
+   "category": "multi_turn",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 5924,
+   "last_latency_ms": 731,
+   "tokens": 4319,
+   "models": [
+    "openai/gpt-oss-120b"
+   ],
+   "failed": []
+  },
+  {
+   "id": "A08",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 171,
+   "last_latency_ms": 171,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A05",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "router",
+   "latency_ms": 4,
+   "last_latency_ms": 4,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  }
+ ]
+}
