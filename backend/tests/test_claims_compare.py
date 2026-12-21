@@ -223,7 +223,7 @@ def test_calculation_questions_use_the_row_for_that_tenure() -> None:
     assert inr(577269.77) == "₹5,77,270" and inr(1526.25) == "₹1,526"
     cfg = default_config()
     a = asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 24.0), Lang.EN, None))  # type: ignore[arg-type]
-    assert a is not None and "**7.00%**" in a.text and "18 months 1 days to 24 months" in a.text
+    assert a is not None and "**7.00%**" in a.text and "18 months 1 day to 24 months" in a.text
     sen = asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 24.0), Lang.EN, "senior"))  # type: ignore[arg-type]
     assert sen is not None and "**7.50%**" in sen.text
     # no row covers 200 months: nothing is guessed, the model path answers

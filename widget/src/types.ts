@@ -17,6 +17,142 @@ export interface Citation {
   effective?: string | null;
 }
 
+export interface CitationRef {
+  n: number;
+  url: string;
+  title: string;
+  section?: string;
+  quote: string;
+  effective?: string | null;
+  highlight_url?: string;
+}
+
+export interface ScheduleRow {
+  period: number | string;
+  label?: string;
+  opening?: number | null;
+  deposit_or_emi?: number | null;
+  principal?: number | null;
+  interest: number;
+  closing?: number | null;
+  rate_pct?: number | null;
+  note?: string;
+}
+
+export interface CalcRateUsed {
+  value: number;
+  text: string;
+  tenure_band?: string;
+  compounding?: number;
+  effective?: string | null;
+  source?: CitationRef | null;
+}
+
+export interface CalcTaxAndSafety {
+  estimated_tds?: number | null;
+  tds_threshold?: number | null;
+  tds_rate?: number | null;
+  form_15gh_eligible_note?: string | null;
+  dicgc_covered?: boolean | null;
+  dicgc_excess?: number | null;
+  note?: string | null;
+}
+
+export interface CalcAlternative {
+  label: string;
+  detail: string;
+  gain?: string | number | null;
+  months?: number;
+  rate_pct?: number;
+}
+
+export interface CalcInteractive {
+  kind: "fd" | "rd" | "emi" | "savings" | string;
+  mode?: string;
+  amount?: number;
+  monthly?: number;
+  target?: number;
+  months?: number;
+  rate?: number;
+  rate_text?: string;
+  rate_min?: number;
+  rate_max?: number;
+  category?: string;
+  max_amount?: number;
+  min_amount?: number;
+  compounding?: number;
+  table?: { lo: number; hi: number; rate: number; rate_text: string; tenure: string; n: number; cite?: number | null }[];
+  table_senior?: { lo: number; hi: number; rate: number; rate_text: string; tenure: string; n: number; cite?: number | null }[];
+  table_monthly?: { lo: number; hi: number; rate: number; rate_text: string; tenure: string; n: number; cite?: number | null }[];
+  slabs?: { lo: number; hi: number | null; rate: number; label?: string; flat_above?: boolean }[];
+  [k: string]: any;
+}
+
+export type CalculatorKind =
+  | "fd_cumulative"
+  | "fd_payout"
+  | "rd"
+  | "rd_goal"
+  | "emi"
+  | "loan_eligibility"
+  | "savings_interest"
+  | "goal_planner"
+  | "fd_vs_rd"
+  | "maturity_date"
+  | "fd_ladder"
+  | "premature_withdrawal"
+  | "tds"
+  | "expression"
+  | "loan_prepayment"
+  | "post_tax_return"
+  | "effective_yield"
+  | "real_return"
+  | "simple_compound";
+
+/** Unified calculator output contract mirroring backend/src/saarthi/calculators/schemas.py (audit 02 §6.2). */
+export interface CalcResult {
+  calculator: CalculatorKind;
+  title: string;
+  inputs: Record<string, any>;
+  rate_used?: CalcRateUsed | null;
+  summary: Record<string, any>;
+  schedule?: ScheduleRow[];
+  tax_and_safety?: CalcTaxAndSafety;
+  alternatives?: CalcAlternative[];
+  assumptions?: string[];
+  disclaimer: string;
+  citations?: CitationRef[];
+  interactive?: CalcInteractive | null;
+}
+
+export interface TableCardSource {
+  n?: number | null;
+  cite?: number | null;
+  title?: string;
+  url?: string;
+  effective?: string | null;
+}
+
+export type TableCell = string | { text: string };
+
+export interface TableObjectRow {
+  cells: TableCell[];
+  cite?: number | null;
+  highlight?: boolean;
+}
+
+export type TableNote = string | { text: string; cite?: number | null };
+
+/** Shared table card data contract. */
+export interface TableCardData {
+  columns: string[];
+  rows: string[][] | TableObjectRow[];
+  caption?: string;
+  source?: TableCardSource | null;
+  notes?: TableNote[];
+  highlight_row?: number | null;
+}
+
 export interface ActionButton {
   id: string;
   label: string;
@@ -28,8 +164,26 @@ export interface ActionButton {
   product?: string;
 }
 
+export type CardType =
+  | "rate_highlight"
+  | "fd_calculator"
+  | "rd_calculator"
+  | "calc_result"
+  | "table"
+  | "comparison"
+  | "conditions"
+  | "checklist"
+  | "steps"
+  | "channels"
+  | "eligibility"
+  | "sources"
+  | "journey"
+  | "journeys"
+  | "products"
+  | "chooser";
+
 export interface Card {
-  type: "rate_highlight" | "fd_calculator" | "rd_calculator" | "comparison" | "checklist" | "steps" | "channels" | "eligibility" | "sources" | "journey" | "journeys" | "products" | "chooser" | "table" | "calculation" | "conditions";
+  type: CardType | (string & {});
   title: string;
   data: any;
 }
@@ -105,7 +259,7 @@ export interface SourcePreview {
 }
 
 export interface Turn {
-  /** Arrived in this view (revealed sentence by sentence); false for replies restored from earlier. */
+  /** Arrived in this view (revealed subtly); false for replies restored from earlier. */
   fresh?: boolean;
   id: string;
   role: "user" | "assistant";
@@ -115,6 +269,9 @@ export interface Turn {
   reading?: SourcePreview[]; // pages being read while the answer is checked
   speak?: boolean; // read this reply aloud when it arrives
   error?: string;
+  /** Original question that failed so Retry can re-ask it. */
+  retryQuestion?: string;
+  retryOpts?: { simple?: boolean; voice?: boolean };
   /** A one-off note shown on this reply only (e.g. "we removed your OTP before sending"). */
   notice?: string;
 }

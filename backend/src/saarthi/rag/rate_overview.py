@@ -14,7 +14,7 @@ If the table cannot be read, both return None and the normal model path answers.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Literal
 
 from saarthi.conversion import journeys as jr
 from saarthi.domain import Answer, AnswerStatus, Card, Intent, Lang
@@ -29,6 +29,12 @@ _RATE = re.compile(r"\b(rates?|interest|byaj|returns?|kitna (milta|milega))\b|�
 # Products built on a deposit (overdraft / loan against FD, sweep, lien) have their own rates and terms: a deposit
 # rate table must never answer them. Typos ("oevrdraft aggainst FD") included.
 _ON_DEPOSIT = re.compile(r"\bo\w{0,3}draft|\bod\b|\ba+g+a?i?n+s+t\b|\bsweep|\blien\b|ओवरड्राफ्ट|के बदले|के खिलाफ", re.I)
+_AGENT_ONLY_MATH = re.compile(
+    r"\b(pre[- ]?pay|prepayment|part[- ]?pay\w*|foreclos\w*|post[- ]?tax|after[- ]?tax|tax\s+slab|"
+    r"real\s+return|inflation|effective\s+(?:annual\s+)?yield|annuali[sz]ed\s+yield|"
+    r"simple\s+(?:vs|versus|and)\s+compound)\b|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब",
+    re.I,
+)
 
 _NARROW = re.compile(
     r"\b(non[- ]?callable|bulk|monthly|quarterly|payout|green|tax|80c|nre|nro|nri|mibor|mclr|loan|penalt|premature|"
@@ -150,6 +156,11 @@ T: dict[str, dict[str, str]] = {
         "hinglish": "{dur} ({t}) ke liye senior citizens ki AU {p} rate **{r}** p.a. hai{s}.",
     },
     "who_senior": {"en": " for senior citizens", "hi": " वरिष्ठ नागरिकों के लिए", "hinglish": " senior citizens ke liye"},
+    "assumed_quarterly": {
+        "en": "This table publishes no annual yield, so this assumes quarterly compounding as in AU's regular FD table; check the exact amount when you book.",
+        "hi": "इस तालिका में सालाना यील्ड नहीं दी गई है, इसलिए AU की सामान्य FD तालिका की तरह तिमाही चक्रवृद्धि मानी गई है; बुक करते समय सही राशि जाँच लें।",
+        "hinglish": "Is table mein annual yield nahi di gayi, isliye AU ki regular FD table ki tarah quarterly compounding maani gayi hai; book karte waqt exact amount check karein.",
+    },
     "simple_interest": {
         "en": "AU publishes no annual yield for this tenure, so this uses simple interest; check the exact amount when you book.",
         "hi": "इस अवधि के लिए AU सालाना यील्ड नहीं देता, इसलिए यह साधारण ब्याज से है; बुक करते समय सटीक राशि देख लें।",
@@ -203,12 +214,16 @@ def _duration(months: float, lang: str) -> str:
 
 
 def _tenure(r: jr.RateRow) -> str:
-    return re.sub(r"\s+", " ", r.tenure.lower()).strip()
+    t = re.sub(r"\s+", " ", r.tenure.lower()).strip()
+    t = re.sub(r"\b1 days\b", "1 day", t)
+    return re.sub(r"\b1 months\b", "1 month", t)
 
 
 def product_asked(question: str, search_query: str = "") -> str | None:
     """'fd' / 'rd' when the question is a broad rate question about that deposit, else None."""
     text = f"{question} {search_query}"
+    if _AGENT_ONLY_MATH.search(question):
+        return None
     if not _RATE.search(text) or _NARROW.search(question) or _ON_DEPOSIT.search(question) or asked_tenure(question, search_query) is not None:
         return None
     if len(facets(question)) >= 2:
@@ -244,6 +259,8 @@ def amount_asked(question: str) -> float | None:
 def tenure_rate_asked(question: str, search_query: str = "") -> tuple[str, float] | None:
     """(product, months) for "FD rate for 1 year" / "2 saal ki RD rate": one tenure, no amount, no special variant."""
     text = f"{question} {search_query}"
+    if _AGENT_ONLY_MATH.search(question):
+        return None
     if not _RATE.search(text) or amount_asked(question) or _CALC.search(question) or len(facets(question)) >= 2 or _ON_DEPOSIT.search(question):
         return None
     if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|tax|80c|\bnr[eio]\b|fcnr|nri|mclr|loan|premature|penalt|tds", question, re.I):
@@ -319,9 +336,12 @@ _STOP = {"the", "a", "an", "of", "for", "and", "fixed", "deposit", "deposits", "
 async def fixed_tenure_variant(
     reader: jr.PageReader, cfg: dict[str, Any], question: str, search_query: str, lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
 ) -> Answer | None:
-    """'Tax saver FD rate?' → the page's note says tax saver FDs are 60 months only → that row, with the note cited."""
+    """'Tax saver FD rate?' (or with an amount) → the page's note says tax saver FDs are 60 months only → that row, with the note cited."""
     text = f"{question} {search_query}"
-    if not _RATE.search(text) or not _FD.search(question) or amount_asked(question) or _ON_DEPOSIT.search(question):
+    amt = amount_asked(question)
+    if not _FD.search(question) or _ON_DEPOSIT.search(question):
+        return None
+    if not (_RATE.search(text) or _CALC.search(question) or amt):
         return None  # only a question about a deposit ("tax saver FD"), never "how is savings interest taxed"
     q_words = {w for w in re.findall(r"[a-z]+", question.lower()) if w not in _STOP}
     tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
@@ -337,7 +357,11 @@ async def fixed_tenure_variant(
             # every word of the variant's name is in the question, allowing other endings ("saver" ~ "saving")
             if not name_words or not all(any(q.startswith(w[:3]) for q in q_words) for w in name_words):
                 continue
-            ans = await at_tenure(reader, cfg, ("fd", float(m.group(2))), lang, category, extra_urls)
+            fixed_months = float(m.group(2))
+            if amt:
+                ans = await calculate(reader, cfg, ("fd", amt, fixed_months), lang, category, extra_urls)
+            else:
+                ans = await at_tenure(reader, cfg, ("fd", fixed_months), lang, category, extra_urls)
             if not ans:
                 return None
             # The note becomes source 1; every existing number (text and cards) moves up by one.
@@ -361,7 +385,15 @@ async def fixed_tenure_variant(
 
 def _shift_cites(v: Any) -> Any:
     if isinstance(v, dict):
-        return {k: (x + 1 if k == "cite" and isinstance(x, int) else _shift_cites(x)) for k, x in v.items()}
+        out: dict[str, Any] = {}
+        for k, x in v.items():
+            if k in ("cite", "citation_n") and isinstance(x, int):
+                out[k] = x + 1
+            elif k == "n" and isinstance(x, int) and ("quote" in v or "url" in v):
+                out[k] = x + 1
+            else:
+                out[k] = _shift_cites(x)
+        return out
     if isinstance(v, list):
         return [_shift_cites(x) for x in v]
     return v
@@ -377,37 +409,37 @@ _BEST = re.compile(
 def compare_asked(question: str, search_query: str = "") -> tuple[str, float] | None:
     """('fd', amount) for "which FD tenure gives the best returns for ₹1 lakh?": an amount, no tenure, a 'best' word."""
     text = f"{question} {search_query}"
+    if _AGENT_ONLY_MATH.search(question):
+        return None
     if not _BEST.search(question) or not _FD.search(text) or _RD.search(text) or asked_tenure(question, search_query) is not None:
         return None
-    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|tax|80c|\bnri?\b|fcnr", question, re.I) or _ON_DEPOSIT.search(question):
+    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|tax|80c|\bnr[eio]\b|\bnri\b|fcnr", question, re.I) or _ON_DEPOSIT.search(question):
         return None
     amount = amount_asked(question)
     return ("fd", amount) if amount else None
 
 
-def calc_asked(question: str, search_query: str = "", context_amount: float | None = None) -> tuple[str, float, float] | None:
-    """(product, amount, months) for "how much will I get" questions that give an amount and a tenure.
-
-    context_amount: the amount the customer stated earlier in the conversation ("I have ₹10 lakh…" then "What about
-    18 months?"): a follow-up naming only a tenure is the same calculation for the new tenure."""
-    follow_up = bool(context_amount) and not amount_asked(question) and asked_tenure(question) is not None
-    if not _CALC.search(question) and not follow_up:
+def calc_asked(question: str, search_query: str = "") -> tuple[str, float, float] | None:
+    """(product, amount, months) for "how much will I get" questions that give an amount and a tenure."""
+    if not _CALC.search(question) or _AGENT_ONLY_MATH.search(question):
         return None
-    amount, months = amount_asked(question) or (context_amount if follow_up else None), asked_tenure(question, search_query)
+    amount, months = amount_asked(question), asked_tenure(question, search_query)
     if not amount or not months:
         return None
     text = f"{question} {search_query}"
     instalment = bool(_INSTALMENT.search(question)) and not _PAYOUT.search(question)
     q_variant = _INSTALMENT.sub(" ", question) if instalment else question
-    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|\bnri?\b|fcnr", q_variant, re.I) or _ON_DEPOSIT.search(question):
-        return None  # special variants: the model answers from their own tables
-    product = "rd" if (_RD.search(text) and not _FD.search(text)) or (instalment and not _FD.search(question)) else "fd"
+    if re.search(r"non[- ]?callable|monthly|quarterly|payout|bulk|green|tax|80c|\bnr[eio]\b|\bnri\b|fcnr", q_variant, re.I) or _ON_DEPOSIT.search(question):
+        return None  # special variants: fixed_tenure_variant or the model answers from their own tables
+    rd, fd = bool(_RD.search(text)), bool(_FD.search(text))
+    if rd and fd:
+        return None  # comparison question: handled by fd_vs_rd / agent path, never silently FD only
+    if instalment and not fd:
+        return "rd", amount, months
+    if not rd and not fd:
+        return None  # never default unrelated questions (e.g. savings/loans) to FD
+    product = "rd" if rd else "fd"
     return product, amount, months
-
-
-def rd_maturity(monthly: float, rate: float, months: int) -> float:
-    """Each instalment compounds quarterly from its deposit month to maturity (the widget's rdFactor, the same sum)."""
-    return sum(monthly * (1 + rate / 400) ** (k / 3) for k in range(1, months + 1))
 
 
 def _scope(t: rtab.RateTable, lang: str) -> str:
@@ -538,7 +570,9 @@ async def build(
     if rows:
         cols = [_t("regular", L)] + ([_t("senior", L)] if sen else [])
         src = {"title": reg.title, "url": reg.url, "effective": rtab.short_date(reg.effective)}
-        cards.append(Card(type="comparison", title=_t("table", L).format(p=name), data={"columns": cols, "rows": rows, "source": src, "first_column": _t("tenure_col", L)}))
+        cards.append(
+            Card(type="comparison", title=_t("table", L).format(p=name), data={"columns": cols, "rows": rows, "source": src, "first_column": _t("tenure_col", L)})
+        )
     # Terms that change what the customer gets, each from the page's own terms (English: the page's words).
     chunks = await reader.chunks(reg.url)
     notes: list[dict[str, Any]] = []
@@ -658,24 +692,118 @@ async def calculate(
     cites = jr.Cites()
     n = cites.add(row.sentence, row.chunk)
     who = _t("who_senior", L) if use_senior else ""
-    if product == "fd":
-        comp = lead.compounding(row)
-        mat = rtab.maturity(amount, row.rate, months, comp)
-        text = (
-            _t("calc_fd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount))
-            + f" [{n}]"
+    calc_res_card: Card | None = None
+    try:
+        from saarthi.calculators.deposits import calc_fd, calc_rd
+        from saarthi.calculators.schemas import CitationRef
+
+        c_item = cites.items[0] if cites.items else None
+        cit_ref = (
+            CitationRef(
+                n=c_item.n,
+                url=c_item.url,
+                title=c_item.title,
+                section=c_item.section,
+                quote=c_item.quote,
+                effective=lead.effective,
+                highlight_url=c_item.highlight_url,
+            )
+            if c_item
+            else None
         )
-        if comp == 0:
-            text += " " + _t("simple_interest", L)
-        value, label = inr(mat), _duration(months, L)
-    else:
-        mat = rd_maturity(amount, row.rate, int(round(months)))
-        paid = amount * int(round(months))
-        text = (
-            _t("calc_rd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), paid=inr(paid), int=inr(mat - paid))
-            + f" [{n}]"
+        cat_lit: Literal["regular", "senior"] = "senior" if use_senior else "regular"
+        if product == "fd":
+            comp = lead.compounding(row)
+            mat = rtab.maturity(amount, row.rate, months, comp)
+            text = (
+                _t("calc_fd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount))
+                + f" [{n}]"
+            )
+            if comp == 0:
+                text += " " + _t("simple_interest", L)
+            elif not lead.yields:
+                text += " " + _t("assumed_quarterly", L)
+            value, label = inr(mat), _duration(months, L)
+            res_obj = calc_fd(
+                principal=amount,
+                rate_pct=row.rate,
+                months=months,
+                compounding=comp,
+                category=cat_lit,
+                tenure_band=row.tenure,
+                citation=cit_ref,
+            )
+            inter_kind = "fd"
+        else:
+            res_obj = calc_rd(
+                monthly_deposit=amount,
+                months=round(months),
+                rate_pct=row.rate,
+                compounding=lead.compounding(row) or 4,
+                category=cat_lit,
+                tenure_band=row.tenure,
+                citation=cit_ref,
+            )
+            mat = res_obj.summary["maturity"]
+            paid = res_obj.summary["total_principal"]
+            earned = res_obj.summary["total_interest"]
+            text = (
+                _t("calc_rd", L).format(
+                    r=row.rate_text,
+                    t=_tenure(row),
+                    who=who,
+                    amt=inr(amount),
+                    dur=_duration(months, L),
+                    mat=inr(mat),
+                    paid=inr(paid),
+                    int=inr(earned),
+                )
+                + f" [{n}]"
+            )
+            value, label = inr(mat), _duration(months, L)
+            inter_kind = "rd"
+        res_data = res_obj.model_dump(mode="json")
+        if "effective_rate_pct" in res_data.get("summary", {}):
+            res_data["summary"]["effective_rate"] = res_data["summary"]["effective_rate_pct"]
+        res_inter = dict(res_data.get("interactive") or {})
+        res_inter.update(
+            {
+                "kind": inter_kind,
+                "amount": round(amount, 2),
+                "months": round(months),
+                "category": cat_lit,
+                "table": _calc_rows(reg, cites),
+                "table_senior": _calc_rows(sen, cites),
+            }
         )
-        value, label = inr(mat), _duration(months, L)
+        if product == "rd":
+            res_inter["monthly"] = round(amount, 2)
+        res_data["interactive"] = res_inter
+        calc_res_card = Card(type="calc_result", title=res_obj.title, data=res_data)
+    except ValueError:
+        if product == "fd":
+            comp = lead.compounding(row)
+            mat = rtab.maturity(amount, row.rate, months, comp)
+            text = (
+                _t("calc_fd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), int=inr(mat - amount))
+                + f" [{n}]"
+            )
+            if comp == 0:
+                text += " " + _t("simple_interest", L)
+            elif not lead.yields:
+                text += " " + _t("assumed_quarterly", L)
+            value, label = inr(mat), _duration(months, L)
+        else:
+            n_mo = round(months)
+            mat = sum(amount * (1 + row.rate / 400) ** (k / 3) for k in range(1, n_mo + 1))
+            paid = amount * n_mo
+            text = (
+                _t("calc_rd", L).format(r=row.rate_text, t=_tenure(row), who=who, amt=inr(amount), dur=_duration(months, L), mat=inr(mat), paid=inr(paid), int=inr(mat - paid))
+                + f" [{n}]"
+            )
+            value, label = inr(mat), _duration(months, L)
+        calc_res_card = None
+
     cards = [
         Card(
             type="rate_highlight",
@@ -689,6 +817,7 @@ async def calculate(
                 "cite": n,
             },
         ),
+        *([calc_res_card] if calc_res_card else []),
         calculator_card(product, reg, sen, "senior" if use_senior else "regular", months, amount, L, cites),
     ]
     _stamp(cites, tables)

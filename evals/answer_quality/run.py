@@ -209,7 +209,7 @@ def run_checks(checks: dict[str, Any], ans: dict[str, Any], rendered: str, refs:
         add("min_citations", len(ans.get("citations", [])) >= checks["min_citations"], str(len(ans.get("citations", []))))
     if checks.get("structured"):
         kinds = [c["type"] for c in ans.get("cards", [])]
-        ok = any(k in ("comparison", "table", "calculation", "fd_calculator", "rd_calculator", "rate_highlight") for k in kinds)
+        ok = any(k in ("comparison", "table", "calculation", "calc_result", "fd_calculator", "rd_calculator", "rate_highlight") for k in kinds)
         add("structured", ok, ",".join(kinds) or "prose only")
     return res
 

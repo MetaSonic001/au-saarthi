@@ -91,7 +91,7 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "latency_ms_p95": _p95(lat),
         }
 
-    out = {"overall": block(rows), "by_language": {}, "by_category": {}}
+    out: dict[str, Any] = {"overall": block(rows), "by_language": {}, "by_category": {}}
     for lang in sorted({r["lang"] for r in rows}):
         out["by_language"][lang] = block([r for r in rows if r["lang"] == lang])
     for cat in sorted({r["category"] for r in rows}):
@@ -183,11 +183,12 @@ async def run_conversion(args: argparse.Namespace) -> int:
     if args.limit:
         items = items[: args.limit]
     rows = await (_api(items, args.api, args.gap) if args.api else _offline(items))
-    report = {
+    summary = summarise(rows)
+    report: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "mode": "api" if args.api else "offline_no_llm",
         "dataset": str(path),
-        "summary": summarise(rows),
+        "summary": summary,
         "results": rows,
     }
     out = get_settings().data_dir / "reports"
@@ -195,9 +196,9 @@ async def run_conversion(args: argparse.Namespace) -> int:
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     f = out / f"conversion-{report['mode']}-{stamp}.json"
     f.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(report["summary"]["overall"], indent=2))
-    print("by language:", json.dumps(report["summary"]["by_language"]))
-    print(f"failures: {len(report['summary']['failures'])} · report: {f}")
+    print(json.dumps(summary["overall"], indent=2))
+    print("by language:", json.dumps(summary["by_language"]))
+    print(f"failures: {len(summary['failures'])} · report: {f}")
     return 0
 
 

@@ -13,10 +13,37 @@ from saarthi.ingest.facts import parse_inr
 from saarthi.rag.claims import check_claims
 
 CITE = re.compile(r"\[(S\d+)\]")
+CITE_S = CITE
+CITE_T = re.compile(r"\[(T\d+)\]")
+CITE_ANY = re.compile(r"\[([ST]\d+)\]")
 _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 _INR = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*(lakhs?|crores?|cr|k)?\b", re.I)
 _NUM = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?![\w])")
 _URL = re.compile(r"https?://[^\s)\]>\"']+")
+_ABBREV_END = re.compile(r"\b(?:p\.a|w\.e\.f|rs|e\.g|i\.e|no|mr|mrs|ms|dr|approx|vs|etc)\.$", re.I)
+_SENT_SPLIT = re.compile(r"(?<=[.!?।])\s+(?=[\"'*(A-Z₹\u0900-\u097F-])")
+
+
+def _split_provenance_segments(text: str) -> list[str]:
+    """Split answer prose into line/sentence segments without breaking decimals or common banking abbreviations."""
+    segments: list[str] = []
+    for line in re.split(r"\n+", text or ""):
+        ln = line.strip()
+        if not ln:
+            continue
+        # Preserve sentences ending with abbreviations like "p.a." or "Rs."
+        parts = _SENT_SPLIT.split(ln)
+        cur = ""
+        for part in parts:
+            cur = f"{cur} {part}".strip() if cur else part
+            # If current chunk ends with an abbreviation (not followed by a closing bracket citation), keep joining.
+            if _ABBREV_END.search(cur):
+                continue
+            segments.append(cur)
+            cur = ""
+        if cur:
+            segments.append(cur)
+    return segments or ([text] if text else [])
 
 _POLICY: list[tuple[str, str]] = [
     (r"\b(i|we) (have|'ve)? ?(blocked|transferred|opened|booked|closed|activated|updated|cancelled|sent)\b", "claims_action"),
@@ -38,7 +65,8 @@ _LOAN_Q = re.compile(r"\b([a-z][a-z-]*(?:\s+[a-z][a-z-]*)?)\s+loans?\b", re.I)
 _NOT_A_TYPE = set(
     "a an the my your any this that which what of for ka ki ke ko on in is are bank au new existing take taking get getting "
     "apply applying avail about kya mera meri mujhe to do can i how much eligible eligibility interest rate rates emi "
-    "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own".split()
+    "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own "
+    "lakh lakhs lac lacs crore crores cr thousand rs inr rupee rupees".split()
 )
 _SYNONYMS = {
     "home": ("home", "housing"),
@@ -75,9 +103,21 @@ class VerifyResult:
     used_ids: list[str] = field(default_factory=list)
 
 
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def _normalize_digits(text: str) -> str:
+    """Normalize Devanagari digits (०–९) and common Hindi unit words for deterministic number extraction."""
+    t = text.translate(_DEVANAGARI_DIGITS).replace("\u00a0", " ")
+    t = re.sub(r"लाख", " lakh", t)
+    t = re.sub(r"करोड़|करोड", " crore", t)
+    t = re.sub(r"\blacs?\b", "lakh", t, flags=re.I)
+    return t
+
+
 def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
     """(percentages, rupee amounts, other numbers) found in text, as floats."""
-    t = text.replace(" ", " ")
+    t = _normalize_digits(text)
     pct = {float(m.group(1)) for m in _PCT.finditer(t)}
     # Table cells whose column header carries the unit: "MCLR (%): 11.90" or "Rate (% p.a.): 7.25"
     pct |= {float(m.group(1)) for m in re.finditer(r"\(\s*%[^)]*\)\s*\*?:\s*(\d+(?:\.\d+)?)", t)}
@@ -100,7 +140,105 @@ def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
 
 
 def _strip_citations(text: str) -> str:
-    return CITE.sub("", text)
+    return CITE_ANY.sub("", text)
+
+
+def calc_result_numbers(result: Any) -> set[float]:
+    """Extract numeric outputs produced by a deterministic `CalcResult` (reusable by fast paths and Wave 2B `[T#]` provenance)."""
+    out: set[float] = set()
+
+    def _add(val: Any) -> None:
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            return
+        fv = float(val)
+        if not (-1e15 < fv < 1e15):
+            return
+        out.add(fv)
+        out.add(round(fv, 2))
+        out.add(float(round(fv)))
+
+    def _walk(obj: Any) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in ("url", "highlight_url", "quote", "sentence_id", "source"):
+                    continue
+                if k == "tds_rate" and isinstance(v, (int, float)):
+                    _add(v)
+                    _add(v * 100.0)
+                else:
+                    _walk(v)
+        elif isinstance(obj, list):
+            for x in obj:
+                _walk(x)
+        else:
+            _add(obj)
+
+    if result is None:
+        return out
+    for attr in ("inputs", "rate_used", "summary", "tax_and_safety", "alternatives"):
+        val = getattr(result, attr, None) if not isinstance(result, dict) else result.get(attr)
+        _walk(val)
+    sched = getattr(result, "schedule", None) if not isinstance(result, dict) else result.get("schedule")
+    for row in sched or []:
+        row_d = row.model_dump() if hasattr(row, "model_dump") else row
+        if isinstance(row_d, dict):
+            for k in ("opening", "deposit_or_emi", "principal", "interest", "closing", "rate_pct"):
+                _add(row_d.get(k))
+    return out
+
+
+def _is_trusted_number(val: float, trusted: set[float] | None) -> bool:
+    if not trusted:
+        return False
+    if val in trusted:
+        return True
+    return any(abs(val - t) <= 0.011 for t in trusted)
+
+
+def _format_indian(val: float) -> str:
+    """Format a number with Indian grouping (e.g. 1100000 -> 11,00,000)."""
+    neg = val < 0
+    v = abs(val)
+    rounded = round(v)
+    if abs(v - rounded) < 0.005:
+        s = str(int(rounded))
+        frac = ""
+    else:
+        s, frac = f"{v:.2f}".rstrip("0").rstrip(".").split(".")
+        frac = f".{frac}"
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        groups: list[str] = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            groups.insert(0, head)
+        s = ",".join(groups) + "," + tail
+    return f"{'-' if neg else ''}{s}{frac}"
+
+
+def _is_derived_from_pair(val: float, kind: str, pool: list[float]) -> bool:
+    """True when `val` matches a sum, difference, or percentage ratio/spread of two distinct trusted numbers."""
+    n = len(pool)
+    tol_amt = 1.0 if abs(val) >= 100 else 0.02
+    for i in range(n):
+        a = pool[i]
+        for j in range(i + 1, n):
+            b = pool[j]
+            if kind == "pct":
+                if abs(val - abs(a - b)) <= 0.02 or abs(val - (a + b)) <= 0.02:
+                    return True
+                if b > 0 and (abs(val - (a / b * 100.0)) <= 0.05 or abs(val - (abs(a - b) / b * 100.0)) <= 0.05):
+                    return True
+                if a > 0 and (abs(val - (b / a * 100.0)) <= 0.05 or abs(val - (abs(a - b) / a * 100.0)) <= 0.05):
+                    return True
+            else:
+                if a == 0 or b == 0:
+                    continue
+                if abs(val - (a + b)) <= tol_amt or abs(val - abs(a - b)) <= tol_amt:
+                    return True
+    return False
 
 
 def verify_answer(
@@ -118,41 +256,116 @@ def verify_answer(
     category: str | None = None,
     card: dict[str, Any] | None = None,
     lang: str = "en",
+    trusted_numbers: set[float] | None = None,
+    tool_numbers: dict[str, set[float]] | None = None,
 ) -> VerifyResult:
     res = VerifyResult(ok=True)
     # Ids cited in the prose, then in cards (each card cell is checked against the sources it cites).
-    ids = CITE.findall(answer) + [i for t in extra_texts for i in CITE.findall(t)]
-    res.used_ids = list(dict.fromkeys(ids))
-    unknown = [i for i in res.used_ids if i not in sources]
+    s_ids = CITE_S.findall(answer) + [i for t in extra_texts for i in CITE_S.findall(t)]
+    t_ids = CITE_T.findall(answer) + [i for t in extra_texts for i in CITE_T.findall(t)]
+    res.used_ids = list(dict.fromkeys(s_ids))
+    used_t_ids = list(dict.fromkeys(t_ids))
+    unknown_s = [i for i in res.used_ids if i not in sources]
+    unknown_t = [i for i in used_t_ids if not tool_numbers or i not in tool_numbers]
+    unknown = unknown_s + unknown_t
     if unknown:
         res.problems.append(f"unknown citation ids {unknown}")
-    if require_citation and not res.used_ids:
-        res.problems.append("no citations: end every sentence of 'answer' with its source ids, e.g. [S1]")
+    if require_citation and not (res.used_ids or used_t_ids):
+        res.problems.append("no citations: end every sentence of 'answer' with its source ids, e.g. [S1] or [T1]")
 
-    # Number check: every figure must appear in the cited sentences (or sentences next to them).
+    # Number check:
+    # - When `tool_numbers` is provided, enforce per-sentence `[T#]` provenance: a tool-computed number is
+    #   trusted ONLY in a sentence that actually cites the `[T#]` tool that produced it.
+    # - Otherwise preserve legacy global `trusted_numbers` behavior for deterministic fast paths.
     q_pct, q_inr, q_plain = number_values(question)
     cited_text = " ".join(sources[i] for i in res.used_ids if i in sources)
     near_text = " ".join(t for i in res.used_ids for t in neighbours.get(i, []))
     # The heading a cited table row sits under is part of that source ("... for amounts less than ₹3 Crores"); URLs are not.
     head_text = " ".join(_URL.sub(" ", (context or {}).get(i, "")) for i in res.used_ids)
     s_pct, s_inr, s_plain = number_values(cited_text + " " + near_text + " " + head_text)
-    all_src = s_pct | s_inr | s_plain
-    for text in [answer, *extra_texts]:
-        body = _strip_citations(text)
+
+    unsupported_typed: list[tuple[str, str, float]] = []
+
+    def _check_segment_numbers(seg: str, seg_trusted: set[float] | None, seg_s_pct: set[float], seg_s_inr: set[float], seg_s_plain: set[float]) -> None:
+        body = _strip_citations(seg)
         a_pct, a_inr, a_plain = number_values(body)
-        for v in a_pct - s_pct - q_pct:
-            res.unsupported_numbers.append(f"{v:g}%")
-        for v in a_inr - s_inr - q_inr - s_plain:
-            res.unsupported_numbers.append(f"₹{v:,.0f}")
-        for v in a_plain - all_src - q_plain - q_pct - q_inr:
+        seg_all_src = seg_s_pct | seg_s_inr | seg_s_plain
+        for v in a_pct - seg_s_pct - q_pct:
+            if _is_trusted_number(v, seg_trusted):
+                continue
+            label = f"{v:g}%"
+            res.unsupported_numbers.append(label)
+            unsupported_typed.append(("pct", label, v))
+        for v in a_inr - seg_s_inr - q_inr - seg_s_plain - q_plain:
+            if _is_trusted_number(v, seg_trusted):
+                continue
+            label = f"₹{_format_indian(v)}"
+            res.unsupported_numbers.append(label)
+            unsupported_typed.append(("inr", label, v))
+        for v in a_plain - seg_all_src - q_plain - q_pct - q_inr:
             if v <= 10 and v == int(v):
                 continue  # list counters and small counts ("3 steps") are allowed
+            if _is_trusted_number(v, seg_trusted):
+                continue
             # values already accounted for as % or ₹ in the answer are checked above
             if v in a_pct or any(abs(v * m - x) < 1e-6 for x in a_inr for m in (1, 1e5, 1e7)):
                 continue
-            res.unsupported_numbers.append(f"{v:g}")
+            label = f"{v:g}"
+            res.unsupported_numbers.append(label)
+            unsupported_typed.append(("plain", label, v))
+
+    if tool_numbers is not None:
+        for text in [answer, *extra_texts]:
+            for seg in _split_provenance_segments(text):
+                seg_s = [i for i in CITE_S.findall(seg) if i in sources]
+                seg_t = [i for i in CITE_T.findall(seg) if i in tool_numbers]
+                seg_trusted: set[float] = set(trusted_numbers or ())
+                for tid in seg_t:
+                    seg_trusted.update(tool_numbers[tid])
+                if seg_s:
+                    st = " ".join(sources[i] for i in seg_s)
+                    nt = " ".join(t for i in seg_s for t in neighbours.get(i, []))
+                    ht = " ".join(_URL.sub(" ", (context or {}).get(i, "")) for i in seg_s)
+                    sp, si, spl = number_values(st + " " + nt + " " + ht)
+                else:
+                    # Sentence cites only [T#] (no [S#]): numbers must come strictly from that [T#] or the question.
+                    sp, si, spl = set(), set(), set()
+                _check_segment_numbers(seg, seg_trusted, sp, si, spl)
+    else:
+        for text in [answer, *extra_texts]:
+            _check_segment_numbers(text, trusted_numbers, s_pct, s_inr, s_plain)
     if res.unsupported_numbers:
         res.problems.append(f"numbers not in cited sources: {sorted(set(res.unsupported_numbers))}")
+
+    # Agent-mode derived-number check: flag unsupported totals, differences, or percentages that equal
+    # a pairwise combination of trusted numbers but were not computed by a tool (e.g. `calculate`).
+    if tool_numbers is not None and unsupported_typed:
+        all_tool_nums: set[float] = set()
+        for nums in tool_numbers.values():
+            all_tool_nums.update(nums)
+        pool_set = all_tool_nums | s_pct | s_inr | s_plain | q_pct | q_inr | q_plain
+        # Keep unique finite positive values, preferring meaningful figures and capping for fast O(N^2) check.
+        dedup_pool: list[float] = []
+        seen_rounded: set[float] = set()
+        for x in sorted(pool_set, key=lambda v: -abs(v)):
+            if not (0 < abs(x) < 1e14):
+                continue
+            rx = round(x, 4)
+            if rx in seen_rounded:
+                continue
+            seen_rounded.add(rx)
+            dedup_pool.append(x)
+            if len(dedup_pool) >= 80:
+                break
+        reported_derived: set[str] = set()
+        for kind, label, val in unsupported_typed:
+            if _is_trusted_number(val, all_tool_nums):
+                continue  # It IS a tool output, just missing/wrong [T#] citation on that sentence.
+            if _is_derived_from_pair(val, kind, dedup_pool):
+                clean_lbl = label.lstrip("₹") if kind == "inr" else label
+                if clean_lbl not in reported_derived:
+                    reported_derived.add(clean_lbl)
+                    res.problems.append(f"derived number {clean_lbl} not computed by a tool (use calculate)")
 
     # The cited rows must be the ones whose tenure band contains the asked tenure (computed, not left to the model).
     # Also when no retrieved row matches: quoting the nearest band is a wrong rate, so it must fail (then "not found").

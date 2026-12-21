@@ -118,8 +118,8 @@ class Card(BaseModel):
         "journeys",
         "chooser",
         "products",
-        "table",  # a complete source table (rag/blocks.py)
-        "calculation",  # a deterministic calculation with inputs, steps, rows used and assumptions (rag/calc.py)
+        "calc_result",
+        "table",
         "conditions",  # conditions that change the answer, each cited
     ]
     title: str = ""
@@ -176,5 +176,5 @@ class Answer(BaseModel):
     interaction_id: str = ""
     verified: bool = False
     timings_ms: dict[str, float] = Field(default_factory=dict)
-    cost_usd: float = 0.0
+    cost_usd: float = Field(default=0.0, exclude=True)  # internal: logged, never sent to the browser
     search_query: str | None = Field(default=None, exclude=True)  # internal: logged, never sent to the browser

@@ -120,11 +120,19 @@ def subjects_in(text: str) -> set[str]:
     return {label for label, pat in _SUBJECTS if pat.search(text)}
 
 
+_DISCLAIMER = re.compile(
+    r"\b(illustration|comparison|estimate|indicative|general\s+information)\b.{0,60}\b"
+    r"(not\s+(?:financial|tax|investment|personal)?\s*(?:or\s+tax\s+)?advice|actual\s+figures)\b"
+    r"|केवल\s+(?:एक\s+)?(?:तुलना|उदाहरण|अनुमान)",
+    re.I,
+)
+
+
 def _claims(answer: str, card: dict[str, Any] | None) -> list[tuple[str, list[str], str]]:
     """(claim text, cited ids, extra context: the card row label + column) for each cited sentence and card cell."""
     out: list[tuple[str, list[str], str]] = []
-    # "p.a." / "Rs." / "e.g." end with a dot but don't end a sentence (the widget splits the same way).
-    for sent in re.split(r"(?<!\bp\.a\.)(?<!\bRs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bapprox\.)(?<!\bNo\.)(?<=[.!?।])\s+|\n+", answer):
+    # "p.a." / "Rs." / "e.g." end with a dot but don't end a sentence, and keep trailing [S#]/[T#] citations attached.
+    for sent in re.split(r"(?<!\bp\.a\.)(?<!\bRs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bapprox\.)(?<!\bNo\.)(?<=[.!?।])\s+(?!\[[ST]\d+\])|(?<=\d\])\s+(?=[A-Z₹\u0900-\u097F])|\n+", answer):
         ids = CITE.findall(sent)
         if ids:
             out.append((CITE.sub("", sent).strip(), ids, ""))
@@ -153,6 +161,8 @@ def check_claims(
 ) -> list[str]:
     problems: list[str] = []
     for claim, ids, extra in _claims(answer, card):
+        if not claim or _DISCLAIMER.search(claim):
+            continue
         ids = [i for i in ids if i in sources]
         if not ids:
             continue
@@ -176,9 +186,9 @@ def check_claims(
             problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")
             continue
 
-        # 3. wording: a claim shares at least one content word with what it cites. English claims are checked on
-        # every content word; Hindi and Hinglish claims on their Latin-script terms (KYC, PAN, Aadhaar, product and
-        # feature names), which AU's English pages use too, and only when there are enough of them to judge.
+        # 3. wording: a claim shares at least one content word with what it cites.
+        # English claims are checked on every content word; Hindi and Hinglish claims on their Latin-script terms
+        # (KYC, PAN, Aadhaar, product and feature names), which AU's English pages use too, and only when there are enough of them to judge.
         terms = content_terms(claim) - _FILLER - names - content_terms(question)  # words that only echo the question are no claim
         terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
         if lang != "en":

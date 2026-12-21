@@ -60,12 +60,49 @@ def render_card(card: dict[str, Any]) -> list[str]:
     elif t == "table":
         out.append(f"**{title}**")
         cols = list(d.get("columns") or [])
-        rows = [[("➤ " if r.get("highlight") and i == 0 else "") + (c.get("text", "") if isinstance(c, dict) else str(c)) for i, c in enumerate(r.get("cells") or [])] + ([f"[{r['cite']}]"] if r.get("cite") else []) for r in d.get("rows") or []]
-        out += _table(cols + ["src"], rows)
+        hl_idx = d.get("highlight_row")
+        raw_rows = d.get("rows") or []
+        has_row_cites = any(isinstance(r, dict) and r.get("cite") for r in raw_rows)
+        rendered_rows: list[list[str]] = []
+        for ri, r in enumerate(raw_rows):
+            if isinstance(r, dict):
+                is_hl = bool(r.get("highlight")) or (hl_idx is not None and ri == hl_idx)
+                cells = [
+                    ("➤ " if is_hl and i == 0 else "") + (c.get("text", "") if isinstance(c, dict) else str(c))
+                    for i, c in enumerate(r.get("cells") or [])
+                ]
+                if has_row_cites:
+                    cells.append(f"[{r['cite']}]" if r.get("cite") else "")
+                rendered_rows.append(cells)
+            else:
+                is_hl = hl_idx is not None and ri == hl_idx
+                cells = [("➤ " if is_hl and i == 0 else "") + str(c) for i, c in enumerate(r)]
+                if has_row_cites:
+                    cells.append("")
+                rendered_rows.append(cells)
+        out += _table(cols + (["src"] if has_row_cites else []), rendered_rows)
         for n in d.get("notes") or []:
-            out.append(f"- {n.get('text', '')}{_cite(n.get('cite'))}")
+            if isinstance(n, dict):
+                out.append(f"- {n.get('text', '')}{_cite(n.get('cite'))}")
+            else:
+                out.append(f"- {n}")
         if src := d.get("source"):
             out.append(f"_Source: {src.get('title', '')}{' · effective ' + src['effective'] if src.get('effective') else ''}_")
+    elif t == "calc_result":
+        out.append(f"**{title}**")
+        summary = d.get("summary") or {}
+        if isinstance(summary, dict) and summary:
+            kpis = [f"{k.replace('_', ' ')}: {v}" for k, v in summary.items() if isinstance(v, (int, float, str, bool)) and v != ""]
+            if kpis:
+                out.append("Summary: " + " · ".join(kpis))
+        sched = d.get("schedule") or []
+        if isinstance(sched, list) and sched and isinstance(sched[0], dict):
+            scols = list(sched[0].keys())
+            out += _table(scols, [[str(row.get(k, "")) for k in scols] for row in sched[:24]])
+        for a in d.get("assumptions") or []:
+            out.append(f"- Assumption: {a}")
+        if disc := d.get("disclaimer"):
+            out.append(f"_{disc}_")
     elif t == "calculation":
         out.append(f"**{title}**")
         if d.get("result"):

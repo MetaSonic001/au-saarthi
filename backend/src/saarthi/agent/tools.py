@@ -1,0 +1,645 @@
+"""Agent tool layer: `lookup_rate`, `search_au`, and all 14 deterministic calculator registry tools."""
+
+from __future__ import annotations
+
+import ast
+import asyncio
+import re
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from saarthi.agent.guard import ToolGuard
+from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
+from saarthi.calculators.registry import TOOL_REGISTRY, export_tool_schemas, run_tool
+from saarthi.conversion import journeys as jr
+from saarthi.domain import Card
+from saarthi.rag import rate_tables as rtab
+from saarthi.rag import savings_overview as so
+from saarthi.rag.retriever import Retriever
+from saarthi.rag.verify import _normalize_digits, calc_result_numbers, number_values
+
+# Deposit calculators whose rate arguments must match AU's published tables (via `lookup_rate`),
+# the user's question, or a cited source sentence in the ledger.
+_DEPOSIT_RATE_GATED_TOOLS = frozenset(
+    {
+        "calc_fd",
+        "calc_fd_payout",
+        "calc_rd",
+        "rd_monthly_for_goal",
+        "compare_fd_vs_rd",
+        "plan_goal",
+        "calc_fd_ladder",
+        "calc_premature_withdrawal",
+        "calc_maturity_date",
+        "calc_effective_yield",
+        "calc_real_return",
+    }
+)
+_DEPOSIT_RATE_FIELDS = (
+    "rate_pct",
+    "quarterly_rate_pct",
+    "monthly_rate_pct",
+    "fd_rate_pct",
+    "rd_rate_pct",
+    "booked_rate_pct",
+    "card_rate_for_elapsed_pct",
+    "annual_rate_pct",
+    "nominal_rate_pct",
+    "single_fd_rate_pct",
+)
+_LOAN_RATE_GATED_TOOLS = frozenset({"calc_emi", "calc_loan_eligibility", "calc_loan_prepayment"})
+_LOAN_RATE_FIELDS = ("annual_rate_pct", "rate_pct")
+_TRACEABLE_CONSTANTS: frozenset[float] = frozenset(
+    {0, 1, 2, 3, 4, 6, 7, 10, 12, 30, 31, 52, 100, 360, 365, 366, 1000, 100000, 10000000}
+)
+_RATE_PCT_WORD = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|percent|per\s*cent|pct)\b", re.I)
+
+
+class LookupRateInput(BaseModel):
+    """Strict input schema for discovering AU's live published interest rate from indexed tables."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    product: Literal["fd", "rd", "savings"] = Field(..., description="Deposit product: fd, rd, or savings.")
+    tenure_months: float | None = Field(default=None, gt=0, le=120, description="Tenure in months (for FD/RD).")
+    tenure_days: int | None = Field(default=None, ge=1, le=3650, description="Exact tenure in days (for FD/RD).")
+    category: Literal["regular", "senior"] = Field(default="regular", description="Customer category (senior = resident 60+).")
+    amount: float | None = Field(default=None, ge=0, le=1e11, description="Deposit/balance amount in INR.")
+    payout: Literal["cumulative", "monthly", "quarterly"] = Field(default="cumulative", description="Payout mode for FD.")
+
+
+class SearchAuInput(BaseModel):
+    """Strict input schema for retrieving grounded sentences from AU's indexed website pages."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(..., min_length=2, max_length=240, description="Focused English search query for AU website content.")
+    k: int = Field(default=4, ge=1, le=8, description="Number of chunks to retrieve (1 to 8).")
+
+
+_EXTRA_INPUT_MODELS: dict[str, type[BaseModel]] = {
+    "lookup_rate": LookupRateInput,
+    "search_au": SearchAuInput,
+}
+
+
+def build_input_models() -> dict[str, type[BaseModel]]:
+    models: dict[str, type[BaseModel]] = dict(_EXTRA_INPUT_MODELS)
+    for name, spec in TOOL_REGISTRY.items():
+        models[name] = spec.input_model
+    return models
+
+
+def build_tool_guard() -> ToolGuard:
+    return ToolGuard(build_input_models())
+
+
+def agent_tool_schemas() -> list[dict[str, Any]]:
+    """OpenAI-format tool schemas for `lookup_rate`, `search_au`, and all calculator registry tools."""
+    extra = [
+        {
+            "type": "function",
+            "function": {
+                "name": "lookup_rate",
+                "description": (
+                    "Look up AU Small Finance Bank's official published interest rate, tenure band, compounding, "
+                    "effective date, and citation from AU's indexed rate tables. Always call this before running "
+                    "FD/RD/savings calculators instead of guessing a rate."
+                ),
+                "parameters": LookupRateInput.model_json_schema(),
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "search_au",
+                "description": (
+                    "Search AU Small Finance Bank's indexed public website pages and PDFs for fees, rules, "
+                    "eligibility, penalties, TDS, or loan interest-rate ranges."
+                ),
+                "parameters": SearchAuInput.model_json_schema(),
+            },
+        },
+    ]
+    return [*extra, *export_tool_schemas()]
+
+
+@dataclass
+class ToolContext:
+    reader: jr.PageReader
+    retriever: Retriever
+    cfg: dict[str, Any]
+    ledger: EvidenceLedger
+    question: str = ""
+    extra_urls: list[str] = field(default_factory=list)
+    seen_calls: dict[str, ToolEvidence] = field(default_factory=dict)
+    per_call_timeout_s: float = 5.0
+
+
+def _question_rates(question: str) -> set[float]:
+    if not question:
+        return set()
+    q_pct, _, _ = number_values(question)
+    norm = _normalize_digits(question)
+    for m in _RATE_PCT_WORD.finditer(norm):
+        try:
+            q_pct.add(float(m.group(1)))
+        except ValueError:
+            pass
+    return q_pct
+
+
+def _iter_source_texts(ledger: EvidenceLedger) -> list[str]:
+    texts = [str(v["text"]) for v in ledger.sid_map.values() if v.get("text")]
+    for item in ledger.sources:
+        if isinstance(item, dict):
+            if isinstance(item.get("text"), str):
+                texts.append(item["text"])
+            for s in item.get("sentences") or []:
+                if isinstance(s, dict) and isinstance(s.get("text"), str):
+                    texts.append(s["text"])
+    return texts
+
+
+def _lookup_rate_values(ledger: EvidenceLedger) -> set[float]:
+    rates: set[float] = set()
+    for tid in ledger.tool_order:
+        ev = ledger.tools[tid]
+        if ev.tool != "lookup_rate" or ev.error:
+            continue
+        d = ev.data or {}
+        for k in ("rate_pct", "annualized_yield_pct"):
+            v = d.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                rates.add(float(v))
+        for r in d.get("table_rows") or []:
+            if isinstance(r, dict) and isinstance(r.get("rate"), (int, float)) and not isinstance(r.get("rate"), bool):
+                rates.add(float(r["rate"]))
+        for s in d.get("slabs") or []:
+            if isinstance(s, dict) and isinstance(s.get("rate_pct"), (int, float)) and not isinstance(s.get("rate_pct"), bool):
+                rates.add(float(s["rate_pct"]))
+    return rates
+
+
+def _search_au_rates(ledger: EvidenceLedger) -> set[float]:
+    rates: set[float] = set()
+    for tid in ledger.tool_order:
+        ev = ledger.tools[tid]
+        if ev.tool != "search_au" or ev.error:
+            continue
+        pct, _, _ = number_values(ev.summary)
+        rates.update(pct)
+        for hit in (ev.data or {}).get("hits") or []:
+            if isinstance(hit, dict) and isinstance(hit.get("text"), str):
+                hp, _, _ = number_values(hit["text"])
+                rates.update(hp)
+    return rates
+
+
+def _source_rates(ledger: EvidenceLedger) -> set[float]:
+    rates: set[float] = set()
+    for text in _iter_source_texts(ledger):
+        pct, _, _ = number_values(text)
+        rates.update(pct)
+    return rates
+
+
+def _rate_matches(val: float, allowed: set[float], tol: float = 0.005) -> bool:
+    return any(abs(val - a) < tol for a in allowed)
+
+
+def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[str, float, str] | None:
+    """Return `(field_name, offending_rate, error_message)` if a rate argument lacks provenance, else None."""
+    if name in _DEPOSIT_RATE_GATED_TOOLS:
+        allowed = _lookup_rate_values(ctx.ledger) | _question_rates(ctx.question) | _source_rates(ctx.ledger)
+        to_check: list[tuple[str, float]] = []
+        for fld in _DEPOSIT_RATE_FIELDS:
+            v = args.get(fld)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                to_check.append((fld, float(v)))
+        for idx, v in enumerate(args.get("rung_rates_pct") or []):
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                to_check.append((f"rung_rates_pct[{idx}]", float(v)))
+        for fld, val in to_check:
+            if not _rate_matches(val, allowed):
+                return (
+                    fld,
+                    val,
+                    f"rate {val:g}% is not from AU's published table; call lookup_rate first (product, tenure, category)",
+                )
+        return None
+
+    if name in _LOAN_RATE_GATED_TOOLS:
+        allowed = _question_rates(ctx.question) | _search_au_rates(ctx.ledger) | _source_rates(ctx.ledger)
+        to_check = []
+        for fld in _LOAN_RATE_FIELDS:
+            v = args.get(fld)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                to_check.append((fld, float(v)))
+        for idx, v in enumerate(args.get("sensitivity_rates_pct") or []):
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                to_check.append((f"sensitivity_rates_pct[{idx}]", float(v)))
+        for fld, val in to_check:
+            if not _rate_matches(val, allowed):
+                return (
+                    fld,
+                    val,
+                    f"rate {val:g}% is not from the user's question or AU's published pages; call search_au first or ask the user for the rate",
+                )
+        return None
+
+    return None
+
+
+def _expression_literals(expr: str) -> list[float]:
+    """Extract numeric literals from a Python expression via AST (ignores variable names)."""
+    try:
+        tree = ast.parse(expr, mode="eval")
+    except SyntaxError:
+        return []
+    out: list[float] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            out.append(float(node.value))
+    return out
+
+
+def _traceable_number_pool(ctx: ToolContext) -> set[float]:
+    pool: set[float] = set(_TRACEABLE_CONSTANTS)
+    for nums in ctx.ledger.tool_numbers_map().values():
+        pool.update(nums)
+    for text in _iter_source_texts(ctx.ledger):
+        sp, si, spl = number_values(text)
+        pool.update(sp)
+        pool.update(si)
+        pool.update(spl)
+    if ctx.question:
+        qp, qi, qpl = number_values(ctx.question)
+        pool.update(qp)
+        pool.update(qi)
+        pool.update(qpl)
+    return pool
+
+
+def _is_traceable_value(val: float, pool: set[float]) -> bool:
+    if val in pool:
+        return True
+    tol = 0.005 if (abs(val) < 100 and val != int(val)) else 0.011
+    return any(abs(val - t) <= tol for t in pool)
+
+
+def _check_calculate_traceability(args: dict[str, Any], ctx: ToolContext) -> tuple[str, float, str] | None:
+    """Ensure every literal in `calculate.expression` and every `calculate.variables` value is traceable."""
+    pool = _traceable_number_pool(ctx)
+    expr = str(args.get("expression") or "")
+    for lit in _expression_literals(expr):
+        if not _is_traceable_value(abs(lit), pool) and not _is_traceable_value(lit, pool):
+            return (
+                "expression",
+                lit,
+                f"number {lit:g} in calculate expression is not traceable to a prior tool output, source sentence, or the user's question",
+            )
+    variables = args.get("variables") or {}
+    if isinstance(variables, dict):
+        for k, v in variables.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                fv = float(v)
+                if not _is_traceable_value(fv, pool):
+                    return (
+                        f"variables.{k}",
+                        fv,
+                        f"number {fv:g} in calculate variable '{k}' is not traceable to a prior tool output, source sentence, or the user's question",
+                    )
+    return None
+
+
+def _savings_slab_for(slabs: list[rtab.SavingsSlab], amount: float) -> rtab.SavingsSlab:
+    for s in slabs:
+        hi_ok = s.hi is None or amount < s.hi
+        if amount >= s.lo and hi_ok:
+            return s
+    return slabs[-1]
+
+
+async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    product: str = args["product"]
+    category: str = args.get("category") or "regular"
+    tenure_months: float | None = args.get("tenure_months")
+    tenure_days: int | None = args.get("tenure_days")
+    amount: float | None = args.get("amount")
+    payout: str = args.get("payout") or "cumulative"
+
+    if product == "savings":
+        slabs, chunks = await so.discover_slabs_for(ctx.reader, ctx.cfg, ctx.extra_urls)
+        if not slabs:
+            return ctx.ledger.add_tool(
+                "lookup_rate",
+                args,
+                "No published savings interest rate slab table was found in the indexed AU pages.",
+                error="rate_not_found",
+            )
+        bal = float(amount) if amount is not None else 100_000.0
+        matched = _savings_slab_for(slabs, bal)
+        source_ids: list[str] = []
+        vnums: set[float] = set()
+        for s in slabs:
+            vnums.add(float(s.rate))
+            sc = so._find_sentence_chunk(chunks, s.sentence_id)
+            if sc:
+                source_ids.append(ctx.ledger.add_source(sc[0], sc[1], effective=s.effective))
+        data = {
+            "product": "savings",
+            "category": category,
+            "matched_slab": matched.label,
+            "rate_pct": matched.rate,
+            "rate_text": matched.rate_text,
+            "rule": matched.rule,
+            "effective": matched.effective,
+            "url": matched.url,
+            "slabs": [
+                {"label": s.label, "lo": s.lo, "hi": s.hi, "rate_pct": s.rate, "rule": s.rule}
+                for s in slabs
+            ],
+            "source_ids": list(dict.fromkeys(source_ids)),
+        }
+        summary = (
+            f"AU Savings rate for ₹{bal:,.0f}: {matched.rate:.2f}% p.a. ({matched.label}; {matched.rule}) "
+            f"effective {matched.effective or 'current'}."
+        )
+        return ctx.ledger.add_tool(
+            "lookup_rate",
+            args,
+            summary,
+            data=data,
+            verified_numbers=vnums,
+            source_ids=source_ids,
+        )
+
+    # FD / RD rate table lookup
+    if amount is not None and amount >= rtab.RETAIL_FD_MAX_EXCLUSIVE and product == "fd":
+        return ctx.ledger.add_tool(
+            "lookup_rate",
+            args,
+            "Amount is ₹3 Crore or above (bulk deposit); retail FD rate table does not apply.",
+            error="bulk_deposit_not_retail",
+        )
+
+    variant = payout if (product == "fd" and payout in ("monthly", "quarterly")) else "retail"
+    tables = await rtab.tables_for(ctx.reader, ctx.cfg, product, ctx.extra_urls)
+    table = rtab.pick(tables, product, category, variant)
+    if table is None and variant != "retail":
+        table = rtab.pick(tables, product, category, "retail")
+    if table is None:
+        return ctx.ledger.add_tool(
+            "lookup_rate",
+            args,
+            f"No published {category} {product.upper()} rate table was found in the indexed AU pages.",
+            error="rate_not_found",
+        )
+
+    row: jr.RateRow | None = None
+    if tenure_days is not None:
+        row = table.at_days(int(tenure_days))
+    elif tenure_months is not None:
+        row = table.at(float(tenure_months))
+    else:
+        row = table.highest
+
+    if row is None:
+        return ctx.ledger.add_tool(
+            "lookup_rate",
+            args,
+            f"No published {category} {product.upper()} rate band covers tenure "
+            f"{f'{tenure_days} days' if tenure_days is not None else f'{tenure_months} months'}.",
+            error="tenure_not_covered",
+        )
+
+    sid = ctx.ledger.add_source(row.sentence, row.chunk, effective=table.effective)
+    comp = table.compounding(row) or 4
+    yld = table.yields.get(row.sentence.id)
+    vnums = {float(row.rate)}
+    if tenure_months is not None:
+        vnums.add(float(tenure_months))
+    if tenure_days is not None:
+        vnums.add(float(tenure_days))
+    if yld is not None:
+        vnums.add(float(yld))
+    for tok in row.tenure.replace(",", "").split():
+        try:
+            vnums.add(float(tok))
+        except ValueError:
+            pass
+    data = {
+        "product": product,
+        "category": category,
+        "variant": table.variant,
+        "tenure_band": row.tenure,
+        "rate_pct": row.rate,
+        "rate_text": row.rate_text,
+        "annualized_yield_pct": yld,
+        "compounding": comp,
+        "effective": table.effective,
+        "url": table.url,
+        "source_id": sid,
+        "source_ids": [sid],
+        "table_rows": [{"tenure": r.tenure, "rate": r.rate} for r in table.rows],
+    }
+    summary = (
+        f"AU {category} {product.upper()} rate for {row.tenure}: {row.rate:.2f}% p.a. "
+        f"(compounding={comp}, effective={table.effective or 'current'}) [{sid}]."
+    )
+    return ctx.ledger.add_tool(
+        "lookup_rate",
+        args,
+        summary,
+        data=data,
+        verified_numbers=vnums,
+        source_ids=[sid],
+    )
+
+
+async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    query = str(args["query"])
+    k = int(args.get("k") or 4)
+    chunks = await ctx.retriever.search([query], query, k=k)
+    hits: list[dict[str, Any]] = []
+    source_ids: list[str] = []
+    for rc in chunks:
+        c = rc.chunk
+        for s in c.sentences[:4]:
+            sid = ctx.ledger.add_source(s, c)
+            source_ids.append(sid)
+            hits.append({"id": sid, "title": c.title, "url": c.url, "text": s.text[:320]})
+            if len(hits) >= 12:
+                break
+        if len(hits) >= 12:
+            break
+    if not hits:
+        return ctx.ledger.add_tool("search_au", args, "No matching AU pages found.", data={"hits": []})
+    summary = f"Found {len(hits)} cited sentences from AU pages."
+    return ctx.ledger.add_tool("search_au", args, summary, data={"hits": hits}, source_ids=source_ids)
+
+
+async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    gate_err = _check_rate_gate(name, args, ctx)
+    if gate_err is not None:
+        fld, bad_rate, msg = gate_err
+        return ctx.ledger.add_tool(
+            name,
+            args,
+            msg,
+            data={"error_code": "rate_not_grounded", "field": fld, "rate_pct": bad_rate},
+            error="rate_not_grounded",
+        )
+    if name == "calculate":
+        trace_err = _check_calculate_traceability(args, ctx)
+        if trace_err is not None:
+            fld, bad_num, msg = trace_err
+            return ctx.ledger.add_tool(
+                name,
+                args,
+                msg,
+                data={"error_code": "untraceable_number", "field": fld, "number": bad_num},
+                error="untraceable_number",
+            )
+
+    # For live savings & savings-vs-FD calls, ALWAYS fetch indexed slabs from `ctx.reader` (zero hardcoded rates).
+    live_slabs: list[rtab.SavingsSlab] = []
+    live_slab_sids: list[str] = []
+    call_args = dict(args)
+    if name == "calc_savings_interest" or (name == "compare_savings_vs_fd" and not call_args.get("savings_slabs")):
+        live_slabs, sav_chunks = await so.discover_slabs_for(ctx.reader, ctx.cfg, ctx.extra_urls)
+        if not live_slabs:
+            return ctx.ledger.add_tool(
+                name,
+                args,
+                "No published savings interest slab table was found in AU's indexed pages.",
+                data={"error_code": "rate_not_found"},
+                error="rate_not_found",
+            )
+        for s in live_slabs:
+            sc = so._find_sentence_chunk(sav_chunks, s.sentence_id)
+            if sc:
+                live_slab_sids.append(ctx.ledger.add_source(sc[0], sc[1], effective=s.effective))
+        if name == "compare_savings_vs_fd":
+            call_args["savings_slabs"] = [
+                {"lo": s.lo, "hi": s.hi, "rate": s.rate, "label": s.label, "rule": s.rule} for s in live_slabs
+            ]
+
+    if name == "calc_savings_interest":
+        from saarthi.calculators.deposits import calc_savings_interest as _calc_sav
+
+        slab_dicts = [
+            {"lo": s.lo, "hi": s.hi, "rate": s.rate, "label": s.label, "rule": s.rule} for s in live_slabs
+        ]
+        res = await asyncio.to_thread(
+            _calc_sav,
+            balance=float(call_args["balance"]),
+            days_in_month=int(call_args.get("days_in_month", 30)),
+            category=call_args.get("category", "regular"),
+            slabs=slab_dicts,
+        )
+    else:
+        res = await asyncio.to_thread(run_tool, name, call_args)
+    vnums = calc_result_numbers(res)
+    # Attach rate citation(s) from any earlier lookup_rate calls (and discovered savings slabs) in this same turn.
+    backing_sids: list[str] = list(live_slab_sids)
+    for prev_tid in ctx.ledger.tool_order:
+        prev = ctx.ledger.tools[prev_tid]
+        if prev.tool == "lookup_rate" and not prev.error and prev.source_ids:
+            backing_sids.extend(prev.source_ids)
+    backing_sids = list(dict.fromkeys(backing_sids))
+    interactive_kind = "emi" if name == "calc_emi" else "savings" if name == "calc_savings_interest" else None
+    card_data = so.enrich_calc_result_for_widget(
+        res, slabs=live_slabs if name == "calc_savings_interest" else None, interactive_kind=interactive_kind
+    )
+    if backing_sids:
+        card_data["backing_source_ids"] = backing_sids
+    card = Card(type="calc_result", title=res.title, data=card_data)
+    data = {
+        "calculator": res.calculator,
+        "title": res.title,
+        "summary": res.summary,
+        "rate_used": res.rate_used,
+        "tax_and_safety": res.tax_and_safety,
+        "alternatives": res.alternatives,
+        "source_ids": list(dict.fromkeys(backing_sids)),
+    }
+    summary_parts = [f"{k}={v}" for k, v in res.summary.items() if isinstance(v, (int, float, str))]
+    summary = f"{res.title}: " + ", ".join(summary_parts[:8])
+    return ctx.ledger.add_tool(
+        name,
+        args,
+        summary,
+        data=data,
+        calc_result=res,
+        verified_numbers=vnums,
+        source_ids=backing_sids,
+        card=card,
+    )
+
+
+async def execute_agent_tool(
+    name: str,
+    raw_args: Any,
+    ctx: ToolContext,
+    guard: ToolGuard,
+) -> ToolEvidence:
+    """Validate via `ToolGuard`, deduplicate identical calls, run under timeout, and record in `EvidenceLedger`."""
+    checked = guard.check(name, raw_args)
+    if not checked.ok:
+        return ctx.ledger.add_tool(
+            name,
+            raw_args if isinstance(raw_args, dict) else {},
+            checked.error_message or "Tool call rejected.",
+            data={"error_code": checked.error_code, "error": checked.error_message},
+            error=checked.error_code or "guard_rejected",
+        )
+
+    if checked.dedup_key in ctx.seen_calls:
+        prev = ctx.seen_calls[checked.dedup_key]
+        return ToolEvidence(
+            tid=prev.tid,
+            tool=prev.tool,
+            args=prev.args,
+            summary=f"(duplicate call — reuse [{prev.tid}]) {prev.summary}",
+            data=prev.data,
+            calc_result=prev.calc_result,
+            verified_numbers=prev.verified_numbers,
+            source_ids=prev.source_ids,
+            card=None,
+            deduped=True,
+            error=prev.error,
+        )
+
+    async def _dispatch() -> ToolEvidence:
+        if name == "lookup_rate":
+            return await _run_lookup_rate(checked.validated_args, ctx)
+        if name == "search_au":
+            return await _run_search_au(checked.validated_args, ctx)
+        return await _run_calc_tool(name, checked.validated_args, ctx)
+
+    try:
+        ev = await asyncio.wait_for(_dispatch(), timeout=ctx.per_call_timeout_s)
+    except TimeoutError:
+        ev = ctx.ledger.add_tool(
+            name,
+            checked.validated_args,
+            f"Tool {name} timed out after {ctx.per_call_timeout_s:.1f}s.",
+            data={"error_code": "timeout"},
+            error="timeout",
+        )
+    except Exception as exc:
+        ev = ctx.ledger.add_tool(
+            name,
+            checked.validated_args,
+            f"Tool {name} failed: {exc}",
+            data={"error_code": "execution_error", "error": str(exc)},
+            error="execution_error",
+        )
+
+    if ev.error not in ("rate_not_grounded", "untraceable_number"):
+        ctx.seen_calls[checked.dedup_key] = ev
+    return ev

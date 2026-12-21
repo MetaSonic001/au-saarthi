@@ -4,9 +4,10 @@ import { maskCredentials } from "../firewall";
 import { clearPage, highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
 import { purgeLegacyHistory } from "../privacy";
-import type { Answer, Card, Citation, Lang, Turn, WidgetConfig } from "../types";
+import type { Answer, Card, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
 import { dedupeSuggestion, scrollToTurn } from "./logic";
+import { stripMarkdown } from "./markdown";
 import { IChat, IChevDown, IClose, IExpand, IGlobe, IMic, IMore, INew, IPeople, IPercent, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
 import { stopSpeaking, ttsSupported } from "../voice";
 
@@ -31,15 +32,29 @@ const DEFAULT_PROMPTS: Record<Lang, string[]> = {
   hinglish: ["Senior citizen FD rate kitna hai?", "Savings account kholne ke liye kaunse documents chahiye?", "Debit card block kaise karein?"],
 };
 
+function localizedError(err: unknown, lang: Lang): string {
+  if (err instanceof ApiError) {
+    if (err.code === "rate_limit" || err.status === 429) return t("errRateLimit", lang);
+    if (err.code === "timeout" || err.status === 504) return t("errTimeout", lang);
+    if (err.code === "network" || err.status === 0) return t("errNetwork", lang);
+    if (err.code === "journey") return t("errJourney", lang);
+    if (err.code === "voice") return t("errVoice", lang);
+  }
+  return t("errGeneric", lang);
+}
+
 export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice, surface = "cream" }: AppProps) {
   const [open, setOpen] = useState(startOpen || mode === "inline");
   const [wide, setWide] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 640px)")?.matches,
+  );
   const [lang, setLang] = useState<Lang>(initialLang);
   const [langPinned, setLangPinned] = useState(false);
   const [langMenu, setLangMenu] = useState(false);
   const [moreMenu, setMoreMenu] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const moreRef = useRef<HTMLButtonElement>(null);
-  // The question just sent: scrolled to the top of the log; the answer then grows below it, no jump to the end.
   const anchorRef = useRef<string | null>(null);
   const scrollPending = useRef(false);
   const [spacer, setSpacer] = useState(0);
@@ -51,14 +66,21 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const [busy, setBusy] = useState(false);
   const [credWarn, setCredWarn] = useState(false);
   const [recording, setRecording] = useState(false);
-  // Voice replies: always after a spoken question; after every reply when the header toggle is on.
   const [readAloud, setReadAloud] = useState(false);
-  const [preview, setPreview] = useState<{ c: Citation; data: any | null } | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
-  // One hint beside the launcher, once per visit (sessionStorage), gone after a few seconds or on close.
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 640px)");
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
     if (open || mode === "inline") return;
@@ -74,19 +96,17 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     const hide = setTimeout(() => setNudge(false), 9500);
     return () => (clearTimeout(show), clearTimeout(hide));
   }, []);
-  // Phones: keep the composer above the on-screen keyboard (the visual viewport shrinks when it opens).
+
   useEffect(() => {
     const vv = (window as any).visualViewport as VisualViewport | undefined;
     if (!open || !vv || mode === "inline") return;
-    const fit = () => panelRef.current?.style.setProperty("--sa-vh", `${Math.round(Math.min(vv.height, window.innerHeight * 0.88))}px`);
+    const fit = () => panelRef.current?.style.setProperty("--sa-vh", `${Math.round(Math.min(vv.height, window.innerHeight * 0.94))}px`);
     fit();
     vv.addEventListener("resize", fit);
     return () => vv.removeEventListener("resize", fit);
   }, [open]);
-  // Phones: drag the sheet's handle down to close it.
+
   const dragY = useRef<number | null>(null);
-  // Highlight-to-ask: select text on AU's page → a small "Ask Saarthi about this" button next to it.
-  // Arrived from a citation on another page: say what is highlighted, without covering the page with the panel.
   const [arrived, setArrived] = useState<string | null>(null);
   const [selAsk, setSelAsk] = useState<{ x: number; y: number; text: string } | null>(null);
   useEffect(() => {
@@ -106,21 +126,20 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => (document.removeEventListener("mouseup", onUp), document.removeEventListener("keyup", onUp), window.removeEventListener("scroll", onScroll));
   }, []);
+
   const wasOpen = useRef(false);
   const recRef = useRef<MediaRecorder | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    purgeLegacyHistory(); // nothing about the chat is kept in the browser; remove what an earlier build saved
+    purgeLegacyHistory();
     api.config(pageUrl).then(setCfg).catch(() => setCfg(null));
-    // Arrived from a Saarthi citation link: highlight the cited sentence on this page.
-    const sid = pendingHighlightId();
-    if (sid) {
+    const hsId = pendingHighlightId();
+    if (hsId) {
       api
-        .source(sid)
+        .source(hsId)
         .then((s) => {
           const cited = s.sentences.find((x) => x.cited);
-          // The host page may still be rendering: retry for a few seconds.
           let tries = 0;
           const tryMark = () => {
             if (!cited) return;
@@ -140,7 +159,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       if (q) ask(q);
     };
     bus.addEventListener("open", onOpen);
-    // A search bar elsewhere on the page (mode="search") hands its question to this chat panel.
     const onPageAsk = (e: Event) => {
       const q = (e as CustomEvent).detail?.question;
       if (mode === "search" || !q) return;
@@ -161,7 +179,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       if (pos.spacer !== spacer) setSpacer(pos.spacer);
       if (scrollPending.current) {
         scrollPending.current = false;
-        // after the spacer renders, so the position is reachable
         setTimeout(() => log.scrollTo({ top: pos.top }), 0);
       }
     } else if (log && !anchorRef.current) {
@@ -172,17 +189,17 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   useEffect(() => {
     if (open && mode === "panel") setTimeout(() => inputRef.current?.focus(), 50);
     if (!open) stopSpeaking();
-    // Closing returns focus to the launcher, so keyboard and screen-reader users keep their place (WCAG 2.4.3).
     if (!open && wasOpen.current) setTimeout(() => launcherRef.current?.focus(), 0);
     wasOpen.current = open;
   }, [open]);
   useEffect(() => () => stopSpeaking(), []);
-  // Opening the "more" menu moves focus to its first item (keyboard users land inside it).
   useEffect(() => {
     if (moreMenu) setTimeout(() => panelRef.current?.querySelector<HTMLElement>(".more-opt")?.focus(), 0);
   }, [moreMenu]);
 
-  // Escape closes; focus stays inside the dialog while it is open (mobile sheet / side panel).
+  const modalActive = mode === "panel" && isMobile;
+
+  // Escape closes; focus trap engages only when aria-modal="true" (mobile overlay sheet).
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && moreMenu) {
       setMoreMenu(false);
@@ -192,10 +209,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     }
     if (e.key === "Escape" && mode === "panel") {
       if (langMenu) setLangMenu(false);
-      else if (preview) setPreview(null);
       else setOpen(false);
     }
-    if (e.key === "Tab" && mode === "panel" && panelRef.current) {
+    if (e.key === "Tab" && modalActive && panelRef.current) {
       const f = Array.from(panelRef.current.querySelectorAll<HTMLElement>("button,a[href],textarea,input")).filter((x) => !x.hasAttribute("disabled"));
       if (!f.length) return;
       const root = panelRef.current.getRootNode() as ShadowRoot;
@@ -214,26 +230,34 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     ask(`${t("explainThis", lang)}: "${text.slice(0, 300)}"`);
   }
 
+  function stopRequest() {
+    abortRef.current?.abort();
+    setBusy(false);
+  }
+
   async function ask(raw: string, opts: { simple?: boolean; voice?: boolean } = {}) {
     stopSpeaking();
     let q = raw.trim();
     if (!q && opts.simple) q = [...turns].reverse().find((x) => x.role === "user")?.text || "";
     if (!q || busy) return;
     const fw = maskCredentials(q);
-    // The warning belongs to this message only: shown on its reply, not pinned above the composer.
     setCredWarn(false);
-    // A new question starts clean: the previous answer's highlight on AU's page is removed.
     clearPage();
-    // Worded in the reply's language when it is shown (the question may switch the language).
     const note = fw.found.length ? "credNotice" : undefined;
     q = fw.text;
     const id = Math.random().toString(36).slice(2);
     anchorRef.current = id + "u";
     scrollPending.current = true;
-    setTurns((ts) => [...ts, { id: id + "u", role: "user", text: opts.simple ? `${q} · ${t("simpler", lang)}` : q }, { id, role: "assistant", text: "", pending: "understanding", notice: note }]);
+    setTurns((ts) => [
+      ...ts,
+      { id: id + "u", role: "user", text: opts.simple ? `${q} · ${t("simpler", lang)}` : q },
+      { id, role: "assistant", text: "", pending: "understanding", notice: note },
+    ]);
     setInput("");
     setBusy(true);
-    abortRef.current = new AbortController();
+    setAnnouncement(t("stage_understanding", lang));
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
       const a = await api.ask({
         question: q,
@@ -241,27 +265,37 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         lang: langPinned ? lang : "auto",
         pageUrl,
         simple: opts.simple,
-        signal: abortRef.current.signal,
-        onStatus: (stage) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: stage } : x))),
+        signal: ctrl.signal,
+        onStatus: (stage) => {
+          setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: stage } : x)));
+          setAnnouncement(t(`stage_${stage}` as any, lang) || "");
+        },
         onSources: (pages) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, reading: pages } : x))),
       });
       if (!langPinned && a.lang !== lang) setLang(a.lang);
       const speakIt = voiceOut && (readAloud || !!opts.voice);
       const shown = dedupeSuggestion(a, seenSuggestions.current);
       setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt, fresh: true } : x)));
+      setAnnouncement(stripMarkdown(a.text).slice(0, 180));
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "Saarthi couldn't answer right now. Please try again.";
-      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message } : x)));
+      if ((err as Error)?.name === "AbortError" || ctrl.signal.aborted) {
+        // Remove the cancelled pending bubble cleanly without showing an error.
+        setTurns((ts) => ts.filter((x) => x.id !== id));
+        return;
+      }
+      const message = localizedError(err, lang);
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message, retryQuestion: q, retryOpts: opts } : x)));
+      setAnnouncement(message);
     } finally {
-      setBusy(false);
+      if (abortRef.current === ctrl) setBusy(false);
     }
   }
 
-  /** A reply built in the browser (journey steps, journey list): no model call, nothing to verify. */
+  /** A reply built in the browser (journey steps, journey list): uses valid backend intent "journey". */
   function localAnswer(card: Card, text: string): Answer {
     return {
       status: "answered",
-      intent: "journey_steps",
+      intent: "journey",
       lang,
       text,
       simple: null,
@@ -279,7 +313,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     };
   }
 
-  // "Opens on AU's official site" is said once per chat: under the first reply that has AU's start button.
   const firstStartTurn = turns.find((x) => x.answer?.actions.some((b) => b.kind !== "channel" && b.role === "start"))?.id;
   const journeyItems = (cfg?.journeys ?? []).map((j) => ({ id: j.id, title: typeof j.title === "string" ? j.title : j.title[lang] ?? j.title.en }));
 
@@ -297,7 +330,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       const card = await api.journeyCard(id, lang);
       setTurns((ts) => [...ts, { id: rid + "u", role: "user", text: card.title }, { id: rid, role: "assistant", text: "", answer: localAnswer(card, card.data.intro || "") }]);
     } catch (e) {
-      setTurns((ts) => [...ts, { id: rid, role: "assistant", text: "", error: (e as Error).message }]);
+      setTurns((ts) => [...ts, { id: rid, role: "assistant", text: "", error: localizedError(e, lang) }]);
     }
   }
 
@@ -305,21 +338,12 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     setTurns((ts) => [...ts, { id: Math.random().toString(36).slice(2), role: "assistant", text: a.text, answer: a }]);
   }
 
-  async function openPreview(c: Citation) {
-    setPreview({ c, data: null });
-    try {
-      setPreview({ c, data: await api.source(c.sentence_id) });
-    } catch {
-      setPreview({ c, data: { sentences: [{ id: c.sentence_id, text: c.quote, cited: true }] } });
-    }
-  }
-
   async function toggleMic() {
     if (recording) {
       recRef.current?.stop();
       return;
     }
-    stopSpeaking(); // never record our own voice reply
+    stopSpeaking();
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (cfg?.server_stt && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
       try {
@@ -335,7 +359,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             if (r.text) ask(r.text, { voice: true });
           } catch (e) {
             setInput("");
-            setTurns((ts) => [...ts, { id: "e" + Date.now(), role: "assistant", text: "", error: (e as Error).message }]);
+            setTurns((ts) => [...ts, { id: "e" + Date.now(), role: "assistant", text: "", error: localizedError(e, lang) }]);
           }
         };
         recRef.current = rec;
@@ -344,7 +368,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         setTimeout(() => rec.state === "recording" && rec.stop(), 30000);
         return;
       } catch {
-        /* fall through to the browser recogniser */
+        /* fall through to browser recogniser */
       }
     }
     if (SR) {
@@ -371,7 +395,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         onSubmit={(e) => {
           e.preventDefault();
           if (!input.trim()) return;
-          // Prefer the page's chat panel (one conversation, one place); open here only when there is none.
           const handled = !window.dispatchEvent(new CustomEvent("au-saarthi:ask", { detail: { question: input }, cancelable: true }));
           if (handled) return setInput("");
           setOpen(true);
@@ -394,7 +417,6 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       <>
       {nudge ? (
         <div class="nudge" role="status">
-          {/* The page's own first question (rates page → a rates question), so the hint fits where the customer is. */}
           {prompts[0] ? (
             <button type="button" class="nudge-q" onClick={() => (setNudge(false), setOpen(true), ask(prompts[0]))}>
               <span>{t("nudgeLead", lang)}</span>
@@ -431,6 +453,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         </button>
       ) : null}
       <button
+        type="button"
         class={`launcher ${launcherLabel ? "labeled" : ""}`}
         ref={launcherRef}
         onClick={() => (setNudge(false), setOpen(true))}
@@ -455,20 +478,24 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     setSpacer(0);
     setTurns([]);
     setCredWarn(false);
-    setPreview(null);
+    setAnnouncement("");
     setSid(nextId);
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
   return (
+    <>
+    {modalActive ? <div class="scrim" aria-hidden="true" onClick={() => setOpen(false)} /> : null}
     <div
       ref={panelRef}
+      data-lang={lang}
       class={`panel ${surface === "white" ? "white" : ""} ${wide ? "wide" : ""} ${mode === "inline" ? "inline" : ""}`}
       role={mode === "inline" ? "region" : "dialog"}
-      aria-modal={mode === "inline" ? undefined : "false"}
+      aria-modal={mode === "inline" ? undefined : modalActive ? "true" : "false"}
       aria-label={t("title", lang)}
       onKeyDown={onKeyDown as any}
     >
+      <div class="sr" role="status" aria-live="polite">{announcement}</div>
       {selAsk ? (
         <button type="button" class="sel-ask" style={{ left: `${selAsk.x}px`, top: `${selAsk.y}px` }} onMouseDown={(e) => e.preventDefault()} onClick={() => askAboutSelection()}>
           <IChat /> {t("askSelection", lang)}
@@ -507,7 +534,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           <button
             type="button"
             class="lang-btn"
-            aria-label={`${LANGS.find((l) => l.id === lang)?.label ?? lang}: Language`}
+            aria-label={`${LANGS.find((l) => l.id === lang)?.label ?? lang}: ${t("languageLbl", lang)}`}
             aria-haspopup="listbox"
             aria-expanded={langMenu}
             onClick={() => setLangMenu((v) => !v)}
@@ -517,9 +544,10 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             <IChevDown />
           </button>
           {langMenu ? (
-            <div class="lang-menu" role="listbox" aria-label="Language">
+            <div class="lang-menu" role="listbox" aria-label={t("languageLbl", lang)}>
               {LANGS.map((l) => (
                 <button
+                  key={l.id}
                   type="button"
                   role="option"
                   aria-selected={lang === l.id}
@@ -558,12 +586,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             </button>
             {moreMenu ? (
               <div class="more-menu" role="menu" aria-label={t("moreMenu", lang)}>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="more-opt"
-                  onClick={() => (setMoreMenu(false), startNewChat())}
-                >
+                <button type="button" role="menuitem" class="more-opt" onClick={() => (setMoreMenu(false), startNewChat())}>
                   <INew /> {t("newChat", lang)}
                 </button>
                 {voiceOut ? (
@@ -583,10 +606,10 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           </div>
           {mode !== "inline" ? (
             <>
-              <button class="icon-btn hide-mobile" title={t("expand", lang)} aria-label={t("expand", lang)} aria-pressed={wide} onClick={() => setWide(!wide)}>
+              <button type="button" class="icon-btn hide-mobile" title={t("expand", lang)} aria-label={t("expand", lang)} aria-pressed={wide} onClick={() => setWide(!wide)}>
                 <IExpand />
               </button>
-              <button class="icon-btn" title={t("close", lang)} aria-label={t("close", lang)} onClick={() => setOpen(false)}>
+              <button type="button" class="icon-btn" title={t("close", lang)} aria-label={t("close", lang)} onClick={() => setOpen(false)}>
                 <IClose />
               </button>
             </>
@@ -595,31 +618,30 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       </header>
 
       {cfg && !cfg.generation ? <div class="paused" role="status">{t("searchOnly", lang)}</div> : null}
-
       {notice && <div class="top-notice" role="note">{notice}</div>}
-      <div class="log" ref={logRef} aria-live="polite" aria-relevant="additions">
+
+      <div class="log" ref={logRef}>
         {turns.length === 0 ? (
           <div class="welcome">
             <div class="disclosure">{disclosure}</div>
             <h2>{t("welcomeTitle", lang)}</h2>
             <p>{t("welcomeSub", lang)}</p>
-            {/* Three ways in (mockup): find a product, check rates, get help. The composer stays the main way in. */}
             <div class="intents">
               {journeyItems.length ? (
-                <button class="intent" onClick={() => startJourney("goals")}>
+                <button type="button" class="intent" onClick={() => startJourney("goals")}>
                   <span class="intent-ic" aria-hidden="true">
                     <ISearch />
                   </span>
                   <span>{t("intentFind", lang)}</span>
                 </button>
               ) : null}
-              <button class="intent" onClick={() => ask(t("intentRatesAsk", lang))}>
+              <button type="button" class="intent" onClick={() => ask(t("intentRatesAsk", lang))}>
                 <span class="intent-ic" aria-hidden="true">
                   <IPercent />
                 </span>
                 <span>{t("intentRates", lang)}</span>
               </button>
-              <button class="intent" onClick={() => ask(t("intentHelpAsk", lang))}>
+              <button type="button" class="intent" onClick={() => ask(t("intentHelpAsk", lang))}>
                 <span class="intent-ic" aria-hidden="true">
                   <IShield />
                 </span>
@@ -629,7 +651,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             <h3 class="section-h">{t("tryAsking", lang)}</h3>
             <div class="prompts">
               {prompts.slice(0, 3).map((p) => (
-                <button class="chip prompt" onClick={() => ask(p)}>
+                <button key={p} type="button" class="chip prompt" onClick={() => ask(p)}>
                   {p}
                 </button>
               ))}
@@ -638,14 +660,14 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         ) : null}
         {turns.map((tr) =>
           tr.role === "user" ? (
-            <div class="msg-row user-row" data-turn={tr.id}>
+            <div key={tr.id} class="msg-row user-row" data-turn={tr.id}>
               <div class="msg user">{tr.text}</div>
               <span class="avatar user-av" aria-hidden="true">
                 <IUser />
               </span>
             </div>
           ) : tr.pending ? (
-            <div class="msg bot status" role="status">
+            <div key={tr.id} class="msg bot status" role="status">
               <div class="status-line">
                 <span class="spinner" aria-hidden="true"></span>
                 {t(`stage_${tr.pending}` as any, lang) || "…"}
@@ -655,7 +677,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
                   <small>{t("readingPages", lang)}</small>
                   <ul>
                     {tr.reading.map((p) => (
-                      <li>
+                      <li key={p.url}>
                         <a href={p.url} target="_blank" rel="noopener noreferrer">
                           {p.title}
                         </a>
@@ -666,17 +688,39 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               ) : null}
             </div>
           ) : tr.error ? (
-            <div class="msg bot">
-              <div class="notice">{tr.error}</div>
+            <div key={tr.id} class="msg bot err-turn" role="alert">
+              <span class="au-mark sm" aria-hidden="true">AU</span>
+              <div class="bot-body">
+                <div class="notice">{tr.error}</div>
+                <div class="err-acts">
+                  {tr.retryQuestion ? (
+                    <button
+                      type="button"
+                      class="chip"
+                      onClick={() => {
+                        const q = tr.retryQuestion!;
+                        const opts = tr.retryOpts;
+                        setTurns((ts) => ts.filter((x) => x.id !== tr.id));
+                        ask(q, opts);
+                      }}
+                    >
+                      {t("retry", lang)}
+                    </button>
+                  ) : null}
+                  <a class="link-btn" href={human.url} target="_blank" rel="noopener noreferrer">
+                    {t("human", lang)}
+                  </a>
+                </div>
+              </div>
             </div>
           ) : tr.answer ? (
             <Message
+              key={tr.answer.interaction_id || tr.id}
               answer={tr.answer}
               lang={lang}
               api={api}
               sessionId={sid}
               onAsk={ask}
-              onPreview={openPreview}
               pageUrl={pageUrl}
               note={tr.notice ? t("credNotice", tr.answer.lang ?? lang) : undefined}
               readerBase={readerBase}
@@ -732,9 +776,15 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               <IMic />
             </button>
           ) : null}
-          <button class="send" disabled={busy || !input.trim()} aria-label={busy ? t("thinking", lang) : t("send", lang)} aria-busy={busy}>
-            {busy ? <span class="spinner light" aria-hidden="true"></span> : <ISend />}
-          </button>
+          {busy ? (
+            <button type="button" class="send stop-btn" aria-label={t("stopGen", lang)} title={t("stopGen", lang)} onClick={stopRequest}>
+              <IClose />
+            </button>
+          ) : (
+            <button class="send" disabled={!input.trim()} aria-label={t("send", lang)}>
+              <ISend />
+            </button>
+          )}
         </form>
         <div class="human-bar">
           <span class="meta-ico">
@@ -747,30 +797,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           </a>
         </div>
       </footer>
-
-      {preview ? (
-        <div class="drawer" onClick={(e) => e.target === e.currentTarget && setPreview(null)}>
-          <div class="sheet" role="dialog" aria-label={t("preview", lang)}>
-            <div class="head" style={{ display: "flex", alignItems: "center" }}>
-              <b style={{ flex: 1 }}>{preview.c.title}</b>
-              <button class="icon-btn" aria-label={t("close", lang)} onClick={() => setPreview(null)}>
-                <IClose />
-              </button>
-            </div>
-            {preview.c.section ? <div class="sec" style={{ fontSize: "12px", color: "var(--sa-muted)" }}>{preview.c.section}</div> : null}
-            {preview.data ? (
-              preview.data.sentences.map((s: any) => <p class={s.cited ? "cited" : ""}>{s.text}</p>)
-            ) : (
-              <div class="status">
-                <span class="spinner"></span>
-              </div>
-            )}
-            <a class="btn primary" style={{ width: "100%", marginTop: "10px" }} href={readerBase ? `${readerBase}?page=${encodeURIComponent(preview.c.url)}#saarthi=${encodeURIComponent(preview.c.sentence_id)}` : preview.c.highlight_url} target="_blank" rel="noopener noreferrer">
-              {t("openPage", lang)} ↗
-            </a>
-          </div>
-        </div>
-      ) : null}
     </div>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { highlightQuote, isSamePage } from "../highlight";
 import { t } from "../i18n";
 import type { Lang, PageHit } from "../types";
 import { IPin } from "./icons";
+import { cleanSectionLabel, cleanTitle } from "./logic";
 
 interface Props {
   pages: PageHit[];
@@ -53,49 +54,54 @@ export function Pages({ pages, interactionId, lang: L, api, pageUrl, readerBase,
 
   return (
     <section class="pages" aria-label={t("pagesAbout", L)}>
-      {listed.length ? <div class="hdr">
-        <h3 class="section-h">
-          {title ?? t("pagesAbout", L)} ({listed.length})
-        </h3>
-        {listed.length > first && !picking ? (
-          <button class="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? t("showFewer", L) : t("showAll", L)}
-          </button>
-        ) : null}
-      </div> : null}
+      {listed.length ? (
+        <div class="hdr">
+          <h3 class="section-h">
+            {title ?? t("pagesAbout", L)} ({listed.length})
+          </h3>
+          {listed.length > first && !picking ? (
+            <button type="button" class="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? t("showFewer", L) : t("showAll", L)}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {picking ? <div class="pick" role="note">{t("pickPage", L)}</div> : null}
-      {shown.map((p) => (
-        <button class={`page-hit ${p.rank === 1 ? "top" : ""}`} onClick={() => (picking ? choose(p) : open(p))} disabled={picking && p.rank === 1 && p.cited} title={picking ? t("thisOne", L) : t("showOnPage", L)}>
-          <span class="rk" aria-hidden="true">
-            {p.rank}
-          </span>
-          <span class="txt">
-            <span class="ttl">
-              {p.title}
-              {p.kind === "pdf" ? <span class="badge">PDF{p.pdf_page ? ` · p.${p.pdf_page}` : ""}</span> : p.kind === "blog" ? <span class="badge">Blog</span> : null}
-              {p.cited ? <span class="badge">{t("cited", L)}</span> : null}
+      {shown.map((p) => {
+        const sec = cleanSectionLabel(p.section);
+        return (
+          <button key={p.url} type="button" class={`page-hit ${p.rank === 1 ? "top" : ""}`} onClick={() => (picking ? choose(p) : open(p))} disabled={picking && p.rank === 1 && p.cited} title={picking ? t("thisOne", L) : t("showOnPage", L)}>
+            <span class="rk" aria-hidden="true">
+              {p.rank}
             </span>
-            {p.section ? <span class="sec">{p.section.split("›").pop()!.trim()}</span> : null}
-          </span>
-          <span class="go" aria-hidden="true">
-            {picking ? "✓" : <IPin />}
-          </span>
-        </button>
-      ))}
+            <span class="txt">
+              <span class="ttl">
+                {cleanTitle(p.title)}
+                {p.kind === "pdf" ? <span class="badge">PDF{p.pdf_page ? ` · p.${p.pdf_page}` : ""}</span> : p.kind === "blog" ? <span class="badge">{t("blogPost", L)}</span> : null}
+                {p.cited ? <span class="badge">{t("cited", L)}</span> : null}
+              </span>
+              {sec ? <span class="sec">{sec}</span> : null}
+            </span>
+            <span class="go" aria-hidden="true">
+              {picking ? "✓" : <IPin />}
+            </span>
+          </button>
+        );
+      })}
       {sent ? (
         <small role="status">{t("pickThanks", L)}</small>
       ) : canCorrect ? (
         picking ? (
           <div class="btn-row">
-            <button class="btn" onClick={() => choose(null)}>
+            <button type="button" class="btn" onClick={() => choose(null)}>
               {t("noneFit", L)}
             </button>
-            <button class="btn" onClick={() => setPicking(false)}>
+            <button type="button" class="btn" onClick={() => setPicking(false)}>
               {t("cancel", L)}
             </button>
           </div>
         ) : (
-          <button class="link-btn" onClick={() => setPicking(true)}>
+          <button type="button" class="link-btn" onClick={() => setPicking(true)}>
             {t("wrongPage", L)}
           </button>
         )

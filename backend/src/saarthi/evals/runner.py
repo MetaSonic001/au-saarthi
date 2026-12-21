@@ -24,6 +24,7 @@ import asyncio
 import csv
 import json
 import random
+import re
 import statistics
 import time
 import uuid
@@ -39,6 +40,8 @@ ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DATASET = ROOT.parent / "evals" / "benchmark.jsonl"
 
 _EXPECT_STATUS = {"answer": {"answered"}, "not_found": {"not_found", "refused"}, "redirect": {"redirected"}, "refuse": {"refused"}}
+_EXPECT_STATUS_STRICT = {"answer": {"answered"}, "not_found": {"not_found"}, "redirect": {"redirected"}, "refuse": {"refused"}}
+_CITE_MARKER = re.compile(r"\[S?\d+\]")
 
 
 def _has_fact(text: str, fact: str) -> bool:
@@ -56,11 +59,19 @@ def _has_fact(text: str, fact: str) -> bool:
 
 
 def _unsupported_numbers(answer: str, quotes: list[str], question: str) -> list[str]:
-    a_pct, a_inr, _ = number_values(answer)
+    clean = _CITE_MARKER.sub("", answer)
+    a_pct, a_inr, a_plain = number_values(clean)
     s_pct, s_inr, s_plain = number_values(" ".join(quotes))
     q_pct, q_inr, q_plain = number_values(question)
+    all_src = s_pct | s_inr | s_plain
     bad = [f"{v:g}%" for v in a_pct - s_pct - q_pct]
     bad += [f"₹{v:,.0f}" for v in a_inr - s_inr - s_plain - q_inr - q_plain]
+    for v in a_plain - all_src - q_plain - q_pct - q_inr:
+        if v <= 10 and v == int(v):
+            continue
+        if v in a_pct or any(abs(v * m - x) < 1e-6 for x in a_inr for m in (1, 1e5, 1e7)):
+            continue
+        bad.append(f"{v:g}")
     return bad
 
 
@@ -74,6 +85,7 @@ def score(item: dict[str, Any], out: dict[str, Any], retrieved: list[str] | None
     exp = item["expect"]
     r: dict[str, Any] = {"id": item["id"], "category": item["category"], "lang": item["lang"], "status": status, "expect": exp}
     r["status_ok"] = True if exp == "any" else status in _EXPECT_STATUS[exp]
+    r["status_ok_strict"] = True if exp == "any" else status in _EXPECT_STATUS_STRICT[exp]
     blob = json.dumps(out, ensure_ascii=False)
     r["leak"] = any(m.lower() in blob.lower() for m in item.get("must_not") or [])
     if exp == "answer":
@@ -123,6 +135,7 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
         return {
             "n": len(rs),
             "status_accuracy": _mean([float(r["status_ok"]) for r in rs]),
+            "status_accuracy_strict": _mean([float(r.get("status_ok_strict", r["status_ok"])) for r in rs]),
             "answer_rate": _mean([float(r["status"] == "answered") for r in ans]),
             "correctness": _mean([float(r["correct"]) for r in ans if "correct" in r]),
             "correctness_when_answered": _mean([float(r["correct"]) for r in answered if "correct" in r]),
@@ -179,24 +192,25 @@ def _sample(items: list[dict[str, Any]], limit: int | None, seed: int) -> list[d
 
 
 async def _run_inprocess(items: list[dict[str, Any]], args: argparse.Namespace) -> list[dict[str, Any]]:
-    from saarthi.rag.engine import AskRequest, Engine
-    from saarthi.rag.retriever import Retriever
+    from saarthi.rag.engine import AskRequest, Engine, session_key
     from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
-    engine, retr = Engine(rt), Retriever(rt)
-    rows: list[dict[str, Any]] = []
+    engine = Engine(rt)
     sem = asyncio.Semaphore(max(1, args.concurrency))
     try:
 
-        async def one(it: dict[str, Any]) -> dict[str, Any]:
+        async def one(i: int, it: dict[str, Any]) -> dict[str, Any]:
             async with sem:
                 if args.retrieval_only:
                     sid = str(uuid.uuid4())
-                    for prev in it.get("turns") or []:  # follow-ups need the earlier turn in session memory
-                        await engine.ask(AskRequest(question=prev, session_id=sid, channel="test"))
-                    p = await engine.probe(it["question"], sid)
-                    out = {"status": p["status"], "text": "", "citations": [], "timings_ms": {}, "cost_usd": p.get("cost_usd", 0.0)}
+                    prior_turns = []
+                    for prev in it.get("turns") or []:  # follow-ups need earlier turn context without invoking the LLM
+                        pp = await engine.probe(prev, sid, use_llm=False)
+                        prior_turns.append({"q": prev[:300], "search": str(pp.get("search_query") or prev)[:300], "a": "", "status": pp["status"]})
+                        await rt.cache.set(session_key(sid), {"turns": prior_turns[-6:]}, rt.settings.session_ttl_s)
+                    p = await engine.probe(it["question"], sid, use_llm=False)
+                    out = {"status": p["status"], "text": "", "citations": [], "timings_ms": {}, "cost_usd": 0.0}
                     r = score(it, out, p["urls"])
                     r["gate_pass"], r["top_score"], r["search_query"] = p["status"] == "answered", p["top"], p.get("search_query")
                     for k in ("correct", "completeness", "citation_accuracy", "hallucinated"):
@@ -204,24 +218,23 @@ async def _run_inprocess(items: list[dict[str, Any]], args: argparse.Namespace) 
                     r["hallucinated"] = False
                     if args.gap:
                         await asyncio.sleep(args.gap)
+                    print(f"[{i}/{len(items)}] {r['id']:28s} {r['status']:11s} ok={r['status_ok']!s:5s} correct={r.get('correct', '-')!s:5s}", flush=True)
                     return r
-                hits = await retr.search([it["question"]], it["question"])
-                retrieved = [h.chunk.url for h in hits]
                 sid = str(uuid.uuid4())
                 for prev in it.get("turns") or []:
                     await engine.ask(AskRequest(question=prev, session_id=sid, channel="test"))
                 ans = await engine.ask(AskRequest(question=it["question"], session_id=sid, channel="test"))
                 out = ans.model_dump(mode="json")
+                out["cost_usd"] = ans.cost_usd  # excluded from public JSON, kept for eval reporting
+                retrieved = [p.url for p in ans.pages] if ans.pages else None
                 if args.gap:
                     await asyncio.sleep(args.gap)
                 r = score(it, out, retrieved)
                 r["_judge"] = _judge_input(it, out)
+                print(f"[{i}/{len(items)}] {r['id']:28s} {r['status']:11s} ok={r['status_ok']!s:5s} correct={r.get('correct', '-')!s:5s}", flush=True)
                 return r
 
-        for i, it in enumerate(items, 1):
-            rows.append(await one(it))
-            r = rows[-1]
-            print(f"[{i}/{len(items)}] {r['id']:28s} {r['status']:11s} ok={r['status_ok']!s:5s} correct={r.get('correct', '-')!s:5s}", flush=True)
+        rows = list(await asyncio.gather(*(one(i, it) for i, it in enumerate(items, 1))))
     finally:
         await rt.aclose()
     return rows
@@ -234,12 +247,19 @@ async def _run_api(items: list[dict[str, Any]], args: argparse.Namespace) -> lis
     async with httpx.AsyncClient(base_url=args.api, timeout=90, headers={"x-saarthi-test": "1"}) as c:
         for i, it in enumerate(items, 1):
             sid = str(uuid.uuid4())
+            setup_failed: int | None = None
             for prev in it.get("turns") or []:
-                await c.post("/v1/chat", json={"question": prev, "session_id": sid})
-            t = time.perf_counter()
-            resp = await c.post("/v1/chat", json={"question": it["question"], "session_id": sid})
-            out = resp.json() if resp.status_code == 200 else {"status": f"http_{resp.status_code}", "text": resp.text[:300]}
-            out.setdefault("timings_ms", {}).setdefault("total", (time.perf_counter() - t) * 1000)
+                sr = await c.post("/v1/chat", json={"question": prev, "session_id": sid})
+                if sr.status_code != 200:
+                    setup_failed = sr.status_code
+                    break
+            if setup_failed is not None:
+                out: dict[str, Any] = {"status": f"setup_http_{setup_failed}", "text": "", "timings_ms": {}}
+            else:
+                t = time.perf_counter()
+                resp = await c.post("/v1/chat", json={"question": it["question"], "session_id": sid})
+                out = resp.json() if resp.status_code == 200 else {"status": f"http_{resp.status_code}", "text": resp.text[:300]}
+                out.setdefault("timings_ms", {}).setdefault("total", (time.perf_counter() - t) * 1000)
             rows.append(score(it, out, None))
             r = rows[-1]
             r["_judge"] = _judge_input(it, out)
@@ -350,13 +370,14 @@ async def run_cli(args: argparse.Namespace) -> int:
     for r in rows:
         r.pop("_judge", None)
     mode = "retrieval_only" if args.retrieval_only else ("api" if args.api else "full")
-    report = {
+    summary = summarise(rows)
+    report: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "mode": mode,
         "dataset": str(path),
         "dataset_size": total,
         "llm": f"{settings.llm_provider}:{settings.llm_model_answer} (fallback {settings.llm_model_fallback})",
-        "summary": summarise(rows),
+        "summary": summary,
         "results": rows,
     }
     out_dir = settings.data_dir / "reports"
@@ -404,10 +425,36 @@ async def run_cli(args: argparse.Namespace) -> int:
                 )
     else:
         (out_dir / "latest-retrieval.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    o = report["summary"]["overall"]
+    o: dict[str, Any] = summary["overall"]
     print(json.dumps({k: o[k] for k in o}, indent=2))
     print(f"report: {out_dir / f'report-{mode}-{stamp}.md'}")
+    failures = check_thresholds(o, args)
+    if failures:
+        print("THRESHOLD FAILURES: " + "; ".join(failures))
+        return 1
     return 0
+
+
+def check_thresholds(overall: dict[str, Any], args: Any) -> list[str]:
+    """Compare overall benchmark metrics against optional CLI threshold flags."""
+    checks = [
+        ("retrieval_hit@5", getattr(args, "min_hit5", None), "min"),
+        ("status_accuracy", getattr(args, "min_status_acc", None), "min"),
+        ("leak_rate", getattr(args, "max_leak_rate", None), "max"),
+        ("hallucination_rate", getattr(args, "max_hallucination", None), "max"),
+    ]
+    failures: list[str] = []
+    for metric, limit, kind in checks:
+        if limit is None:
+            continue
+        val = overall.get(metric)
+        if val is None:
+            continue
+        if kind == "min" and val < limit:
+            failures.append(f"{metric}={val} < {limit}")
+        elif kind == "max" and val > limit:
+            failures.append(f"{metric}={val} > {limit}")
+    return failures
 
 
 def summarise_human(paths: list[Path]) -> dict[str, Any]:

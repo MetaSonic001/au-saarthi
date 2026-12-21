@@ -24,9 +24,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+import structlog
+
 from saarthi.domain import Chunk, RetrievedChunk, Sentence
 from saarthi.lang import content_terms
 from saarthi.rag.rate_tables import effective_date
+
+log = structlog.get_logger(__name__)
 
 _ROW = re.compile(r"^[^|]{1,160}:\s*[^|]*(\s\|\s[^|]{1,160}:\s*[^|]*)+$")
 _LONG = 90  # characters: a cell this long is prose, not a table value
@@ -118,17 +122,18 @@ def discover_tables(chunks: list[Chunk]) -> list[SourceTable]:
         for g in groups:
             if len(g["rows"]) < 2:
                 continue
-            labels: list[str] = g["labels"]
-            rows = [Row(s, c, [vals.get(lab, "") for lab in labels]) for s, c, vals in g["rows"]]
-            # Long prose columns (methodology repeated on every row) leave the grid and become notes, once each.
-            def prose(i: int) -> bool:
-                vals = [r.cells[i] for r in rows if r.cells[i]]
-                # long running text, or one sentence repeated on every row (a methodology column)
-                return bool(vals) and (all(len(v) > _LONG for v in vals) or (len(set(vals)) == 1 and len(vals) == len(rows) and len(vals[0]) > 40))
+            col_labels: list[str] = g["labels"]
+            rows = [Row(s, c, [vals.get(lab, "") for lab in col_labels]) for s, c, vals in g["rows"]]
 
-            keep = [i for i, _ in enumerate(labels) if i == 0 or not prose(i)]
+            # Long prose columns (methodology repeated on every row) leave the grid and become notes, once each.
+            def is_prose_col(i: int, col_rows: list[Row] = rows) -> bool:
+                vals = [r.cells[i] for r in col_rows if r.cells[i]]
+                # long running text, or one sentence repeated on every row (a methodology column)
+                return bool(vals) and (all(len(v) > _LONG for v in vals) or (len(set(vals)) == 1 and len(vals) == len(col_rows) and len(vals[0]) > 40))
+
+            keep = [i for i, _ in enumerate(col_labels) if i == 0 or not is_prose_col(i)]
             moved: list[str] = []
-            for i in range(len(labels)):
+            for i in range(len(col_labels)):
                 if i in keep:
                     continue
                 for r in rows:
@@ -139,7 +144,7 @@ def discover_tables(chunks: list[Chunk]) -> list[SourceTable]:
                 url=sents[0][1].url,
                 title=sents[0][1].title,
                 section=section,
-                columns=[labels[i] for i in keep],
+                columns=[col_labels[i] for i in keep],
                 rows=[Row(r.sentence, r.chunk, [r.cells[i] for i in keep]) for r in rows],
                 effective=eff[0] if eff else None,
                 effective_ref=(eff[1], eff[2]) if eff else None,
@@ -190,7 +195,8 @@ async def select_tables(
     for pi, url in enumerate(pages[:max_pages]):
         try:
             page_chunks = await reader.chunks(url)
-        except Exception:
+        except Exception as exc:
+            log.warning("evidence.chunks_failed", url=url, error=repr(exc))
             continue
         for t in discover_tables(page_chunks):
             hit = any(r.sentence.id in touched for r in t.rows)

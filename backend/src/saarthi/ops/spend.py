@@ -38,24 +38,45 @@ async def _from_log(rt: Runtime, d: str) -> float:
     return float(total or 0.0)
 
 
-async def today(rt: Runtime) -> float:
-    d = day()
-    v = await rt.cache.get(_KEY + d)
-    if v is None:
-        v = await _from_log(rt, d)
-        await rt.cache.set(_KEY + d, v, _TTL)
-    return float(v)
-
-
 _lock = asyncio.Lock()
+
+
+async def _init_day(rt: Runtime, d: str) -> float:
+    """Seed today's spend key from the interaction log once (single-flight + SET NX across tasks)."""
+    key = _KEY + d
+    v = await rt.cache.get(key)
+    if v is not None:
+        return float(v)
+    async with _lock:
+        v = await rt.cache.get(key)
+        if v is not None:
+            return float(v)
+        val = round(await _from_log(rt, d), 6)
+        created = await rt.cache.set_nx(key, val, _TTL)
+        if created:
+            return val
+        existing = await rt.cache.get(key)
+        return float(existing) if existing is not None else val
+
+
+async def today(rt: Runtime) -> float:
+    from saarthi.ops import metrics as m
+
+    total = await _init_day(rt, day())
+    m.DAILY_SPEND.set(total)
+    return total
 
 
 async def add(rt: Runtime, usd: float) -> None:
     if usd <= 0:
         return
-    async with _lock:  # one API worker: the lock makes read-add-write safe
-        total = await today(rt)
-        await rt.cache.set(_KEY + day(), total + usd, _TTL)
+    from saarthi.ops import metrics as m
+
+    d = day()
+    await _init_day(rt, d)
+    # Atomic increment in Redis (Lua INCRBYFLOAT + EXPIRE) or in-process MemoryCache fallback.
+    total = await rt.cache.incr_float(_KEY + d, usd, _TTL)
+    m.DAILY_SPEND.set(total)
 
 
 async def over_budget(rt: Runtime) -> bool:

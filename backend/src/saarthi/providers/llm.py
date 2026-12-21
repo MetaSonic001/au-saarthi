@@ -27,6 +27,14 @@ log = structlog.get_logger(__name__)
 
 
 @dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+    raw_arguments: str = ""
+
+
+@dataclass
 class LLMResult:
     text: str
     model: str
@@ -34,9 +42,40 @@ class LLMResult:
     completion_tokens: int = 0
     latency_ms: float = 0.0
     raw: dict[str, Any] = field(default_factory=dict)
+    finish_reason: str = "stop"
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    cached_tokens: int = 0
+    reasoning_tokens: int = 0
 
     def json(self) -> dict[str, Any]:
         return parse_json(self.text)
+
+
+def _parse_tool_calls(raw_calls: Any) -> list[ToolCall]:
+    out: list[ToolCall] = []
+    if not isinstance(raw_calls, list):
+        return out
+    for idx, tc in enumerate(raw_calls):
+        if not isinstance(tc, dict):
+            continue
+        fn = tc.get("function") or {}
+        name = str(fn.get("name") or tc.get("name") or "").strip()
+        if not name:
+            continue
+        raw_args = fn.get("arguments") if "arguments" in fn else tc.get("arguments", "{}")
+        args: dict[str, Any] = {}
+        raw_str = raw_args if isinstance(raw_args, str) else json.dumps(raw_args)
+        if isinstance(raw_args, dict):
+            args = dict(raw_args)
+        elif isinstance(raw_args, str) and raw_args.strip():
+            try:
+                parsed = json.loads(raw_args)
+                if isinstance(parsed, dict):
+                    args = parsed
+            except json.JSONDecodeError:
+                args = {"_raw": raw_args}
+        out.append(ToolCall(id=str(tc.get("id") or f"call_{idx}"), name=name, arguments=args, raw_arguments=raw_str))
+    return out
 
 
 class LLMError(RuntimeError):
@@ -48,7 +87,7 @@ class LLM(Protocol):
 
     async def chat(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         *,
         model: str,
         json_mode: bool = False,
@@ -56,6 +95,8 @@ class LLM(Protocol):
         max_tokens: int = 700,
         timeout: float | None = None,
         max_wait: float = 6.0,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> LLMResult: ...
 
     async def aclose(self) -> None: ...
@@ -182,6 +223,7 @@ class KeyPool:
 
 class OpenAICompatLLM:
     name = "openai_compat"
+    supports_tools = True
 
     def __init__(self, settings: Settings) -> None:
         keys = api_keys(settings)
@@ -198,9 +240,27 @@ class OpenAICompatLLM:
         # Parameters a model turned down once (e.g. a reasoning model that only takes the default temperature).
         self._unsupported: dict[str, set[str]] = {}
 
-    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
+    async def chat(  # type: ignore[no-untyped-def]
+        self,
+        messages,
+        *,
+        model,
+        json_mode=False,
+        temperature=0.0,
+        max_tokens=700,
+        timeout=None,
+        max_wait=6.0,
+        tools=None,
+        tool_choice=None,
+    ):
         body: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
-        if json_mode:
+        if tools:
+            body["tools"] = tools
+            if tool_choice is not None:
+                body["tool_choice"] = tool_choice
+        elif json_mode:
+            body["response_format"] = {"type": "json_object"}
+        if json_mode and tools and tool_choice == "none":
             body["response_format"] = {"type": "json_object"}
         effort = reasoning_effort(self.settings.llm_reasoning_effort, model, self.settings.llm_vendor)
         if effort and max_tokens > 16:
@@ -239,8 +299,11 @@ class OpenAICompatLLM:
                         raise RateLimited(0.0)  # retry at once without it
                     r.raise_for_status()
         data = r.json()
-        msg = data["choices"][0]["message"]
+        choice = data["choices"][0]
+        msg = choice["message"]
         usage = data.get("usage") or {}
+        prompt_details = usage.get("prompt_tokens_details") or {}
+        comp_details = usage.get("completion_tokens_details") or {}
         return LLMResult(
             text=msg.get("content") or "",
             model=model,
@@ -248,6 +311,10 @@ class OpenAICompatLLM:
             completion_tokens=int(usage.get("completion_tokens", 0)),
             latency_ms=(time.perf_counter() - t0) * 1000,
             raw={"id": data.get("id")},
+            finish_reason=str(choice.get("finish_reason") or "stop"),
+            tool_calls=_parse_tool_calls(msg.get("tool_calls")),
+            cached_tokens=int(prompt_details.get("cached_tokens", 0) or 0),
+            reasoning_tokens=int(comp_details.get("reasoning_tokens", 0) or 0),
         )
 
     async def classify(self, text: str, model: str) -> dict[str, Any]:
@@ -259,10 +326,70 @@ class OpenAICompatLLM:
         await self._client.aclose()
 
 
+def _to_bedrock_tool_config(tools: list[dict[str, Any]], tool_choice: str | dict[str, Any] | None = None) -> dict[str, Any]:
+    specs = []
+    for t in tools:
+        fn = t.get("function") or t
+        specs.append(
+            {
+                "toolSpec": {
+                    "name": fn["name"],
+                    "description": fn.get("description", ""),
+                    "inputSchema": {"json": fn.get("parameters") or {"type": "object", "properties": {}}},
+                }
+            }
+        )
+    cfg: dict[str, Any] = {"tools": specs}
+    if tool_choice == "auto":
+        cfg["toolChoice"] = {"auto": {}}
+    elif tool_choice == "required":
+        cfg["toolChoice"] = {"any": {}}
+    elif isinstance(tool_choice, dict) and tool_choice.get("function", {}).get("name"):
+        cfg["toolChoice"] = {"tool": {"name": tool_choice["function"]["name"]}}
+    return cfg
+
+
+def _to_bedrock_messages(messages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    system: list[dict[str, Any]] = []
+    convo: list[dict[str, Any]] = []
+    for m in messages:
+        role = m.get("role", "user")
+        if role == "system":
+            system.append({"text": str(m.get("content") or "")})
+        elif role == "assistant" and m.get("tool_calls"):
+            blocks: list[dict[str, Any]] = []
+            if m.get("content"):
+                blocks.append({"text": str(m["content"])})
+            for tc in _parse_tool_calls(m["tool_calls"]):
+                blocks.append({"toolUse": {"toolUseId": tc.id, "name": tc.name, "input": tc.arguments}})
+            convo.append({"role": "assistant", "content": blocks})
+        elif role == "tool":
+            content_str = str(m.get("content") or "{}")
+            try:
+                parsed = json.loads(content_str)
+                payload = parsed if isinstance(parsed, dict) else {"result": parsed}
+            except json.JSONDecodeError:
+                payload = {"result": content_str}
+            block = {
+                "toolResult": {
+                    "toolUseId": str(m.get("tool_call_id") or "call_0"),
+                    "content": [{"json": payload}],
+                }
+            }
+            if convo and convo[-1]["role"] == "user" and any("toolResult" in c for c in convo[-1]["content"]):
+                convo[-1]["content"].append(block)
+            else:
+                convo.append({"role": "user", "content": [block]})
+        else:
+            convo.append({"role": role, "content": [{"text": str(m.get("content") or "")}]})
+    return system, convo
+
+
 class BedrockLLM:
     """Amazon Bedrock Converse adapter (lazy boto3 import so it stays optional)."""
 
     name = "bedrock"
+    supports_tools = True
 
     def __init__(self, settings: Settings) -> None:
         import boto3  # type: ignore[import-not-found]
@@ -270,44 +397,119 @@ class BedrockLLM:
         self._client = boto3.client("bedrock-runtime", region_name=settings.bedrock_region)
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
 
-    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
-        system = [{"text": m["content"]} for m in messages if m["role"] == "system"]
-        convo = [{"role": m["role"], "content": [{"text": m["content"]}]} for m in messages if m["role"] != "system"]
+    async def chat(  # type: ignore[no-untyped-def]
+        self,
+        messages,
+        *,
+        model,
+        json_mode=False,
+        temperature=0.0,
+        max_tokens=700,
+        timeout=None,
+        max_wait=6.0,
+        tools=None,
+        tool_choice=None,
+    ):
+        system, convo = _to_bedrock_messages(messages)
+        kwargs: dict[str, Any] = {
+            "modelId": model,
+            "system": system,
+            "messages": convo,
+            "inferenceConfig": {"temperature": temperature, "maxTokens": max_tokens},
+        }
+        if tools and tool_choice != "none":
+            kwargs["toolConfig"] = _to_bedrock_tool_config(tools, tool_choice)
         t0 = time.perf_counter()
         async with self._sem:
-            resp = await asyncio.to_thread(
-                self._client.converse,
-                modelId=model,
-                system=system,
-                messages=convo,
-                inferenceConfig={"temperature": temperature, "maxTokens": max_tokens},
+            resp = await asyncio.to_thread(self._client.converse, **kwargs)
+        blocks = resp["output"]["message"]["content"]
+        text = "".join(c.get("text", "") for c in blocks if "text" in c)
+        tcalls = [
+            ToolCall(
+                id=str(c["toolUse"].get("toolUseId") or f"call_{i}"),
+                name=str(c["toolUse"].get("name") or ""),
+                arguments=dict(c["toolUse"].get("input") or {}),
+                raw_arguments=json.dumps(c["toolUse"].get("input") or {}),
             )
-        text = "".join(c.get("text", "") for c in resp["output"]["message"]["content"])
+            for i, c in enumerate(blocks)
+            if "toolUse" in c
+        ]
         u = resp.get("usage", {})
-        return LLMResult(text, model, u.get("inputTokens", 0), u.get("outputTokens", 0), (time.perf_counter() - t0) * 1000)
+        return LLMResult(
+            text=text,
+            model=model,
+            prompt_tokens=u.get("inputTokens", 0),
+            completion_tokens=u.get("outputTokens", 0),
+            latency_ms=(time.perf_counter() - t0) * 1000,
+            finish_reason=str(resp.get("stopReason") or "stop"),
+            tool_calls=tcalls,
+        )
 
     async def aclose(self) -> None:
         return None
 
 
-Responder = Callable[[list[dict[str, str]], str, bool], str]
+Responder = Callable[[list[dict[str, Any]], str, bool], str | LLMResult]
 
 
 class FakeLLM:
     """Offline LLM. Default responder implements the two tasks Saarthi uses (understand, answer)
-    extractively from the JSON context in the prompt, so the full pipeline runs with no API key."""
+    extractively from the JSON context in the prompt, so the full pipeline runs with no API key.
+
+    Pass `tool_script` to script multi-step tool-calling turns (each item is an `LLMResult`, a JSON `dict`,
+    or a plain `str` returned in order when `tools` are supplied).
+    """
 
     name = "fake"
 
-    def __init__(self, responder: Responder | None = None) -> None:
+    def __init__(
+        self,
+        responder: Responder | None = None,
+        *,
+        tool_script: list[LLMResult | dict[str, Any] | str] | None = None,
+        supports_tools: bool = True,
+    ) -> None:
         self.responder = responder or extractive_responder
+        self.tool_script: list[LLMResult | dict[str, Any] | str] = list(tool_script or [])
+        self.supports_tools = supports_tools
         self.calls: list[dict[str, Any]] = []
 
-    async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0):  # type: ignore[no-untyped-def]
-        self.calls.append({"model": model, "messages": messages})
-        text = self.responder(messages, model, json_mode)
-        prompt_tokens = sum(len(m["content"]) for m in messages) // 4
-        return LLMResult(text, model, prompt_tokens, len(text) // 4, 1.0)
+    async def chat(  # type: ignore[no-untyped-def]
+        self,
+        messages,
+        *,
+        model,
+        json_mode=False,
+        temperature=0.0,
+        max_tokens=700,
+        timeout=None,
+        max_wait=6.0,
+        tools=None,
+        tool_choice=None,
+    ):
+        self.calls.append({"model": model, "messages": messages, "tools": tools, "tool_choice": tool_choice})
+        if tools is not None and self.tool_script:
+            step = self.tool_script.pop(0)
+            if isinstance(step, LLMResult):
+                return step
+            if isinstance(step, dict):
+                tcalls = _parse_tool_calls(step.get("tool_calls"))
+                text = str(step.get("text") or "")
+                return LLMResult(
+                    text=text,
+                    model=model,
+                    prompt_tokens=sum(len(str(m.get("content") or "")) for m in messages) // 4,
+                    completion_tokens=len(text) // 4,
+                    latency_ms=1.0,
+                    finish_reason="tool_calls" if tcalls else "stop",
+                    tool_calls=tcalls,
+                )
+            return LLMResult(str(step), model, 10, len(str(step)) // 4, 1.0)
+        out = self.responder(messages, model, json_mode)
+        if isinstance(out, LLMResult):
+            return out
+        prompt_tokens = sum(len(str(m.get("content") or "")) for m in messages) // 4
+        return LLMResult(out, model, prompt_tokens, len(out) // 4, 1.0)
 
     async def aclose(self) -> None:
         return None
