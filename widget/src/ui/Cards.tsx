@@ -184,6 +184,9 @@ function RateUsed({ band, card, lang, onCite, simple, effective, disclaimer }: {
  * FD illustration computed in the browser from AU's own table (sent with the answer): amount and tenure in months
  * pick the row, and the compounding AU's annualized yield implies is used (none published → simple interest).
  */
+/** TDS rate as the server sends it: a percentage (10) from the calculators, or a fraction (0.1) from older payloads. */
+const tdsPct = (r: number) => Math.round(r > 1 ? r : r * 100);
+
 export function FdCalculator({ card, lang, onCite }: { card: Card; lang: Lang; onCite: (n: number) => void }) {
   const monthly = card.data.mode === "monthly";
   const startMonths = Math.round(Number(card.data.months ?? (card.data.years ?? 1) * 12));
@@ -836,7 +839,7 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
           ) : null}
           {ts.estimated_tds != null ? (
             ts.estimated_tds > 0 ? (
-              <span class="badge warn">{t("tdsLabel", lang)}: {inr(ts.estimated_tds)}{ts.tds_rate ? ` (${Math.round(ts.tds_rate * 100)}%)` : ""}</span>
+              <span class="badge warn">{t("tdsLabel", lang)}: {inr(ts.estimated_tds)}{ts.tds_rate ? ` (${tdsPct(ts.tds_rate)}%)` : ""}</span>
             ) : (
               <span class="badge ok">{t("tdsNil", lang)}</span>
             )

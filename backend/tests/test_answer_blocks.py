@@ -374,6 +374,8 @@ def test_monthly_income_question_is_detected_and_not_confused_with_rd_or_loans()
 
     assert tf.monthly_income_asked("I have ₹15 lakh and want monthly income.") == (1_500_000.0, None)
     assert tf.monthly_income_asked("15 lakh se har mahine income chahiye") is not None
+    assert tf.monthly_income_asked("i have 12lakh rupees and i want  to earn monthly") == (1_200_000.0, None)
+    assert tf.monthly_income_asked("i want  to earn monthly and i have 12lakh rupees") == (1_200_000.0, None)
     assert tf.monthly_income_asked("If I deposit ₹10,000 every month for 3 years, how much will I get?") is None
     assert tf.monthly_income_asked("EMI on a ₹15 lakh loan at 9% monthly") is None
     assert tf.monthly_income_asked("What is the FD rate?") is None
@@ -538,3 +540,102 @@ def test_payout_mechanics_follow_up_is_not_a_how_much_question() -> None:
     assert tf.monthly_income_followup(q, "", 1_500_000.0, "monthly") is None
     assert not tf.payout_mechanics_asked("Since I am not a senior citizen, how much max can I earn?", "monthly")
     assert not tf.payout_mechanics_asked(q, None)  # only after a monthly-income answer
+
+
+# ---------------------------------------------------------------- deposit needed for a wanted monthly income
+
+_FD_MONTHLY = [
+    "For Domestic, NRE & NRO Retail Monthly Payout Fixed Deposits w.e.f. 16th December, 2026",
+    "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.32% | Senior Citizen Interest Rates (per annum): 6.81%",
+    "Tenures: 12 Months 1 Day to 24 Months | Interest Rates (per annum): 7.21% | Senior Citizen Interest Rates (per annum): 7.70%",
+]
+_FD_TERMS = [
+    "Monthly Payout Fixed Deposits are available only for tenures above 3 months 13.",
+    "Monthly Payout Fixed Deposits are available at discounted rates as mentioned above 15.",
+    "The penalty on premature closure / withdrawal of Retail Fixed Deposits including sweep-in and partial closures has been fixed by the Bank at the rate of 1% 9.",
+    "Interest compounding frequency and interest payout frequency, on our Fixed Deposits, is on anniversary basis 12.",
+]
+_BULK_URL = "https://bank.example/bulk-fd-rates"
+_BULK_MONTHLY = [
+    "Tenure: 12 months 1 day to 24 months | 3 Cr to <=5 Cr: 7.21% | >5 Cr to <=10 Cr: 7.55%",
+    "Tenure: 24 months 1 day to 36 months | 3 Cr to <=5 Cr: 7.55% | >5 Cr to <=10 Cr: 7.45%",
+]
+
+
+class _TargetReader:
+    async def chunks(self, url: str) -> list[Chunk]:
+        if url == _BULK_URL:
+            return [
+                _chunk(0, _BULK_MONTHLY, "Bulk › Non-Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal", _BULK_URL, "Bulk FD"),
+                _chunk(1, ["Above rates are applicable to Senior Citizens as well"], "Bulk › Terms and Conditions", _BULK_URL, "Bulk FD"),
+            ]
+        return [
+            _chunk(0, _FD_REG, "FD › Regular", _FD_URL, "FD Rates"),
+            _chunk(1, _FD_SEN, "FD › Senior Citizen", _FD_URL, "FD Rates"),
+            _chunk(2, _FD_MONTHLY, "FD › Retail Monthly Payout", _FD_URL, "FD Rates"),
+            _chunk(3, _FD_TERMS, "FD › Terms and Conditions", _FD_URL, "FD Rates"),
+        ]
+
+
+def _target_cfg() -> dict:
+    cfg = default_config()
+    cfg["rate_tables"] = {**cfg["rate_tables"], "fd": {"url": _FD_URL}, "fd_bulk": {"url": _BULK_URL, "bulk": True}}
+    return cfg
+
+
+def test_income_target_is_detected_and_not_confused_with_income_from_a_deposit() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    assert tf.income_target_asked("how much should i keep in fd agar mujhe monthly interest 2lakh rupees chahiye") == (200_000.0, "month")
+    assert tf.income_target_asked("nhi agar mujhe interest me 2lakh rupay chahiye toh mera fd amount kitna hona chahiye") == (200_000.0, "month")
+    assert tf.income_target_asked("How much to deposit for ₹50,000 monthly income?") == (50_000.0, "month")
+    assert tf.income_target_asked("₹50,000 monthly income ke liye kitna deposit karun?") == (50_000.0, "month")
+    assert tf.income_target_asked("I need ₹6 lakh interest per year, how much should I invest in an FD?") == (600_000.0, "year")
+    # the amount is the deposit, or the income is what is asked: the monthly-income answer handles these
+    assert tf.income_target_asked("I have ₹15 lakh and want monthly income.") is None
+    assert tf.income_target_asked("How much interest will I get monthly if I deposit 15 lakh?") is None
+    assert tf.income_target_asked("15 lakh ko fd me rakhu toh monthly kitna milega") is None
+    assert tf.income_target_asked("how much should I invest in FD?") is None
+    assert tf.income_target_asked("EMI for 20 lakh loan, how much should I keep aside monthly?") is None
+
+
+def test_income_target_retail_deposit_from_published_monthly_rates() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    q = "I want ₹50,000 per month as interest, how much should I invest in FD?"
+    ans = asyncio.run(tf.build_income_target(_TargetReader(), _target_cfg(), tf.income_target_asked(q), q, "", Lang.EN))  # type: ignore[arg-type]
+    assert ans is not None and ans.verified
+    # 50,000 × 1200 ÷ 7.21% = ₹83,21,775 → rounded up to the next ₹1,000
+    assert "**₹83.22 lakh** (₹83,22,000)" in ans.text and "7.21%" in ans.text
+    table = ans.cards[0]
+    assert table.data["columns"] == ["FD tenure", "Rate", "Deposit", "Senior citizen"]
+    hl = [r for r in table.data["rows"] if r["highlight"]]
+    assert len(hl) == 1 and hl[0]["cells"][2] == "₹83.22 lakh"
+    assert any(c.type == "calc_result" for c in ans.cards)
+
+
+def test_income_target_above_three_crore_uses_bulk_monthly_rates() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    q = "how much should i keep in fd agar mujhe monthly interest 2lakh rupees chahiye"
+    ans = asyncio.run(tf.build_income_target(_TargetReader(), _target_cfg(), tf.income_target_asked(q), q, "", Lang.HINGLISH))  # type: ignore[arg-type]
+    assert ans is not None and ans.verified
+    # retail would need ₹3.33 crore (not a retail FD); the bulk 3–5 Cr slab at 7.55% needs ₹3,17,89,000
+    assert "**₹3.18 crore** (₹3,17,89,000)" in ans.text
+    assert "bulk" in ans.text and "senior citizens ke liye bhi yahi" in ans.text
+    assert all(c.type != "calc_result" for c in ans.cards)  # the retail payout calculator does not cover ₹3 crore+
+    assert any("Senior Citizens as well" in c.quote for c in ans.citations)
+
+
+def test_monthly_income_answer_quotes_au_terms_and_asks_to_narrow_down() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    q = "I hv 15 lakh and want monthly income."
+    ans = asyncio.run(tf.build_monthly_income(_TargetReader(), _target_cfg(), tf.monthly_income_asked(q), q, "", Lang.EN, extra_urls=[_FD_URL]))  # type: ignore[arg-type]
+    assert ans is not None and ans.verified
+    assert "published monthly payout rates effective **16 December 2026**" in ans.text
+    assert "**What this means**" in ans.text and "**Important things to know**" in ans.text
+    assert "penalty on premature closure" in ans.text and "discounted rates." in ans.text
+    assert "anniversary" not in ans.text  # read alone it suggests a yearly payout
+    assert ans.text.rstrip().endswith("Tell me and I'll narrow it down.")
+    assert ans.followups and "senior citizen" in ans.followups[1].lower()

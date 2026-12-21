@@ -742,6 +742,11 @@ class IngestPipeline:
             url = (hint or {}).get("url")
             if not url or url not in by_url:
                 continue
+            if (hint or {}).get("bulk"):  # amount-slab columns (≥ ₹3 Crore), not a retail tenure table
+                if not rtab.discover_bulk_fd(sorted(by_url[url], key=lambda c: c.position)):
+                    stats.errors.append(f"rate table unreadable: {url}")
+                    await self._event(run_id, url, "rate_table_unreadable", "no amount-slab (bulk) rate table was found on the page")
+                continue
             tables = rtab.discover(sorted(by_url[url], key=lambda c: c.position))
             regular = rtab.pick(tables, product.split("_")[0], "regular")
             if not regular:

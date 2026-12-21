@@ -70,7 +70,7 @@ def test_no_key_runs_offline() -> None:
 
 @pytest.mark.parametrize(
     ("kw", "expect_effort"),
-    [({"groq_api_key": SecretStr("gsk_t")}, "low"), ({"openai_api_key": SecretStr("sk-o")}, "minimal")],
+    [({"groq_api_key": SecretStr("gsk_t")}, "low"), ({"openai_api_key": SecretStr("sk-o")}, "low")],
 )
 async def test_request_body_per_provider(kw, expect_effort) -> None:  # type: ignore[no-untyped-def]
     seen: list[dict] = []

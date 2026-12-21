@@ -574,6 +574,13 @@ class Engine:
             if loan_ask := tool_fastpaths.loan_table_asked(question, search_query):
                 _commit_slots(ag.BankingSlots(product="emi", amount=loan_ask[0], loan_rate_pct=loan_ask[1], loan_type=turn_slots.loan_type))
                 return done(await tool_fastpaths.build_loan_table(cfg, loan_ask, question, lang, trusted_link=tlink))
+            if tgt := tool_fastpaths.income_target_asked(question, search_query):  # "₹2 lakh a month: how much to deposit?"
+                said = ag.extract_category(question) or prev_slots.customer_category
+                if tgt_ans := await tool_fastpaths.build_income_target(
+                    self.pages, cfg, tgt, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said
+                ):
+                    _commit_slots(ag.BankingSlots(product="fd", payout_mode="monthly", customer_category=said))
+                    return done(tgt_ans)
             inc_follow = inc_how = False
             inc_ask = tool_fastpaths.monthly_income_asked(question, search_query)
             if not inc_ask and history and prev_slots.amount and tool_fastpaths.payout_mechanics_asked(question, prev_slots.payout_mode):

@@ -419,7 +419,14 @@ rate_tables:
   # The official rates page for each deposit. Tables, columns, senior/regular, monthly payout, effective date and
   # compounding are all read from the indexed page itself (rag/rate_tables.py); journeys name a table by id
   # (fd, fd_senior, fd_monthly, fd_monthly_senior, rd, rd_senior).
-  fd: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates" }
+  fd:
+    url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+    # AU pages whose own sentences explain monthly payout, premature closure, senior eligibility and TDS (quoted, cited)
+    terms_urls:
+      - "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits"
+      - "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits"
+  # FDs of ₹3 Crore and above (amount-slab columns, incl. the monthly-payout table): "deposit needed for an income" answers
+  fd_bulk: { url: "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates", bulk: true }
   rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates" }
   savings: { url: "https://www.au.bank.in/interest-rates/savings-account-interest-rates" }
 

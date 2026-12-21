@@ -30,10 +30,10 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
     "openai": {
         "llm_base_url": "https://api.openai.com/v1",
-        "llm_model_answer": "gpt-luna",
-        "llm_model_fallback": "gpt-luna-mini",
-        "llm_model_fast": "gpt-luna-mini",
-        "llm_reasoning_effort": "minimal",
+        "llm_model_answer": "gpt-6-luna",
+        "llm_model_fallback": "gpt-5.4-mini",
+        "llm_model_fast": "gpt-5.4-mini",
+        "llm_reasoning_effort": "low",  # these models accept none / low / medium / high, not "minimal"
         "llm_model_judge": None,
     },
     "bedrock": {"llm_reasoning_effort": None},

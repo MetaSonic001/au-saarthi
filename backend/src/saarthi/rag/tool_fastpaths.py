@@ -872,9 +872,13 @@ _INSTALMENT_SAVE = re.compile(
 )
 
 
+# "I want to earn monthly", "har mahine kamana hai": earning every month from a sum is asking for a monthly income
+_EARN = re.compile(r"\b(earn\w*|kama\w*|get\s+paid)\b|कमा", re.I)
+
+
 def monthly_income_asked(question: str, search_query: str = "") -> tuple[float, float | None] | None:
     """`(lump_sum_inr, months or None)` when the customer wants a monthly income from an amount they already have."""
-    if not ((_MONTHLY_WORD.search(question) and _INCOME.search(question)) or _REGULAR_INCOME.search(question)):
+    if not ((_MONTHLY_WORD.search(question) and (_INCOME.search(question) or _EARN.search(question))) or _REGULAR_INCOME.search(question)):
         return None
     if _EMI.search(question) or _LOAN.search(question) or _RD.search(question) or _INSTALMENT_SAVE.search(question):
         return None
@@ -912,8 +916,18 @@ _PAYOUT_TERMS = [
     re.compile(r"\b(paid out every month|interest to be paid out|opt for (your )?(monthly )?interest)", re.I),
     re.compile(r"\bpayout frequency\b[^.]*\banniversary\b|\banniversary basis\b", re.I),
     re.compile(r"\bmonthly pay\s*-?out\b[^.]*\b(only|available)\b[^.]*\btenures?\b", re.I),
-    re.compile(r"\bdiscounted\b[^.]*\b(rate|rbi)\b", re.I),
+    re.compile(r"\bdiscounted\b[^.]*\b(rates?|rbi)\b", re.I),
+    re.compile(r"\bpenalty\b[^.]*\bpremature\b|\bpremature\b[^.]*\bpenalty\b", re.I),
+    re.compile(r"\bonly\b[^.]*\bsenior citizens?\b[^.]*\b60\b", re.I),
+    re.compile(r"\bTDS\b[^.]*\bapplicable\b[^.]*\binterest\b[^.]*\bexceeds\b", re.I),
 ]
+# Shown under "Important things to know". The anniversary-basis line is left out: read on its own it suggests a monthly
+# payout FD pays once a year, which is not what AU's FAQ says ("you can opt for your interest to be paid out every month").
+_TERMS_SHOWN = (2, 3, 4, 5, 6)
+
+
+def _terms_urls(cfg: dict[str, Any]) -> list[str]:
+    return list(((cfg.get("rate_tables") or {}).get("fd") or {}).get("terms_urls") or [])
 # "will I get it every month?", "when will I get the money?", "how is it paid?"
 _PAYOUT_HOW = re.compile(
     r"\b(when|how)\b[^?]{0,50}\b(get|receive|paid|pay|payout|credit\w*|come)\b|\bevery month\b|\b(which|what) date\b|\bfrequency\b"
@@ -928,8 +942,9 @@ def payout_mechanics_asked(question: str, prev_payout: str | None) -> bool:
     return prev_payout == "monthly" and bool(_PAYOUT_HOW.search(question)) and not _HOW_MUCH.search(question) and not ro.amount_asked(question)
 
 
-async def _payout_terms(reader: Any, urls: list[str]) -> list[tuple[Any, Any]]:
-    found: list[tuple[Any, Any] | None] = [None] * len(_PAYOUT_TERMS)
+async def _payout_terms_by_kind(reader: Any, urls: list[str]) -> dict[int, tuple[Any, Any]]:
+    """AU's own sentence for each `_PAYOUT_TERMS` pattern (keyed by pattern index), first page first."""
+    found: dict[int, tuple[Any, Any]] = {}
     for u in dict.fromkeys(x for x in urls if x):
         try:
             chunks = await reader.chunks(u)
@@ -939,17 +954,23 @@ async def _payout_terms(reader: Any, urls: list[str]) -> list[tuple[Any, Any]]:
             for sent in ch.sentences:
                 if len(sent.text) > 320:
                     continue
-                for i, pat in enumerate(_PAYOUT_TERMS):
-                    if found[i] is None and pat.search(sent.text):
-                        found[i] = (sent, ch)
-        if all(found):
+                for k, pat in enumerate(_PAYOUT_TERMS):
+                    if k not in found and pat.search(sent.text):
+                        found[k] = (sent, ch)
+        if len(found) == len(_PAYOUT_TERMS):
             break
-    return [f for f in found if f]
+    return found
+
+
+async def _payout_terms(reader: Any, urls: list[str]) -> list[tuple[Any, Any]]:
+    found = await _payout_terms_by_kind(reader, urls)
+    return [found[k] for k in sorted(found)]
 
 
 def _clean_term(text: str) -> str:
     t = re.sub(r"\s+\d{1,2}\.?\s*$", "", text.strip())  # list numbering stuck to the end ("… basis 12.")
     t = re.sub(r"^[a-z]\)\s*|^\d{1,2}[.)]\s*", "", t)
+    t = re.sub(r"\s+as mentioned above\b", "", t, flags=re.I)  # points at a table on AU's page, not in this answer
     return t if t.endswith((".", "!", "?")) else t + "."
 
 
@@ -1025,48 +1046,74 @@ async def build_monthly_income(
     for item in cites.items:
         if reg.effective:
             item.effective = reg.effective
-    terms = await _payout_terms(reader, [reg.url, m_reg.url if m_reg else "", *extra_urls[:5]])
-    term_n = [(cites.add(sent, ch), _clean_term(sent.text)) for sent, ch in terms]
-    n_note = term_n[0][0] if term_n else n_rate
-    # in the "how is it paid" answer the first term is the lead sentence: not repeated as a bullet
-    shown = term_n[1:] if mechanics and len(term_n) > 1 and _PAYOUT_TERMS[0].search(terms[0][0].text) else term_n
+    kinds = await _payout_terms_by_kind(reader, [reg.url, m_reg.url if m_reg else "", *_terms_urls(cfg), *extra_urls[:5]])
+    n_note = cites.add(*kinds[0]) if 0 in kinds else n_rate
+    shown = [(cites.add(*kinds[k]), _clean_term(kinds[k][0].text)) for k in _TERMS_SHOWN if k in kinds]
     how_lines = "\n".join(f"- {t} [{n}]" for n, t in shown)
-    how_head = {"en": "**How AU pays a monthly payout FD** (from AU's terms):", "hi": "**AU मासिक ब्याज FD का भुगतान कैसे करता है** (AU की शर्तें):",
-                "hinglish": "**AU monthly payout FD ka payment kaise karta hai** (AU ki terms):"}[L]  # fmt: skip
+    how_head = {"en": "**Important things to know** (AU's terms):", "hi": "**ध्यान रखने वाली बातें** (AU की शर्तें):",
+                "hinglish": "**Dhyan rakhne wali baatein** (AU ki terms):"}[L]  # fmt: skip
     how_block = f"\n\n{how_head}\n{how_lines}" if shown else ""
 
-    if category and not followup:
-        followup = False
     when = rtab.short_date(reg.effective) if reg.effective else None
     full_when = reg.effective or ""
     tenure = focus["row"].tenure
-    sen_txt = {"en": f" (**~{ro.inr(focus['sen'])}** for senior citizens)", "hi": f" (वरिष्ठ नागरिकों के लिए **~{ro.inr(focus['sen'])}**)",
-               "hinglish": f" (senior citizens ke liye **~{ro.inr(focus['sen'])}**)"}[L] if focus["sen"] else ""  # fmt: skip
-    which = {
-        "en": "for the tenure you asked about" if asked_i is not None else "at the best-paying tenure",
-        "hi": "आपकी चुनी अवधि के लिए" if asked_i is not None else "सबसे ज़्यादा देने वाली अवधि पर",
-        "hinglish": "aapki tenure ke liye" if asked_i is not None else "best-paying tenure par",
+    rate_word = {"en": "published monthly payout rates" if published else "published FD rates (as monthly payout, RBI discounted method)",
+                 "hi": "प्रकाशित मासिक-भुगतान दरों" if published else "प्रकाशित FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
+                 "hinglish": "published monthly payout rates" if published else "published FD rates (monthly payout, RBI discounted method)"}[L]  # fmt: skip
+    m_txt = f"{focus['m_rate']:g}%"
+    sen_line = {
+        "en": f" Eligible senior citizens could receive about **~{ro.inr(focus['sen'])}/month** for the same tenure. [{n_sen}]",
+        "hi": f" पात्र वरिष्ठ नागरिकों को इसी अवधि पर लगभग **~{ro.inr(focus['sen'])}/माह** मिल सकते हैं। [{n_sen}]",
+        "hinglish": f" Eligible senior citizens ko isi tenure par lagbhag **~{ro.inr(focus['sen'])}/month** mil sakta hai. [{n_sen}]",
+    }[L] if focus["sen"] else ""
+    if asked_i is not None:
+        fig = {
+            "en": f"for **{tenure}** you could receive about **~{ro.inr(focus['reg'])}/month** (monthly payout rate **{m_txt}**). [{n_rate}]",
+            "hi": f"**{tenure}** के लिए लगभग **~{ro.inr(focus['reg'])}/माह** मिल सकते हैं (मासिक-भुगतान दर **{m_txt}**)। [{n_rate}]",
+            "hinglish": f"**{tenure}** ke liye lagbhag **~{ro.inr(focus['reg'])}/month** mil sakta hai (monthly payout rate **{m_txt}**). [{n_rate}]",
+        }[L]
+    else:
+        fig = {
+            "en": f"the highest estimated payout for a regular customer is about **~{ro.inr(focus['reg'])}/month**, for **{tenure}** (monthly payout rate **{m_txt}**). [{n_rate}]",
+            "hi": f"सामान्य ग्राहक के लिए सबसे ज़्यादा अनुमानित भुगतान लगभग **~{ro.inr(focus['reg'])}/माह** है, **{tenure}** के लिए (मासिक-भुगतान दर **{m_txt}**)। [{n_rate}]",
+            "hinglish": f"regular customer ke liye sabse zyada estimated payout lagbhag **~{ro.inr(focus['reg'])}/month** hai, **{tenure}** ke liye (monthly payout rate **{m_txt}**). [{n_rate}]",
+        }[L]
+    when_txt = {"en": f" effective **{full_when}**" if full_when else "", "hi": f" ({full_when} से लागू)" if full_when else "",
+                "hinglish": f" (effective **{full_when}**)" if full_when else ""}[L]  # fmt: skip
+    means = {
+        "en": f"**What this means**\n- Your **{ro.inr(amount)}** stays invested and is returned at maturity; only the interest is paid out each month.\n"
+              f"- These are estimates for a domestic retail FD below ₹3 crore, before TDS. The table shows every tenure.",
+        "hi": f"**इसका मतलब**\n- आपके **{ro.inr(amount)}** FD में जमा रहते हैं और मैच्योरिटी पर वापस मिलते हैं; हर महीने सिर्फ़ ब्याज मिलता है।\n"
+              f"- ये ₹3 करोड़ से कम की घरेलू रिटेल FD के अनुमान हैं, TDS से पहले। हर अवधि तालिका में है।",
+        "hinglish": f"**Iska matlab**\n- Aapke **{ro.inr(amount)}** FD mein jama rehte hain aur maturity par wapas milte hain; har mahine sirf interest milta hai.\n"
+                    f"- Yeh ₹3 crore se kam ki domestic retail FD ke estimates hain, TDS se pehle. Har tenure table mein hai.",
     }[L]
-    eff_en = f" effective **{full_when}**" if full_when else ""
     text = {
         "en": (
             f"You can earn a regular monthly income by placing your **{ro.inr(amount)}** in an AU **monthly payout Fixed Deposit**. "
             f"AU pays the interest out every month instead of adding it at maturity. [{n_note}]\n\n"
-            f"Based on AU's published FD rates{eff_en}, you could receive about **~{ro.inr(focus['reg'])}/month**{sen_txt} "
-            f"{which}, **{tenure}**. [{n_rate}] The table shows the estimate for every tenure."
+            f"Based on AU's {rate_word}{when_txt}, {fig}{sen_line}\n\n{means}"
         ),
         "hi": (
             f"अपने **{ro.inr(amount)}** को AU की **मासिक ब्याज (monthly payout) FD** में रखकर आप हर महीने नियमित आय पा सकते हैं। "
             f"इसमें ब्याज मैच्योरिटी पर जुड़ने के बजाय हर महीने मिलता है। [{n_note}]\n\n"
-            f"AU की प्रकाशित FD दरों{(' (' + full_when + ' से लागू)') if full_when else ''} के आधार पर {which} (**{tenure}**) "
-            f"लगभग **~{ro.inr(focus['reg'])}/माह**{sen_txt} मिल सकते हैं। [{n_rate}] हर अवधि का अनुमान तालिका में है।"
+            f"AU की {rate_word}{when_txt} के आधार पर {fig}{sen_line}\n\n{means}"
         ),
         "hinglish": (
             f"Apne **{ro.inr(amount)}** ko AU ki **monthly payout FD** mein rakhkar aap har mahine regular income le sakte hain. "
             f"Isme interest maturity par judne ke bajaye har mahine milta hai. [{n_note}]\n\n"
-            f"AU ki published FD rates{(' (effective ' + full_when + ')') if full_when else ''} ke hisaab se {which} (**{tenure}**) "
-            f"lagbhag **~{ro.inr(focus['reg'])}/month**{sen_txt} mil sakta hai. [{n_rate}] Har tenure ka estimate table mein hai."
+            f"AU ki {rate_word}{when_txt} ke hisaab se {fig}{sen_line}\n\n{means}"
         ),
+    }[L]
+    ask_more = {
+        "en": "\n\nDo you need the income for a specific period, and are you eligible for senior-citizen rates? Tell me and I'll narrow it down.",
+        "hi": "\n\nक्या आपको किसी तय अवधि के लिए आय चाहिए, और क्या आप वरिष्ठ नागरिक दरों के पात्र हैं? बताइए, मैं अनुमान और सटीक कर दूँगा।",
+        "hinglish": "\n\nKya aapko kisi fixed period ke liye income chahiye, aur kya aap senior citizen rates ke eligible hain? Bataiye, main estimate aur narrow kar dunga.",
+    }[L]
+    chips = {
+        "en": ["How much will I get for 2 years?", "I'm a senior citizen, how much will I get?", "How much to deposit for ₹50,000 monthly income?"],
+        "hi": ["2 साल की FD पर कितना मिलेगा?", "मैं वरिष्ठ नागरिक हूँ, कितना मिलेगा?", "₹50,000 मासिक आय के लिए कितना जमा करना होगा?"],
+        "hinglish": ["2 saal ke liye kitna milega?", "Main senior citizen hoon, kitna milega?", "₹50,000 monthly income ke liye kitna deposit karun?"],
     }[L]
 
     if category or followup:
@@ -1108,7 +1155,7 @@ async def build_monthly_income(
         }[L]
         text = f"{lead}{how_block}\n\n{amt_line}"
     elif not followup:
-        text = text + how_block
+        text = text + how_block + (ask_more if asked_i is None and not category else "")
 
     has_sen = any(x["sen"] for x in rows)
     cols = {
@@ -1173,7 +1220,7 @@ async def build_monthly_income(
         for v in (x["reg"], x["sen"]):
             if v:
                 trusted |= {float(round(v)), round(v, 2)}
-    trusted.add(float(amount))
+    trusted |= {float(amount), rtab.RETAIL_FD_MAX_EXCLUSIVE, 3.0}  # "below ₹3 crore": the retail FD limit
     for num in re.findall(r"\d+", full_when):  # the table's own effective date
         trusted.add(float(num))
     vres = verify_answer(
@@ -1197,8 +1244,332 @@ async def build_monthly_income(
         cards=[table_card, calc_card],
         actions=actions,
         verified=vres.ok,
+        followups=chips if not (mechanics or followup or category) else [],
     )
 
+
+# ------------------------------------------------------------------------------------------ deposit needed for an income
+# "I want ₹2 lakh a month as interest, how much should I keep in an FD?": the reverse of the monthly-income answer. The
+# amount is the income wanted; the answer is the deposit each tenure needs at AU's published monthly-payout rates. A
+# deposit of ₹3 crore or more is not a retail FD, so AU's bulk monthly-payout table (amount slabs) is used for it.
+
+_TARGET_DEPOSIT = re.compile(
+    r"\bhow\s+much\s+(?:money\s+|amount\s+|capital\s+|corpus\s+|principal\s+)?(?:should|do|would|will|must|shall|to|need)\b[^?.]{0,40}"
+    r"\b(keep|deposit|invest|put|park|place|book|need)\b"
+    r"|\bhow\s+(?:much|big)\s+(?:an?\s+)?(?:fd|deposit|investment|corpus|capital|principal)\b"
+    r"|\bwhat\s+(?:amount|principal|corpus|sum|deposit)\b"
+    r"|\b(?:fd|deposit|investment|principal|corpus)\s+(?:amount|size|rakam)\b[^?.]{0,30}\bkitn[aie]\b"
+    r"|\bkitn[aie]\s+(?:paisa|paise|amount|rupa?ye?|rakam|fd)?\s*(?:fd\s+(?:mein|me)\s+)?(?:rakh|jama|invest|daal|dal|laga|deposit)\w*"
+    r"|\b(?:rakh|jama|invest|daal|laga|deposit)\w*\b[^?.]{0,20}\bkitn[aie]\b"
+    r"|\bamount\b[^?.]{0,25}\bkitn[aie]\b|\bkitn[aie]\b[^?.]{0,25}\bamount\b"
+    r"|कितना\s+(?:पैसा\s+)?(?:जमा|निवेश|रख)|(?:जमा|निवेश)\s+राशि\s+कितनी",
+    re.I,
+)
+_TARGET_WANT = re.compile(
+    r"\b(want|need|require|wish|get|earn|receive|generate|chahiye|chahte|chahta|chahti|chaiye|milna|mile|paana)\b|चाहिए|चाहता|चाहती",
+    re.I,
+)
+_TARGET_INCOME = re.compile(r"\b(income|interest|payouts?|pension|byaj|kamai|returns?)\b|ब्याज|आय|कमाई", re.I)
+# "how much interest will I get…", "kitna interest milega": the income is what is asked, not the deposit
+_ASKS_INCOME = re.compile(
+    r"\bhow\s+much\s+(?:monthly\s+)?(interest|income|returns?|payout|will\s+i\s+(?:get|earn|receive))\b"
+    r"|\bkitn[aie]\s+(?:\w+\s+)?(milega|milegi|milta|milti|kama\w*|interest|byaj|income|return)",
+    re.I,
+)
+# "₹15 lakh ko FD mein…", "deposit ₹15 lakh…": the amount is the deposit
+_AMOUNT_IS_DEPOSIT = re.compile(
+    r"\b(keep|deposit|invest|put|park|place|book|have|rakh\w*|jama)\s+(?:rs\.?\s*|₹\s*|inr\s*)?\d"
+    r"|\d[\d,.]*\s*(?:k|thousand|lakhs?|lacs?|crores?|cr)?\s*(?:rs\.?|rupees?|rupa?ye?)?\s*(?:ko|ki|ka)\s+(?:ek\s+)?(?:fd|fixed)"
+    r"|\d[\d,.]*\s*(?:k|thousand|lakhs?|lacs?|crores?|cr)?\s+(?:in|into)\s+(?:an?\s+)?(?:fd|fixed)",
+    re.I,
+)
+_YEARLY = re.compile(
+    r"\b(per\s+(?:year|annum)|yearly|annual(?:ly)?|a\s+year|every\s+year|each\s+year|saal(?:ana)?|salana|p\.\s?a)\b|सालाना|हर\s+साल",
+    re.I,
+)
+
+
+def income_target_asked(question: str, search_query: str = "") -> tuple[float, str] | None:
+    """`(income_inr, "month" | "year")` when the customer names the income they want and asks what to deposit."""
+    q = question
+    if not _TARGET_DEPOSIT.search(q) or _ASKS_INCOME.search(q) or _AMOUNT_IS_DEPOSIT.search(q):
+        return None
+    if _EMI.search(q) or _LOAN.search(q) or _RD.search(q) or _INSTALMENT_SAVE.search(q) or _SPECIAL_EXCLUDE.search(q):
+        return None
+    if not (_TARGET_INCOME.search(q) or _REGULAR_INCOME.search(q) or (_MONTHLY_WORD.search(q) and _TARGET_WANT.search(q))):
+        return None
+    target = ro.amount_asked(q)
+    if not target or target < 100:
+        return None
+    period = "year" if _YEARLY.search(q) and not _MONTHLY_WORD.search(q) else "month"
+    return target, period
+
+
+_BULK_MONTHLY = re.compile(r"\bmonthly\s+pay\s*-?outs?\b", re.I)
+_BULK_SENIOR_SAME = re.compile(r"\bapplicable\s+to\s+senior\s+citizens?\s+as\s+well\b", re.I)
+
+
+def _ceil_to(v: float, step: float) -> float:
+    import math
+
+    return float(math.ceil(v / step - 1e-9) * step)
+
+
+def _short_inr(v: float, L: str) -> str:
+    """₹3,17,89,000 → "₹3.18 crore"; ₹45,50,000 → "₹45.5 lakh" (rounded up, so it is never short of the income)."""
+    for size, unit in ((1e7, {"en": "crore", "hi": "करोड़", "hinglish": "crore"}), (1e5, {"en": "lakh", "hi": "लाख", "hinglish": "lakh"})):
+        if v >= size:
+            n = _ceil_to(v / size, 0.01)
+            return f"₹{n:.2f}".rstrip("0").rstrip(".") + f" {unit[L]}"
+    return ro.inr(v)
+
+
+async def build_income_target(
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    ask: tuple[float, str],
+    question: str,
+    search_query: str,
+    lang: Lang,
+    *,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    trusted_link: Any = lambda _u: True,
+    category: str | None = None,
+) -> Answer | None:
+    from saarthi.calculators.deposits import discounted_monthly_rate
+
+    income, period = ask
+    monthly = income if period == "month" else income / 12.0
+    L = lang.value
+    tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
+    reg = rtab.pick(tables, "fd", "regular")
+    if not reg:
+        return None
+    sen = rtab.pick(tables, "fd", "senior")
+    m_reg, m_sen = rtab.pick(tables, "fd", "regular", "monthly"), rtab.pick(tables, "fd", "senior", "monthly")
+    same_date = lambda t: t is not None and (not reg.effective or not t.effective or t.effective == reg.effective)  # noqa: E731
+    m_reg = m_reg if same_date(m_reg) else None
+    m_sen = m_sen if same_date(m_sen) else None
+
+    # AU's bulk (≥ ₹3 crore) monthly-payout table: non-financial depositors, premature withdrawal allowed
+    bulk_url = ((cfg.get("rate_tables") or {}).get("fd_bulk") or {}).get("url")
+    bulk, bulk_sents, senior_same = None, {}, None
+    if bulk_url:
+        try:
+            b_chunks = await reader.chunks(bulk_url)
+        except Exception:  # an unreadable bulk page only means no figure above ₹3 crore
+            b_chunks = []
+        cands = [t for t in rtab.discover_bulk_fd(b_chunks) if _BULK_MONTHLY.search(t.section) and not re.search(r"\bwithout\b", t.section, re.I)]
+        cands.sort(key=lambda t: (bool(re.search(r"non[- ]?financial", t.section, re.I)), len(t.rows)), reverse=True)
+        bulk = cands[0] if cands else None
+        for ch in b_chunks:
+            for s in ch.sentences:
+                bulk_sents[s.id] = (s, ch)
+                if senior_same is None and _BULK_SENIOR_SAME.search(s.text):
+                    senior_same = (s, ch)
+
+    def bulk_at(mid: float) -> dict[str, Any] | None:
+        hits = [r for r in (bulk.rows if bulk else []) if r["band"][0] - 1e-6 <= mid <= r["band"][1] + 1e-6]
+        return min(hits, key=lambda r: r["band"][1] - r["band"][0]) if hits else None  # "12 months" over "9 months 1 day to <12 months"
+
+    def retail_m(card: Any, pub: Any, mid: float) -> tuple[float | None, Any]:
+        pr = pub.at(mid) if pub else None
+        if pr:
+            return pr.rate, pr
+        cr = card.at(mid) if card else None
+        return (round(discounted_monthly_rate(cr.rate), 2), cr) if cr else (None, None)
+
+    def need(r_rate: float | None, b_row: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The smallest deposit that pays `monthly`: a retail FD below ₹3 crore, else the bulk slab it falls in."""
+        out: list[dict[str, Any]] = []
+        if r_rate:
+            d = _ceil_to(monthly * 1200 / r_rate, 1000)
+            if d < rtab.RETAIL_FD_MAX_EXCLUSIVE:
+                out.append({"dep": d, "rate": r_rate, "bulk": False})
+        for (lo, hi), rate in ((b_row or {}).get("rates") or {}).items():
+            if rate:
+                d = max(_ceil_to(monthly * 1200 / rate, 1000), lo)
+                if hi is None or d <= hi:
+                    out.append({"dep": d, "rate": rate, "bulk": True, "row": b_row})
+        return min(out, key=lambda x: x["dep"]) if out else None
+
+    def build_rows(base: list[tuple[str, tuple[float, float]]]) -> list[dict[str, Any]]:
+        rows = []
+        for tenure, (lo, hi) in base:
+            if hi <= 3 + 1e-6:  # monthly payout needs a tenure of more than 3 months
+                continue
+            mid = (lo + hi) / 2
+            b_row = bulk_at(mid)
+            r_rate, r_cite = retail_m(reg, m_reg, mid)
+            s_rate, s_cite = retail_m(sen, m_sen, mid)
+            rn = need(r_rate, b_row)
+            sn = need(s_rate, b_row if senior_same else None) if (s_rate or senior_same) else None
+            if rn:
+                rows.append({"tenure": tenure, "band": (lo, hi), "reg": rn, "sen": sn, "r_cite": r_cite, "s_cite": s_cite})
+        return rows
+
+    rows = build_rows([(r.tenure, r.band) for r in reg.rows])
+    if not rows:
+        return None
+    if bulk and all(x["reg"]["bulk"] for x in rows):  # all bulk: AU's own bulk tenure bands
+        rows = build_rows([(r["tenure"], r["band"]) for r in bulk.rows]) or rows
+    senior = category == "senior" and any(x["sen"] for x in rows)
+    col = "sen" if senior else "reg"
+    focus_i = min((i for i, x in enumerate(rows) if x[col]), key=lambda i: rows[i][col]["dep"])
+    focus = rows[focus_i]
+    f = focus[col]
+
+    cites = jr.Cites()
+
+    def cite_for(cell: dict[str, Any], retail_cite: Any) -> int:
+        if cell["bulk"]:
+            sc = bulk_sents.get(cell["row"]["sentence_id"])
+            return cites.add(*sc) if sc else 0
+        return cites.add(retail_cite.sentence, retail_cite.chunk)
+
+    n_focus = cite_for(f, focus["s_cite"] if senior else focus["r_cite"])
+    for item in cites.items:
+        if reg.effective and not f["bulk"]:
+            item.effective = reg.effective
+    other = focus["reg" if senior else "sen"]
+    n_other = cite_for(other, focus["r_cite"] if senior else focus["s_cite"]) if other else 0
+    n_bulk_sen = cites.add(*senior_same) if (senior_same and any(x["reg"]["bulk"] for x in rows)) else 0
+    kinds = await _payout_terms_by_kind(reader, [reg.url, m_reg.url if m_reg else "", *_terms_urls(cfg), *extra_urls[:5]])
+    terms = [kinds[0]] if 0 in kinds else []
+    n_term = cites.add(*terms[0]) if terms else 0
+    ref = lambda n: f" [{n}]" if n else ""  # noqa: E731
+
+    dep, rate = f["dep"], f["rate"]
+    pays = float(int(dep * rate / 1200 + 0.5))
+    tenure = focus["tenure"]
+    goal = {
+        "en": f"**{ro.inr(income)} a month**" if period == "month" else f"**{ro.inr(income)} a year** (about {ro.inr(round(monthly))} a month)",
+        "hi": f"**{ro.inr(income)} हर महीने**" if period == "month" else f"**{ro.inr(income)} सालाना** (लगभग {ro.inr(round(monthly))} महीना)",
+        "hinglish": f"**{ro.inr(income)} har mahine**" if period == "month" else f"**{ro.inr(income)} saalana** (lagbhag {ro.inr(round(monthly))} mahina)",
+    }[L]
+    who = {"en": " as a senior citizen" if senior else "", "hi": " वरिष्ठ नागरिक के रूप में" if senior else "", "hinglish": " senior citizen ke taur par" if senior else ""}[L]
+    text = {
+        "en": (
+            f"To get {goal} as interest from an AU **monthly payout FD**{who}, you would need to deposit about **{_short_inr(dep, L)}** "
+            f"({ro.inr(dep)}) for **{tenure}**, the tenure that needs the least, at AU's published monthly-payout rate of **{rate:g}%**.{ref(n_focus)} "
+            f"Check: {ro.inr(dep)} × {rate:g}% ÷ 12 ≈ {ro.inr(pays)} a month."
+        ),
+        "hi": (
+            f"AU की **मासिक ब्याज (monthly payout) FD** से{who} {goal} ब्याज पाने के लिए लगभग **{_short_inr(dep, L)}** ({ro.inr(dep)}) जमा करने होंगे, "
+            f"**{tenure}** के लिए (सबसे कम राशि वाली अवधि), AU की प्रकाशित मासिक-भुगतान दर **{rate:g}%** पर।{ref(n_focus)} "
+            f"जाँच: {ro.inr(dep)} × {rate:g}% ÷ 12 ≈ {ro.inr(pays)} महीना।"
+        ),
+        "hinglish": (
+            f"AU ki **monthly payout FD** se{who} {goal} interest ke liye aapko lagbhag **{_short_inr(dep, L)}** ({ro.inr(dep)}) deposit karne honge, "
+            f"**{tenure}** ke liye (sabse kam amount wali tenure), AU ki published monthly-payout rate **{rate:g}%** par.{ref(n_focus)} "
+            f"Check: {ro.inr(dep)} × {rate:g}% ÷ 12 ≈ {ro.inr(pays)} mahina."
+        ),
+    }[L]
+    if f["bulk"]:
+        text += {
+            "en": "\n\nThat is **₹3 crore or more**, so it is a bulk FD, not a retail one: the figure uses AU's bulk monthly-payout rates (₹3 crore and above), and AU accepts bulk deposits at its discretion.",
+            "hi": "\n\nयह **₹3 करोड़ या उससे ज़्यादा** है, इसलिए यह रिटेल नहीं, बल्क FD होगी: राशि AU की बल्क (₹3 करोड़ और ऊपर) मासिक-भुगतान दरों से निकाली गई है।",
+            "hinglish": "\n\nYeh **₹3 crore ya usse zyada** hai, isliye yeh retail nahi, bulk FD hogi: amount AU ki bulk (₹3 crore aur upar) monthly-payout rates se nikala gaya hai.",
+        }[L]
+        if n_bulk_sen:
+            text += {"en": f" AU's bulk rates are the same for senior citizens.{ref(n_bulk_sen)}", "hi": f" AU की बल्क दरें वरिष्ठ नागरिकों के लिए भी यही हैं।{ref(n_bulk_sen)}",
+                     "hinglish": f" AU ki bulk rates senior citizens ke liye bhi yahi hain.{ref(n_bulk_sen)}"}[L]  # fmt: skip
+    elif other and abs(other["dep"] - dep) >= 1000:
+        text += {
+            "en": f" {'A regular customer' if senior else 'A senior citizen'} would need about **{_short_inr(other['dep'], L)}**.{ref(n_other)}",
+            "hi": f" {'सामान्य ग्राहक' if senior else 'वरिष्ठ नागरिक'} को लगभग **{_short_inr(other['dep'], L)}** चाहिए।{ref(n_other)}",
+            "hinglish": f" {'Regular customer' if senior else 'Senior citizen'} ko lagbhag **{_short_inr(other['dep'], L)}** chahiye.{ref(n_other)}",
+        }[L]
+    if terms:
+        text += {"en": f"\n\nAU pays the interest out every month instead of at maturity.{ref(n_term)} The table shows the deposit needed for every tenure.",
+                 "hi": f"\n\nइसमें ब्याज मैच्योरिटी के बजाय हर महीने मिलता है।{ref(n_term)} हर अवधि के लिए ज़रूरी राशि तालिका में है।",
+                 "hinglish": f"\n\nIsme interest maturity ke bajaye har mahine milta hai.{ref(n_term)} Har tenure ke liye zaroori amount table mein hai."}[L]  # fmt: skip
+
+    has_sen = any(x["sen"] for x in rows) and not all(x["reg"]["bulk"] and x["sen"] and x["sen"]["bulk"] for x in rows)
+    cols = {
+        "en": ["FD tenure", "Rate", "Deposit", "Senior citizen"],
+        "hi": ["FD अवधि", "दर", "जमा राशि", "वरिष्ठ नागरिक"],
+        "hinglish": ["FD tenure", "Rate", "Deposit", "Senior citizen"],
+    }[L][: 4 if has_sen else 3]
+    table_rows = [
+        {
+            "cells": [x["tenure"], f"{x['reg']['rate']:g}%", _short_inr(x["reg"]["dep"], L)]
+            + ([_short_inr(x["sen"]["dep"], L) if x["sen"] else "—"] if has_sen else []),
+            "highlight": i == focus_i,
+        }
+        for i, x in enumerate(rows)
+    ]
+    any_bulk = any(x["reg"]["bulk"] or (x["sen"] and x["sen"]["bulk"]) for x in rows)
+    notes = {
+        "en": [
+            f"Deposit needed = {ro.inr(round(monthly))} × 12 ÷ AU's published monthly-payout rate for the tenure, rounded up to the next ₹1,000. Before TDS.",
+            *(["Deposits of ₹3 crore and above use AU's bulk monthly-payout rates for that amount slab (non-financial depositors, premature withdrawal allowed)."] if any_bulk else []),
+            "Monthly payout is available for tenures of more than 3 months.",
+            "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.",
+        ],
+        "hi": [
+            f"ज़रूरी राशि = {ro.inr(round(monthly))} × 12 ÷ उस अवधि की AU की प्रकाशित मासिक-भुगतान दर, अगले ₹1,000 तक। TDS से पहले।",
+            *(["₹3 करोड़ और ऊपर की राशि पर AU की बल्क मासिक-भुगतान दरें (उस स्लैब की) लागू हैं।"] if any_bulk else []),
+            "मासिक भुगतान 3 महीने से ज़्यादा की अवधि पर मिलता है।",
+            "यह AU की प्रकाशित दरों पर आधारित सामान्य जानकारी है, व्यक्तिगत वित्तीय सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
+        ],
+        "hinglish": [
+            f"Deposit needed = {ro.inr(round(monthly))} × 12 ÷ us tenure ki AU published monthly-payout rate, agle ₹1,000 tak. TDS se pehle.",
+            *(["₹3 crore aur upar ke deposit par AU ki bulk monthly-payout rates (us slab ki) lagti hain."] if any_bulk else []),
+            "Monthly payout 3 mahine se zyada ki tenure par milta hai.",
+            "Yeh AU ki published rates par general information hai, personal financial advice nahi; booking ke din ki rate lagti hai.",
+        ],
+    }[L]
+    title = {"en": f"FD deposit needed for {ro.inr(round(monthly))} a month", "hi": f"{ro.inr(round(monthly))} मासिक ब्याज के लिए ज़रूरी FD राशि",
+             "hinglish": f"{ro.inr(round(monthly))} monthly interest ke liye FD amount"}[L]  # fmt: skip
+    src_t = bulk if f["bulk"] and bulk else (m_reg or reg)
+    table_card = Card(
+        type="table",
+        title=title,
+        data={"columns": cols, "rows": table_rows, "notes": notes,
+              "source": {"n": n_focus, "title": src_t.title, "url": src_t.url, "effective": rtab.short_date(reg.effective) if reg.effective and not f["bulk"] else None}},
+    )  # fmt: skip
+    cards = [table_card]
+    trusted: set[float] = set()
+    if not f["bulk"]:  # the payout calculator covers retail FDs (below ₹3 crore)
+        res = run_tool(
+            "calc_fd_payout",
+            {"principal": dep, "months": min(120.0, max(focus["band"][1], 3.5)), "quarterly_rate_pct": (reg.at(sum(focus["band"]) / 2) or reg.rows[0]).rate,
+             "monthly_rate_pct": rate, "payout": "monthly", "category": "senior" if senior else "regular", "tenure_band": tenure},
+        )  # fmt: skip
+        cards.append(Card(type="calc_result", title=res.title, data=so.enrich_calc_result_for_widget(res)))
+        trusted |= calc_result_numbers(res)
+    for x in rows:
+        for c in (x["reg"], x["sen"]):
+            if c:
+                trusted |= {c["dep"], c["rate"], float(round(c["dep"] / 1e7, 2)), float(round(c["dep"] / 1e5, 2))}
+                n_short = float(re.sub(r"[^\d.]", "", _short_inr(c["dep"], L).split()[0]) or 0)
+                trusted |= {n_short, n_short * (1e7 if c["dep"] >= 1e7 else 1e5 if c["dep"] >= 1e5 else 1)}  # "₹3.18 crore" = 3,18,00,000
+    trusted |= {float(income), float(round(monthly)), pays, 12.0, 3.0, 1000.0}
+    for num in re.findall(r"\d+", reg.effective or ""):
+        trusted.add(float(num))
+    vres = verify_answer(
+        re.sub(r"\[(\d+)\]", r"[S\1]", text),
+        extra_texts=[],
+        sources={f"S{c.n}": c.quote for c in cites.items},
+        neighbours={},
+        question=question,
+        trusted_link=trusted_link,
+        context={f"S{c.n}": f"{c.title} {c.section} {c.url}" for c in cites.items},
+        lang=L,
+        trusted_numbers=trusted,
+    )
+    actions = [b for b in (button(cfg, "open_fd", L, kind="primary"),) if b]
+    return Answer(
+        status=AnswerStatus.ANSWERED,
+        intent=Intent.INFORMATION,
+        lang=lang,
+        text=text,
+        citations=cites.items,
+        cards=cards,
+        actions=actions,
+        verified=vres.ok,
+    )
 
 # ------------------------------------------------------------------------------------------ loan EMI by tenure
 # "₹50 lakh loan at 9%, how much will I pay?": the rate is the customer's own, so the answer is the EMI, total interest

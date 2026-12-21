@@ -218,3 +218,94 @@ Streaming, the source panel, citation markers and buttons behaved as before.
    - Off-topic citations (A04, a mutual-fund page) need a product-relevance filter.
 4. Savings vs FD (P02) needs two calculations in one answer. The contract supports it; the model hasn't produced it
    reliably yet.
+
+
+## G. Follow-up changes (21 Dec 2026): monthly income, deposit for a target income, OpenAI
+
+Every figure below comes from AU's indexed pages: the FD rate tables, the bulk FD table and AU's own term
+sentences. No rate, tenure or amount is written into code or prompts.
+
+### 1. Monthly income from a lump sum ("I have ₹15 lakh and want monthly income")
+
+- **Rates used:** AU's **monthly payout** table (the "Retail Monthly Payout Fixed Deposits" table), not the
+  regular cumulative table. On the 16 December 2026 tables, ₹15 lakh gives **₹9,438 a month regular** and
+  **₹10,063 senior**, at 24 months 1 day to 30 months (7.55% / 8.05% monthly payout rates). All ten tenure rows
+  match an independent check against AU's live page.
+- **Answer layout:**
+  1. Lead line: the product, plus the line that interest is paid out every month (cited).
+  2. Best tenure, with regular and senior figures and the effective date.
+  3. **What this means:** the principal stays invested; these are estimates below ₹3 crore, before TDS.
+  4. **Important things to know:** AU's own sentences, each cited. They cover tenures above 3 months only,
+     discounted rates, the 1% premature-closure penalty, senior eligibility (resident Indian, 60+) and the TDS
+     threshold.
+  5. A question to narrow it down (tenure? senior?).
+  6. Follow-up chips.
+- **Removed:** the "anniversary basis" sentence. Read alone, it suggests a monthly payout FD pays once a year.
+- **Pages the terms come from:** the FD rates page plus the pages in `rate_tables.fd.terms_urls`
+  (`runtime_config.yaml`), so admins can change them.
+- **Wording:** "I want to earn monthly", "kamana" and "कमा" now count as monthly-income questions, as well as
+  "income" and "payout".
+
+### 2. Deposit needed for a target income ("monthly interest 2 lakh chahiye, FD amount kitna?")
+
+Before this change, the ₹2 lakh was read as the deposit. A rephrased question fell through to an unrelated
+bulk rate table.
+
+- **New fast path:** `income_target_asked` and `build_income_target` in `rag/tool_fastpaths.py`, wired in
+  `rag/engine.py` before the monthly-income path. It fires only when the question asks *what to deposit* and names
+  an income. Questions where the amount is the deposit ("15 lakh ko FD me rakhu toh kitna milega") still go to the
+  monthly-income answer.
+- **Deposit per tenure:** income × 12 ÷ AU's monthly payout rate, rounded up to the next ₹1,000. The answer shows
+  the check (deposit × rate ÷ 12 ≈ income).
+- **₹3 crore and above:** this is not a retail FD. The answer uses AU's **bulk monthly-payout table** for the
+  amount band the deposit falls in (non-financial depositors, premature withdrawal allowed), from
+  `rate_tables.fd_bulk`. It cites AU's line that bulk rates also apply to senior citizens.
+  - Example: ₹2 lakh a month needs **₹3.18 crore** at 7.55% (3–5 Cr band, 24–36 months).
+  - Example: ₹50,000 a month stays retail and needs **₹79.48 lakh** (₹74.54 lakh senior), with the calculator.
+- **Crawler check:** a `bulk: true` rate page is checked as an amount-band table, not as a retail table.
+
+### 3. Fixes found along the way
+
+- **Calculator card:** showed "Est. TDS (1000%)". The server sends a percentage, which the widget was
+  multiplying by 100 again (`widget/src/ui/Cards.tsx`).
+- **Senior chip:** "I'm a senior citizen" opened the account-opening guided flow. The chip is now
+  "I'm a senior citizen, how much will I get?".
+- **Merge:** Sharian's `86e9413` is merged: bulk tables are kept out of non-bulk answers, plus a monthly-income
+  agent trigger.
+- **Config fingerprints:** regenerated in `config_default_hashes.json`. The interim `secure_intents` fingerprint
+  is kept.
+
+### 4. LLM provider: OpenAI
+
+- **Problem:** with an OpenAI key every call failed (404 "model not found"). The preset asked for `gpt-luna` and
+  `gpt-luna-mini`, which this key doesn't have, and sent `reasoning_effort: "minimal"`, which the available
+  models reject.
+- **Fix:** the OpenAI preset (`providers/presets.py`) now uses:
+  - **gpt-6-luna** for answers;
+  - **gpt-5.4-mini** for the fallback and fast calls;
+  - reasoning **"low"**.
+  These were checked against the key's `GET /v1/models` list; about 1–1.6 s per call. The client already drops
+  `temperature` for models that don't take it.
+- **Voice:** stays on Groq Whisper, with `SAARTHI_STT_BASE_URL` plus a Groq `SAARTHI_STT_API_KEY`.
+- **Benchmark comparisons:** numbers from OpenAI runs are not directly comparable with the Groq runs in
+  sections B and E.
+
+### 5. Data freshness (not a code issue)
+
+The local data folder `backend/var` last crawled AU's FD pages on 14 Dec 2026, before AU's 16 Dec revision. A
+server running on that folder still quotes the September tables. Fix: re-crawl the three FD pages (FD rates, bulk
+FD rates, regular FD page) with `saarthi crawl --url …`, or run with the scheduler on so revisions are picked up
+automatically.
+
+### 6. Checks
+
+- **Backend:** 866 passed (5 xfailed).
+  - New tests: target-income detection, retail and bulk deposit answers, AU terms in the monthly answer,
+    "earn monthly" detection, OpenAI preset.
+- **Widget:** 76 passed; type-check clean.
+- **Browser check** on the 16 Dec test index:
+  - ₹15 lakh answer and table;
+  - senior follow-up;
+  - both ₹2 lakh phrasings;
+  - OpenAI answers on general questions.
+- **Not run:** the round-1 benchmark, after these changes.
