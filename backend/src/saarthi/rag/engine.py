@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import re
 import time
+import unicodedata
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -16,6 +17,8 @@ from typing import Any
 import structlog
 from sqlalchemy import func, select
 
+from saarthi import agent as ag
+from saarthi.agent import loop as ag_loop
 from saarthi.conversion import cards as conv
 from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
@@ -25,11 +28,12 @@ from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_
 from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
-from saarthi.rag import prompts, rate_overview, rate_tables
+from saarthi.rag import blocks as blk
+from saarthi.rag import evidence, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
 from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
-from saarthi.rag.retriever import Retriever, internal_list
+from saarthi.rag.retriever import _RATE_Q, Retriever, internal_list
 from saarthi.rag.router import RouteDecision, route
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_slab
 from saarthi.rag.verify import CITE, verify_answer
@@ -39,7 +43,18 @@ from saarthi.security.injection import detect
 from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog
 
 # A prompt change must not serve answers written under the old prompt (or old answer cards) from the cache.
-_PROMPT_REV = hashlib.sha256(Path(prompts.__file__).read_bytes() + Path(rate_overview.__file__).read_bytes()).hexdigest()[:12]
+_PROMPT_REV = hashlib.sha256(
+    Path(prompts.__file__).read_bytes()
+    + Path(rate_overview.__file__).read_bytes()
+    + Path(rate_tables.__file__).read_bytes()
+    + Path(savings_overview.__file__).read_bytes()
+    + Path(tool_fastpaths.__file__).read_bytes()
+    + Path(verify.__file__).read_bytes()
+    + Path(ag.__file__).read_bytes()
+    + Path(ag_loop.__file__).read_bytes()
+    + Path(evidence.__file__).read_bytes()
+    + Path(blk.__file__).read_bytes()
+).hexdigest()[:12]
 log = structlog.get_logger(__name__)
 
 Emit = Callable[[dict[str, Any]], Awaitable[None]]
@@ -117,17 +132,37 @@ class Engine:
         iid = uuid.uuid4().hex
         emit = emit or _noop
 
-        masked = pii.mask(req.question[: self.rt.settings.max_question_chars])
+        raw_q = req.question
+        limit = self.rt.settings.max_question_chars
+        truncated = len(raw_q) > limit
+        masked = pii.mask(raw_q[:limit])
         question = masked.text.strip()
         version, cfg = await self.rt.config.active()
         sess = await self._session(req.session_id)
         lang = Lang(req.lang) if req.lang in ("en", "hi", "hinglish") else detect_lang(question)
         notices: list[str] = []
+        if truncated:
+            notices.append(
+                {
+                    "en": f"Your question was shortened to the first {limit} characters before answering.",
+                    "hi": f"जवाब देने से पहले आपका सवाल पहले {limit} अक्षरों तक छोटा किया गया है।",
+                    "hinglish": f"Jawab dene se pehle aapka sawal pehle {limit} characters tak chhota kiya gaya hai.",
+                }[lang.value]
+            )
         if masked.has_credentials:
             notices.append(pii.credential_notice(masked.found, lang.value))
             m.BLOCKED.labels("credentials").inc()
 
-        decision = route(question, cfg)
+        decision = route(question, cfg, has_history=bool(sess.get("turns")))
+        trace.note(
+            "route",
+            intent=decision.intent.value,
+            labels=list(decision.labels),
+            topic=(decision.topic or {}).get("id") if decision.topic else None,
+            journey=decision.journey,
+            troubleshoot=bool(decision.troubleshoot),
+            lang=lang.value,
+        )
         if decision.minor:
             sess["minor"] = True
         await emit({"type": "status", "stage": "understanding"})
@@ -268,7 +303,9 @@ class Engine:
         # The understand call (rewrite, follow-up resolution, splitting) is skipped for short, self-contained
         # questions: rules handle them (the Hindi/Hinglish word map below for those), saving a model call.
         words = len(question.split())
-        needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8)
+        # A question told through the customer's own situation ("I have ₹11 lakh…", "I am 62…") searches far better as
+        # the products and facts it needs, without the personal figures diluting relevance (see _PERSONAL).
+        needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8) or bool(_PERSONAL.search(question))
         if not needs_llm:
             search_query = correct_spelling(question)
         elif generation_on and not self.breaker.is_open:
@@ -288,6 +325,7 @@ class Engine:
             except Exception as exc:
                 m.LLM_ERRORS.labels(self.rt.settings.llm_model_fast).inc()
                 log.warning("understand.failed", error=repr(exc))
+                trace.note("model_error", stage_of="understand", error=repr(exc)[:300])
         if search_query == question and lang in (Lang.HINGLISH, Lang.HI):
             search_query = hinglish_to_english(question)
         # AU's rate tables list tenures in months ("12 Months 1 Day to 15 Months"); a question in years ("1 year",
@@ -304,9 +342,10 @@ class Engine:
         if asked_category(question, search_query) == "regular":
             search_query = re.sub(r"\bsenior( citizens?)?\b|\bregular\b|\bcustomers?\b", " ", search_query, flags=re.I)
             search_query = re.sub(r"\s+", " ", f"{search_query} retail").strip()
+        trace.note("understand", search_query=search_query, sub_questions=subs, topic=topic, lang=lang.value, model_rewrite=needs_llm)
         return search_query, subs, topic, lang
 
-    async def probe(self, question: str, session_id: str = "") -> dict[str, Any]:
+    async def probe(self, question: str, session_id: str = "", *, use_llm: bool = True) -> dict[str, Any]:
         """Everything up to generation (mask → route → understand → retrieve → gate), for the retrieval benchmark."""
         q = pii.mask(question[: self.rt.settings.max_question_chars]).text.strip()
         _, cfg = await self.rt.config.active()
@@ -320,7 +359,7 @@ class Engine:
             return {**out, "status": status, "urls": [], "top": None}
         sess = await self._session(session_id)
         usage = Usage()
-        sq, subs, _, lang = await self._understand(AskRequest(question=q, session_id=session_id), q, lang, sess.get("turns", [])[-3:], usage, True)
+        sq, subs, _, lang = await self._understand(AskRequest(question=q, session_id=session_id), q, lang, sess.get("turns", [])[-3:], usage, use_llm)
         if decision.topic and decision.topic.get("search"):
             sq = str(decision.topic["search"])
         if detect(sq).is_attack:
@@ -349,27 +388,33 @@ class Engine:
             generation_on = False  # the day's model budget is used up: search-only until midnight IST
             m.BUDGET_CAPPED.inc()
         history = sess.get("turns", [])[-3:]
-        sess["_simple_req"] = bool(req.simple)
         await self.sync()
 
-        cache_key = None
-        if features.get("answer_cache", True) and not history and not req.simple:
-            norm = re.sub(r"\W+", " ", question.lower()).strip()
-            cache_key = (
+        cache_enabled = bool(features.get("answer_cache", True)) and not history and not req.simple
+        norm = _cache_norm(question) if cache_enabled else ""
+
+        def _make_cache_key(lg: Lang) -> str:
+            return (
                 "ans:"
                 + hashlib.sha256(
-                    f"{version}|{_PROMPT_REV}|{self.rt.vectors.collection}|{self.content_rev}|{self.rt.pins.revision}|{lang.value}|{norm}".encode()
+                    f"{version}|{_PROMPT_REV}|{self.rt.vectors.collection}|{self.content_rev}|{self.rt.pins.revision}|{lg.value}|{norm}".encode()
                 ).hexdigest()[:40]
             )
-            if generation_on and (cached := await self.rt.cache.get(cache_key)):
-                m.CACHE_HITS.inc()
-                a = Answer.model_validate(cached)
-                a.notices = []
-                return a
+
+        cache_key = _make_cache_key(lang) if cache_enabled else None
+        if cache_key and generation_on and (cached := await self.rt.cache.get(cache_key)):
+            m.CACHE_HITS.inc()
+            return _restore_cached_answer(cached)
 
         # 1. understand
         t = time.perf_counter()
+        orig_lang = lang
         search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on)
+        if cache_enabled and lang != orig_lang:
+            cache_key = _make_cache_key(lang)
+            if generation_on and (cached := await self.rt.cache.get(cache_key)):
+                m.CACHE_HITS.inc()
+                return _restore_cached_answer(cached)
         if decision.topic and decision.topic.get("search"):
             search_query = str(decision.topic["search"])  # a topic route names the pages to search; the question stays a query too
         if detect(search_query).is_attack:
@@ -392,7 +437,10 @@ class Engine:
         fc = facets(question) or facets(search_query) or companions(question, search_query, cfg)
         chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs or fc else 0), pages_out=ranked_pages, facets=fc)
 
-        def done(a: Answer) -> Answer:
+        trace.note("retrieve", queries=queries, facets=fc, chunks=trace.chunks_summary(chunks), gate=self.retriever.gate)
+
+        def done(a: Answer, path: str = "model") -> Answer:
+            trace.note("answer_path", path=path, status=a.status.value)
             a.pages = _page_hits(ranked_pages, a)
             a.search_query = search_query
             return a
@@ -400,41 +448,251 @@ class Engine:
         timings["retrieve"] = round((time.perf_counter() - t) * 1000, 1)
         m.STAGE.labels("retrieve").observe(timings["retrieve"] / 1000)
 
-        # A broad rate question ("What are the FD rates?") is answered from AU's rate tables directly: complete
-        # (highest, lowest, common tenures, regular and senior), every number cited, no model call.
-        # "How much will ₹X for N months earn?" gets the row for that tenure, the maturity and a calculator.
+        # Deterministic rate, savings-overview, comparison and calculator fast paths (zero LLM calls; work even if LLM is down).
+        agent_loop_on = bool(features.get("agent_loop", False))
+        prev_slots = ag.load_slots(sess)
+        prev_pending = ag.load_pending(sess)
+        turn_slots = ag.extract_slots_from_text(question, search_query)
+        # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
+        _prior_user_text = " ".join(t.get("content", "") for t in history if t.get("role") == "user")
+        if (
+            history
+            and ag.extract_category(question) is None
+            and prev_slots.customer_category is None
+            and ag.extract_category(_prior_user_text) is None
+        ):
+            turn_slots.customer_category = None
+        is_slot_fu = ag.is_slot_followup(question, prev_slots, turn_slots, prev_pending)
+        if is_slot_fu:
+            eff_slots = ag.merge_slots(prev_slots, turn_slots)
+        elif not turn_slots.is_empty():
+            eff_slots = turn_slots
+        else:
+            eff_slots = prev_slots
+
+        def _commit_slots(slots: ag.BankingSlots, pending: ag.PendingClarification | None = None) -> None:
+            ag.save_slots(sess, slots, pending)
+            sess["_slots_touched"] = True
+
+        # A short follow-up to a full FD/RD calculation ("and for senior citizen?", "what about 3 years?") recalculates
+        # with the remembered amount/tenure, before the rewritten query can reach a plain rate-only fast path.
+        if (
+            agent_loop_on
+            and features.get("rate_overview", True)
+            and is_slot_fu
+            and eff_slots.product in ("fd", "rd")
+            and eff_slots.amount is not None
+            and (eff_slots.tenure_months is not None or eff_slots.tenure_days is not None)
+        ):
+            fu_early = await self._run_slot_followup(
+                eff_slots, question, search_query, lang, cfg, chunks, [p["url"] for p in ranked_pages[:5]], self.rt.rules.is_trusted_link
+            )
+            if fu_early is not None:
+                _commit_slots(eff_slots)
+                return done(fu_early)
+
         if features.get("rate_overview", True):
-            cat = asked_category(question, search_query)
+            # Guard against _understand injecting "senior" from a previous assistant message that merely listed
+            # "regular or senior-citizen deposits" when neither the current turn nor prior user turns asked for senior.
+            user_cat = ag.extract_category(question)
+            prior_user_text = " ".join(t.get("content", "") for t in history if t.get("role") == "user")
+            prior_cat = prev_slots.customer_category or ag.extract_category(prior_user_text)
+            if history and user_cat is None and prior_cat is None:
+                cat = None
+            else:
+                cat = asked_category(question, search_query)
             urls = [p["url"] for p in ranked_pages[:5]]
+            tlink = self.rt.rules.is_trusted_link
+            if svf_ask := tool_fastpaths.savings_vs_fd_asked(question, search_query):
+                if svf_ans := await tool_fastpaths.build_savings_vs_fd(
+                    self.pages, cfg, svf_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink
+                ):
+                    _commit_slots(
+                        ag.BankingSlots(
+                            product="savings_vs_fd",
+                            amount=svf_ask[0],
+                            tenure_months=svf_ask[1],
+                            customer_category="senior" if cat == "senior" else "regular",
+                        )
+                    )
+                    return done(svf_ans)
+            if fvr_ask := tool_fastpaths.fd_vs_rd_asked(question, search_query):
+                if fvr_ans := await tool_fastpaths.build_fd_vs_rd(
+                    self.pages, cfg, fvr_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink
+                ):
+                    _commit_slots(
+                        ag.BankingSlots(
+                            product="fd_vs_rd",
+                            amount=fvr_ask[0],
+                            tenure_months=float(fvr_ask[1]),
+                            customer_category="senior" if cat == "senior" else "regular",
+                        )
+                    )
+                    return done(fvr_ans)
+            if emi_ask := tool_fastpaths.emi_asked(question, search_query):
+                _commit_slots(
+                    ag.BankingSlots(
+                        product="emi",
+                        amount=emi_ask[0],
+                        loan_rate_pct=emi_ask[1],
+                        tenure_months=float(emi_ask[2]),
+                        loan_type=turn_slots.loan_type,
+                    )
+                )
+                return done(await tool_fastpaths.build_emi(cfg, emi_ask, question, lang, trusted_link=tlink))
+            if emi_nr := tool_fastpaths.emi_without_rate_asked(question, search_query):
+                if emi_ans := await tool_fastpaths.build_emi_from_index(
+                    chunks, cfg, emi_nr, question, lang, reader=self.pages, extra_urls=urls, trusted_link=tlink
+                ):
+                    _commit_slots(
+                        ag.BankingSlots(
+                            product="emi",
+                            amount=emi_nr[0],
+                            tenure_months=float(emi_nr[1]),
+                            loan_type=emi_nr[2],
+                        )
+                    )
+                    return done(emi_ans)
+                if agent_loop_on:
+                    new_s = ag.BankingSlots(product="emi", amount=emi_nr[0], tenure_months=float(emi_nr[1]), loan_type=emi_nr[2])
+                    _commit_slots(new_s, ag.PendingClarification(product="emi", missing_fields=["rate"], asked_at_turn=len(history)))
+                    return done(ag.build_clarification(new_s, ["rate"], lang))
             if variant := await rate_overview.fixed_tenure_variant(self.pages, cfg, question, search_query, lang, cat, urls):
                 return done(variant)
+            if (sav_bal := savings_overview.savings_calc_asked(question, search_query)) is not None:
+                if sav_ans := await savings_overview.build_savings_overview(
+                    self.pages, cfg, question, lang, balance=sav_bal, extra_urls=urls, trusted_link=tlink
+                ):
+                    _commit_slots(ag.BankingSlots(product="savings", amount=sav_bal, customer_category="senior" if cat == "senior" else "regular"))
+                    return done(sav_ans)
+            if savings_overview.savings_rate_asked(question, search_query):
+                if sav_ans := await savings_overview.build_savings_overview(
+                    self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink
+                ):
+                    return done(sav_ans)
             if calc := rate_overview.calc_asked(question, search_query):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
+                    _commit_slots(
+                        ag.BankingSlots(
+                            product=calc[0],
+                            amount=calc[1],
+                            tenure_months=calc[2],
+                            customer_category="senior" if cat == "senior" else "regular",
+                        )
+                    )
                     return done(calc_ans)
             elif cmp_ask := rate_overview.compare_asked(question, search_query):
                 if cmp_ans := await rate_overview.compare(self.pages, cfg, cmp_ask, lang, cat, urls):
+                    _commit_slots(
+                        ag.BankingSlots(
+                            product=cmp_ask[0],
+                            amount=cmp_ask[1],
+                            customer_category="senior" if cat == "senior" else "regular",
+                        )
+                    )
                     return done(cmp_ans)
             elif tr_ask := rate_overview.tenure_rate_asked(question, search_query):
                 if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
                     return done(tenure_ans)
             elif product := rate_overview.product_asked(question, search_query):
-                if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls):
-                    return done(overview)
+                if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls, question=question):
+                    return done(overview, "rate_overview.build")
+
+        # Wave 2B: Multi-turn slot follow-ups & missing-slot clarifications (works offline & EN/HI/Hinglish).
+        if agent_loop_on and features.get("rate_overview", True):
+            urls = [p["url"] for p in ranked_pages[:5]]
+            tlink = self.rt.rules.is_trusted_link
+            if is_slot_fu and eff_slots.product:
+                fu_ans = await self._run_slot_followup(eff_slots, question, search_query, lang, cfg, chunks, urls, tlink)
+                if fu_ans is not None:
+                    _commit_slots(eff_slots)
+                    return done(fu_ans)
+                fu_missing = ag.missing_slots_for(question, eff_slots, is_followup=True)
+                if fu_missing:
+                    _commit_slots(eff_slots, ag.PendingClarification(product=eff_slots.product, missing_fields=fu_missing, asked_at_turn=len(history)))
+                    return done(ag.build_clarification(eff_slots, fu_missing, lang))
+            elif turn_slots.product and not prev_pending:
+                missing = ag.missing_slots_for(question, turn_slots, is_followup=False)
+                if missing and (turn_slots.amount is not None or turn_slots.tenure_months is not None):
+                    _commit_slots(turn_slots, ag.PendingClarification(product=turn_slots.product, missing_fields=missing, asked_at_turn=len(history)))
+                    return done(ag.build_clarification(turn_slots, missing, lang))
+
+        # Wave 2B: Bounded tool-calling AgentRunner for calculation / comparison / what-if questions
+        # not covered by the deterministic fast paths above.
+        if agent_loop_on and generation_on and not self.breaker.is_open and ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu):
+            agent_cfg = cfg.get("agent") or {}
+            ag_sources, ag_sid_map, ag_neighbours = self._sources(chunks)
+            ledger = ag.EvidenceLedger(sources=ag_sources, sid_map=ag_sid_map, neighbours=ag_neighbours)
+            runner = ag.AgentRunner(
+                self.rt.llm,
+                self.pages,
+                self.retriever,
+                max_steps=int(agent_cfg.get("max_steps", 8)),
+                per_call_timeout_s=float(agent_cfg.get("tool_timeout_s", 5.0)),
+                total_timeout_s=float(agent_cfg.get("total_timeout_s", 30.0)),
+            )
+            slots_summary = eff_slots.model_dump(exclude_none=True) if not eff_slots.is_empty() else None
+            outcome = await runner.run(
+                question=question,
+                search_query=search_query,
+                lang=lang,
+                model=self.rt.settings.llm_model_answer,
+                cfg=cfg,
+                ledger=ledger,
+                history=history,
+                extra_urls=[p["url"] for p in ranked_pages[:5]],
+                slots_summary=slots_summary,
+                trusted_link=self.rt.rules.is_trusted_link,
+                breaker_open=self.breaker.is_open,
+                emit=emit,
+            )
+            for lr in outcome.llm_results:
+                usage.add(lr, self.rt.settings.llm_prices)
+            trace.note("agent", reason=outcome.reason, answered=outcome.answer is not None, steps=len(outcome.llm_results))
+            if outcome.answer is not None:
+                if outcome.llm_results:
+                    self._breaker(True, cfg)
+                if not eff_slots.is_empty():
+                    _commit_slots(eff_slots)
+                await rate_tables.stamp_effective(self.pages, outcome.answer.citations)
+                return done(outcome.answer, "agent_runner")
+            if outcome.reason == "llm_error":
+                self._breaker(False, cfg)
+            # Graceful fallback to standard RAG generate+verify path.
         if not generation_on or self.breaker.is_open:
-            return done(self._search_only(chunks, lang, "search_only"))
+            return done(self._search_only(chunks, lang, "search_only"), "search_only")
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
         if not chunks or best < self.retriever.gate:
             # "Where can I find X?" asks for a page, not a fact: no sentence answers it, but a strong official page
             # match (authority boosts included) does. Point to those pages; nothing is generated.
             if chunks and _NAV.search(question) and max(c.score for c in chunks) >= self.retriever.gate:
-                return done(self._navigate(chunks, lang))
-            return done(self._not_found(chunks, lang))
+                return done(self._navigate(chunks, lang), "navigate")
+            return done(self._not_found(chunks, lang), "not_found_gate")
 
         # 3. generate + verify (one regeneration on failure). The pages being read go out first, so the customer sees
         # where the answer comes from while it is written and checked; the text itself is shown only once verified.
         await emit({"type": "sources", "pages": [{"title": p["title"], "url": p["url"], "section": p["section"]} for p in ranked_pages[:4]]})
         await emit({"type": "status", "stage": "checking"})
         sources, sid_map, neighbours = self._sources(chunks)
+        # Complete source tables for the question (a table split over several chunks is put back together), each
+        # row citable; the model plans table / conditions blocks over them and never retypes their numbers.
+        tables: list[evidence.SourceTable] = []
+        tables_payload: list[dict[str, Any]] = []
+        sid_of: dict[str, str] = {}
+        if features.get("evidence_tables", True):
+            tables = await evidence.select_tables(self.pages, chunks, question, search_query)
+            tables_payload, sid_of = blk.register(tables, sid_map)
+            # A table row is sent once, inside its table: drop it from SOURCES (same id), saving prompt tokens.
+            in_tables = {r["id"] for t in tables_payload for r in t["rows"]}
+            if in_tables and not self.rt.llm_is_fake:
+                for src in sources:
+                    src["sentences"] = [x for x in src["sentences"] if x["id"] not in in_tables]
+                sources = [x for x in sources if x["sentences"]]
+            trace.note(
+                "tables",
+                tables=[{"id": t["id"], "section": t["section"], "rows": len(t["rows"]), "kind": t["kind"], "effective": t.get("effective")} for t in tables_payload],
+            )
+        plan: blk.Plan | None = None
         allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
         t = time.perf_counter()
         feedback = None
@@ -448,6 +706,7 @@ class Engine:
             rows = [r for r in rows if row_category(f"{context[r]} {sid_map[r]['text']}", sid_map[r]["text"]) in (category, None)]
         # Special-variant tables (non-callable, ≥ ₹1 crore, bulk) only when the customer asked about that variant.
         rows = [r for r in rows if not special_slab(context[r], f"{question} {search_query}")] or rows
+        llm_ok = False
         for attempt in range(2):
             msgs = prompts.answer_messages(
                 question=question,
@@ -459,10 +718,13 @@ class Engine:
                 feedback=feedback,
                 simple=req.simple,
                 tenure_rows=rows,
+                tables=tables_payload,
             )
+            trace.note("prompt", attempt=attempt, messages=msgs)
             try:
                 r = await self._generate(msgs)
             except Exception as exc:
+                trace.note("model_error", attempt=attempt, error=repr(exc)[:300])
                 log.warning("generate.failed", error=repr(exc))
                 # A rate limit is the provider pacing us, not an outage: it must not open the breaker for minutes.
                 if not isinstance(exc, RateLimited):
@@ -470,14 +732,16 @@ class Engine:
                 if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
                     data, vres = quoted, None
                     break
-                return done(self._search_only(chunks, lang, "busy"))
+                return done(self._search_only(chunks, lang, "busy"), "busy")
             usage.add(r, self.rt.settings.llm_prices)
+            trace.note("model_output", attempt=attempt, model=r.model, text=r.text, prompt_tokens=r.prompt_tokens, completion_tokens=r.completion_tokens)
             try:
                 data = parse_json(r.text)
             except Exception:
                 feedback, data = "output was not valid JSON", None
                 m.VERIFY_FAIL.labels("bad_json").inc()
                 continue
+            llm_ok = True
             if not data.get("answerable"):
                 break
             for fld in ("answer", "simple"):
@@ -488,7 +752,9 @@ class Engine:
             # so it is replaced by a fixed intro and the (checked) card carries the answer.
             if card_text and not CITE.search(str(data.get("answer", ""))) and _card_fully_cited(data.get("card")):
                 data["answer"], data["simple"] = msg("compare_intro", lang.value), None
-            extra = [str(data.get("simple") or ""), card_text]
+            plan = blk.plan(data.get("blocks"), tables, sid_of, sid_map)
+            trace.note("plan", attempt=attempt, blocks=[{k: v for k, v in b.items() if k in ("type", "id")} for b in plan.blocks], problems=plan.problems)
+            extra = [str(data.get("simple") or ""), card_text, *plan.verify_texts]
             lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
             vres = verify_answer(
                 str(data.get("answer", "")),
@@ -506,11 +772,15 @@ class Engine:
             )
             if lang_problem:
                 vres.problems.append(lang_problem)
+            if plan.problems:
+                vres.problems.extend(plan.problems)
+                vres.ok = False
+            trace.note("verify", attempt=attempt, ok=vres.ok and not lang_problem, problems=list(vres.problems))
             if vres.ok and not lang_problem:
                 break
             log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
             for p in vres.problems:
-                m.VERIFY_FAIL.labels(p.split(":")[0].split(" ")[0][:24]).inc()
+                m.VERIFY_FAIL.labels(_verify_reason_code(p)).inc()
             # A rate question whose matching table row is known: quote that row instead of a whole second generation
             # (faster, and the quote is the source itself).
             if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
@@ -522,20 +792,50 @@ class Engine:
             data = None if attempt == 1 else data
         timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
         m.STAGE.labels("generate").observe(timings["generate"] / 1000)
-        self._breaker(True, cfg)
+        if llm_ok:
+            self._breaker(True, cfg)
 
         model_ok = bool(data and data.get("answerable") and vres and not vres.problems)
         if not model_ok and not (data and data.get("quoted_row")):
             # The model said "not in the sources" or failed the checks twice: the one matching row still answers it.
             data = self._quote_row(rows[0], sid_map, lang) if len(rows) == 1 else None
+        table_fallback = False
+        t0_ = tables[0] if tables else None
+        if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}"):
+            # The wording failed the checks twice, but the question is about a published table that was found: show
+            # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".
+            data, plan, table_fallback = self._table_answer(tables[0], sid_of, lang), blk.Plan(), True
+            plan.blocks.append({"type": "table", "table": tables[0], "highlight": []})
+            plan.sids += [x for x in (sid_of.get(r.sentence.id) for r in tables[0].rows) if x]
         if not data:
-            return done(self._not_found(chunks, lang))
+            return done(self._not_found(chunks, lang), "not_found")
 
-        ans = done(self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision))
+        if plan is None or not (model_ok or table_fallback):
+            plan = blk.Plan()
+        data["_plan"], data["_sid_of"] = plan, sid_of
+        ans = done(
+            self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision, simple=bool(req.simple)),
+            "table_fallback" if table_fallback else "model",
+        )
         await rate_tables.stamp_effective(self.pages, ans.citations)
+        if agent_loop_on and ans.status == AnswerStatus.ANSWERED and not eff_slots.is_empty():
+            _commit_slots(eff_slots)
         if cache_key and ans.status == AnswerStatus.ANSWERED:
-            await self.rt.cache.set(cache_key, ans.model_dump(mode="json"), self.rt.settings.answer_cache_ttl_s)
+            await self.rt.cache.set(cache_key, {"answer": ans.model_dump(mode="json"), "search_query": search_query}, self.rt.settings.answer_cache_ttl_s)
         return ans
+
+    @staticmethod
+    def _table_answer(t: evidence.SourceTable, sid_of: dict[str, str], lang: Lang) -> dict[str, Any]:
+        eff = sid_of.get(t.effective_ref[0].id) if t.effective_ref else None
+        first = sid_of.get(t.rows[0].sentence.id) if t.rows else None
+        cite = f"[{eff or first}]" if (eff or first) else ""
+        when = f" ({t.effective})" if t.effective else ""
+        text = {
+            "en": f"Here is AU's published table: {t.heading}{when}. {cite}",
+            "hi": f"AU की प्रकाशित तालिका: {t.heading}{when}। {cite}",
+            "hinglish": f"AU ki published table: {t.heading}{when}. {cite}",
+        }[lang.value]
+        return {"answerable": True, "answer": text, "simple": None, "followups": [], "action_ids": [], "quoted_row": True}
 
     @staticmethod
     def _quote_row(sid: str, sid_map: dict[str, dict[str, Any]], lang: Lang) -> dict[str, Any] | None:
@@ -618,10 +918,11 @@ class Engine:
         flat = [{"id": sid, "text": v["text"], "page": v["chunk"].title} for sid, v in sid_map.items()]
         return (sources if not self.rt.llm_is_fake else flat), sid_map, neighbours
 
-    def _compose(self, data, sid_map, lang, question, search_query, topic, cfg, sess, decision) -> Answer:  # type: ignore[no-untyped-def]
-        answer = str(data.get("answer", "")).strip()
+    def _compose(self, data, sid_map, lang, question, search_query, topic, cfg, sess, decision, *, simple: bool = False) -> Answer:  # type: ignore[no-untyped-def]
+        plan: blk.Plan = data.get("_plan") or blk.Plan()
+        answer = ag_loop._sanitize_markdown(str(data.get("answer", "")).strip())
         order: dict[str, int] = {}
-        for sid in CITE.findall(answer + " " + _card_text(data.get("card"))):
+        for sid in [*CITE.findall(answer + " " + _card_text(data.get("card"))), *plan.sids]:
             if sid in sid_map and sid not in order:
                 order[sid] = len(order) + 1
         citations = []
@@ -645,11 +946,12 @@ class Engine:
         text = CITE.sub(lambda mt: f"[{order[mt.group(1)]}]" if mt.group(1) in order else "", answer)
         text = tidy_text(re.sub(r"(\[\d+\])(\s*\1)+", r"\1", text))
 
-        cards: list[Card] = []
+        cards: list[Card] = blk.cards(plan, order, data.get("_sid_of") or {})
         card = data.get("card")
         if isinstance(card, dict) and card.get("type") in ("comparison", "checklist", "steps"):
             cards.append(Card(type=card["type"], title=str(card.get("title") or ""), data=_renumber_card(card, order)))
-        fd = conv.fd_calculator_card(question, search_query, citations)
+        # The generic FD calculator only when the answer has no calculation or table of its own.
+        fd = None if any(c.type in ("calc_result", "table") for c in cards) else conv.fd_calculator_card(question, search_query, citations)
         if fd:
             cards.append(fd)
 
@@ -677,7 +979,7 @@ class Engine:
             intent=Intent.INFORMATION,
             lang=lang,
             text=text,
-            simple=_useful_summary(text, str(data.get("simple") or ""), forced=bool(sess.get("_simple_req"))),
+            simple=_useful_summary(text, str(data.get("simple") or ""), forced=simple),
             citations=citations,
             cards=cards,
             actions=actions,
@@ -759,7 +1061,7 @@ class Engine:
     async def journey(self, jid: str, answers: dict[str, str], lang: str, session_id: str = "") -> Answer:
         """Result of a guided journey (deterministic, cited). Raises KeyError for an unknown journey, ValueError for bad answers."""
         t0 = time.perf_counter()
-        _, cfg = await self.rt.config.active()
+        version, cfg = await self.rt.config.active()
         await self.sync()
         j = jr.get(cfg, jid)
         if j is None:
@@ -776,6 +1078,8 @@ class Engine:
                 return list((await s.execute(select(FactRow).where(FactRow.url == self.rt.rules.normalize(url)).limit(40))).scalars().all())
 
         ans = await jr.resolve(cfg, self.pages, facts_for, jid, answers, lang, minor_session=bool(sess.get("minor")))
+        # Enrich journey calculator cards with full rate tables so interactive tenure/category switches stay accurate.
+        await self._enrich_journey_calculators(ans, cfg, jr.flags(j, answers)["senior"])
         suppressed = set(sess.get("not_now", []))
         ans.actions = [a for a in ans.actions if a.id not in suppressed]
         iid = uuid.uuid4().hex
@@ -794,12 +1098,37 @@ class Engine:
                 Usage(),
                 ["journey"],
                 extra_slots=tile_starts,
-                versions=self._versions((await self.rt.config.active())[0]),
+                versions=self._versions(version),
             )
         )
         m.REQUESTS.labels(ans.intent.value, ans.status.value, ans.lang.value).inc()
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
         return ans
+
+    async def _enrich_journey_calculators(self, ans: Answer, cfg: dict[str, Any], is_senior: bool) -> None:
+        """Attach full regular/senior rate tables to journey calculator cards so browser recompute uses real AU bands."""
+        cites = jr.Cites()
+        cites.items = list(ans.citations)
+        for card in ans.cards:
+            if card.type not in ("fd_calculator", "rd_calculator"):
+                continue
+            if card.data.get("table"):
+                continue
+            product = "fd" if card.type == "fd_calculator" else "rd"
+            mode = card.data.get("mode", "cumulative")
+            variant = "monthly" if product == "fd" and mode == "monthly" else "retail"
+            extra = [card.data["source_url"]] if card.data.get("source_url") else []
+            tables = await rate_tables.tables_for(self.pages, cfg, product, extra)
+            reg = rate_tables.pick(tables, product, "regular", variant)
+            sen = rate_tables.pick(tables, product, "senior", variant)
+            if not reg and variant != "retail":
+                reg = rate_tables.pick(tables, product, "regular", "retail")
+                sen = rate_tables.pick(tables, product, "senior", "retail")
+            if reg:
+                card.data["table"] = rate_overview._calc_rows(reg, cites)
+                card.data["table_senior"] = rate_overview._calc_rows(sen, cites)
+                card.data.setdefault("category", "senior" if is_senior and sen else "regular")
+        ans.citations = cites.items
 
     def _closest(self, chunks: list[RetrievedChunk], limit: int = 4) -> list[dict[str, str]]:
         seen, out = set(), []
@@ -878,10 +1207,52 @@ class Engine:
             return {}
         return await self.rt.cache.get(session_key(session_id)) or {}
 
+    async def _run_slot_followup(
+        self,
+        slots: ag.BankingSlots,
+        question: str,
+        search_query: str,
+        lang: Lang,
+        cfg: dict[str, Any],
+        chunks: list[RetrievedChunk],
+        urls: list[str],
+        tlink: Any,
+    ) -> Answer | None:
+        """Re-run the last calculation/comparison with updated session slots (zero LLM needed)."""
+        cat = slots.customer_category
+        if slots.product == "savings_vs_fd" and slots.amount:
+            months = float(slots.tenure_months or 12.0)
+            return await tool_fastpaths.build_savings_vs_fd(
+                self.pages, cfg, (slots.amount, months), question, search_query, lang, extra_urls=urls, trusted_link=tlink
+            )
+        if slots.product == "fd_vs_rd" and slots.amount:
+            months = max(3, min(120, round(slots.tenure_months or 12.0)))
+            return await tool_fastpaths.build_fd_vs_rd(
+                self.pages, cfg, (slots.amount, months), question, search_query, lang, extra_urls=urls, trusted_link=tlink
+            )
+        if slots.product == "emi" and slots.amount and slots.tenure_months:
+            months = max(1, min(360, round(slots.tenure_months)))
+            if slots.loan_rate_pct is not None:
+                return await tool_fastpaths.build_emi(cfg, (slots.amount, slots.loan_rate_pct, months), question, lang, trusted_link=tlink)
+            return await tool_fastpaths.build_emi_from_index(
+                chunks, cfg, (slots.amount, months, slots.loan_type or "loan"), question, lang, reader=self.pages, extra_urls=urls, trusted_link=tlink
+            )
+        if slots.product == "savings" and slots.amount is not None:
+            return await savings_overview.build_savings_overview(
+                self.pages, cfg, question, lang, balance=slots.amount, extra_urls=urls, trusted_link=tlink
+            )
+        if slots.product in ("fd", "rd") and slots.amount and (slots.tenure_months or slots.tenure_days):
+            months = float(slots.tenure_months) if slots.tenure_months is not None else float(slots.tenure_days or 0) / (365 / 12)
+            if months > 0:
+                return await rate_overview.calculate(self.pages, cfg, (slots.product, slots.amount, months), lang, cat, urls)
+        return None
+
     async def _remember(self, session_id: str, sess: dict[str, Any], question: str, ans: Answer) -> None:
         if not session_id:
             return
-        turns = sess.get("turns", [])
+        # Re-read and merge concurrent safety/suppression flags (minor, not_now, start_shown, suggested).
+        latest = await self._session(session_id)
+        turns = list(latest.get("turns") or sess.get("turns") or [])
         turns.append(
             {
                 "q": question[:300],
@@ -890,14 +1261,38 @@ class Engine:
                 "status": ans.status.value,
             }
         )
-        sess["turns"] = turns[-6:]
-        await self.rt.cache.set(session_key(session_id), sess, self.rt.settings.session_ttl_s)
+        slots_touched = bool(sess.pop("_slots_touched", False))
+        merged = {**latest, **sess}
+        merged.pop("_simple_req", None)
+        merged.pop("_last_search", None)
+        merged.pop("_slots_touched", None)
+        if slots_touched:
+            if "slots" in sess:
+                merged["slots"] = sess["slots"]
+            if "pending" in sess:
+                merged["pending"] = sess["pending"]
+            else:
+                merged.pop("pending", None)
+        elif "slots" in latest:
+            merged["slots"] = latest["slots"]
+        if not slots_touched and "pending" in latest:
+            merged["pending"] = latest["pending"]
+        merged["turns"] = turns[-6:]
+        merged["minor"] = bool(latest.get("minor") or sess.get("minor"))
+        merged["not_now"] = list(dict.fromkeys([*(latest.get("not_now") or []), *(sess.get("not_now") or [])]))
+        shown: dict[str, int] = dict(latest.get("start_shown") or {})
+        for k, v in (sess.get("start_shown") or {}).items():
+            shown[k] = max(int(shown.get(k, 0)), int(v))
+        if shown:
+            merged["start_shown"] = shown
+        suggested = list(dict.fromkeys([*(latest.get("suggested") or []), *(sess.get("suggested") or [])]))
+        if suggested:
+            merged["suggested"] = suggested
+        await self.rt.cache.set(session_key(session_id), merged, self.rt.settings.session_ttl_s)
 
     async def not_now(self, session_id: str, action_id: str, interaction_id: str | None) -> None:
         sess = await self._session(session_id)
-        sess.setdefault("not_now", [])
-        if action_id not in sess["not_now"]:
-            sess["not_now"].append(action_id)
+        sess["not_now"] = list(dict.fromkeys([*(sess.get("not_now") or []), action_id]))
         await self.rt.cache.set(session_key(session_id), sess, self.rt.settings.session_ttl_s)
 
     def _versions(self, config_version: Any) -> dict[str, Any]:
@@ -1044,6 +1439,7 @@ _STYLE = re.compile(
     r"|\b(aasan|asaan|aasaan|saral|simple)\s+(bhasha|bhaasha|shabdon|words|language)\s*(mein|me)?\b|(आसान|सरल) (भाषा|शब्दों) में",
     re.I,
 )
+_PERSONAL = re.compile(r"\b(i have|i've|i hold|i am|i'm|my|mere paas|mera|meri)\b.{0,60}(\d|₹|lakh|crore|years? old)", re.I)
 _MULTI = re.compile(r"\b(compare|comparison|vs\.?|versus|difference|both|and also|as well as)\b|\?.+\?", re.I)
 
 
@@ -1163,6 +1559,48 @@ def _renumber_card(card: dict[str, Any], order: dict[str, int]) -> dict[str, Any
     else:
         data["items"] = [{"text": _clean_cell(i.get("text", "")), "cite": n(_cell_cite(i))} for i in card.get("items") or []]
     return data
+
+
+def _cache_norm(question: str) -> str:
+    """Unicode-safe normalization preserving Devanagari vowel marks (matras) and % / ₹."""
+    return re.sub(r"[^\w\u0900-\u097F.%₹]+", " ", unicodedata.normalize("NFC", question.lower())).strip()
+
+
+def _restore_cached_answer(cached: Any) -> Answer:
+    """Load a cached Answer (supports wrapped {answer, search_query} and legacy flat dict), keeping intrinsic notices."""
+    if isinstance(cached, dict) and "answer" in cached and isinstance(cached["answer"], dict):
+        a = Answer.model_validate(cached["answer"])
+        a.search_query = cached.get("search_query")
+        return a
+    return Answer.model_validate(cached)
+
+
+def _verify_reason_code(problem: str) -> str:
+    """Map free-form verifier problem messages to bounded Prometheus label values."""
+    low = problem.lower()
+    if "unknown citation" in low:
+        return "unknown_cite"
+    if "no citation" in low or "uncited" in low or "without a citation" in low:
+        return "no_cite"
+    if "number" in low or "figure" in low or "not in cited" in low:
+        return "unsupported_number"
+    if "tenure" in low:
+        return "wrong_tenure"
+    if "senior" in low or "regular" in low or "category" in low:
+        return "wrong_category"
+    if "product" in low:
+        return "product_mismatch"
+    if "link" in low or "url" in low or "domain" in low:
+        return "bad_link"
+    if "hindi" in low or "hinglish" in low or "roman" in low or "script" in low or "devanagari" in low:
+        return "wrong_language"
+    if "advice" in low or "promise" in low or "urgency" in low or "credential" in low or "action" in low or "policy" in low:
+        return "policy_violation"
+    if "claim" in low:
+        return "claim_mismatch"
+    if "json" in low:
+        return "bad_json"
+    return "other"
 
 
 async def _noop(_: dict[str, Any]) -> None:

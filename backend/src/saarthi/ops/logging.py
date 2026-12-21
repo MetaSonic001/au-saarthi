@@ -10,24 +10,29 @@ import structlog
 
 from saarthi.security.pii import mask
 
+_SENSITIVE_KEYS = frozenset({"authorization", "x-admin-key", "x-origin-verify", "cookie", "set-cookie", "x-capture-token"})
+
 
 def _mask_values(_: Any, __: str, event: dict[str, Any]) -> dict[str, Any]:
     for k, v in list(event.items()):
-        if isinstance(v, str) and k not in ("timestamp", "level", "logger"):
+        if k.lower() in _SENSITIVE_KEYS:
+            event[k] = "[hidden]"
+        elif isinstance(v, str) and k not in ("timestamp", "level", "logger"):
             event[k] = mask(v).text
     return event
 
 
 def setup_logging(json_logs: bool = True, level: str = "INFO") -> None:
-    shared = [
-        structlog.contextvars.merge_contextvars,
-        structlog.processors.add_log_level,
-        structlog.processors.TimeStamper(fmt="iso", utc=True),
-        _mask_values,
-    ]
     renderer = structlog.processors.JSONRenderer() if json_logs else structlog.dev.ConsoleRenderer(colors=False)
     structlog.configure(
-        processors=[*shared, structlog.processors.format_exc_info, renderer],
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.processors.format_exc_info,
+            _mask_values,
+            renderer,
+        ],
         wrapper_class=structlog.make_filtering_bound_logger(logging.getLevelName(level)),
         cache_logger_on_first_use=True,
     )

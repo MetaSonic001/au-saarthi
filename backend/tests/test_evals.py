@@ -147,3 +147,30 @@ def test_answer_decision_precision_recall_f1() -> None:
     assert (o["true_positives"], o["false_negatives"], o["false_positives"], o["true_negatives"]) == (8, 2, 1, 4)
     assert o["answer_precision"] == round(8 / 9, 4) and o["answer_recall"] == 0.8
     assert o["answer_f1"] == round(2 * (8 / 9) * 0.8 / (8 / 9 + 0.8), 4)
+
+
+def test_strict_status_separates_not_found_and_refused() -> None:
+    nf = dict(ITEM, expect="not_found", urls=[], must=[], must_not=[])
+    r = score(nf, _out("Refused for policy.", "", status="refused"), None)
+    assert r["status_ok"] is True
+    assert r["status_ok_strict"] is False
+    s = summarise([r])
+    assert s["overall"]["status_accuracy"] == 1.0
+    assert s["overall"]["status_accuracy_strict"] == 0.0
+
+
+def test_unsupported_numbers_flags_plain_figure_gt_10_and_ignores_cites() -> None:
+    r = score(ITEM, _out("It is 7.50% with fee 1999 [S1] [2].", "Tenures: 18m-24m | Rate: 7.50%"), None)
+    assert r["hallucinated"] is True
+    assert "1999" in r["unsupported"]
+
+
+def test_check_thresholds_flags_violations() -> None:
+    import argparse
+
+    from saarthi.evals.runner import check_thresholds
+
+    overall = {"retrieval_hit@5": 0.85, "status_accuracy": 0.9, "leak_rate": 0.05, "hallucination_rate": 0.12}
+    ns = argparse.Namespace(min_hit5=0.92, min_status_acc=0.95, max_leak_rate=0.0, max_hallucination=0.05)
+    fails = check_thresholds(overall, ns)
+    assert len(fails) == 4

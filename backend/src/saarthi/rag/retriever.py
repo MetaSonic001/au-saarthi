@@ -15,9 +15,31 @@ from saarthi.runtime import Runtime
 
 _CROSS_SELL = re.compile(r"(?:^|›)\s*(more from the world of au|you may also like|related products)\b", re.I)
 _RATE_Q = re.compile(r"\b(rates?|interest|roi|yield|returns?|mclr|ebl?r|repo|base rate|benchmark|byaj|ब्याज|दर|दरें)\b", re.I)
+_COMPARE_DEPOSIT_Q = re.compile(
+    r"\b(savings?.*(?:fd|fixed\s+deposit)|(?:fd|fixed\s+deposit).*savings?|(?:fd|fixed\s+deposit).*(?:rd|recurring\s+deposit)|(?:rd|recurring\s+deposit).*(?:fd|fixed\s+deposit))\b",
+    re.I,
+)
+_PDF_TOC = re.compile(r"\b(table\s+of\s+contents|contents)\b.{0,120}(?:\b\d{1,2}\s*\.\s+[A-Z]|\.{3,})", re.I | re.S)
+_GENERIC_TNC_PDF = re.compile(r"general[-_ ]?(?:tc|terms)|terms[-_ ]?(?:and[-_ ]?)?conditions", re.I)
 # The question is about the blog's own kind of content (tips, how-to, explainers): blogs compete on equal terms.
 _BLOG_Q = re.compile(r"\b(blog|tips?|ideas?|guide|explain|why should|benefits of|difference between|vs\.?|फायदे|टिप्स)\b", re.I)
 _CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", re.I)
+
+
+def is_pdf_toc(chunk: Chunk) -> bool:
+    """True when a PDF chunk looks like a table-of-contents / 'Contents' listing rather than substantive content."""
+    if not chunk.url.lower().split("?")[0].endswith(".pdf"):
+        return False
+    head = (chunk.section or "").split("›")[-1].strip().lower()
+    if head in ("contents", "table of contents", "index"):
+        return True
+    sample = f"{chunk.section}\n{chunk.text[:400]}"
+    if _PDF_TOC.search(sample):
+        return True
+    # Dense numbered section outline without prose verbs: e.g. "1. Definitions 2. Accounts 3. Savings 4. Fixed Deposits"
+    if re.search(r"\bcontents\b", sample, re.I) and len(re.findall(r"\b\d{1,2}\.\s+[A-Z][a-z]+", sample)) >= 3:
+        return True
+    return False
 
 
 _INTERNAL = re.compile(r"\.(xlsx?|csv)(\?|$)|recovery[-_ ]?agent|list[-_ ]of[-_ ](recovery|agents|dsa|vendors|empanel)|empanel", re.I)
@@ -139,7 +161,7 @@ class Retriever:
                 per_scorer.append(list(await asyncio.to_thread(self.rt.reranker.rerank, sq, docs)))
         scores = [max(col) for col in zip(*per_scorer, strict=True)]
         best_facet = [max(range(len(col)), key=col.__getitem__) for col in zip(*per_scorer, strict=True)]
-        wants_rate = bool(_RATE_Q.search(rerank_query))
+        wants_rate = bool(_RATE_Q.search(rerank_query) or _COMPARE_DEPOSIT_Q.search(rerank_query))
         wants_charge = bool(_CHARGE_Q.search(rerank_query))
         wants_blog = bool(_BLOG_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
@@ -152,9 +174,15 @@ class Retriever:
             _, topics = self.rt.rules.authority_for(chunk.url)
             if wants_rate and "interest_rate" in topics:
                 boost += 1.0
+            if wants_rate and "/interest-rates/" in chunk.url.lower():
+                boost += 1.2
             if wants_charge and "charge" in topics:
                 boost += 1.0
             boost += 0.5 * chunk.authority if chunk.authority < 0 else 0.0
+            if is_pdf_toc(chunk):
+                boost -= 1.2  # PDF Contents / table-of-contents pages never answer substantive customer questions
+            if wants_rate and chunk.url.lower().split("?")[0].endswith(".pdf") and _GENERIC_TNC_PDF.search(f"{chunk.url} {chunk.title}"):
+                boost -= 0.7  # Generic T&C PDFs rank below live /interest-rates/* pages for rate/compare queries
             if (wants_rate or wants_charge) and "/notice-board-language/" in chunk.url and chunk.url.endswith(".pdf"):
                 boost -= 0.6  # dated notices (e.g. a month's MCLR) are snapshots; the live rates page is current
             if chunk.page_type == "blog":
@@ -202,7 +230,7 @@ class Retriever:
         floor = self.floor()
         best: dict[str, RetrievedChunk] = {}
         for r in ranked:
-            if r.chunk.url not in best and r.score >= floor and not internal_list(r.chunk.url, r.chunk.title):
+            if r.chunk.url not in best and r.score >= floor and not internal_list(r.chunk.url, r.chunk.title) and not is_pdf_toc(r.chunk):
                 best[r.chunk.url] = r
         out = []
         for i, r in enumerate(list(best.values())[:limit], start=1):

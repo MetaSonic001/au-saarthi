@@ -9,6 +9,9 @@ services:
       SAARTHI_DATA_DIR: /data
       SAARTHI_DATABASE_URL: sqlite+aiosqlite:////data/saarthi.db
       SAARTHI_MODEL_CACHE_DIR: /models
+      # Calls made on the box itself reach the API through Docker's port mapping from the bridge network;
+      # everything else must come through CloudFront (x-origin-verify).
+      SAARTHI_ORIGIN_BYPASS_CIDRS: "172.16.0.0/12"
     ports: ["80:8000"]
     volumes: ["saarthi-data:/data"]
     depends_on: [valkey]

@@ -22,10 +22,14 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check src tests
       - run: uv run ruff format --check src
+      # Enforce typing on the new pure-Python calculator and eval suites; broader repo mypy still has pre-existing errors & missing stubs.
+      - run: uv run mypy src/saarthi/calculators src/saarthi/evals
       # Offline: fake LLM + hashing embedder, no network or API keys needed.
       - run: uv run pytest -q
+      - name: Agentic evals and calculator goldens (offline)
+        run: uv run python -m saarthi.evals.agentic --offline
       - name: Dependency audit
-        run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev) || echo "::warning::pip-audit reported issues"
+        run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev)
 
   widget:
     runs-on: ubuntu-latest
@@ -56,7 +60,7 @@ jobs:
       - run: terraform validate
       - name: Static security scan
         uses: aquasecurity/trivy-action@v0.36.0
-        with: { scan-type: config, scan-ref: infra/terraform, severity: "HIGH,CRITICAL", exit-code: "0" }
+        with: { scan-type: config, scan-ref: infra/terraform, severity: "CRITICAL", exit-code: "1" }
 
   image:
     runs-on: ubuntu-24.04-arm # Fargate tasks run on Graviton (ARM64): cheaper per vCPU
@@ -81,4 +85,4 @@ jobs:
           docker logs saarthi-smoke 2>&1 | tail -20
       - name: Image vulnerability scan
         uses: aquasecurity/trivy-action@v0.36.0
-        with: { image-ref: au-saarthi:ci, severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "0" }
+        with: { image-ref: au-saarthi:ci, severity: "CRITICAL", ignore-unfixed: true, exit-code: "1" }

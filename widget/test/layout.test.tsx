@@ -1,8 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import { h, render } from "preact";
-import { Comparison } from "../src/ui/Cards";
-import { Message } from "../src/ui/Message";
-import { citationsByPage, dedupeSuggestion, offerPlan, readableQuote, scrollToTurn, sourcePages, stripSourceIds, textBlocks } from "../src/ui/logic";
+import { Comparison, Conditions, TableCard } from "../src/ui/Cards";
+import { Message, SourceCard } from "../src/ui/Message";
+import {
+  citationsByPage,
+  cleanSectionLabel,
+  cleanTitle,
+  dedupeSuggestion,
+  formatEffective,
+  localizeTenure,
+  offerPlan,
+  readableQuote,
+  scrollToTurn,
+  sourcePages,
+  stripSourceIds,
+  textBlocks,
+} from "../src/ui/logic";
 import type { ActionButton, Answer, Card, Citation, PageHit } from "../src/types";
 
 const btn = (id: string, kind: ActionButton["kind"] = "primary"): ActionButton => ({ id, label: id, url: `https://www.au.bank.in/${id}`, kind });
@@ -115,15 +128,22 @@ describe("sources", () => {
 });
 
 describe("answer text", () => {
-  it("renders bullets as a list and drops stray markdown", () => {
+  it("renders headings, bullets, numbered steps, inline markdown tables, italics, and drops stray markdown", () => {
     expect(textBlocks("Rates:\n- 1 year: **6.35%** [1]\n* 2 years: 7% [2]\n\n### Note\n1) closing early *costs* [3]")).toEqual([
       { kind: "p", text: "Rates:" },
       { kind: "ul", items: ["1 year: **6.35%** [1]", "2 years: 7% [2]"] },
-      { kind: "p", text: "Note" },
-      { kind: "ul", items: ["closing early costs [3]"] },
+      { kind: "h", text: "Note" },
+      { kind: "ol", items: ["closing early *costs* [3]"] },
     ]);
-    const root = show(answer({ text: "Up to **7.40%** p.a. [1]\n\n- Seniors get more [1]\n- Rate on deposit date [1]" }));
+    const tbl = textBlocks("| Slab | Rate |\n| --- | --- |\n| <1L | 2.50% |\n| 1-3L | 2.50% |");
+    expect(tbl).toEqual([
+      { kind: "table", headers: ["Slab", "Rate"], rows: [["<1L", "2.50%"], ["1-3L", "2.50%"]] },
+    ]);
+    const root = show(answer({ text: "Up to **7.40%** p.a. [1]\n\n### Note\n- Seniors get *more* [1]\n- Rate on deposit date [1]\n\n1. Step one\n2. Step two" }));
+    expect(root.querySelector(".answer h5.ans-h")?.textContent).toBe("Note");
+    expect(root.querySelector(".answer em")?.textContent).toBe("more");
     expect(root.querySelectorAll(".answer ul.ans-list li").length).toBe(2);
+    expect(root.querySelectorAll(".answer ol.ans-ol li").length).toBe(2);
     expect(root.querySelector(".answer")!.textContent).not.toMatch(/[*#]/);
   });
 });
@@ -160,7 +180,7 @@ describe("scroll to the question", () => {
 });
 
 describe("references open their evidence first", () => {
-  it("a reference shows the sentence's excerpt in the chat and opens no tab until the customer asks", async () => {
+  it("references open their evidence first", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const root = show(answer({ text: "Senior citizens get 7.75% p.a. [1][2]", citations: [cit(1, "https://www.au.bank.in/fd"), cit(2, "https://www.au.bank.in/rates")] }));
     const ref = root.querySelector(".answer .cite") as HTMLButtonElement;
@@ -175,5 +195,160 @@ describe("references open their evidence first", () => {
     (panel?.querySelector(".src-q") as HTMLButtonElement).click();
     expect(open).toHaveBeenCalledTimes(1);
     open.mockRestore();
+  });
+});
+
+describe("SourceCard overflow, Comparison source, and i18n polish", () => {
+  it("cleans SEO titles and uses overflow-safe wrapping classes on SourceCard", () => {
+    expect(cleanTitle("Get High Savings Account Interest Rates In 2026")).toBe("Savings Account Interest Rates");
+    expect(cleanSectionLabel("the")).toBe("");
+    const g = citationsByPage([{ ...cit(1, "https://www.au.bank.in/sa"), title: "Get High Savings Account Interest Rates In 2026", section: "Savings", effective: "10 June 2026" }])[0];
+    const el = document.createElement("div");
+    render(h(SourceCard, { group: g, lang: "hi", onShow: () => undefined }), el);
+    expect(el.querySelector(".src-card .sc-title")?.textContent).toBe("Savings Account Interest Rates");
+    expect(el.querySelector(".sc-body")?.textContent).toContain("10 June 2026 से लागू");
+  });
+
+  it("renders Comparison source footer and multi-citation cells", () => {
+    const withSrc: Card = {
+      type: "comparison",
+      title: "FD Rates",
+      data: {
+        columns: ["Regular", "Senior"],
+        rows: [{ label: "18 months 1 days to 24 months", cells: [{ text: "7.25%", cite: 1 }, { text: "7.75%", cites: [1, 2] }] }],
+        source: { title: "AU FD Rates", url: "https://www.au.bank.in/fd", effective: "16 December 2026" },
+      },
+    };
+    const el = document.createElement("div");
+    render(h(Comparison, { card: withSrc, lang: "en", onCite: () => undefined }), el);
+    expect(el.querySelector(".cmp-src")?.textContent).toContain("AU FD Rates");
+    expect(el.querySelector(".cmp-src")?.textContent).toContain("w.e.f. 16 December 2026");
+    expect(el.textContent).toContain("18 months 1 day to 24 months");
+    // Without source footer, multi-cite cells render all citation buttons.
+    const noSrc: Card = {
+      type: "comparison",
+      title: "Compare",
+      data: {
+        columns: ["A"],
+        rows: [{ label: "Rate", cells: [{ text: "7.75%", cites: [1, 2] }] }],
+      },
+    };
+    const el2 = document.createElement("div");
+    render(h(Comparison, { card: noSrc, lang: "en", onCite: () => undefined }), el2);
+    expect(el2.querySelectorAll("button.cite").length).toBe(2);
+  });
+
+  it("localizes tenure grammar and Hindi effective date order", () => {
+    expect(localizeTenure("18 months 1 days to 24 months", "en")).toBe("18 months 1 day to 24 months");
+    expect(localizeTenure("18 months 1 days to 24 months", "hi")).toBe("18 महीने 1 दिन से 24 महीने");
+    expect(formatEffective("10 Jun 2026", "hi")).toBe("10 Jun 2026 से लागू");
+    expect(formatEffective("10 Jun 2026", "en")).toBe("w.e.f. 10 Jun 2026");
+  });
+
+  it("renders Copy button and handles feedback rejection without throwing", async () => {
+    const failingApi = {
+      event: vi.fn(),
+      feedback: vi.fn().mockRejectedValue(new Error("offline")),
+      pageFeedback: vi.fn().mockResolvedValue(undefined),
+    } as any;
+    const el = document.createElement("div");
+    render(h(Message, { answer: answer(), lang: "en", api: failingApi, sessionId: "s", onAsk: () => undefined, pageUrl: "https://example.test/", voiceOut: false }), el);
+    expect(el.querySelector('button[aria-label="Copy"]')).not.toBeNull();
+    (el.querySelector('button[aria-label="Not helpful"]') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(el.querySelector(".fb-err")?.textContent).toContain("Couldn't send feedback");
+    expect(el.querySelector(".fb-box")).not.toBeNull();
+  });
+
+  it("safely renders nothing for unknown card types", () => {
+    const el = show(answer({ cards: [{ type: "future_unknown_card", title: "X", data: { foo: 1 } }] }));
+    expect(el.querySelector(".answer")?.textContent).toContain("Senior citizens get 7.75%");
+    expect(el.querySelectorAll(".card").length).toBe(0);
+  });
+
+  it("renders Conditions card with default/custom heading, stripped text, and citation callback", () => {
+    const onCite = vi.fn();
+    const card: Card = {
+      type: "conditions",
+      title: "",
+      data: { items: [{ text: "Premature closure attracts 1% penalty [S4]", cite: 3 }] },
+    };
+    const el = document.createElement("div");
+    render(h(Conditions, { card, lang: "en", onCite }), el);
+    const box = el.querySelector('.card.cond[role="note"]');
+    expect(box?.getAttribute("aria-label")).toBe("Conditions that apply");
+    expect(box?.querySelector("h4")?.textContent).toBe("Conditions that apply");
+    expect(box?.textContent).toContain("Premature closure attracts 1% penalty");
+    expect(box?.textContent).not.toMatch(/\[S\d+/);
+    (box?.querySelector("button.cite") as HTMLButtonElement).click();
+    expect(onCite).toHaveBeenCalledWith(3);
+
+    // Renders via Message when card.type === "conditions".
+    const msgEl = show(answer({ cards: [{ type: "conditions", title: "Key rules", data: card.data }] }));
+    expect(msgEl.querySelector(".card.cond h4")?.textContent).toBe("Key rules");
+  });
+
+  it("renders Comparison first_column header, row highlight, and source.cite", () => {
+    const onCite = vi.fn();
+    const card: Card = {
+      type: "comparison",
+      title: "FD Comparison",
+      data: {
+        first_column: "Tenure",
+        columns: ["Regular", "Senior"],
+        rows: [
+          { label: "12 months", cells: [{ text: "6.35%" }, { text: "6.85%" }] },
+          { label: "18 months", highlight: true, cells: [{ text: "7.25%" }, { text: "7.75%" }] },
+        ],
+        source: { title: "AU FD Rates", url: "https://www.au.bank.in/fd", cite: 4 },
+      },
+    };
+    const el = document.createElement("div");
+    render(h(Comparison, { card, lang: "en", onCite }), el);
+    expect(el.querySelector("thead th")?.textContent).toBe("Tenure");
+    expect(el.querySelectorAll("tbody tr.hl").length).toBe(1);
+    expect(el.querySelector("tbody tr.hl")?.textContent).toContain("7.75%");
+    (el.querySelector(".cmp-src button.cite") as HTMLButtonElement).click();
+    expect(onCite).toHaveBeenCalledWith(4);
+  });
+
+  it("renders TableCard with structured object rows, notes with citations, and source.cite", () => {
+    const onCite = vi.fn();
+    const card: Card = {
+      type: "table",
+      title: "Savings Charges",
+      data: {
+        columns: ["Fee", "Amount"],
+        rows: [
+          { cells: [{ text: "NEFT online" }, { text: "Free [S2]" }], cite: 2 },
+          { cells: [{ text: "SMS alerts" }, { text: "₹15/quarter" }], cite: 3, highlight: true },
+        ],
+        notes: [{ text: "Plus applicable GST [S5]", cite: 5 }, "Subject to change."],
+        source: { title: "Schedule of Charges", cite: 6, effective: "1 Oct 2026" },
+      },
+    };
+    const el = document.createElement("div");
+    render(h(TableCard, { card, lang: "en", onCite }), el);
+    expect(el.querySelector("table.cmp.tbl-std.src")).not.toBeNull();
+    expect(el.querySelectorAll("tbody tr.hl").length).toBe(1);
+    expect(el.querySelector("tbody tr.hl")?.textContent).toContain("SMS alerts");
+    expect(el.textContent).not.toMatch(/\[S\d+/);
+    const rowCites = el.querySelectorAll("tbody td button.cite");
+    expect(rowCites.length).toBe(2);
+    (rowCites[1] as HTMLButtonElement).click();
+    expect(onCite).toHaveBeenCalledWith(3);
+    (el.querySelector(".tbl-notes button.cite") as HTMLButtonElement).click();
+    expect(onCite).toHaveBeenCalledWith(5);
+    (el.querySelector(".cmp-src button.cite") as HTMLButtonElement).click();
+    expect(onCite).toHaveBeenCalledWith(6);
+  });
+
+  it("hides 'Explain simply' chip for table and calc_result cards", () => {
+    const tableMsg = show(answer({ cards: [{ type: "table", title: "T", data: { columns: ["A"], rows: [["1"]] } }] }));
+    expect(tableMsg.textContent).not.toContain("Explain simply");
+    const calcMsg = show(answer({ cards: [{ type: "calc_result", title: "C", data: { calculator: "expression", title: "C", inputs: {}, summary: { result: 42 }, disclaimer: "d" } }] }));
+    expect(calcMsg.textContent).not.toContain("Explain simply");
+    const plainMsg = show(answer());
+    expect(plainMsg.textContent).toContain("Explain simply");
   });
 });

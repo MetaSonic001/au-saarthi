@@ -79,7 +79,7 @@ async def capture_principal(request: Request) -> AdminPrincipal:
 
 # ---- Password sign-in (proof of concept). Production signs in through the bank's SSO (OIDC) instead. ----
 login_router = APIRouter(prefix="/v1/admin", tags=["admin"])
-_LOGIN_PER_MIN, _MAX_FAILS, _LOCK_S = 5, 10, 900
+_LOGIN_PER_MIN, _MAX_FAILS, _USER_MAX_FAILS, _LOCK_S = 5, 10, 30, 900
 
 
 class LoginIn(BaseModel):
@@ -94,9 +94,12 @@ async def login(request: Request, body: LoginIn) -> JSONResponse:
     if not s.admin_password_hash:
         raise HTTPException(404, "password sign-in is not enabled")
     ipk = hashlib.sha256(client_ip(request, s.trusted_proxies).encode()).hexdigest()[:24]
+    userk = hashlib.sha256(body.username.strip().lower().encode()).hexdigest()[:24]
     fails_key = f"adminfail:{ipk}"
+    user_fails_key = f"adminfail:user:{userk}"
     fails = int(await rt.cache.get(fails_key) or 0)
-    if fails >= _MAX_FAILS:
+    user_fails = int(await rt.cache.get(user_fails_key) or 0)
+    if fails >= _MAX_FAILS or user_fails >= _USER_MAX_FAILS:
         raise HTTPException(429, "Too many failed sign-ins. Try again in 15 minutes.", headers={"retry-after": str(_LOCK_S)})
     if await rt.cache.incr_window(f"adminlogin:{ipk}", 60) > _LOGIN_PER_MIN:
         raise HTTPException(429, "Too many sign-in attempts. Wait a minute.", headers={"retry-after": "60"})
@@ -104,10 +107,12 @@ async def login(request: Request, body: LoginIn) -> JSONResponse:
     # Always run the (deliberately slow) hash check, so a wrong username takes as long as a wrong password.
     pw_ok = await asyncio.to_thread(verify_password, body.password, s.admin_password_hash.get_secret_value())
     if not (user_ok and pw_ok):
-        await rt.cache.set(fails_key, fails + 1, _LOCK_S)
+        await rt.cache.incr_ttl(fails_key, _LOCK_S)
+        await rt.cache.incr_ttl(user_fails_key, _LOCK_S)
         await rt.db.audit(f"ip:{ipk[:8]}", "admin.login_failed")
         raise HTTPException(401, "Wrong username or password.")
     await rt.cache.delete(fails_key)
+    await rt.cache.delete(user_fails_key)
     cookie, sid = make_session(s, s.admin_username)
     ttl = s.admin_session_hours * 3600
     await rt.cache.set(f"adminsess:{sid}", 1, ttl)

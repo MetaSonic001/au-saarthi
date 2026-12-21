@@ -157,7 +157,12 @@ _SOLICITS_CREDENTIALS = re.compile(
     # Hindi: write / tell the PIN or OTP in the chat
     r"|(ओटीपी|OTP|पिन|PIN|सीवीवी|पासवर्ड)[^।]{0,30}(चैट|बातचीत|कॉल|एजेंट)[^।]{0,15}(में|को|पर)?[^।]{0,10}(लिखें|बताएं|बताइए|साझा करें|शेयर करें|भेजें|दें)"
 )
-_NEGATION = re.compile(r"(?i)\b(never|not|don'?t|do not|no one|nobody|won'?t|will not|avoid|beware|fraud|scam)\b|कभी|नहीं|न करें|मत")
+_NEGATION = re.compile(
+    r"(?i)\b(?:never|do not|don'?t|no one(?: will| should| ever)?|nobody(?: will| should| ever)?|won'?t|will not|avoid|beware(?: of)?)\s+"
+    r"(?:ever\s+)?(?:ask(?:ing)?(?:\s+you)?\s+to\s+)?(?:share|sharing|give|giving|tell|telling|send|sending|enter|entering|provide|providing|read out|forward|disclose|reveal)\b"
+    r"|\b(?:fraud|scam)\s+(?:alert|warning|attempt)\b"
+    r"|कभी|नहीं|न करें|मत"
+)
 # Deposit-rate sanity: across every page fetched from AU's site, deposit rates outside the rate pages never exceed
 # ~8.5% p.a. A page quoting a much higher deposit rate (a defaced or planted page) is held for review.
 _DEPOSIT = re.compile(r"(?i)\b(fixed deposits?|FDs?|recurring deposits?|RDs?|term deposits?|savings (bank )?accounts?|deposits?)\b|सावधि|जमा")
@@ -172,12 +177,18 @@ def implausible_deposit_rate(text: str, ceiling: float = MAX_PLAUSIBLE_DEPOSIT_R
     """Highest deposit rate above the ceiling quoted in the text, else None."""
     worst = None
     for sent in re.split(r"(?<=[.!?।])\s+", text):
-        if len(sent) > 400 or not _DEPOSIT.search(sent) or _HYPOTHETICAL.search(sent):
-            continue
-        for m in _RATE_PA.finditer(sent):
-            v = float(m.group(1))
-            if v > ceiling and (worst is None or v > worst):
-                worst = v
+        if len(sent) <= 400:
+            windows = [sent]
+        else:
+            # Slide over long sentences so padding past 400 chars cannot bypass detection.
+            windows = [sent[i : i + 400] for i in range(0, len(sent), 300)]
+        for win in windows:
+            if not _DEPOSIT.search(win) or _HYPOTHETICAL.search(win):
+                continue
+            for m in _RATE_PA.finditer(win):
+                v = float(m.group(1))
+                if v > ceiling and (worst is None or v > worst):
+                    worst = v
     return worst
 
 

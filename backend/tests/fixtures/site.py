@@ -22,12 +22,37 @@ PAGES: dict[str, str] = {
         "Fixed Deposit Interest Rates",
         """<h1>Fixed Deposit Interest Rates</h1>
 <p>Rates applicable for deposits less than ₹3 Crore, effective from 1st December 2026.</p>
-<table><tr><th>Tenure</th><th>Interest Rates (per annum)</th><th>Senior Citizen Rates (per annum)</th></tr>
-<tr><td>7 Days to 1 Month 15 Days</td><td>3.50%</td><td>4.00%</td></tr>
-<tr><td>12 Months 1 Day to 15 Months</td><td>7.10%</td><td>7.60%</td></tr>
-<tr><td>18 Months 1 Day to 24 Months</td><td>7.00%</td><td>7.50%</td></tr>
-<tr><td>30 Months 1 Day to 36 Months</td><td>7.40%</td><td>7.90%</td></tr></table>
+<table><tr><th>Tenure</th><th>Interest Rates (per annum)</th><th>Annualized Yield</th><th>Senior Citizen Rates (per annum)</th></tr>
+<tr><td>7 Days to 1 Month 15 Days</td><td>3.50%</td><td>3.50%</td><td>4.00%</td></tr>
+<tr><td>6 Months 1 Day to 12 Months</td><td>6.35%</td><td>6.50%</td><td>6.85%</td></tr>
+<tr><td>12 Months 1 Day to 15 Months</td><td>7.25%</td><td>7.45%</td><td>7.75%</td></tr>
+<tr><td>15 Months 1 Day to 18 Months</td><td>7.25%</td><td>7.45%</td><td>7.75%</td></tr>
+<tr><td>18 Months 1 Day to 24 Months</td><td>7.00%</td><td>7.19%</td><td>7.50%</td></tr>
+<tr><td>30 Months 1 Day to 36 Months</td><td>7.40%</td><td>7.61%</td><td>7.90%</td></tr></table>
 <p>Senior citizens get an additional 0.50% p.a. over the regular rates.</p>""",
+    ),
+    f"{BASE}/interest-rates/savings-account-interest-rates": page(
+        "Get High Savings Account Interest Rates In 2026",
+        """<h1>Savings Account Interest Rates</h1>
+<p>AU Savings Account helps you grow your money effortlessly with one of the highest interest rates in the industry—up to 7% p.a. What’s more?</p>
+<p>Savings Account Interest Rates w.e.f. 16th December, 2026</p>
+<table><tr><th>Balance Slab</th><th>Rate of Interest applicable (per annum)</th><th>Interest Calculation Methodology</th></tr>
+<tr><td>Less than INR 1 Lakh</td><td>2.50%</td><td>Interest will be calculated on an incremental slab basis for balances of less than INR 100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)</td></tr>
+<tr><td>INR 1 Lakh to less than INR 3 Lakhs</td><td>2.50%</td><td>Interest will be calculated on an incremental slab basis for balances of less than INR 100 Crores. The applicable interest rate will be applied to the balance falling within each slab.</td></tr>
+<tr><td>INR 3 Lakhs to less than INR 5 Lakhs</td><td>2.75%</td><td>Interest will be calculated on an incremental slab basis for balances of less than INR 100 Crores. The applicable interest rate will be applied to the balance falling within each slab.</td></tr>
+<tr><td>INR 5 Lakhs to less than INR 10 Lakhs</td><td>3.50%</td><td>Interest will be calculated on an incremental slab basis for balances of less than INR 100 Crores. The applicable interest rate will be applied to the balance falling within each slab.</td></tr>
+<tr><td>INR 10 Lakhs to less than INR 25 Crores</td><td>6.50%</td><td>Interest will be calculated on an incremental slab basis for balances of less than INR 100 Crores. The applicable interest rate will be applied to the balance falling within each slab.</td></tr>
+<tr><td>INR 25 Crores to less than INR 100 Crores</td><td>6.75%</td><td>Interest will be calculated on an incremental slab basis for balances of less than INR 100 Crores. The applicable interest rate will be applied to the balance falling within each slab.</td></tr>
+<tr><td>INR 100 Crores to less than INR 750 Crores</td><td>7.00%*</td><td>- For balances below ₹1 Lakh, an interest rate of 2.50% p.a. will be applicable. - For balances of ₹1 Lakh to less than ₹750 Crores, flat rate of 7.00% will be applied to the entire balance.</td></tr>
+<tr><td>INR 750 Crores &amp; above</td><td>4.00%^</td><td>- For balances below ₹1 Lakh, an interest rate of 2.50% p.a. will be applicable. - For balances from ₹1 Lakh to less than ₹750 Crores, flat rate of 7.00% will be applied to the entire balance.</td></tr></table>
+<p>Interest is calculated daily on the end-of-day balance and credited monthly to your AU Savings Account.</p>""",
+    ),
+    f"{BASE}/personal-banking/personal-loan": page(
+        "Personal Loan",
+        """<h1>AU Personal Loan</h1>
+<p>Get a personal loan with flexible tenures and quick digital processing.</p>
+<p>The annual rate of interest is up to 30%, with an average rate of 18%.</p>
+<p>Overdue interest: 3% per month on the outstanding amount.</p>""",
     ),
     f"{BASE}/personal-banking/term-deposits/fixed-deposits": page(
         "Fixed Deposit Account",

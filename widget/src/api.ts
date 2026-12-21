@@ -15,6 +15,8 @@ export interface AskOptions {
 /** Thin client for the versioned public API (/v1). */
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
+export type ApiErrorCode = "rate_limit" | "timeout" | "network" | "server" | "closed" | "journey" | "voice";
+
 export class SaarthiApi {
   private fetch: FetchLike;
 
@@ -35,38 +37,71 @@ export class SaarthiApi {
     return r.json();
   }
 
-  /** Streams status events, resolves with the verified answer. Falls back to plain JSON if streaming fails. */
+  /** Streams status events, resolves with the verified answer. Falls back to POST /v1/chat JSON if streaming fails. */
   async ask(o: AskOptions): Promise<Answer> {
     const body = JSON.stringify({ question: o.question, session_id: o.sessionId, lang: o.lang, page_url: o.pageUrl, simple: !!o.simple });
-    const r = await this.fetch(this.url("/v1/chat/stream"), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
-      signal: o.signal,
-      credentials: "omit",
-    });
-    if (r.status === 429) throw new ApiError("Too many questions in a short time. Please wait a moment.", 429);
-    if (!r.ok || !r.body) throw new ApiError("Saarthi couldn't answer right now. Please try again.", r.status);
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i: number;
-      while ((i = buf.indexOf("\n\n")) >= 0) {
-        const raw = buf.slice(0, i);
-        buf = buf.slice(i + 2);
-        const ev = parseSse(raw);
-        if (!ev) continue;
-        if (ev.type === "status") o.onStatus?.(ev.stage);
-        else if (ev.type === "sources") o.onSources?.((ev.pages || []) as SourcePreview[]);
-        else if (ev.type === "answer") return ev.answer as Answer;
-        else if (ev.type === "error") throw new ApiError(ev.message || "Something went wrong.", 500);
+    try {
+      const r = await this.fetch(this.url("/v1/chat/stream"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        signal: o.signal,
+        credentials: "omit",
+      });
+      if (r.status === 429) throw new ApiError("Too many questions in a short time. Please wait a moment.", 429, "rate_limit");
+      if (!r.ok || !r.body) {
+        return await this.askJson(body, o.signal);
       }
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i: number;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const raw = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          const ev = parseSse(raw);
+          if (!ev) continue;
+          if (ev.type === "status") o.onStatus?.(ev.stage);
+          else if (ev.type === "sources") o.onSources?.((ev.pages || []) as SourcePreview[]);
+          else if (ev.type === "answer") return ev.answer as Answer;
+          else if (ev.type === "error") throw new ApiError(ev.message || "Something went wrong.", 500, "server");
+        }
+      }
+      // Premature stream close before answer event → fall back to plain JSON unless aborted.
+      if (o.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      return await this.askJson(body, o.signal);
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || o.signal?.aborted) throw err;
+      if (err instanceof ApiError && err.status === 429) throw err;
+      if (err instanceof ApiError) throw err;
+      // Network error on stream fetch (e.g. proxy dropped SSE) → try plain JSON fallback once.
+      return await this.askJson(body, o.signal);
     }
-    throw new ApiError("The connection closed before the answer arrived.", 0);
+  }
+
+  private async askJson(body: string, signal?: AbortSignal): Promise<Answer> {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    let r: Response;
+    try {
+      r = await this.fetch(this.url("/v1/chat"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        signal,
+        credentials: "omit",
+      });
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || signal?.aborted) throw err;
+      throw new ApiError("Couldn't reach Saarthi right now. Please try again.", 0, "network");
+    }
+    if (r.status === 429) throw new ApiError("Too many questions in a short time. Please wait a moment.", 429, "rate_limit");
+    if (r.status === 504) throw new ApiError("This is taking longer than usual. Please try again.", 504, "timeout");
+    if (!r.ok) throw new ApiError("Saarthi couldn't answer right now. Please try again.", r.status, "server");
+    return (await r.json()) as Answer;
   }
 
   /** "Wrong page": the user picks another page we listed (or none). Reviewed by AU's team before anything changes. */
@@ -78,14 +113,19 @@ export class SaarthiApi {
     await this.post("/v1/feedback", { interaction_id: interactionId, rating, note });
   }
 
-  async event(type: "click" | "not_now" | "citation_open" | "highlight" | "journey_start", interactionId: string, sessionId: string, actionId?: string) {
+  async event(
+    type: "click" | "not_now" | "citation_open" | "highlight" | "journey_start" | "copy" | "share" | "calc_change" | "source_expand",
+    interactionId: string,
+    sessionId: string,
+    actionId?: string,
+  ) {
     await this.post("/v1/events", { type, interaction_id: interactionId, action_id: actionId, session_id: sessionId }).catch(() => undefined);
   }
 
   /** The steps (questions and tap options) of a guided journey. */
   async journeyCard(id: string, lang: Lang): Promise<Card> {
     const r = await this.fetch(this.url(`/v1/journeys/${encodeURIComponent(id)}?lang=${lang}`), { credentials: "omit" });
-    if (!r.ok) throw new ApiError("This guided journey isn't available right now.", r.status);
+    if (!r.ok) throw new ApiError("This guided journey isn't available right now.", r.status, "journey");
     return r.json();
   }
 
@@ -110,19 +150,19 @@ export class SaarthiApi {
     fd.append("lang", lang);
     fd.append("session_id", sessionId);
     const r = await this.fetch(this.url("/v1/voice/transcribe"), { method: "POST", body: fd, credentials: "omit" });
-    if (!r.ok) throw new ApiError("Couldn't understand the audio. Please try again or type.", r.status);
+    if (!r.ok) throw new ApiError("Couldn't understand the audio. Please try again or type.", r.status, "voice");
     return r.json();
   }
 
   private async post(path: string, data: unknown) {
     const r = await this.fetch(this.url(path), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data), credentials: "omit" });
-    if (!r.ok) throw new ApiError(`request failed (${r.status})`, r.status);
+    if (!r.ok) throw new ApiError(`request failed (${r.status})`, r.status, r.status === 429 ? "rate_limit" : "server");
     return r.json();
   }
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public code: ApiErrorCode = "server") {
     super(message);
   }
 }

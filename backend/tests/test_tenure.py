@@ -1,3 +1,5 @@
+import pytest
+
 from saarthi.rag.tenure import asked_tenure, matching_rows, row_band
 
 ROWS = {
@@ -72,3 +74,34 @@ def test_off_band_row_rejected_even_without_matching_rows() -> None:
     assert verify_answer(ans, **kw).ok  # no tenure information given: not checked
     assert not verify_answer(ans, **kw, tenure_rows=[], asked_months=36.0).ok  # 36 is not in (36m1d, 45m]
     assert verify_answer(ans, **kw, tenure_rows=[], asked_months=40.0).ok
+
+
+def test_boundary_dead_zones_fixed() -> None:
+    au_rows = {
+        "B1": "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 3.50%",
+        "B2": "Tenures: 1 Month 16 Days to 3 Months | Interest Rates (per annum): 4.75%",
+        "B3": "Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25%",
+        "B4": "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35%",
+        "B5": "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25%",
+    }
+    assert matching_rows("46 days", "", au_rows) == ["B2"]
+    assert matching_rows("92 days", "", au_rows) == ["B3"]
+    assert matching_rows("183 days", "", au_rows) == ["B4"]
+    assert matching_rows("1.5 months", "", au_rows) == ["B1"]
+    assert matching_rows("366 days", "", au_rows) == ["B5"]
+    assert matching_rows("12 months 1 day", "", au_rows) == ["B5"]
+
+
+def test_compound_shorthand_and_weeks_tenures() -> None:
+    assert asked_tenure("FD rate for 1 year 6 months") == pytest.approx(18.0, abs=0.01)
+    assert asked_tenure("FD rate for 1 year and 6 months") == pytest.approx(18.0, abs=0.01)
+    assert asked_tenure("18m FD") == pytest.approx(18.0, abs=0.01)
+    assert asked_tenure("2y FD") == pytest.approx(24.0, abs=0.01)
+    assert asked_tenure("6m") == pytest.approx(6.0, abs=0.01)
+    assert asked_tenure("1y6m") == pytest.approx(18.0, abs=0.01)
+    assert asked_tenure("10 weeks") == pytest.approx(70 / (365 / 12), abs=0.02)
+    # Currency / non-tenure guards
+    assert asked_tenure("deposit ₹5m") is None
+    assert asked_tenure("read in 5m read") is None
+    # Two distinct tenures still rejected
+    assert asked_tenure("compare 1 year and 3 years") is None

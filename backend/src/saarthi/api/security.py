@@ -141,15 +141,21 @@ def client_ip(request: Request, trusted_proxies: int) -> str:
     return request.client.host if request.client else "unknown"
 
 
+_HEALTH_PATHS = frozenset({"/healthz", "/readyz"})
+
+
 def _origin_ok(request: Request) -> bool:
-    """With an origin secret set, only CloudFront (which adds the header) and calls made on the box itself get in."""
+    """With an origin secret set, only CloudFront (which adds the header) and explicitly allowed local calls get in."""
     settings = getattr(getattr(request.app.state, "rt", None), "settings", None)
     secret = settings.origin_secret.get_secret_value() if settings and settings.origin_secret else ""
     if not secret:
         return True
     if hmac.compare_digest(request.headers.get("x-origin-verify", ""), secret):
         return True
-    # The box itself, or the Docker host through the port mapping (a private address), without a proxy hop.
+    # Load-balancer and container health probes come from private addresses without the CloudFront header.
+    if request.url.path in _HEALTH_PATHS and "x-forwarded-for" not in request.headers:
+        return True
+    # Only loopback (or explicitly configured bypass CIDRs for local dev) without a proxy hop.
     host = request.client.host if request.client else ""
     if "x-forwarded-for" in request.headers:
         return False
@@ -159,7 +165,17 @@ def _origin_ok(request: Request) -> bool:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return ip.is_loopback or ip.is_private
+    if ip.is_loopback:
+        return True
+    raw_cidrs = getattr(settings, "origin_bypass_cidrs", None) or os.environ.get("SAARTHI_ORIGIN_BYPASS_CIDRS", "")
+    cidrs = [c.strip() for c in (raw_cidrs.split(",") if isinstance(raw_cidrs, str) else raw_cidrs) if c.strip()]
+    for cidr in cidrs:
+        try:
+            if ip in ipaddress.ip_network(cidr, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 class SecurityHeaders(BaseHTTPMiddleware):
@@ -168,8 +184,16 @@ class SecurityHeaders(BaseHTTPMiddleware):
             return JSONResponse({"detail": "forbidden"}, status_code=403)
         rid = request.headers.get("x-request-id") or uuid.uuid4().hex
         structlog.contextvars.bind_contextvars(request_id=rid)
-        if int(request.headers.get("content-length") or 0) > 6_000_000:
-            return JSONResponse({"detail": "payload too large"}, status_code=413)
+        raw_len = request.headers.get("content-length")
+        if raw_len is not None:
+            try:
+                content_length = int(raw_len)
+            except ValueError:
+                return JSONResponse({"detail": "invalid content-length"}, status_code=400)
+            if content_length < 0:
+                return JSONResponse({"detail": "invalid content-length"}, status_code=400)
+            if content_length > 6_000_000:
+                return JSONResponse({"detail": "payload too large"}, status_code=413)
         try:
             response: Response = await call_next(request)
         finally:

@@ -9,6 +9,12 @@ features:
   conversion_buttons: true
   answer_cache: true
   auto_breaker: true      # automatic fallback to search-only if errors spike
+  agent_loop: true        # bounded tool-calling agent loop + multi-turn slot memory
+
+agent:
+  max_steps: 8            # hard cap on tool-calling turns per request
+  tool_timeout_s: 5.0     # per-tool-call timeout
+  total_timeout_s: 30.0   # total wall-clock budget for the agent loop
 
 thresholds:
   breaker_error_rate: 0.5     # share of failed generations in the window that trips the breaker
@@ -16,7 +22,7 @@ thresholds:
   breaker_cooldown_s: 120
 
 disclosure:
-  en: "You're chatting with AU's AI assistant. Answers come only from aubank.in pages and can be wrong — check the linked source. For anything about your account, use official channels."
+  en: "You're chatting with AU's AI assistant. Answers come only from au.bank.in pages and can be wrong — check the linked source. For anything about your account, use official channels."
   hi: "आप AU के AI सहायक से बात कर रहे हैं। जवाब केवल AU की वेबसाइट से आते हैं और गलत हो सकते हैं — दिए गए स्रोत की जाँच करें।"
 
 # Official channels for secure requests. Numbers and paths must match AU's contact page (verify before launch).
@@ -415,6 +421,7 @@ rate_tables:
   # (fd, fd_senior, fd_monthly, fd_monthly_senior, rd, rd_senior).
   fd: { url: "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates" }
   rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates" }
+  savings: { url: "https://www.au.bank.in/interest-rates/savings-account-interest-rates" }
 
 # "Accounts you may be eligible for": tags only. Rates and balances shown come from crawled pages (cited).
 eligibility:

@@ -50,8 +50,9 @@ class VectorStore:
         ):
             try:
                 await self.client.create_payload_index(name, field, schema)
-            except Exception:
-                pass
+            except Exception as exc:
+                if not self._local:
+                    log.warning("vectors.payload_index_failed", collection=name, field=field, error=repr(exc))
         log.info("vectors.collection_created", name=name, dim=dim)
 
     async def list_versions(self) -> list[str]:
@@ -97,11 +98,15 @@ class VectorStore:
         )
         self._mirror = None
 
-    async def count(self, collection: str | None = None) -> int:
+    async def ping(self) -> bool:
         try:
-            return (await self.client.count(self._col(collection), exact=True)).count
+            await self.client.get_collections()
+            return True
         except Exception:
-            return 0
+            return False
+
+    async def count(self, collection: str | None = None) -> int:
+        return (await self.client.count(self._col(collection), exact=True)).count
 
     async def warm(self) -> None:
         """Build the in-memory mirror (embedded mode) once; concurrent first requests wait for the same build."""
@@ -249,9 +254,9 @@ class _Mirror:
                 qs[col] += val * self.idf[col]
         sscore = self.sparse @ qs
         allowed = ~np.isin(self.types, exclude_types) if exclude_types else np.ones(n, dtype=bool)
-        passes: list[tuple[Any, bool]] = [(sscore, True)]
-        if q.shape[0] == self.dense.shape[1]:
-            passes.insert(0, (self.dense @ q, False))
+        if q.shape[0] != self.dense.shape[1]:
+            raise ValueError(f"embedding dimension mismatch: query has dim {q.shape[0]}, index '{self.collection}' has dim {self.dense.shape[1]}")
+        passes: list[tuple[Any, bool]] = [(self.dense @ q, False), (sscore, True)]
         fused: dict[int, float] = {}
         for scores, only_positive in passes:
             s = np.where(allowed, scores, -np.inf)

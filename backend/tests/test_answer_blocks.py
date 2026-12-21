@@ -1,0 +1,348 @@
+"""Regression tests for selectively merged answer-quality framework pieces:
+evidence.discover_tables, streamlined blocks.register/plan/cards (table + conditions only),
+router._asks_beyond, tenure age exclusion, rate_overview instalment->RD + yes/no senior lead + full sorted table,
+claims abbreviation-aware split, and lang.stem.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from saarthi.domain import Chunk, Lang, Sentence
+from saarthi.lang import content_terms, stem
+from saarthi.ops.config_store import default_config
+from saarthi.rag import blocks, evidence, rate_overview
+from saarthi.rag.claims import _claims
+from saarthi.rag.router import route
+from saarthi.rag.tenure import asked_tenure
+
+URL = "https://bank.example/rates"
+SEC = "Rates › For Savings Accounts"
+METHOD = "Interest Calculation Methodology: Interest is calculated on an incremental slab basis for balances below 100 Crores"
+SLABS = [
+    ("Less than INR 1 Lakh", "2.00%"),
+    ("INR 1 Lakh to less than INR 5 Lakhs", "3.00%"),
+    ("INR 5 Lakhs to less than INR 10 Crores", "5.00%"),
+    ("INR 10 Crores & above", "4.00%*"),
+]
+
+
+def _chunk(i: int, texts: list[str], section: str = SEC, url: str = URL, title: str = "Savings rates") -> Chunk:
+    return Chunk(
+        id=f"c{i}",
+        page_id="p",
+        url=url,
+        title=title,
+        section=section,
+        text=" ".join(texts),
+        position=i,
+        sentences=[Sentence(id=f"c{i}:{j}", text=t) for j, t in enumerate(texts)],
+    )
+
+
+def _slab_chunks() -> list[Chunk]:
+    rows = [f"Balance Slab: {a} | Rate of Interest applicable (per annum): {r} | {METHOD}" for a, r in SLABS]
+    return [
+        _chunk(0, ["Applicable Interest Rates w.e.f. 1st Oct'2026", rows[0]]),
+        _chunk(1, [rows[1], rows[2]]),
+        _chunk(2, [rows[3], "*Flat rate applies on the entire balance for balances of 10 Crores and above."]),
+    ]
+
+
+def test_evidence_discover_tables_rebuilds_split_table() -> None:
+    [t] = evidence.discover_tables(_slab_chunks())
+    assert [r.cells[0] for r in t.rows] == [a for a, _ in SLABS]
+    assert t.columns == ["Balance Slab", "Rate of Interest applicable (per annum)"]
+    assert any("incremental" in m for m in t.moved_text)  # type: ignore[attr-defined]
+    assert t.effective == "1 October 2026"
+    assert any("Flat rate" in s.text for s, _ in t.notes)
+    assert blocks.table_kind(t) == "amount_slabs"
+
+
+def test_blocks_register_plan_and_cards_table_and_conditions() -> None:
+    [t] = evidence.discover_tables(_slab_chunks())
+    t.id = "T1"
+    sid_map: dict[str, dict[str, Any]] = {}
+    payload, sid_of = blocks.register([t], sid_map)
+    assert len(payload) == 1 and payload[0]["kind"] == "amount_slabs"
+    assert len(payload[0]["rows"]) == 4
+    first_row_sid = payload[0]["rows"][0]["id"]
+    note_sid = payload[0]["notes"][0]["id"]
+
+    raw = [
+        {"type": "table", "table": "T1", "highlight": [first_row_sid]},
+        {"type": "conditions", "items": [{"text": f"Flat rate applies above 10 Crores [{note_sid}]", "cite": note_sid}]},
+    ]
+    p = blocks.plan(raw, [t], sid_of, sid_map)
+    assert not p.problems
+    assert [b["type"] for b in p.blocks] == ["table", "conditions"]
+    assert p.verify_texts == [f"Flat rate applies above 10 Crores [{note_sid}]"]
+
+    order = {s: i + 1 for i, s in enumerate(dict.fromkeys(p.sids))}
+    built = blocks.cards(p, order, sid_of)
+    assert [c.type for c in built] == ["table", "conditions"]
+    tcard = built[0]
+    assert len(tcard.data["rows"]) == 4
+    assert tcard.data["rows"][0]["highlight"] is True
+    assert all(isinstance(cell, dict) and "text" in cell for cell in tcard.data["rows"][0]["cells"])
+    assert tcard.data["source"]["effective"] == "1 Oct 2026"
+    assert tcard.data["source"]["cite"] is not None
+    assert built[1].data["items"][0]["text"] == "Flat rate applies above 10 Crores"
+    assert built[1].data["items"][0]["cite"] == order[note_sid]
+
+    # Bad table id and condition without valid cite are reported as problems
+    bad = blocks.plan(
+        [{"type": "table", "table": "T9"}, {"type": "conditions", "items": [{"text": "Missing cite", "cite": "S999"}]}],
+        [t],
+        sid_of,
+        sid_map,
+    )
+    assert len(bad.problems) == 2
+
+
+def test_router_asks_beyond_journey_trigger() -> None:
+    cfg = {"journeys": [{"id": "life_stage", "triggers": ["(i am|i'm) an? (nri|senior citizen)"]}]}
+    assert route("I am a senior citizen", cfg).journey_only is True
+    assert route("I am an NRI. What deposit options does the bank offer?", cfg).journey_only is False
+    assert route("What if I am a senior citizen?", cfg).journey_only is False
+
+    real_cfg = yaml.safe_load((Path(__file__).parents[1] / "src/saarthi/data/runtime_config.yaml").read_text(encoding="utf-8"))
+    assert route("I am an NRI. What deposit options does AU offer?", real_cfg).journey_only is False
+
+
+def test_tenure_age_exclusion_preserves_compound_parsing() -> None:
+    assert asked_tenure("I am 62 years old and have ₹15 lakh") is None
+    assert asked_tenure("aged 60 years") is None
+    assert asked_tenure("age 62 years") is None
+    assert asked_tenure("62 years of age") is None
+    assert asked_tenure("62 saal ki umar") is None
+    assert asked_tenure("62 वर्ष की उम्र") is None
+    assert asked_tenure("FD rate kitna hai 2 saal ke liye?") == 24
+    assert asked_tenure("I am 62 years old, FD rate for 1 year 6 months") == 18
+
+
+def test_rate_overview_instalment_rd_and_yes_no_senior_lead() -> None:
+    assert rate_overview.calc_asked("If I deposit ₹10,000 every month for 3 years, how much will I receive?") == ("rd", 10000.0, 36.0)
+    assert rate_overview.calc_asked("I want monthly income from ₹15 lakh for 2 years, how much will I get?") is None
+    assert rate_overview.calc_asked("How much will I get on ₹50,000 for 2 years?") is None
+    assert rate_overview.calc_asked("How much interest will I earn on ₹8 lakh in savings for 1 year?") is None
+
+    fd_url = "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+    reg_rows = [
+        "Applicable Interest Rates on Fixed Deposits less than INR 3 Crore w.e.f. 16th December, 2026",
+        "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 3.50%",
+        "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.50%",
+        "Tenures: 12 Months 1 Day to 24 Months | Interest Rates (per annum): 7.40%",
+    ]
+    sen_rows = [
+        "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 4.00%",
+        "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 7.00%",
+        "Tenures: 12 Months 1 Day to 24 Months | Interest Rates (per annum): 7.90%",
+    ]
+
+    class _Reader:
+        async def chunks(self, url: str) -> list[Chunk]:
+            return [
+                _chunk(0, reg_rows, "FD › Regular", fd_url, "FD Rates"),
+                _chunk(1, sen_rows, "FD › Senior Citizen", fd_url, "FD Rates"),
+            ]
+
+    cfg = default_config()
+    ans = asyncio.run(
+        rate_overview.build(_Reader(), cfg, "fd", Lang.EN, "senior", question="Do senior citizens get higher FD interest rates?")  # type: ignore[arg-type]
+    )
+    assert ans is not None
+    assert ans.text.startswith("Yes: senior citizens get **0.50%** p.a. more than other customers")
+    table = next(c for c in ans.cards if c.type == "comparison")
+    assert table.data["first_column"] == "Tenure"
+    assert len(table.data["rows"]) == 3
+    hl = [r for r in table.data["rows"] if r.get("highlight")]
+    assert len(hl) == 1 and "12 months 1 day to 24 months" in hl[0]["label"].lower()
+
+
+def test_claims_abbreviation_split_and_lang_stem() -> None:
+    assert len(_claims("Rates go from **2%** p.a. for lower balances to **5%** p.a. for higher balances [S1].", None)) == 1
+    assert len(_claims("Min. balance is Rs. 2,000, e.g. for urban branches, approx. 5% No. 1 [S1].", None)) == 1
+    assert stem("balances") == stem("balance")
+    assert stem("charged") == stem("charges")
+    assert content_terms("balances") == content_terms("balance")
+    assert content_terms("charged") == content_terms("charges")
+
+
+def test_calc_savings_interest_tool_uses_live_indexed_slabs() -> None:
+    from saarthi.agent import EvidenceLedger, build_tool_guard, execute_agent_tool
+    from saarthi.agent.tools import ToolContext
+
+    sav_url = "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
+    custom_slabs = [
+        ("Less than INR 1 Lakh", "3.00%"),
+        ("INR 1 Lakh to less than INR 10 Lakhs", "4.00%"),
+        ("INR 10 Lakhs to less than INR 100 Crores", "6.00%"),
+    ]
+    rows = [f"Balance Slab: {a} | Rate of Interest applicable (per annum): {r} | {METHOD}" for a, r in custom_slabs]
+
+    class _Reader:
+        async def chunks(self, url: str) -> list[Chunk]:
+            return [_chunk(0, rows, SEC, sav_url, "Savings Rates")] if url == sav_url else []
+
+    ledger = EvidenceLedger()
+    ctx = ToolContext(reader=_Reader(), retriever=object(), cfg=default_config(), ledger=ledger, question="Interest on 5 lakh savings")  # type: ignore[arg-type]
+    ev = asyncio.run(execute_agent_tool("calc_savings_interest", {"balance": 500_000}, ctx, build_tool_guard()))
+    assert ev.error is None
+    assert ev.calc_result is not None
+    # 1L * 3% + 4L * 4% = 3,000 + 16,000 = 19,000 (NOT default AU slabs 13,000!)
+    assert ev.calc_result.summary["annual_interest"] == 19_000.0
+    assert ev.source_ids
+
+
+def test_claims_handles_space_before_cite_and_neutral_disclaimer() -> None:
+    from saarthi.rag.claims import check_claims
+
+    sources = {"S1": "AU Fixed Deposits offer cumulative and monthly payout options for tenures above 3 months."}
+    probs = check_claims(
+        "AU Fixed Deposits offer monthly payouts. [S1] This is an illustration only, not financial advice. [S1]",
+        card=None,
+        sources=sources,
+        context={"S1": "Fixed Deposit Interest Rates"},
+        neighbours={},
+        question="What are my monthly income options?",
+        lang="en",
+    )
+    assert probs == []
+
+
+def test_rate_overview_rd_states_maturity_in_prose() -> None:
+    rd_url = "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+    rd_rows = [
+        "Tenures: 12 Months to 18 Months | Interest Rates (per annum): 6.35%",
+        "Tenures: 31 Months to 36 Months | Interest Rates (per annum): 7.25%",
+    ]
+
+    class _Reader:
+        async def chunks(self, url: str) -> list[Chunk]:
+            return [_chunk(0, rd_rows, "RD › Regular", rd_url, "RD Rates")] if url == rd_url else []
+
+    ans = asyncio.run(rate_overview.calculate(_Reader(), default_config(), ("rd", 10_000.0, 36.0), Lang.EN, None))  # type: ignore[arg-type]
+    assert ans is not None
+    assert "₹4,02,948" in ans.text
+    assert "₹3,60,000" in ans.text
+    assert "₹42,948" in ans.text
+    rh = next(c for c in ans.cards if c.type == "rate_highlight")
+    assert rh.data["value"] == "₹4,02,948" and rh.data["unit"] == "" and rh.data["other"] == "7.25% p.a."
+
+
+def test_savings_overview_direct_balance_answers_and_dynamic_footnotes() -> None:
+    from saarthi.rag import savings_overview as so
+
+    sav_url = "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
+    custom = [
+        ("Less than INR 1 Lakh", "2.50%"),
+        ("INR 1 Lakh to less than INR 3 Lakhs", "2.50%"),
+        ("INR 3 Lakhs to less than INR 5 Lakhs", "2.75%"),
+        ("INR 5 Lakhs to less than INR 10 Lakhs", "3.50%"),
+        ("INR 10 Lakhs to less than INR 25 Crores", "6.50%"),
+        ("INR 100 Crores to less than INR 750 Crores", "8.00%*"),
+        ("INR 750 Crores & above", "4.50%^"),
+    ]
+    rows = [f"Balance Slab: {a} | Rate of Interest applicable (per annum): {r} | {METHOD}" for a, r in custom]
+
+    class _Reader:
+        async def chunks(self, url: str) -> list[Chunk]:
+            return [_chunk(0, rows, SEC, sav_url, "Savings Rates")] if url == sav_url else []
+
+    cfg = default_config()
+    a12 = asyncio.run(
+        so.build_savings_overview(_Reader(), cfg, "I have ₹12 lakh in my savings account. Will the entire amount earn 6.5%?", Lang.EN, balance=1_200_000.0)  # type: ignore[arg-type]
+    )
+    assert a12 is not None
+    assert a12.text.startswith("**No**") and "₹43,500" in a12.text
+    table_card = next(c for c in a12.cards if c.type == "table")
+    notes_txt = " ".join(table_card.data["notes"])
+    assert "8.00%" in notes_txt and "4.50%" in notes_txt and "up to 8%" in notes_txt
+
+    a8 = asyncio.run(
+        so.build_savings_overview(_Reader(), cfg, "I have ₹8 lakh in my savings account. What interest rate will I earn?", Lang.EN, balance=800_000.0)  # type: ignore[arg-type]
+    )
+    assert a8 is not None
+    assert "₹23,500" in a8.text.split("\n\n")[0]
+
+
+def test_m02_followup_persists_amount_without_flipping_to_senior() -> None:
+    from saarthi.agent import BankingSlots, is_slot_followup, merge_slots
+    from saarthi.agent.state import extract_slots_from_text
+    from saarthi.rag.tenure import asked_category
+
+    t1 = "I have ₹10 lakh. What FD options do I have?"
+    t2 = "What about 18 months?"
+    s1 = extract_slots_from_text(t1, "AU Bank FD options 10 lakh regular or senior citizen")
+    assert s1.product == "fd" and s1.amount == 1_000_000.0 and s1.customer_category is None
+
+    s2 = extract_slots_from_text(t2, "AU Bank FD interest rate 18 months senior citizen")
+    # Guard matches engine.py: ignore search_query-injected "senior" when user turns never asked for senior.
+    assert is_slot_followup(t2, s1, s2, None)
+    merged = merge_slots(s1, s2)
+    assert merged.amount == 1_000_000.0 and merged.tenure_months == 18.0
+    assert asked_category(t2) is None and asked_category(t1) is None and BankingSlots().customer_category is None
+
+
+def test_unslop_conciseness_and_sanitize_markdown() -> None:
+    from saarthi.agent.loop import _sanitize_markdown
+    from saarthi.rag import savings_overview as so
+    from saarthi.rag import tool_fastpaths as tf
+
+    assert _sanitize_markdown("### Summary\nHello **world\n``` ```") == "Hello world"
+    assert _sanitize_markdown("### Key Point\nRate is **7.25%**") == "**Key Point**\nRate is **7.25%**"
+
+    sav_url = "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
+    fd_url = "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+    sav_rows = [
+        f"Balance Slab: {a} | Rate of Interest applicable (per annum): {r} | {METHOD}"
+        for a, r in [
+            ("Less than INR 1 Lakh", "2.50%"),
+            ("INR 1 Lakh to less than INR 3 Lakhs", "2.50%"),
+            ("INR 3 Lakhs to less than INR 5 Lakhs", "2.75%"),
+            ("INR 5 Lakhs to less than INR 10 Lakhs", "3.50%"),
+            ("INR 10 Lakhs to less than INR 25 Crores", "6.50%"),
+            ("INR 100 Crores to less than INR 750 Crores", "7.00%*"),
+            ("INR 750 Crores & above", "4.00%^"),
+        ]
+    ] + ["Interest is calculated daily and credited monthly."]
+    fd_rows = [
+        "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35% | Annualized Yield: 6.50%",
+        "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+    ]
+
+    class _Reader:
+        async def chunks(self, url: str) -> list[Chunk]:
+            if url == sav_url:
+                return [_chunk(0, sav_rows, SEC, sav_url, "Savings Rates")]
+            if url == fd_url:
+                return [_chunk(0, fd_rows, "Retail FD Rates less than INR 3 Crore", fd_url, "FD Rates")]
+            return []
+
+    cfg = default_config()
+    s01 = asyncio.run(so.build_savings_overview(_Reader(), cfg, "What are savings account rates?", Lang.EN))  # type: ignore[arg-type]
+    assert s01 is not None and len(s01.text) < 320
+    assert s01.cards[0].type == "table" and s01.cards[1].type == "calc_result"
+
+    s04 = asyncio.run(
+        so.build_savings_overview(
+            _Reader(), cfg, "I have ₹12 lakh in my savings account. Will the entire amount earn 6.5%?", Lang.EN, balance=1_200_000.0  # type: ignore[arg-type]
+        )
+    )
+    assert s04 is not None and len(s04.text) < 320
+    assert s04.cards[0].type == "calc_result" and s04.cards[1].type == "table"
+
+    p02 = asyncio.run(
+        tf.build_savings_vs_fd(
+            _Reader(), cfg, (1_100_000.0, 12.0), "I have ₹11 lakh. Should I keep it in savings or put it in an FD for one year?", "savings vs fd", Lang.EN  # type: ignore[arg-type]
+        )
+    )
+    assert p02 is not None and len(p02.text) < 520
+
+    emi = asyncio.run(tf.build_emi(cfg, (1_000_000.0, 9.5, 60), "EMI for 10 lakh car loan at 9.5% for 5 years", Lang.EN))
+    assert len(emi.text) < 260

@@ -112,9 +112,9 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
         except Exception:
             pass
         try:
-            checks["vectors"] = (await asyncio.wait_for(rt.vectors.count(), 2)) >= 0
+            checks["vectors"] = bool(await asyncio.wait_for(rt.vectors.ping(), 2)) and (await asyncio.wait_for(rt.vectors.count(), 2)) >= 0
         except Exception:
-            pass
+            checks["vectors"] = False
         ok = all(checks.values())
         return JSONResponse({"ready": ok, **checks}, status_code=200 if ok else 503)
 

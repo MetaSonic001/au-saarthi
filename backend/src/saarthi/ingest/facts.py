@@ -80,6 +80,32 @@ def _tenure(text: str) -> str:
     return re.sub(r"\s+", " ", m.group(1).lower()) if m else ""
 
 
+_RATE_HEADER = re.compile(r"\b(?:rates?|interest|roi|yield)\b", re.I)
+_NON_RATE_HEADER = re.compile(r"\b(?:methodology|calculation|example|illustration|note|remarks?|description|how)\b", re.I)
+
+
+def _pct_texts_for_row(text: str, attr: str) -> list[str]:
+    """For table-row sentences ('Header: value | Header: value'), extract rate facts only from rate cells."""
+    if "|" not in text or attr != "interest_rate":
+        return [text]
+    cells = [c.strip() for c in text.split("|") if c.strip()]
+    parsed = [c.split(":", 1) for c in cells]
+    if sum(1 for p in parsed if len(p) == 2) < 2:
+        return [text]
+    rate_vals: list[str] = []
+    non_excluded: list[str] = []
+    for p in parsed:
+        if len(p) != 2:
+            continue
+        header, val = p[0].strip(), p[1].strip()
+        if _NON_RATE_HEADER.search(header):
+            continue
+        non_excluded.append(val)
+        if _RATE_HEADER.search(header):
+            rate_vals.append(val)
+    return rate_vals if rate_vals else non_excluded
+
+
 def extract_facts(chunk: Chunk, product: str, now: datetime) -> list[Fact]:
     facts: list[Fact] = []
     for s in chunk.sentences:
@@ -90,13 +116,13 @@ def extract_facts(chunk: Chunk, product: str, now: datetime) -> list[Fact]:
             continue
         quals = [q for q, pat in _QUALIFIERS if re.search(pat, s.text + " " + chunk.section, re.I)]
         tenure = _tenure(s.text)
-        for m in _PCT.finditer(s.text):
-            if attr not in ("interest_rate", "charge"):
-                continue
-            value = m.group(0).strip()
-            num = float(m.group(1))
-            key = "|".join([product, attr, tenure, *sorted(quals), "pct"])
-            facts.append(Fact(key, attr, value, num, "%", quals, chunk.url, s.id, s.text, now))
+        if attr in ("interest_rate", "charge"):
+            for pct_src in _pct_texts_for_row(s.text, attr):
+                for m in _PCT.finditer(pct_src):
+                    value = m.group(0).strip()
+                    num = float(m.group(1))
+                    key = "|".join([product, attr, tenure, *sorted(quals), "pct"])
+                    facts.append(Fact(key, attr, value, num, "%", quals, chunk.url, s.id, s.text, now))
         for m in _INR.finditer(s.text):
             if attr == "interest_rate":
                 continue  # rupee amounts in a rate sentence are worked examples or slabs, not the rate

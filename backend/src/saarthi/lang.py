@@ -157,4 +157,22 @@ _STOP = frozenset(
 
 def content_terms(text: str) -> set[str]:
     """Lower-cased, lightly stemmed content words (stop words and Hinglish fillers removed)."""
-    return {re.sub(r"(ing|ed|es|s)$", "", w) or w for w in re.findall(r"[a-z0-9.%]+", text.lower()) if w not in _STOP and len(w) > 1}
+    return {stem(w) for w in re.findall(r"[a-z0-9.%]+", text.lower()) if w not in _STOP and len(w) > 1}
+
+
+def stem(w: str) -> str:
+    """Light, consistent stemming: "balance" / "balances", "charge" / "charged" / "charges", "rate" / "rates" each meet
+    in one form (the old suffix strip turned "balances" into "balanc" but left "balance" alone, so they never met)."""
+    if not w.isalpha() or len(w) <= 3:
+        return w
+    if w.endswith("ies") and len(w) > 4:
+        w = w[:-3] + "y"
+    elif w.endswith(("sses", "xes", "ches", "shes", "zes")):
+        w = w[:-2]
+    elif w.endswith("ing") and len(w) > 5:
+        w = w[:-3]
+    elif w.endswith("ed") and len(w) > 4:
+        w = w[:-2]
+    elif w.endswith("s") and not w.endswith(("ss", "us", "is")):
+        w = w[:-1]
+    return w[:-1] if w.endswith("e") and len(w) > 3 else w

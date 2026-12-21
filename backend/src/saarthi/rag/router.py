@@ -36,6 +36,22 @@ _ELIGIBILITY = re.compile(
     r"which (savings )?account am i eligible|kaunsa account|konsa account|account.*(lena|kholna) chahiye)\b",
     re.I,
 )
+# What is left of the message once the journey trigger is taken out still asks something ("I am an NRI. What deposit
+# options does AU offer?", "What if I am a senior citizen?"): the customer asked a question, so it is answered; the
+# trigger alone ("Which account is right for me?", "I am a senior citizen") still opens the guided journey.
+_ASKS = re.compile(
+    r"\b(what|which|how|does|do|can|could|is|are|will|would|when|where|why|tell me|explain|list|compare|options?|kya|kaun|kaise|kitna)\b|क्या|कौन|कैसे",
+    re.I,
+)
+
+
+def _asks_beyond(q: str, triggers: list[str]) -> bool:
+    rest = q
+    for p in triggers:
+        rest = re.sub(p, " ", rest, flags=re.I)
+    return bool(_ASKS.search(rest))
+
+
 # A goal stated without asking a specific fact ("I want to save for my daughter's wedding") opens a guided journey;
 # a question with a figure or a specific ask ("FD rate for 3 years for my daughter's wedding?") is answered instead.
 _SPECIFIC = re.compile(
@@ -58,7 +74,7 @@ class RouteDecision:
     troubleshoot: dict[str, Any] | None = None  # a vague problem: ask which one it is before answering
 
 
-def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
+def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> RouteDecision:
     q = question.strip()
     inj = detect(q)
     minor = any(re.search(p, q, re.I) for p in cfg.get("nudges", {}).get("minors_keywords", []))
@@ -72,15 +88,22 @@ def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
     for ts in cfg.get("troubleshoot", []):
         if any(re.search(p, q, re.I) for p in ts.get("patterns", [])):
             return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
-    if _GREETING.match(q) or _CAPABILITY.match(q):
+    if (_GREETING.match(q) and not (has_history and re.fullmatch(r"\s*ok(ay)?\W*", q, re.I))) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
     if any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor)
+    matched_topic: dict[str, Any] | None = None
     for f in cfg.get("topic_routes", []):
         if any(re.search(p, q, re.I) for p in f.get("patterns", [])) and not any(re.search(p, q, re.I) for p in f.get("unless", [])):
-            return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor or bool(f.get("minor")), topic=f)
+            if matched_topic is None:
+                matched_topic = f
+            if f.get("minor"):
+                minor = True
+    if matched_topic is not None:
+        return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, topic=matched_topic)
     eligibility = bool(_ELIGIBILITY.search(q))
-    journey = next((j["id"] for j in cfg.get("journeys", []) if any(re.search(p, q, re.I) for p in j.get("triggers", []))), None)
+    jdef = next((j for j in cfg.get("journeys", []) if any(re.search(p, q, re.I) for p in j.get("triggers", []))), None)
+    journey = jdef["id"] if jdef else None
     if eligibility and not journey and any(j["id"] == "open_account" for j in cfg.get("journeys", [])):
         journey = "open_account"
     return RouteDecision(
@@ -90,5 +113,5 @@ def route(question: str, cfg: dict[str, Any]) -> RouteDecision:
         wants_advice=bool(_PERSONAL_ADVICE.search(q)),
         eligibility=eligibility,
         journey=journey,
-        journey_only=bool(journey) and not _SPECIFIC.search(q),
+        journey_only=bool(journey) and not _SPECIFIC.search(q) and not (jdef and _asks_beyond(q, jdef.get("triggers", []))),
     )

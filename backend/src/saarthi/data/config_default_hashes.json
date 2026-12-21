@@ -4,6 +4,9 @@
   "c3b021a1c3939ef5",
   "d828083a0194544d"
  ],
+ "agent": [
+  "a26f383d3ceec358"
+ ],
  "channels": [
   "dc75854b92dff4ef",
   "e3322beaa5a0bf6d"
@@ -12,13 +15,15 @@
   "e812bb84ebdca825"
  ],
  "disclosure": [
-  "04306ffe7bd48eb7"
+  "04306ffe7bd48eb7",
+  "cc9247dcfe21ae81"
  ],
  "eligibility": [
   "cc2dcb2a3f1258c9",
   "f6ef9e617e2fe2c6"
  ],
  "features": [
+  "05cd844bb4c7021d",
   "b24d126c4bca5241"
  ],
  "fixed_answers": [
@@ -46,7 +51,8 @@
  ],
  "rate_tables": [
   "76bf6d6647f8c7fc",
-  "9b094b16d0a31f5b"
+  "9b094b16d0a31f5b",
+  "e9884d991ddc1c40"
  ],
  "secure_intents": [
   "3e0ef53f29711e63",

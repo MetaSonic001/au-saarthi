@@ -7,7 +7,10 @@ anything is logged. The same rules are mirrored in widget/src/firewall.ts.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
+
+_ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060-\u2064\ufeff]")
 
 # Types that are credentials or account identifiers: the user is warned, and they are never stored.
 CREDENTIAL_TYPES = {"card_number", "cvv", "otp", "pin", "password", "account_number", "aadhaar", "pan", "upi_pin"}
@@ -68,7 +71,8 @@ _ACC_KW = r"(?:account|a/c|acc(?:ount)?\.?\s*no|khata|खाता|customer\s*id
 _ARRIVED = r"(?:(?:aaya|aya|aayi|ayi|aa\s*gaya|mila|mili|received|came|arrived|आया|आई|मिला|मिली)\s*(?:hai|h|he|है)?)"
 _PWD_EVENT = (
     r"(?:stolen|hacked|leaked|compromised|changed|reset|expired|forgotten|forgot|lost|blocked|locked|wrong|incorrect|"
-    r"not|kya|kaise|chori|bhool|galat|reset|change|kab|for|and|nahi|nahin)"
+    r"not|kya|kaise|chori|bhool|galat|reset|change|kab|for|and|nahi|nahin|"
+    r"help|issue|problem|error|link|policy|rule|rules|limit|please|batao|bata)"
 )
 _JOIN = rf"[\s:=\-–—,]*(?:{_ARRIVED}|is|was|hai|h|है)?[\s:=\-–—,]*"
 
@@ -120,14 +124,16 @@ def _classify_digits(digits: str, context: str) -> str | None:
 def mask(text: str) -> MaskResult:
     """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden]."""
     found: list[str] = []
-    out = text
+    out = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
 
     for kind, pat in PATTERNS:
 
         def _sub(m: re.Match[str], kind: str = kind) -> str:
             found.append(kind)
-            whole, secret = m.group(0), m.group(1)
-            return whole.replace(secret, f"[{kind.replace('_', ' ').upper()} hidden]")
+            whole = m.group(0)
+            s_start = m.start(1) - m.start(0)
+            s_end = m.end(1) - m.start(0)
+            return f"{whole[:s_start]}[{kind.replace('_', ' ').upper()} hidden]{whole[s_end:]}"
 
         out = pat.sub(_sub, out)
 
@@ -136,6 +142,20 @@ def mask(text: str) -> MaskResult:
         digits = re.sub(r"\D", "", raw)
         start = max(0, m.start() - 40)
         context = out[start : m.end() + 20]
+        groups = [g for g in re.split(r"[\s\-]+", raw.lstrip("+")) if g]
+        has_ctx = bool(_ACC_CTX.search(context) or _CARD_CTX.search(context))
+        is_year_seq = len(groups) >= 2 and all(len(g) == 4 and g.startswith(("19", "20")) for g in groups)
+        is_sep_amounts = (
+            len(groups) >= 2
+            and all(len(g) >= 5 for g in groups)
+            and not (len(digits) == 10 and digits[0] in "6789")
+            and not (len(digits) == 12 and digits.startswith("91") and digits[2] in "6789")
+        )
+        if not has_ctx:
+            if is_year_seq and not (len(digits) == 12 and verhoeff_valid(digits)):
+                return raw
+            if is_sep_amounts:
+                return raw
         kind = _classify_digits(digits, context)
         if not kind:
             return raw

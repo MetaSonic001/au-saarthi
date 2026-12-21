@@ -46,7 +46,18 @@ class PageFeedbackIn(BaseModel):
 
 
 class EventIn(BaseModel):
-    type: Literal["click", "not_now", "citation_open", "highlight", "journey_start"]
+    type: Literal[
+        "click",
+        "not_now",
+        "citation_open",
+        "highlight",
+        "journey_start",
+        "copy",
+        "share",
+        "calc_change",
+        "calc_recompute",
+        "source_expand",
+    ]
     interaction_id: str = Field(max_length=40)
     action_id: str | None = Field(default=None, max_length=64)
     session_id: str = Field(default="", max_length=64)
@@ -81,9 +92,16 @@ def _req(body: ChatIn, request: Request | None = None) -> AskRequest:
     )
 
 
+def _check_question_len(question: str, rt: Runtime) -> None:
+    limit = rt.settings.max_question_chars
+    if len(question) > limit:
+        raise HTTPException(422, f"Question is too long (maximum {limit} characters). Please shorten it and try again.")
+
+
 @router.post("/chat", response_model=Answer)
 async def chat(body: ChatIn, request: Request) -> Answer:
     rt = _rt(request)
+    _check_question_len(body.question, rt)
     await rate_limit(request, rt.cache, rt.settings, body.session_id)
     try:
         return await asyncio.wait_for(_engine(request).ask(_req(body, request)), timeout=rt.settings.request_timeout_s)
@@ -95,6 +113,7 @@ async def chat(body: ChatIn, request: Request) -> Answer:
 async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
     """Server-sent events: status updates while working, then one verified answer."""
     rt = _rt(request)
+    _check_question_len(body.question, rt)
     await rate_limit(request, rt.cache, rt.settings, body.session_id)
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
 
@@ -294,10 +313,19 @@ async def events(body: EventIn, request: Request) -> dict[str, bool]:
     rt = _rt(request)
     await rt.drain()  # the answer's log row is written after the reply
     await rate_limit(request, rt.cache, rt.settings, body.session_id or "", bucket="w:", per_minute=rt.settings.rate_limit_per_minute * 3)
-    if body.type in ("citation_open", "highlight") and body.interaction_id:
-        # "Did people check the source?": one row per opened citation, for the admin quality view.
+    if body.type in ("citation_open", "highlight", "copy", "share", "calc_change", "calc_recompute", "source_expand") and body.interaction_id:
+        # Track widget engagement events cleanly without rejecting new client actions.
         async with rt.db.session() as s:
-            s.add(NudgeLog(interaction_id=body.interaction_id, action_id="citation", slot=body.type, trigger="citation", lang="-", clicked_at=utcnow()))
+            s.add(
+                NudgeLog(
+                    interaction_id=body.interaction_id,
+                    action_id=body.action_id or body.type,
+                    slot=body.type,
+                    trigger="widget" if body.type not in ("citation_open", "highlight") else "citation",
+                    lang="-",
+                    clicked_at=utcnow(),
+                )
+            )
     if body.type == "journey_start" and body.action_id:
         _, cfg = await rt.config.active()
         if jr.get(cfg, body.action_id):
@@ -360,8 +388,11 @@ async def eligibility(body: EligibilityIn, request: Request) -> dict[str, Any]:
         raise HTTPException(422, "unknown eligibility answer")
     sess = await _engine(request)._session(body.session_id)
     if body.answers.get("age") == "under_18" and body.session_id:
-        sess["minor"] = True  # minors mode: product buttons and suggestions switch off for this session
-        await rt.cache.set(session_key(body.session_id), sess, rt.settings.session_ttl_s)
+        # Re-read and merge so concurrent chat/not_now writes are never clobbered.
+        latest = await _engine(request)._session(body.session_id)
+        latest["minor"] = True  # minors mode: product buttons and suggestions switch off for this session
+        await rt.cache.set(session_key(body.session_id), latest, rt.settings.session_ttl_s)
+        sess = latest
     products = match_eligibility(cfg, body.answers)
     async with rt.db.session() as s:
         for p in products:

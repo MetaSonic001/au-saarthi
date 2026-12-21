@@ -174,8 +174,13 @@ def test_rate_overview_is_complete_grounded_and_separates_tables() -> None:
     assert "**3.50%**" in first and "**4.00%**" in first and "under ₹3 crore" in first
     assert "7.50%" not in a.text.split("Monthly")[0]
     table = next(c for c in a.cards if c.type == "comparison")
-    assert [r["label"] for r in table.data["rows"]] == ["1 year", "2 years", "3 years", "5 years"]
-    assert [[c["text"] for c in r["cells"]] for r in table.data["rows"]][1] == ["7.00%", "7.50%"]
+    # the complete published table: every retail band in order, the senior rate beside it, the highest row marked
+    labels = [r["label"] for r in table.data["rows"]]
+    assert len(labels) == 5 and labels[0].lower().startswith("7 days")
+    hl = [r for r in table.data["rows"] if r.get("highlight")]
+    assert len(hl) == 1 and "30 months 1 day to 36 months" in hl[0]["label"].lower()
+    assert [c["text"] for c in hl[0]["cells"]] == ["7.40%", "7.90%"]
+    assert table.data["first_column"] == "Tenure"
     assert all(c["cite"] for r in table.data["rows"] for c in r["cells"])
     # every [n] in the text and every cell cite points at a real quoted row; terms are cited too
     import re
@@ -218,7 +223,7 @@ def test_calculation_questions_use_the_row_for_that_tenure() -> None:
     assert inr(577269.77) == "₹5,77,270" and inr(1526.25) == "₹1,526"
     cfg = default_config()
     a = asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 24.0), Lang.EN, None))  # type: ignore[arg-type]
-    assert a is not None and "**7.00%**" in a.text and "18 months 1 days to 24 months" in a.text
+    assert a is not None and "**7.00%**" in a.text and "18 months 1 day to 24 months" in a.text
     sen = asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 24.0), Lang.EN, "senior"))  # type: ignore[arg-type]
     assert sen is not None and "**7.50%**" in sen.text
     # no row covers 200 months: nothing is guessed, the model path answers
