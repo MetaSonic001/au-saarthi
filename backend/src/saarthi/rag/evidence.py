@@ -162,7 +162,14 @@ def _overlap(terms: set[str], text: str) -> float:
     return len(terms & content_terms(text)) / len(terms)
 
 
-_SPECIAL = re.compile(r"non[- ]?callable|\bbulk\b|>=|≥|\bgreen\b|\bfcnr\b|\brfc\b|\b1\s*crore\b|crore 1 thousand", re.I)
+_SPECIAL = re.compile(
+    r"non[- ]?callable|\bbulk\b|>=|≥|\bgreen\b|\bfcnr\b|\brfc\b|\b1\s*crore\b|crore 1 thousand"
+    r"|greater\s+than\s+or\s+equal\s+to|crores?\s*(?:and|&)\s+above",
+    re.I,
+)
+# A special-variant table is wanted only when the customer names the variant or a crore amount. (The ask side cannot use
+# `_SPECIAL`: the regular table heading itself says "for amounts less than INR 3 Crore".)
+_SPECIAL_ASK = re.compile(r"non[- ]?callable|\bbulk\b|>=|≥|\bgreen\b|\bfcnr\b|\brfc\b|crores?\b", re.I)
 
 
 async def select_tables(
@@ -180,7 +187,7 @@ async def select_tables(
 
     A table qualifies when the retriever returned one of its rows, or when it sits on one of the top retrieved pages
     and its heading/columns/first cells share terms with the question. Special-variant tables (non-callable, bulk,
-    ≥ ₹1 crore) need the question to name the variant's terms to rank high.
+    ≥ ₹1 crore) are left out unless the question names the variant or a crore amount.
     """
     terms = content_terms(f"{question} {search_query}")
     pages: list[str] = []
@@ -201,8 +208,9 @@ async def select_tables(
         for t in discover_tables(page_chunks):
             hit = any(r.sentence.id in touched for r in t.rows)
             ov = _overlap(terms, t.text_for_terms())
-            special = bool(_SPECIAL.search(t.section)) and not _SPECIAL.search(f"{question} {search_query}")
-            score = (2.0 if hit else 0.0) + 3.0 * ov - 0.3 * pi - (1.5 if special else 0.0)
+            if _SPECIAL.search(f"{t.title} {t.section} {t.url}") and not _SPECIAL_ASK.search(f"{question} {search_query}"):
+                continue  # a bulk/non-callable/≥ ₹1 crore table only for a question about that variant
+            score = (2.0 if hit else 0.0) + 3.0 * ov - 0.3 * pi
             if hit or ov >= 0.25:
                 t.hit, t.overlap = hit, ov  # type: ignore[attr-defined]
                 scored.append((score, pi, t))

@@ -933,8 +933,8 @@ async def _payout_terms(reader: Any, urls: list[str]) -> list[tuple[Any, Any]]:
     for u in dict.fromkeys(x for x in urls if x):
         try:
             chunks = await reader.chunks(u)
-        except Exception:  # noqa: BLE001 - a page that can't be read only means fewer terms
-            continue
+        except Exception:  # a page that can't be read only means fewer terms
+            chunks = []
         for ch in chunks:
             for sent in ch.sentences:
                 if len(sent.text) > 320:

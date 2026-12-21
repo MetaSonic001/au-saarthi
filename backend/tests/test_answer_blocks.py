@@ -401,6 +401,37 @@ def test_monthly_income_table_from_published_rates() -> None:
     assert ans.verified
 
 
+def test_select_tables_excludes_bulk_table_for_regular_questions() -> None:
+    from saarthi.domain import RetrievedChunk
+
+    bulk_url = "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates"
+    bulk = _chunk(
+        0,
+        [
+            "Tenures: 12 Months 1 Day to 24 Months | 3 Cr to <=5 Cr: 7.15% | 5 Cr to <=10 Cr: 7.25%",
+            "Tenures: 24 Months 1 Day to 36 Months | 3 Cr to <=5 Cr: 7.25% | 5 Cr to <=10 Cr: 7.50%",
+        ],
+        "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores",
+        bulk_url,
+        "Fixed Deposit Rates for Bulk Investments",
+    )
+    retail = _chunk(0, _FD_REG, "Applicable Interest Rates on Fixed Deposits less than INR 3 Crore", _FD_URL, "Fixed Deposit Rates")
+    pages = {bulk_url: [bulk], _FD_URL: [retail]}
+
+    class _Reader:
+        async def chunks(self, url: str) -> list[Chunk]:
+            return pages.get(url, [])
+
+    touched = [RetrievedChunk(chunk=bulk, score=0.9), RetrievedChunk(chunk=retail, score=0.8)]
+    tables = asyncio.run(evidence.select_tables(_Reader(), touched, "I have ₹15 lakh and want monthly income.", ""))  # type: ignore[arg-type]
+    assert tables and all("Bulk" not in t.title for t in tables)
+    assert any("less than INR 3 Crore" in t.section for t in tables)
+
+    # A bulk question keeps the bulk table.
+    tables2 = asyncio.run(evidence.select_tables(_Reader(), [RetrievedChunk(chunk=bulk, score=0.9)], "Bulk FD rates for 3 crores", ""))  # type: ignore[arg-type]
+    assert [t.title for t in tables2] == ["Fixed Deposit Rates for Bulk Investments"]
+
+
 def test_loan_amount_and_rate_give_emi_by_tenure_table() -> None:
     from saarthi.calculators.loans import _emi_amount
     from saarthi.rag import tool_fastpaths as tf

@@ -36,7 +36,11 @@ _RATE_LABEL = re.compile(r"interest|\brates?\b|\broi\b", re.I)
 _YIELD_LABEL = re.compile(r"annuali[sz]ed|\byield\b", re.I)
 _MONTHLY_PAYOUT = re.compile(r"\bmonthly\s+pay\s*-?outs?\b", re.I)
 _QUARTERLY_PAYOUT = re.compile(r"\bquarterly\s+pay\s*-?outs?\b", re.I)
-_SPECIAL = re.compile(r"non[- ]?callable|\bbulk\b|>=|≥|\bgreen\b|\bfcnr\b|tax[- ]?saver|\brfc\b|\b1\s*crore\b", re.I)
+_SPECIAL = re.compile(
+    r"non[- ]?callable|\bbulk\b|>=|≥|\bgreen\b|\bfcnr\b|tax[- ]?saver|\brfc\b|\b1\s*crore\b"
+    r"|greater\s+than\s+or\s+equal\s+to|crores?\s*(?:and|&)\s+above",
+    re.I,
+)
 _FD = re.compile(r"\b(fds?|fixed deposits?|term deposits?)\b", re.I)
 _RD = re.compile(r"\b(rds?|recurring deposits?)\b", re.I)
 _SAVINGS_SLAB_LABEL = re.compile(r"balance\s*slab|slab", re.I)

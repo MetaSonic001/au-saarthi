@@ -70,14 +70,14 @@ def rate_of(text: str) -> float | None:
 def inr(x: float, paise: bool = False) -> str:
     neg = x < 0
     x = abs(x)
-    whole = int(math.floor(x + (0 if paise else 0.5)))
+    whole = math.floor(x + (0 if paise else 0.5))
     s = str(whole)
     if len(s) > 3:
         head, tail = s[:-3], s[-3:]
         head = ",".join(re.findall(r"\d{1,2}(?=(?:\d{2})*$)", head))
         s = f"{head},{tail}"
     if paise:
-        s += f".{int(round((x - whole) * 100)):02d}"
+        s += f".{round((x - whole) * 100):02d}"
     return f"{'-' if neg else ''}₹{s}"
 
 
@@ -145,8 +145,9 @@ def rows_with_amount_ranges(rows: list[tuple[str, str, str | None, str | None]])
     for label, rate_cell, sid, _y in rows:
         rng = amount_range(label)
         r = rate_of(rate_cell)
+        m = _PCT.search(rate_cell)
         if rng and r is not None:
-            out.append(TableRow(label, r, sid, rng[0], rng[1], (_PCT.search(rate_cell).group(0) if _PCT.search(rate_cell) else rate_cell)))
+            out.append(TableRow(label, r, sid, rng[0], rng[1], m.group(0) if m else rate_cell))
     return out
 
 
@@ -155,8 +156,9 @@ def rows_with_tenure_bands(rows: list[tuple[str, str, str | None, str | None]]) 
     for label, rate_cell, sid, ycell in rows:
         band = parse_band(label)
         r = rate_of(rate_cell)
+        m = _PCT.search(rate_cell)
         if band and r is not None:
-            out.append(TableRow(label, r, sid, band[0], band[1], _PCT.search(rate_cell).group(0), rate_of(ycell or "")))
+            out.append(TableRow(label, r, sid, band[0], band[1], m.group(0) if m else rate_cell, rate_of(ycell or "")))
     return out
 
 

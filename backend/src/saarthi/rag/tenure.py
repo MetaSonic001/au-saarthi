@@ -238,7 +238,11 @@ def asked_category(*texts: str) -> str | None:
     return None
 
 
-_SLAB = re.compile(r"non[- ]?callable|\bbulk\b|>=\s*(inr|₹|rs\.?)?\s*\d|\bgreen\b|\bfcnr\b|tax[- ]?saver|\bnri\b only", re.I)
+_SLAB = re.compile(
+    r"non[- ]?callable|\bbulk\b|>=\s*(inr|₹|rs\.?)?\s*\d|\bgreen\b|\bfcnr\b|tax[- ]?saver|\bnri\b only"
+    r"|greater\s+than\s+or\s+equal\s+to|crores?\s*(?:and|&)\s+above",
+    re.I,
+)
 
 
 def row_category(text: str, row: str = "") -> str | None:

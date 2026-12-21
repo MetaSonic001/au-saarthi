@@ -24,7 +24,7 @@ log = structlog.get_logger(__name__)
 
 _AGENT_TRIGGER = re.compile(
     r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|premature|"
-    r"break|tds|payout|monthly\s+payout|quarterly\s+payout|what\s+if|compare|comparison|vs\.?|versus|"
+    r"break|tds|payout|monthly\s+payout|monthly\s+income|quarterly\s+payout|what\s+if|compare|comparison|vs\.?|versus|"
     r"difference|afford|eligib\w*\s+loan|foir|maturity\s+date|tax[- ]?saver|80c|"
     r"post[- ]?tax|after[- ]?tax|tax\s+slab|real\s+return|effective\s+(?:annual\s+)?yield|"
     r"annuali[sz]ed\s+yield|pre[- ]?pay|prepayment|part[- ]?payment|foreclos\w*|"
@@ -36,7 +36,7 @@ _HAS_NUMBER = re.compile(r"[\d\u0966-\u096f]")
 # Words that also appear in plain information questions ("difference between cumulative and payout FDs", "compare
 # these accounts"): they start the (costly) tool loop only with a figure in the question or a calculation word.
 _SOFT_TRIGGER = re.compile(
-    r"compare|comparison|vs\.?|versus|difference|payout|monthly\s+payout|quarterly\s+payout|break|premature|what\s+if|tax[- ]?saver|80c",
+    r"compare|comparison|vs\.?|versus|difference|payout|monthly\s+payout|monthly\s+income|quarterly\s+payout|break|premature|what\s+if|tax[- ]?saver|80c",
     re.I,
 )
 _HARD_TRIGGER = re.compile(r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|afford)\b", re.I)

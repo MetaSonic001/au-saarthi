@@ -629,6 +629,8 @@ def test_fallback_card_prefers_non_expression_and_includes_calculate_bullet(ensu
 
 
 def test_should_run_agent_live_regression_queries() -> None:
+    assert should_run_agent("I have ₹15 lakh and want monthly income.") is True
+    assert should_run_agent("What is monthly income?") is False
     assert should_run_agent("What is my post-tax return on a ₹5 lakh 1-year FD if I am in the 30% tax slab?") is True
     assert should_run_agent("Calculate the effective annual yield on AU's 2-year FD") is True
     assert should_run_agent("What is the real return on AU's 2-year FD if inflation is 6%?") is True

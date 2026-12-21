@@ -192,6 +192,9 @@ def test_special_slab_tables_only_when_asked() -> None:
     assert special_slab(head, "regular FD rate 2 years")
     assert not special_slab(head, "non-callable FD rate above 1 crore")
     assert not special_slab("1.a) Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)", "FD rate 2 years")
+    assert not special_slab("Applicable Interest Rates on Fixed Deposits less than INR 3 Crores w.e.f. 16th December, 2026", "FD rate 2 years")
+    assert special_slab("Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores", "FD rate 2 years")
+    assert special_slab("Domestic & NRE**/NRO Non-Financial FD Rate for amount INR 3 Crore and Above with Premature Withdrawal", "FD rate 2 years")
 
 
 def test_answer_style_words_are_not_searched() -> None:
