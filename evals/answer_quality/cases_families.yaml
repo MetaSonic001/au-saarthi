@@ -1,0 +1,33 @@
+# Question families beyond FD: loan rates, other published rate tables, comparisons, vague questions, RD goals.
+loans:
+- {id: L01, turns: ["What interest rates does AU charge on different types of loans?"], checks: {}}
+- {id: L02, turns: ["What is the home loan interest rate at AU?"], checks: {}}
+- {id: L03, turns: ["Gold loan interest rate?"], checks: {}}
+- {id: L04, turns: ["What is the interest rate on a car loan?"], checks: {}}
+- {id: L05, turns: ["What will be my EMI for a 10 lakh car loan for 5 years?"], checks: {}}
+- {id: L06, turns: ["business loan ka rate kya hai?"], checks: {}}
+- {id: L07, turns: ["Two wheeler loan interest rate"], checks: {}}
+- {id: L08, turns: ["होम लोन की ब्याज दर क्या है?"], checks: {}}
+- {id: L09, turns: ["What was the lowest rate AU charged on home loans last quarter?"], checks: {}}
+- {id: L10, turns: ["What is the personal loan interest rate?"], checks: {}}
+tables:
+- {id: T01, turns: ["What are AU's FCNR deposit rates?"], checks: {}}
+- {id: T02, turns: ["FCNR rate for USD for 2 years?"], checks: {}}
+- {id: T03, turns: ["Green FD interest rates?"], checks: {}}
+- {id: T04, turns: ["What are the RFC deposit rates?"], checks: {}}
+- {id: T05, turns: ["What is the non-callable FD rate for 2 crore for 2 years?"], checks: {}}
+- {id: T06, turns: ["What is AU's 1 year MCLR?"], checks: {}}
+compare:
+- {id: K01, turns: ["What is the difference between FD, RD and savings accounts?"], checks: {}}
+- {id: K02, turns: ["What is an FCNR deposit, and how is it different from a normal FD?"], checks: {}}
+- {id: K03, turns: ["Compare NRE and NRO accounts"], checks: {}}
+- {id: K04, turns: ["Green FD vs regular FD"], checks: {}}
+- {id: K05, turns: ["FD aur RD mein kya farak hai?"], checks: {}}
+vague:
+- {id: V01, turns: ["What rate will I get?"], checks: {}}
+- {id: V02, turns: ["How much interest will I earn?"], checks: {}}
+- {id: V03, turns: ["kitna interest milega?"], checks: {}}
+- {id: V04, turns: ["I want to open an FD.", "What rate will I get?"], checks: {}}
+- {id: V05, turns: ["What are the charges?"], checks: {}}
+goals:
+- {id: G07, turns: ["I want 2 lakh in 2 years through an RD. How much should I save every month?"], checks: {}}

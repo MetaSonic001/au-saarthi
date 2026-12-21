@@ -1,0 +1,124 @@
+{
+ "meta": {
+  "label": "goals-regression",
+  "when": "2026-12-22 02:53:35",
+  "provider": "openai_compat",
+  "answer_model": "gpt-6-luna",
+  "fallback_model": "gpt-5.4-mini",
+  "fast_model": "gpt-5.4-mini",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "G01",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 25994,
+   "last_latency_ms": 25994,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "G02",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 25928,
+   "last_latency_ms": 25928,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "G03",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 3144,
+   "last_latency_ms": 3144,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "G04",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 2834,
+   "last_latency_ms": 2834,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "G05",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 2320,
+   "last_latency_ms": 2320,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "G06",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 1983,
+   "last_latency_ms": 1983,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "B01",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1243,
+   "last_latency_ms": 1243,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  }
+ ]
+}

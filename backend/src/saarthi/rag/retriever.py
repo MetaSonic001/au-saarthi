@@ -68,6 +68,18 @@ _NOT_TERMS = re.compile(
 _INVESTOR_Q = re.compile(r"investor|sharehold|annual report|\bagm\b|dividend|financial results|quarterly results|disclosure|ipo\b", re.I)
 
 
+_FACET_GENERIC = {"account", "accounts", "deposit", "deposits", "bank", "the", "scheme", "plan", "and", "for"}
+_FACET_ABBR = {"fd": "fixed", "fds": "fixed", "rd": "recurring", "rds": "recurring", "sa": "savings"}
+
+
+def _is_own_page(facet: str, chunk: Chunk) -> bool:
+    """The page is about this product: a distinctive word of the product's name is in its URL path or title."""
+    words = {_FACET_ABBR.get(w, w) for w in re.findall(r"[a-z0-9]+", facet.lower())} - _FACET_GENERIC
+    words = {w for w in words if len(w) >= 3}
+    hay = f"{chunk.url.lower().split('?')[0].split('://', 1)[-1].split('/', 1)[-1]} {(chunk.title or '').lower()}"
+    return bool(words) and any(re.search(rf"\b{re.escape(w)}", hay) for w in words)
+
+
 class Retriever:
     def __init__(self, rt: Runtime) -> None:
         self.rt = rt
@@ -159,6 +171,8 @@ class Retriever:
         # Each candidate is scored against every scoring query (the question, or each compared product) and
         # keeps its best score; best_facet says which product a page is about.
         scorers = facets if len(facets) >= 2 else [rerank_query]
+        # Companion mode: the first "facet" is the question itself (engine.companions), not a product to compare.
+        companion = len(facets) >= 2 and facets[0].strip().lower() == (rerank_query or "").strip().lower()
         per_scorer: list[list[float]] = []
         for sq in scorers:
             if self.mode == "fast":
@@ -208,6 +222,8 @@ class Retriever:
                 boost -= 3.0
             if dated(chunk, this_year):
                 boost -= 0.5  # an old campaign / notice (newest year it mentions is 3+ years back): current pages win
+            if len(scorers) > 1 and not companion and chunk.page_type != "blog" and _is_own_page(scorers[fi], chunk):
+                boost += 0.8  # comparison: each product's own page describes it (not a page that only mentions it)
             if chunk.url in pinned:
                 boost += pinned[chunk.url][0]
             ranked.append(RetrievedChunk(chunk=chunk, score=rscore + boost, rerank_score=rscore))
@@ -216,9 +232,15 @@ class Retriever:
             pages_out.extend(self.rank_pages(ranked, set(pinned), rerank_query))
 
         if len(scorers) > 1:
-            # Comparison: take the best chunk of each product in turn, so no product is crowded out of the context.
             queues = [[r for r in ranked if facet_of[r.chunk.id] == i] for i in range(len(scorers))]
-            ranked = [r for group in zip_longest(*queues) for r in group if r is not None]
+            if companion:
+                # The question plus a companion search (a condition, a rate table): the question keeps most of the
+                # context, the companion's best chunks come in after every three of the question's.
+                main, extra = queues[0], [r for q in queues[1:] for r in q]
+                ranked = [r for i in range(0, max(len(main), 3 * len(extra)), 3) for r in [*main[i : i + 3], *extra[i // 3 : i // 3 + 1]]]
+            else:
+                # Comparison: take the best chunk of each product in turn, so no product is crowded out of the context.
+                ranked = [r for group in zip_longest(*queues) for r in group if r is not None]
         out: list[RetrievedChunk] = []
         per_page: dict[str, int] = {}
         for r in ranked:

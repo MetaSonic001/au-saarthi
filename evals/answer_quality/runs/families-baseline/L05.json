@@ -1,0 +1,364 @@
+{
+ "attempts": 1,
+ "id": "L05",
+ "category": "loans",
+ "turns": [
+  {
+   "q": "What will be my EMI for a 10 lakh car loan for 5 years?",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "Sure — what annual interest rate should I use for the **₹10,00,000** EMI calculation?",
+    "simple": null,
+    "citations": [],
+    "cards": [
+     {
+      "type": "chooser",
+      "title": "",
+      "data": {
+       "id": "clarify_rate",
+       "options": [
+        {
+         "label": "9% p.a.",
+         "ask": "at 9% p.a."
+        },
+        {
+         "label": "11% p.a.",
+         "ask": "at 11% p.a."
+        },
+        {
+         "label": "14% p.a.",
+         "ask": "at 14% p.a."
+        },
+        {
+         "label": "18% p.a.",
+         "ask": "at 18% p.a."
+        }
+       ]
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "apply_now",
+      "label": "Start an application on AU's site",
+      "url": "https://www.au.bank.in/apply-now?utm_source=au_saarthi&utm_medium=chat&utm_campaign=car_loan&utm_content=apply_now",
+      "kind": "primary",
+      "description": "",
+      "role": "start",
+      "product": "car_loan"
+     },
+     {
+      "id": "car_loan",
+      "label": "Go to AU's Car Loan page",
+      "url": "https://www.au.bank.in/personal-banking/vehicle-loan/car-loan?utm_source=au_saarthi&utm_medium=chat&utm_campaign=car_loan&utm_content=car_loan",
+      "kind": "secondary",
+      "description": "",
+      "role": "learn",
+      "product": "car_loan"
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "at 9% p.a.",
+     "at 11% p.a.",
+     "at 14% p.a.",
+     "at 18% p.a."
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/personal-banking/emi-calculator/car-loan-calculator",
+      "title": "Car Loan EMI Calculator – Calculate Car Loan EMI Online",
+      "section": "Car Loan EMI Calculator › Car Loan EMI Calculator FAQs › How Is Car Loan EMI Calculated?",
+      "snippet": "Mathematically, here is the Car Loan EMI calculation formula EMI = [P x R x (1+R)^N]/[(1+R)^N-1] Here, P is for the borrowed principal amount N stands for the number of months in the tenure R is the rate of interest",
+      "sentence_id": "ba2001460eead1845379:1",
+      "highlight_url": "https://www.au.bank.in/personal-banking/emi-calculator/car-loan-calculator#saarthi=ba2001460eead1845379%3A1:~:text=Mathematically%2C%20here%20is%20the%20Car,is%20the%20rate%20of%20interest",
+      "score": 2.224,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/personal-banking/emi-calculator/personal-loan-calculator",
+      "title": "Personal Loan EMI Calculator – Calculate EMI Online",
+      "section": "Personal Loan EMI Calculator › Calculate your EMI",
+      "snippet": "1 Enter the required loan amount in the Personal Loan calculator",
+      "sentence_id": "bf7481f3681ae7330fa3:0",
+      "highlight_url": "https://www.au.bank.in/personal-banking/emi-calculator/personal-loan-calculator#saarthi=bf7481f3681ae7330fa3%3A0:~:text=1%20Enter%20the%20required%20loan%20amount%20in%20the%20Personal%20Loan%20calculator",
+      "score": 1.686,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/personal-banking/emi-calculator/two-wheeler-loan-calculator",
+      "title": "Two Wheeler Loan EMI Calculator – Check Your EMI Online",
+      "section": "Two Wheeler Loan EMI Calculator › Chola MS Private Car Insurance FAQs › How is Two-Wheeler Loan EMI calculated?",
+      "snippet": "Two-Wheeler Loan EMI calculation is based on the loan amount, interest rate, and the repayment tenure.",
+      "sentence_id": "d033779e2d9000b1e7b9:1",
+      "highlight_url": "https://www.au.bank.in/personal-banking/emi-calculator/two-wheeler-loan-calculator#saarthi=d033779e2d9000b1e7b9%3A1:~:text=Two%2DWheeler%20Loan%20EMI%20calculation%20is,rate%2C%20and%20the%20repayment%20tenure.",
+      "score": 1.63,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/personal-banking/emi-calculator",
+      "title": "EMI Calculator - Loan EMI Calculator Online",
+      "section": "EMI Calculators › Not sure which product is right for you? › Customer support",
+      "snippet": "Consider the interest when deciding on a loan tenure.",
+      "sentence_id": "ef3841f2845f68c7144c:7",
+      "highlight_url": "https://www.au.bank.in/personal-banking/emi-calculator#saarthi=ef3841f2845f68c7144c%3A7:~:text=Consider%20the%20interest%20when%20deciding%20on%20a%20loan%20tenure.",
+      "score": 1.528,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/blogs/how-car-loan-emi-is-calculated",
+      "title": "How to Calculate Car Loan EMI?",
+      "section": "Car Loan EMI Calculation Formula",
+      "snippet": "The lender offers a 7% annual interest rate, and you opt for a 5-year (60 months) loan tenure.",
+      "sentence_id": "2bf1202d80ed1671924a:10",
+      "highlight_url": "https://www.au.bank.in/blogs/how-car-loan-emi-is-calculated#saarthi=2bf1202d80ed1671924a%3A10:~:text=The%20lender%20offers%20a%207%25,5%2Dyear%20%2860%20months%29%20loan%20tenure.",
+      "score": 1.086,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/blogs/different-types-of-car-loans-and-their-eligibility-criteria",
+      "title": "Types of Car Loans and Eligibility",
+      "section": "How Is a Car Loan EMI Calculated?",
+      "snippet": "Your EMI depends on three things: the loan amount, the interest rate and the tenure.",
+      "sentence_id": "5b9807a5804ec57dfa42:0",
+      "highlight_url": "https://www.au.bank.in/blogs/different-types-of-car-loans-and-their-eligibility-criteria#saarthi=5b9807a5804ec57dfa42%3A0:~:text=Your%20EMI%20depends%20on%20three,interest%20rate%20and%20the%20tenure.",
+      "score": 0.89,
+      "cited": false,
+      "pinned": false,
+      "kind": "blog",
+      "pdf_page": 0
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/business-banking/vehicle-loan/car-loan/new-car-loan",
+      "title": "New Car Loan - Apply for a New Car Finance",
+      "section": "Get more with vehicle loans › Used car",
+      "snippet": "Under Section 80EEB of the Income Tax Act Pay no income tax up to ₹1.5 lakh of your income if it went towards the payment of interest amount on your car loan for buying an EV (Electric Vehicle) in a year.",
+      "sentence_id": "b519fd9c242f1474ab7b:0",
+      "highlight_url": "https://www.au.bank.in/business-banking/vehicle-loan/car-loan/new-car-loan#saarthi=b519fd9c242f1474ab7b%3A0:~:text=Under%20Section%2080EEB%20of%20the,%28Electric%20Vehicle%29%20in%20a%20year.",
+      "score": 0.835,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 8,
+      "url": "https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/new-car-loan",
+      "title": "New Car Loan - Apply for a New Car Finance",
+      "section": "New Car Loan › Quick links › Used Car Loan",
+      "snippet": "Under Section 80EEB of the Income Tax Act Pay no income tax up to ₹1.5 lakh of your income if it went towards the payment of interest amount on your car loan for buying an EV (Electric Vehicle) in a year.",
+      "sentence_id": "64af1a906f8b7ef8f3c9:1",
+      "highlight_url": "https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/new-car-loan#saarthi=64af1a906f8b7ef8f3c9%3A1:~:text=Under%20Section%2080EEB%20of%20the,%28Electric%20Vehicle%29%20in%20a%20year.",
+      "score": 0.796,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "ce3e9050a7e24fa587dbbfe5f30b315d",
+    "verified": true,
+    "timings_ms": {
+     "understand": 4499.3,
+     "retrieve": 203.3,
+     "total": 11004.4
+    }
+   },
+   "rendered": "Sure — what annual interest rate should I use for the **₹10,00,000** EMI calculation?\n\n[Choose one] 9% p.a. / 11% p.a. / 14% p.a. / 18% p.a.\nButtons: Start an application on AU's site · Go to AU's Car Loan page\nSuggested: at 9% p.a. · at 11% p.a. · at 14% p.a. · at 18% p.a.",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 8.8,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 4508.0,
+      "search_query": "car loan EMI calculator interest rate 60 months",
+      "sub_questions": [],
+      "topic": "car loan",
+      "lang": "en",
+      "model_rewrite": true
+     },
+     {
+      "stage": "retrieve",
+      "ms": 4711.9,
+      "queries": [
+       "car loan EMI calculator interest rate 60 months",
+       "What will be my EMI for a 10 lakh car loan for 5 years?"
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/personal-banking/emi-calculator/car-loan-calculator",
+        "title": "Car Loan EMI Calculator – Calculate Car Loan EMI Online",
+        "section": "Car Loan EMI Calculator › Car Loan EMI Calculator FAQs › How Is Car Loan EMI Calculated?",
+        "score": 2.2243,
+        "rerank": 2.2243,
+        "sentences": [
+         "How Is Car Loan EMI Calculated?",
+         "Mathematically, here is the Car Loan EMI calculation formula EMI = [P x R x (1+R)^N]/[(1+R)^N-1] Here, P is for the borrowed principal amount N stands for the number of months in the tenure R is the rate of interest"
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/personal-banking/emi-calculator/car-loan-calculator",
+        "title": "Car Loan EMI Calculator – Calculate Car Loan EMI Online",
+        "section": "Car Loan EMI Calculator › Car Loan EMI Calculator FAQs › Why Choose AU Small Finance Bank Car Loan?",
+        "score": 2.0757,
+        "rerank": 2.0757,
+        "sentences": [
+         "Why Choose AU Small Finance Bank Car Loan?",
+         "AU Small Finance Bank’s Car Loan can be your best option to finance your dream car for multiple reasons.",
+         "Get attractive interest rates with low processing fees and no hidden charges",
+         "Existing customers can get Pre-approved Car Loan offers based on their profile",
+         "Flexible tenure options ranging from 6 months to 5 years",
+         "Car Loan is available for both New and Pre-Owned cars",
+         "Easily determine the right loan amount or repayment tenure using the Bank's Car Loan EMI Calculator online",
+         "Quick application and loan disbursement"
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/personal-banking/emi-calculator/car-loan-calculator",
+        "title": "Car Loan EMI Calculator – Calculate Car Loan EMI Online",
+        "section": "Car Loan EMI Calculator › Calculate your EMI",
+        "score": 1.9102,
+        "rerank": 1.9102,
+        "sentences": [
+         "Principal Amount:",
+         "Total Interest",
+         "Total Amount Payable:",
+         "Monthly EMI",
+         "1 You need to provide the following details: l.",
+         "Loan amount ll.",
+         "Rate of interest lll.",
+         "Loan repayment tenure",
+         "2 You can use the slider to adjust & select the loan details to get the results in real-time",
+         "3 The loan details, like the principal amount, total interest, and monthly EMI, will appear on the right side of the calculator as you enter the details",
+         "Time-Saving The calculations involved in determining EMI can be complex for many people.",
+         "On the other hand, Car Loan EMI Calculator performs the calculations in real-time.",
+         "Besides, the probability of error is significantly low compared to manual estimates.",
+         "Easy to Use AU Car Loan Calculator has a user-friendly interface ensuring anyone can use it without any troubles.",
+         "Helps in Setting the Right Budget Change the Car Loan amount and the loan tenure multiple times to see how it affects your EMI.",
+         "As a result, it becomes easy to identify the right loan amount and plan your budget accordingly."
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/personal-banking/emi-calculator/personal-loan-calculator",
+        "title": "Personal Loan EMI Calculator – Calculate EMI Online",
+        "section": "Personal Loan EMI Calculator › Calculate your EMI",
+        "score": 1.6865,
+        "rerank": 1.6865,
+        "sentences": [
+         "1 Enter the required loan amount in the Personal Loan calculator",
+         "2 Enter The interest rate",
+         "3 Enter loan tenure in months",
+         "E = P x R x (1+r)^n/((1+r)^N – 1, wherein",
+         "E = Equated Monthly Instalment",
+         "P stands for principal amount",
+         "R denotes applicable rate of interest",
+         "N is the loan term or tenure"
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/personal-banking/emi-calculator/two-wheeler-loan-calculator",
+        "title": "Two Wheeler Loan EMI Calculator – Check Your EMI Online",
+        "section": "Two Wheeler Loan EMI Calculator › Chola MS Private Car Insurance FAQs › How is Two-Wheeler Loan EMI calculated?",
+        "score": 1.63,
+        "rerank": 1.63,
+        "sentences": [
+         "How is Two-Wheeler Loan EMI calculated?",
+         "Two-Wheeler Loan EMI calculation is based on the loan amount, interest rate, and the repayment tenure.",
+         "You can use the online EMI calculator to get an estimate of the EMI amount that you will be required to pay each month."
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/personal-banking/emi-calculator",
+        "title": "EMI Calculator - Loan EMI Calculator Online",
+        "section": "EMI Calculators › Not sure which product is right for you? › Customer support",
+        "score": 1.5277,
+        "rerank": 1.5277,
+        "sentences": [
+         "Personal assistance",
+         "No spam",
+         "Customer support",
+         "24x7 help",
+         "Get support",
+         "Research thoroughly and decide your vehicle based on features, market value, resale value, etc.",
+         "Decide how much down payment you can make.",
+         "Consider the interest when deciding on a loan tenure.",
+         "Evaluate how much you can spend on the vehicle each month including EMI, maintenance, fuel, etc.",
+         "Read the fine print of the loan product carefully and make note of all applicable charges.",
+         "Check the repayment, prepayment, and foreclosure terms and charges.",
+         "Xpress EMI",
+         "Silverspoon Dining Program",
+         "300+ exclusive AU Rewardz"
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 11003.0,
+      "path": "model",
+      "status": "answered"
+     }
+    ],
+    "path": "model",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 11005,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [],
+ "auto_pass": true,
+ "blocked": false,
+ "path": "model",
+ "latency_ms": 11005,
+ "last_latency_ms": 11005,
+ "tokens": 0,
+ "models": []
+}

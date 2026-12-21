@@ -124,6 +124,8 @@ def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
     pct = {float(m.group(1)) for m in _PCT.finditer(t)}
     # Table cells whose column header carries the unit: "MCLR (%): 11.90" or "Rate (% p.a.): 7.25"
     pct |= {float(m.group(1)) for m in re.finditer(r"\(\s*%[^)]*\)\s*\*?:\s*(\d+(?:\.\d+)?)", t)}
+    # ... or whose header names a rate: "Min of ROI: 11.50", "Rate of Interest: 9.99", "Interest Rate: 7.25"
+    pct |= {float(m.group(1)) for m in re.finditer(r"\b(?:roi|rate\s+of\s+interest|interest\s+rates?)\b[^:|\n]{0,15}:\s*(\d{1,2}(?:\.\d+)?)(?![\d,])", t, re.I)}
     inr = set()
     for m in _INR.finditer(t):
         try:
@@ -134,6 +136,8 @@ def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
     for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(lakhs?|crores?)\b", t, re.I):
         inr.add(parse_inr(m.group(1), m.group(2)))
     plain = set()
+    # "Jul’26" / "Sep '26": the year written in full is the same date
+    plain |= {2000.0 + int(m.group(1)) for m in re.finditer(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*[’'`]\s?(\d{2})\b", t, re.I)}
     for m in _NUM.finditer(t):
         try:
             plain.add(float(m.group(1).replace(",", "")))
@@ -244,6 +248,9 @@ def _is_derived_from_pair(val: float, kind: str, pool: list[float]) -> bool:
     return False
 
 
+MAX_CITES_PER_SENTENCE = 8
+
+
 def verify_answer(
     answer: str,
     *,
@@ -275,6 +282,12 @@ def verify_answer(
         res.problems.append(f"unknown citation ids {unknown}")
     if require_citation and not (res.used_ids or used_t_ids):
         res.problems.append("no citations: end every sentence of 'answer' with its source ids, e.g. [S1] or [T1]")
+    # A sentence that cites a pile of sources is not grounded in any of them ("no details are given [S1]...[S40]"):
+    # each sentence cites the few sentences it actually uses.
+    for sent in re.split(r"(?<=[.!?।])\s+|\n+", answer):
+        if len(set(CITE_S.findall(sent))) > MAX_CITES_PER_SENTENCE:
+            res.problems.append(f"a sentence cites {len(set(CITE_S.findall(sent)))} sources: cite only the few sentences it uses")
+            break
 
     # Number check:
     # - When `tool_numbers` is provided, enforce per-sentence `[T#]` provenance: a tool-computed number is

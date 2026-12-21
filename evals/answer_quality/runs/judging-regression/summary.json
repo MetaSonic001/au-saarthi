@@ -1,0 +1,150 @@
+{
+ "meta": {
+  "label": "judging-regression",
+  "when": "2026-12-22 02:52:17",
+  "provider": "openai_compat",
+  "answer_model": "gpt-6-luna",
+  "fallback_model": "gpt-5.4-mini",
+  "fast_model": "gpt-5.4-mini",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "R01",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 25450,
+   "last_latency_ms": 25450,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R07",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 26589,
+   "last_latency_ms": 26589,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "R14",
+   "category": "rates",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "loan_rates.overview",
+   "latency_ms": 1557,
+   "last_latency_ms": 1557,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P02",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2961,
+   "last_latency_ms": 2961,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P04",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 2101,
+   "last_latency_ms": 2101,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P08",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3710,
+   "last_latency_ms": 3710,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "M06",
+   "category": "multi_turn",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3887,
+   "last_latency_ms": 3761,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A02",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "router",
+   "latency_ms": 8,
+   "last_latency_ms": 8,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "A10",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "goal_fastpath",
+   "latency_ms": 2205,
+   "last_latency_ms": 2205,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  }
+ ]
+}

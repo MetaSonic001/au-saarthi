@@ -1,0 +1,434 @@
+{
+ "meta": {
+  "label": "families-baseline",
+  "when": "2026-12-22 02:26:31",
+  "provider": "openai_compat",
+  "answer_model": "gpt-6-luna",
+  "fallback_model": "gpt-5.4-mini",
+  "fast_model": "gpt-5.4-mini",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "L01",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 35470,
+   "last_latency_ms": 35470,
+   "tokens": 5856,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L02",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found",
+   "latency_ms": 33761,
+   "last_latency_ms": 33761,
+   "tokens": 3670,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L03",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 10398,
+   "last_latency_ms": 10398,
+   "tokens": 6944,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L04",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 6015,
+   "last_latency_ms": 6015,
+   "tokens": 4287,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L05",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 11005,
+   "last_latency_ms": 11005,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "L06",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 10041,
+   "last_latency_ms": 10041,
+   "tokens": 3608,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L07",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 7599,
+   "last_latency_ms": 7599,
+   "tokens": 4779,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L08",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 13367,
+   "last_latency_ms": 13367,
+   "tokens": 9930,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L09",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 4759,
+   "last_latency_ms": 4759,
+   "tokens": 8974,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "L10",
+   "category": "loans",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 5528,
+   "last_latency_ms": 5528,
+   "tokens": 3487,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "T01",
+   "category": "tables",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 14792,
+   "last_latency_ms": 14792,
+   "tokens": 9794,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "T02",
+   "category": "tables",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3203,
+   "last_latency_ms": 3203,
+   "tokens": 5229,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "T03",
+   "category": "tables",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 8427,
+   "last_latency_ms": 8427,
+   "tokens": 4211,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "T04",
+   "category": "tables",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 7477,
+   "last_latency_ms": 7477,
+   "tokens": 3765,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "T05",
+   "category": "tables",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3977,
+   "last_latency_ms": 3977,
+   "tokens": 4838,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "T06",
+   "category": "tables",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 5009,
+   "last_latency_ms": 5009,
+   "tokens": 4686,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "K01",
+   "category": "compare",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 7874,
+   "last_latency_ms": 7874,
+   "tokens": 4529,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "K02",
+   "category": "compare",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 6341,
+   "last_latency_ms": 6341,
+   "tokens": 4052,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "K03",
+   "category": "compare",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 8512,
+   "last_latency_ms": 8512,
+   "tokens": 4380,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "K04",
+   "category": "compare",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 14831,
+   "last_latency_ms": 14831,
+   "tokens": 7252,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "K05",
+   "category": "compare",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found",
+   "latency_ms": 5286,
+   "last_latency_ms": 5286,
+   "tokens": 2920,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "V01",
+   "category": "vague",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found",
+   "latency_ms": 5221,
+   "last_latency_ms": 5221,
+   "tokens": 4141,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "V02",
+   "category": "vague",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 6655,
+   "last_latency_ms": 6655,
+   "tokens": 4130,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "V03",
+   "category": "vague",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found",
+   "latency_ms": 8349,
+   "last_latency_ms": 8349,
+   "tokens": 3492,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "V04",
+   "category": "vague",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "rate_overview.build",
+   "latency_ms": 9713,
+   "last_latency_ms": 1791,
+   "tokens": 3366,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "V05",
+   "category": "vague",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found",
+   "latency_ms": 6850,
+   "last_latency_ms": 6850,
+   "tokens": 7361,
+   "models": [
+    "gpt-6-luna"
+   ],
+   "failed": []
+  },
+  {
+   "id": "G07",
+   "category": "goals",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 4317,
+   "last_latency_ms": 4317,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  }
+ ]
+}

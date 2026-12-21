@@ -29,7 +29,7 @@ from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import blocks as blk
-from saarthi.rag import evidence, goal_fastpath, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
+from saarthi.rag import evidence, goal_fastpath, loan_rates, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
 from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
@@ -224,13 +224,13 @@ class Engine:
             ts = decision.troubleshoot
             pick = lambda d: d.get(lang.value) or d.get("en", "") if isinstance(d, dict) else str(d)  # noqa: E731
             options = [{"label": pick(o["label"]), "ask": pick(o["ask"])} for o in ts.get("options", [])]
-            card, buttons = conv.channel_card(ts, cfg)
+            card, buttons = conv.channel_card(ts, cfg) if ts.get("channels") else (None, [])
             ans = Answer(
                 status=AnswerStatus.ANSWERED,
                 intent=Intent.INFORMATION,
                 lang=lang,
                 text=ts.get(f"prompt_{lang.value}") or ts.get("prompt", ""),
-                cards=[Card(type="chooser", title="", data={"id": ts.get("id"), "options": options}), card],
+                cards=[Card(type="chooser", title="", data={"id": ts.get("id"), "options": options}), *([card] if card else [])],
                 actions=buttons,
                 verified=True,
             )
@@ -569,6 +569,11 @@ class Engine:
             if loan_ask := tool_fastpaths.loan_table_asked(question, search_query):
                 _commit_slots(ag.BankingSlots(product="emi", amount=loan_ask[0], loan_rate_pct=loan_ask[1], loan_type=turn_slots.loan_type))
                 return done(await tool_fastpaths.build_loan_table(cfg, loan_ask, question, lang, trusted_link=tlink))
+            if rdg := goal_fastpath.rd_goal_asked(question, search_query):  # "₹2 lakh in 2 years through an RD: how much a month?"
+                said = ag.extract_category(question) or prev_slots.customer_category
+                if rdg_ans := await goal_fastpath.build_rd_goal(self.pages, cfg, rdg, lang, extra_urls=urls, category=said):
+                    _commit_slots(ag.BankingSlots(product="rd", tenure_months=rdg[1], customer_category=said))
+                    return done(rdg_ans, "goal_fastpath.rd")
             if goal := goal_fastpath.goal_asked(question, search_query):  # "will ₹5 lakh become ₹6 lakh?", "double in how long?"
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, goal, lang, extra_urls=urls, category=said):
@@ -613,6 +618,9 @@ class Engine:
                         )
                     )
                     return done(inc_ans)
+            if loan_rates.overview_asked(question):  # "What rates does AU charge on different loans?": AU's own table
+                if lr_ans := await loan_rates.build_overview(self.pages, cfg, lang):
+                    return done(lr_ans, "loan_rates.overview")
             if emi_nr := tool_fastpaths.emi_without_rate_asked(question, search_query):
                 if emi_ans := await tool_fastpaths.build_emi_from_index(
                     chunks, cfg, emi_nr, question, lang, reader=self.pages, extra_urls=urls, trusted_link=tlink
@@ -794,6 +802,7 @@ class Engine:
                 simple=req.simple,
                 tenure_rows=rows,
                 tables=tables_payload,
+                compare=facets(question) or facets(search_query),
             )
             trace.note("prompt", attempt=attempt, messages=msgs)
             try:

@@ -86,6 +86,8 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
     if any(re.search(p, q, re.I) for p in cfg.get("human_patterns", [])):
         return RouteDecision(Intent.HUMAN, labels=inj.labels, minor=minor)
     for ts in cfg.get("troubleshoot", []):
+        if ts.get("first_turn_only") and has_history:
+            continue  # "What rate will I get?" after "I want an FD" is about the FD: the conversation already says which
         if any(re.search(p, q, re.I) for p in ts.get("patterns", [])):
             return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
     if (_GREETING.match(q) and not (has_history and re.fullmatch(r"\s*ok(ay)?\W*", q, re.I))) or _CAPABILITY.match(q):

@@ -429,6 +429,19 @@ rate_tables:
   fd_bulk: { url: "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates", bulk: true }
   rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates" }
   savings: { url: "https://www.au.bank.in/interest-rates/savings-account-interest-rates" }
+  # Rates of interest AU charged last quarter, per loan type (min / max / average): the rate an EMI estimate uses when
+  # the customer gives none. products: our loan type -> patterns for AU's row label on that page.
+  loans_roi:
+    url: "https://www.au.bank.in/interest-rates/rates-previous-quarter-roi"
+    products:
+      car: ["^wheels$"]
+      two_wheeler: ["2\\s*wheeler"]
+      home: ["^home loan"]
+      gold: ["^gold loan"]
+      personal: ["^personal loan"]
+      business: ["^business banking"]
+    # how an EMI answer names the row (AU's row label "Wheels" covers its vehicle loans)
+    names: { car: "vehicle ('Wheels')", two_wheeler: "two-wheeler" }
 
 # "Accounts you may be eligible for": tags only. Rates and balances shown come from crawled pages (cited).
 eligibility:
@@ -742,6 +755,11 @@ companion_searches:
   - id: premature_withdrawal
     patterns: ["\\bpre-?mature", "\\b(break|breaking|close|closing|withdraw|withdrawing|encash)\\b.{0,30}\\b(fd|fixed deposit|deposit|rd|recurring deposit)\\b.{0,30}\\b(early|before|penalt)", "\\b(fd|fixed deposit|rd)\\b.{0,30}\\b(break|tod|todna|todne|close|withdraw)", "\\b(fd|rd)\\b.{0,20}\\bpenalt", "समय से पहले", "(एफडी|FD).{0,20}(तोड़|बंद)"]
     search: "no interest is paid if the fixed deposit is withdrawn within 7 days of booking"
+  # AU's loan rates are published as "Rate of interest (ROI)" tables (the rates charged last quarter, per loan type),
+  # words a "loan interest rate" question doesn't share: the companion search brings that table into the context.
+  - id: loan_rates
+    patterns: ["\\b(loans?|emi)\\b.{0,40}\\b(interest|rates?|roi|byaj)\\b", "\\b(interest|rates?|roi|byaj)\\b.{0,40}\\bloans?\\b", "(लोन|ऋण).{0,30}(ब्याज|दर)", "(ब्याज|दर).{0,30}(लोन|ऋण)"]
+    search: "Previous Quarter ROI rates offered to customers Product Min of ROI Max of ROI Average of ROI"
 
 # Troubleshooting: a vague problem ("my debit card isn't working") first asks which problem it is. Each choice asks a
 # specific question that is answered from AU's pages like any other (or goes to the secure-channel path); the
@@ -777,6 +795,44 @@ troubleshoot:
       - label: { en: "Raise a complaint", hi: "शिकायत दर्ज करें", hinglish: "Complaint register karein" }
         ask: { en: "How do I raise a complaint with AU Bank?", hi: "AU बैंक में शिकायत कैसे दर्ज करें?", hinglish: "AU Bank mein complaint kaise register karein?" }
     channels: [helpline, branch]
+  # A rate or charge question that names no product: ask which product first (the chooser states no figures). Only
+  # on a first turn: later turns take the product from the conversation ("I want an FD" -> "What rate will I get?").
+  - id: which_rate
+    first_turn_only: true
+    patterns:
+      - "^(?!.*\\b(?:fds?|rds?|fixed|recurring|deposits?|savings?|accounts?|a/c|loans?|home|housing|car|gold|personal|business|cards?|mclr|fcnr|nre|nro|rfc|green|emi|salary|current|vehicle|bike|wheeler|tractor|lap|overdraft|ppf|insurance|locker|neft|rtgs|imps|upi|cheque|atm|highest|best|max\\w*|top|lowest|senior)\\b)(?!.*(?:लोन|एफडी|एफ़डी|आरडी|बचत|खाता|खाते|कार्ड|जमा|ऋण|सेविंग|अकाउंट|खाते|डिपॉजिट|डिपॉज़िट|फिक्स्ड|होम|गोल्ड|पर्सनल|कार\\b|वाहन|गृह|वरिष्ठ|सीनियर|सबसे))\\W*(?:what|which|how\\s+much)\\b[^?]{0,40}\\b(?:rates?|interest|roi)\\b[^?]{0,30}\\??\\W*$"
+      - "^(?!.*\\b(?:fds?|rds?|fixed|recurring|deposits?|savings?|accounts?|a/c|loans?|home|housing|car|gold|personal|business|cards?|mclr|fcnr|nre|nro|rfc|green|emi|salary|current|vehicle|bike|wheeler|tractor|lap|overdraft|ppf|insurance|locker|neft|rtgs|imps|upi|cheque|atm|highest|best|max\\w*|top|lowest|senior)\\b)\\W*(?:interest\\s+rates?|rates?\\s+of\\s+interest|rates?)\\W*$"
+      - "^(?!.*\\b(?:fds?|rds?|fixed|recurring|deposits?|savings?|accounts?|a/c|loans?|home|housing|car|gold|personal|business|cards?|mclr|fcnr|nre|nro|rfc|green|emi|salary|current|vehicle|bike|wheeler|tractor|lap|overdraft|ppf|insurance|locker|neft|rtgs|imps|upi|cheque|atm|highest|best|max\\w*|top|lowest|senior)\\b)\\W*(?:kitna|kitni|kya|kaunsa)\\b[^?]{0,30}\\b(?:interest|byaj|biyaj|rate)\\b[^?]{0,30}\\??\\W*$"
+      - "^(?!.*(?:लोन|एफडी|एफ़डी|आरडी|बचत|खाता|खाते|कार्ड|जमा|ऋण|सेविंग|अकाउंट|खाते|डिपॉजिट|डिपॉज़िट|फिक्स्ड|होम|गोल्ड|पर्सनल|कार\\b|वाहन|गृह|वरिष्ठ|सीनियर|सबसे))[^a-z]{0,40}(?:(?:कितना|कितनी|क्या)\\s[^?]{0,25}(?:ब्याज|दर)|(?:ब्याज|दर)[^?]{0,25}(?:कितना|कितनी|क्या))[^?]{0,25}\\??\\W*$"
+    prompt: "Which rate would you like to know?"
+    prompt_hi: "आप किसकी ब्याज दर जानना चाहते हैं?"
+    prompt_hinglish: "Aap kiska rate jaanna chahte hain?"
+    options:
+      - label: { en: "Fixed deposit (FD)", hi: "सावधि जमा (FD)", hinglish: "Fixed deposit (FD)" }
+        ask: { en: "What are AU's current FD interest rates?", hi: "AU की मौजूदा FD ब्याज दरें क्या हैं?", hinglish: "AU ki current FD interest rates kya hain?" }
+      - label: { en: "Recurring deposit (RD)", hi: "आवर्ती जमा (RD)", hinglish: "Recurring deposit (RD)" }
+        ask: { en: "What are the current recurring deposit interest rates?", hi: "मौजूदा RD ब्याज दरें क्या हैं?", hinglish: "Current RD interest rates kya hain?" }
+      - label: { en: "Savings account", hi: "बचत खाता", hinglish: "Savings account" }
+        ask: { en: "What is the interest rate on an AU savings account?", hi: "AU बचत खाते पर ब्याज दर क्या है?", hinglish: "AU savings account par interest rate kya hai?" }
+      - label: { en: "Loans", hi: "लोन", hinglish: "Loans" }
+        ask: { en: "What interest rates does AU charge on different types of loans?", hi: "AU अलग-अलग लोन पर कितनी ब्याज दर लेता है?", hinglish: "AU alag-alag loans par kitna interest rate leta hai?" }
+  - id: which_charges
+    first_turn_only: true
+    patterns:
+      - "^(?!.*\\b(?:fds?|rds?|fixed|recurring|deposits?|savings?|accounts?|a/c|loans?|home|housing|car|gold|personal|business|cards?|mclr|fcnr|nre|nro|rfc|green|emi|salary|current|vehicle|bike|wheeler|tractor|lap|overdraft|ppf|insurance|locker|neft|rtgs|imps|upi|cheque|atm|highest|best|max\\w*|top|lowest|senior|penalty)\\b)(?!.*(?:लोन|एफडी|एफ़डी|आरडी|बचत|खाता|खाते|कार्ड|जमा|ऋण|सेविंग|अकाउंट|खाते|डिपॉजिट|डिपॉज़िट|फिक्स्ड|होम|गोल्ड|पर्सनल|कार\\b|वाहन|गृह|वरिष्ठ|सीनियर|सबसे))\\W*(?:what|which|how\\s+much)\\b[^?]{0,30}\\b(?:charges?|fees?)\\b[^?]{0,20}\\??\\W*$"
+      - "^(?!.*\\b(?:fds?|rds?|fixed|recurring|deposits?|savings?|accounts?|a/c|loans?|home|housing|car|gold|personal|business|cards?|mclr|fcnr|nre|nro|rfc|green|emi|salary|current|vehicle|bike|wheeler|tractor|lap|overdraft|ppf|insurance|locker|neft|rtgs|imps|upi|cheque|atm|highest|best|max\\w*|top|lowest|senior)\\b)\\W*(?:charges?|fees?|kya\\s+charges?\\s+(?:hai|hain|lagte\\s+hain)|charges?\\s+kya\\s+(?:hai|hain))\\W*$"
+    prompt: "Which charges would you like to know about?"
+    prompt_hi: "आप किस शुल्क के बारे में जानना चाहते हैं?"
+    prompt_hinglish: "Aap kis charge ke baare mein jaanna chahte hain?"
+    options:
+      - label: { en: "Savings account", hi: "बचत खाता", hinglish: "Savings account" }
+        ask: { en: "What are the charges on an AU savings account?", hi: "AU बचत खाते पर कौन-से शुल्क लगते हैं?", hinglish: "AU savings account par kaun se charges lagte hain?" }
+      - label: { en: "Debit card", hi: "डेबिट कार्ड", hinglish: "Debit card" }
+        ask: { en: "What are the annual fee and charges on an AU debit card?", hi: "AU डेबिट कार्ड की सालाना फीस और शुल्क क्या हैं?", hinglish: "AU debit card ki annual fee aur charges kya hain?" }
+      - label: { en: "Closing an FD early", hi: "FD समय से पहले बंद करना", hinglish: "FD jaldi band karna" }
+        ask: { en: "What is the penalty for closing an FD before maturity?", hi: "FD समय से पहले बंद करने पर कितना जुर्माना है?", hinglish: "FD maturity se pehle band karne par kitni penalty hai?" }
+      - label: { en: "Loans", hi: "लोन", hinglish: "Loans" }
+        ask: { en: "What are the processing fees and charges on AU loans?", hi: "AU लोन पर प्रोसेसिंग फीस और शुल्क क्या हैं?", hinglish: "AU loans par processing fees aur charges kya hain?" }
 
 topic_routes:
   - id: schedule_of_charges

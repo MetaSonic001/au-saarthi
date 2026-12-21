@@ -234,3 +234,90 @@ async def build_goal(
     ]
     ro._stamp(cites, tables)
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)
+
+
+# ---------------------------------------------------------------- RD: monthly saving for a target
+_RD_Q = re.compile(r"\b(rds?|recurring\s+deposits?)\b|आरडी", re.I)
+_MONTHLY_SAVE = re.compile(
+    r"\b(every\s+month|each\s+month|per\s+month|a\s+month|monthly|har\s+mahine|mahine)\b|हर\s+महीने|प्रति\s+माह|महीने",
+    re.I,
+)
+# The ask is the instalment ("how much should I save a month"), not the maturity ("how much will I get").
+_HOW_MUCH = re.compile(
+    r"\bhow\s+much\b[^?.]{0,30}\b(save|deposit|invest|put|keep|pay)\b|\bwhat\s+(?:monthly\s+)?(?:amount|instal?ments?)\b"
+    r"|\b(kitna|kitne|kitni)\b[^?.]{0,20}\b(jama|save|invest|daalu\w*|dalu\w*|bachau\w*)\b"
+    r"|\b(jama|save|invest)\b[^?.]{0,20}\b(kitna|kitne|kitni)\b|कितना[^?।]{0,20}(जमा|बचत|निवेश)|(जमा|बचत|निवेश)[^?।]{0,20}कितना",
+    re.I,
+)
+
+T.update(
+    {
+        "rd_need": {
+            "en": "To have **{g}** in **{d}**, save about **{n} a month** in an AU RD ({t}, **{r}** p.a.).",
+            "hi": "**{d}** में **{g}** पाने के लिए AU RD में हर महीने लगभग **{n}** जमा करें ({t}, **{r}** सालाना)।",
+            "hinglish": "**{d}** mein **{g}** paane ke liye AU RD mein har mahine lagbhag **{n}** jama karein ({t}, **{r}** p.a.).",
+        },
+        "rd_need_senior": {
+            "en": " A senior citizen would need about **{n} a month** (**{r}** p.a.).",
+            "hi": " वरिष्ठ नागरिक को हर महीने लगभग **{n}** चाहिए (**{r}** सालाना)।",
+            "hinglish": " Senior citizen ko har mahine lagbhag **{n}** chahiye (**{r}** p.a.).",
+        },
+        "rd_paid": {
+            "en": "You pay in {p} and earn about {i} interest.",
+            "hi": "आप कुल {p} जमा करते हैं और लगभग {i} ब्याज मिलता है।",
+            "hinglish": "Aap kul {p} jama karte hain aur lagbhag {i} interest milta hai.",
+        },
+    }
+)
+
+
+def rd_goal_asked(question: str, search_query: str = "") -> tuple[float, float] | None:
+    """`(target_inr, months)` for "I want ₹2 lakh in 2 years through an RD: how much a month?"."""
+    q = question
+    if not _RD_Q.search(q) or not _MONTHLY_SAVE.search(q) or not _HOW_MUCH.search(q):
+        return None
+    amts = _amounts(q)
+    months = asked_tenure(q)
+    if len(amts) != 1 or not months or not 3 <= months <= 120:
+        return None
+    return amts[0], months
+
+
+async def build_rd_goal(
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    ask: tuple[float, float],
+    lang: Lang,
+    *,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    category: str | None = None,
+) -> Answer | None:
+    from saarthi.calculators.deposits import _rd_factor
+
+    target, months = ask
+    tables = await rtab.tables_for(reader, cfg, "rd", extra_urls)
+    reg = rtab.pick(tables, "rd", "regular")
+    if not reg:
+        return None
+    sen = rtab.pick(tables, "rd", "senior")
+    lead = sen if category == "senior" and sen else reg
+    r = lead.at(months)
+    if not r:
+        return None
+    L = lang.value
+    cites = jr.Cites()
+    n = cites.add(r.sentence, r.chunk)
+    m = round(months)
+    monthly = math.ceil(target / _rd_factor(r.rate, m, lead.compounding(r)) / 10) * 10
+    tag = {"en": ", senior-citizen rate", "hi": ", वरिष्ठ नागरिक दर", "hinglish": ", senior citizen rate"}[L] if lead is sen else ""
+    lines = [_t("rd_need", L).format(g=ro.inr(target), d=ro._duration(months, L), n=ro.inr(monthly), t=ro._tenure(r) + tag, r=r.rate_text) + f" [{n}]"]
+    if lead is reg and sen and (rs := sen.at(months)):
+        ns = cites.add(rs.sentence, rs.chunk)
+        ms = math.ceil(target / _rd_factor(rs.rate, m, sen.compounding(rs)) / 10) * 10
+        lines.append(_t("rd_need_senior", L).format(n=ro.inr(ms), r=rs.rate_text) + f" [{ns}]")
+    lines.append(_t("rd_paid", L).format(p=ro.inr(monthly * m), i=ro.inr(target - monthly * m)))
+    lines.append(_t("estimate", L))
+    card = ro.calculator_card("rd", reg, sen, "senior" if lead is sen else "regular", months, monthly, L, cites)
+    card = card.model_copy(update={"data": {**card.data, "target": int(target)}})
+    ro._stamp(cites, tables)
+    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=[card], verified=True)

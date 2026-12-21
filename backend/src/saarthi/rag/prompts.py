@@ -68,6 +68,13 @@ Answer the QUESTION using ONLY the SOURCES. Rules:
    change the result for this customer (how slabs apply, exceptions, premature withdrawal, eligibility, tax). Use it
    instead of bullets when the answer has a table block. Never restate table rows or rates there
    (the table shows them); each item states one condition from its one cited sentence.
+14. COMPARE (when given) lists the products the customer is comparing. Answer with a comparison card: "columns" =
+   ["Feature", <each product>]; 3-6 rows for features that each product's own sources describe (who can open it, how
+   money goes in, tenure, interest rate or how it is set, withdrawal or premature closure, tax, currency, purpose).
+   Each cell states that product's own fact, in a few words, citing that product's own source. Leave out a feature
+   unless every product's sources describe it. The difference is what the cells show side by side: no source has to
+   state the difference, so never refuse a comparison for that reason. "answer": one sentence on the main
+   difference, citing the cells' sources.
 Output JSON only:
 {"answerable": bool,
  "answer": string,
@@ -159,6 +166,7 @@ def answer_messages(
     simple: bool = False,
     tenure_rows: list[str] | None = None,
     tables: list[dict[str, Any]] | None = None,
+    compare: list[str] | None = None,
 ) -> list[dict[str, str]]:
     payload = {
         "LANGUAGE": lang,
@@ -173,6 +181,8 @@ def answer_messages(
         payload["TENURE_ROWS"] = tenure_rows
     if tables:
         payload["TABLES"] = tables
+    if compare and len(compare) >= 2:
+        payload["COMPARE"] = compare
     msgs = [
         {"role": "system", "content": ANSWER_SYSTEM},
         {

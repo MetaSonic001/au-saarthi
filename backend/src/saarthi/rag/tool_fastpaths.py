@@ -19,6 +19,7 @@ from saarthi.calculators.schemas import CitationRef
 from saarthi.conversion import journeys as jr
 from saarthi.conversion.products import button
 from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Intent, Lang
+from saarthi.rag import loan_rates
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
@@ -730,6 +731,13 @@ async def build_emi_from_index(
                 found = _extract_loan_rate_from_chunks(page_chunks, loan_type)
                 if found:
                     break
+    roi_basis = None
+    if not found and reader is not None:
+        # No rate on the product pages: AU's average rate charged on this loan type last quarter (its ROI disclosure).
+        period, roi = await loan_rates.table(reader, cfg)
+        if row := loan_rates.row_for(roi, loan_type, cfg):
+            found = (row.average, row.sentence, row.chunk, "roi")
+            roi_basis = (row, period)
     if not found:
         return None
     rate, sentence, chunk, _rate_note = found
@@ -762,6 +770,27 @@ async def build_emi_from_index(
             f"(interest **~{ro.inr(sm['total_interest'])}**, total **~{ro.inr(sm['total_payable'])}**). Apni rate ke liye slider badlein."
         ),
     }[L]
+    if roi_basis:
+        row, period = roi_basis
+        rng = f"{row.low:.2f}%–{row.high:.2f}%"
+        text = {
+            "en": (
+                f"Estimated EMI: **~{ro.inr(sm['emi'])}/month** for **{ro.inr(principal)}** over **{dur_lbl}** at **{rate:.2f}% p.a.**, "
+                f"AU's average rate on {loan_rates.name_for(loan_type, row, cfg)} loans in {period} (rates charged ranged {rng}) [{n}]. "
+                f"Interest **~{ro.inr(sm['total_interest'])}**, total **~{ro.inr(sm['total_payable'])}**. "
+                "Your rate is set on approval; adjust the slider below for your sanctioned rate."
+            ),
+            "hi": (
+                f"अनुमानित EMI: **~{ro.inr(sm['emi'])}/माह** — **{ro.inr(principal)}**, **{dur_lbl}**, **{rate:.2f}%** सालाना पर: "
+                f"{period} में AU की {loan_rates.name_for(loan_type, row, cfg)} लोन पर औसत दर (दरें {rng} रहीं) [{n}]। ब्याज **~{ro.inr(sm['total_interest'])}**, "
+                f"कुल **~{ro.inr(sm['total_payable'])}**। आपकी दर मंज़ूरी पर तय होती है; अपनी दर के लिए स्लाइडर बदलें।"
+            ),
+            "hinglish": (
+                f"Est. EMI: **~{ro.inr(sm['emi'])}/month** — **{ro.inr(principal)}**, **{dur_lbl}**, **{rate:.2f}% p.a.** par: "
+                f"{period} mein AU ka {loan_rates.name_for(loan_type, row, cfg)} loans par average rate (rates {rng} rahi) [{n}]. Interest **~{ro.inr(sm['total_interest'])}**, "
+                f"total **~{ro.inr(sm['total_payable'])}**. Aapka rate approval par tay hota hai; apni rate ke liye slider badlein."
+            ),
+        }[L]
 
     calc_card = Card(
         type="calc_result",

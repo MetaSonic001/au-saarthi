@@ -1,0 +1,1031 @@
+{
+ "attempts": 1,
+ "id": "G02",
+ "category": "goals",
+ "turns": [
+  {
+   "q": "Will ₹5 lakh in an FD for 2 years become ₹6 lakh?",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "In **2 years** at **7.25%** p.a. (18 months 1 day to 24 months), **₹5,00,000** grows to about **₹5,77,270**: about **₹22,730** short of **₹6,00,000**. [1] At AU's current rate, **₹5,00,000** grows to about **₹6,03,548** in **30 months** (24 months 1 day to 30 months, **7.60%** p.a.), the shortest published tenure that reaches **₹6,00,000**. [2] This is an estimate at today's published rates, before TDS, not a guarantee: the rate is fixed when you book, and AU's figure at booking is final.",
+    "simple": null,
+    "citations": [
+     {
+      "n": 1,
+      "sentence_id": "b0937fcfd8de1ede4954:7",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 18 months 1 days to 24 months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A7:~:text=18%20months%201%20days%20to%2024%20months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 2,
+      "sentence_id": "b0937fcfd8de1ede4954:8",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60% | Annualized Yield: 7.82%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A8:~:text=24%20Months%201%20Day%20to%2030%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 3,
+      "sentence_id": "b0937fcfd8de1ede4954:3",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25% | Annualized Yield: 5.35%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A3:~:text=3%20Months%201%20Day%20to%206%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 4,
+      "sentence_id": "b0937fcfd8de1ede4954:4",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35% | Annualized Yield: 6.50%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A4:~:text=6%20Months%201%20Day%20to%2012%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 5,
+      "sentence_id": "b0937fcfd8de1ede4954:5",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A5:~:text=12%20Months%201%20Day%20to%2015%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 6,
+      "sentence_id": "b0937fcfd8de1ede4954:6",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A6:~:text=15%20Months%201%20Day%20to%2018%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 7,
+      "sentence_id": "b0937fcfd8de1ede4954:9",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A9:~:text=30%20Months%201%20Day%20to%2036%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 8,
+      "sentence_id": "fca51a6065a1085a4bda:0",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 36 Months 1 Day to 45 Months | Interest Rates (per annum): 7.00% | Annualized Yield: 7.19%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=fca51a6065a1085a4bda%3A0:~:text=36%20Months%201%20Day%20to%2045%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 9,
+      "sentence_id": "fca51a6065a1085a4bda:1",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 45 Months 1 Day to less than 60 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=fca51a6065a1085a4bda%3A1:~:text=45%20Months%201%20Day%20to%20less%20than%2060%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 10,
+      "sentence_id": "fca51a6065a1085a4bda:2",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=fca51a6065a1085a4bda%3A2:~:text=60%20Months%20to%20120%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 11,
+      "sentence_id": "b0937fcfd8de1ede4954:1",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 3.50%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A1:~:text=7%20Days%20to%201%20Month%2015%20Days",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 12,
+      "sentence_id": "b0937fcfd8de1ede4954:2",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "quote": "Tenures: 1 Month 16 Days to 3 Months | Interest Rates (per annum): 4.75%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A2:~:text=1%20Month%2016%20Days%20to%203%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 13,
+      "sentence_id": "cff77fb6d86bfd94d620:1",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (Per annum): 4.00%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A1:~:text=7%20Days%20to%201%20Month%2015%20Days",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 14,
+      "sentence_id": "cff77fb6d86bfd94d620:2",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 1 Month 16 Days to 3 Months | Interest Rates (Per annum): 5.25%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A2:~:text=1%20Month%2016%20Days%20to%203%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 15,
+      "sentence_id": "cff77fb6d86bfd94d620:3",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 3 Months 1 Day to 6 Months | Interest Rates (Per annum): 5.75% | Annualized Yield: 5.88%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A3:~:text=3%20Months%201%20Day%20to%206%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 16,
+      "sentence_id": "cff77fb6d86bfd94d620:4",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (Per annum): 6.85% | Annualized Yield: 7.03%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A4:~:text=6%20Months%201%20Day%20to%2012%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 17,
+      "sentence_id": "cff77fb6d86bfd94d620:5",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A5:~:text=12%20Months%201%20Day%20to%2015%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 18,
+      "sentence_id": "cff77fb6d86bfd94d620:6",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 15 Months 1 Day to 18 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A6:~:text=15%20Months%201%20Day%20to%2018%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 19,
+      "sentence_id": "cff77fb6d86bfd94d620:7",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 18 months 1 days to 24 months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A7:~:text=18%20months%201%20days%20to%2024%20months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 20,
+      "sentence_id": "cff77fb6d86bfd94d620:8",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 24 Months 1 Day to 30 Months | Interest Rates (Per annum): 8.10% | Annualized Yield: 8.35%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A8:~:text=24%20Months%201%20Day%20to%2030%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 21,
+      "sentence_id": "cff77fb6d86bfd94d620:9",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 30 Months 1 Day to 36 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=cff77fb6d86bfd94d620%3A9:~:text=30%20Months%201%20Day%20to%2036%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 22,
+      "sentence_id": "06ff6770ef86281fbe7a:0",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 36 Months 1 Day to 45 Months | Interest Rates (Per annum): 7.50% | Annualized Yield: 7.71%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=06ff6770ef86281fbe7a%3A0:~:text=36%20Months%201%20Day%20to%2045%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 23,
+      "sentence_id": "06ff6770ef86281fbe7a:1",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 45 Months 1 Day to less than 60 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=06ff6770ef86281fbe7a%3A1:~:text=45%20Months%201%20Day%20to%20less%20than%2060%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     },
+     {
+      "n": 24,
+      "sentence_id": "06ff6770ef86281fbe7a:2",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+      "quote": "Tenures: 60 Months to 120 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%",
+      "last_crawled": "2026-12-16T13:52:52.800284",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=06ff6770ef86281fbe7a%3A2:~:text=60%20Months%20to%20120%20Months",
+      "kind": "page",
+      "pdf_page": 0,
+      "published": null,
+      "effective": "16 December 2026"
+     }
+    ],
+    "cards": [
+     {
+      "type": "comparison",
+      "title": "What ₹5,00,000 grows to, by tenure",
+      "data": {
+       "columns": [
+        "Rate (p.a.)",
+        "Maturity"
+       ],
+       "rows": [
+        {
+         "label": "6 months",
+         "cells": [
+          {
+           "text": "5.25%",
+           "cite": 3
+          },
+          {
+           "text": "₹5,13,211"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "1 year",
+         "cells": [
+          {
+           "text": "6.35%",
+           "cite": 4
+          },
+          {
+           "text": "₹5,32,514"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "15 months",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 5
+          },
+          {
+           "text": "₹5,46,985"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "18 months",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 6
+          },
+          {
+           "text": "₹5,56,899"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "2 years",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 1
+          },
+          {
+           "text": "₹5,77,270"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "30 months",
+         "cells": [
+          {
+           "text": "7.60%",
+           "cite": 2
+          },
+          {
+           "text": "₹6,03,548"
+          }
+         ],
+         "highlight": true
+        },
+        {
+         "label": "3 years",
+         "cells": [
+          {
+           "text": "7.25%",
+           "cite": 7
+          },
+          {
+           "text": "₹6,20,273"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "45 months",
+         "cells": [
+          {
+           "text": "7.00%",
+           "cite": 8
+          },
+          {
+           "text": "₹6,48,614"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "59 months",
+         "cells": [
+          {
+           "text": "6.75%",
+           "cite": 9
+          },
+          {
+           "text": "₹6,94,884"
+          }
+         ],
+         "highlight": false
+        },
+        {
+         "label": "10 years",
+         "cells": [
+          {
+           "text": "6.75%",
+           "cite": 10
+          },
+          {
+           "text": "₹9,76,501"
+          }
+         ],
+         "highlight": false
+        }
+       ],
+       "source": {
+        "title": "Check Current FD Interest Rates 2026",
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "effective": "16 Dec 2026"
+       },
+       "first_column": "Tenure"
+      }
+     },
+     {
+      "type": "fd_calculator",
+      "title": "FD returns · illustration",
+      "data": {
+       "rate": 7.25,
+       "rate_text": "7.25%",
+       "citation_n": 1,
+       "quote": "Tenures: 18 months 1 days to 24 months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+       "tenure": "18 months 1 days to 24 months",
+       "months": 24.0,
+       "category": "regular",
+       "table": [
+        {
+         "lo": 0.2301,
+         "hi": 1.4932,
+         "rate": 3.5,
+         "rate_text": "3.50%",
+         "tenure": "7 Days to 1 Month 15 Days",
+         "n": 0,
+         "cite": 11
+        },
+        {
+         "lo": 1.526,
+         "hi": 3.0,
+         "rate": 4.75,
+         "rate_text": "4.75%",
+         "tenure": "1 Month 16 Days to 3 Months",
+         "n": 0,
+         "cite": 12
+        },
+        {
+         "lo": 3.0329,
+         "hi": 6.0,
+         "rate": 5.25,
+         "rate_text": "5.25%",
+         "tenure": "3 Months 1 Day to 6 Months",
+         "n": 4,
+         "cite": 3
+        },
+        {
+         "lo": 6.0329,
+         "hi": 12.0,
+         "rate": 6.35,
+         "rate_text": "6.35%",
+         "tenure": "6 Months 1 Day to 12 Months",
+         "n": 4,
+         "cite": 4
+        },
+        {
+         "lo": 12.0329,
+         "hi": 15.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "12 Months 1 Day to 15 Months",
+         "n": 4,
+         "cite": 5
+        },
+        {
+         "lo": 15.0329,
+         "hi": 18.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "15 Months 1 Day to 18 Months",
+         "n": 4,
+         "cite": 6
+        },
+        {
+         "lo": 18.0329,
+         "hi": 24.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "18 months 1 days to 24 months",
+         "n": 4,
+         "cite": 1
+        },
+        {
+         "lo": 24.0329,
+         "hi": 30.0,
+         "rate": 7.6,
+         "rate_text": "7.60%",
+         "tenure": "24 Months 1 Day to 30 Months",
+         "n": 4,
+         "cite": 2
+        },
+        {
+         "lo": 30.0329,
+         "hi": 36.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "30 Months 1 Day to 36 Months",
+         "n": 4,
+         "cite": 7
+        },
+        {
+         "lo": 36.0329,
+         "hi": 45.0,
+         "rate": 7.0,
+         "rate_text": "7.00%",
+         "tenure": "36 Months 1 Day to 45 Months",
+         "n": 4,
+         "cite": 8
+        },
+        {
+         "lo": 45.0329,
+         "hi": 59.999,
+         "rate": 6.75,
+         "rate_text": "6.75%",
+         "tenure": "45 Months 1 Day to less than 60 Months",
+         "n": 4,
+         "cite": 9
+        },
+        {
+         "lo": 60.0,
+         "hi": 120.0,
+         "rate": 6.75,
+         "rate_text": "6.75%",
+         "tenure": "60 Months to 120 Months",
+         "n": 4,
+         "cite": 10
+        }
+       ],
+       "table_senior": [
+        {
+         "lo": 0.2301,
+         "hi": 1.4932,
+         "rate": 4.0,
+         "rate_text": "4.00%",
+         "tenure": "7 Days to 1 Month 15 Days",
+         "n": 0,
+         "cite": 13
+        },
+        {
+         "lo": 1.526,
+         "hi": 3.0,
+         "rate": 5.25,
+         "rate_text": "5.25%",
+         "tenure": "1 Month 16 Days to 3 Months",
+         "n": 0,
+         "cite": 14
+        },
+        {
+         "lo": 3.0329,
+         "hi": 6.0,
+         "rate": 5.75,
+         "rate_text": "5.75%",
+         "tenure": "3 Months 1 Day to 6 Months",
+         "n": 4,
+         "cite": 15
+        },
+        {
+         "lo": 6.0329,
+         "hi": 12.0,
+         "rate": 6.85,
+         "rate_text": "6.85%",
+         "tenure": "6 Months 1 Day to 12 Months",
+         "n": 4,
+         "cite": 16
+        },
+        {
+         "lo": 12.0329,
+         "hi": 15.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "12 Months 1 Day to 15 Months",
+         "n": 4,
+         "cite": 17
+        },
+        {
+         "lo": 15.0329,
+         "hi": 18.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "15 Months 1 Day to 18 Months",
+         "n": 4,
+         "cite": 18
+        },
+        {
+         "lo": 18.0329,
+         "hi": 24.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "18 months 1 days to 24 months",
+         "n": 4,
+         "cite": 19
+        },
+        {
+         "lo": 24.0329,
+         "hi": 30.0,
+         "rate": 8.1,
+         "rate_text": "8.10%",
+         "tenure": "24 Months 1 Day to 30 Months",
+         "n": 4,
+         "cite": 20
+        },
+        {
+         "lo": 30.0329,
+         "hi": 36.0,
+         "rate": 7.75,
+         "rate_text": "7.75%",
+         "tenure": "30 Months 1 Day to 36 Months",
+         "n": 4,
+         "cite": 21
+        },
+        {
+         "lo": 36.0329,
+         "hi": 45.0,
+         "rate": 7.5,
+         "rate_text": "7.50%",
+         "tenure": "36 Months 1 Day to 45 Months",
+         "n": 4,
+         "cite": 22
+        },
+        {
+         "lo": 45.0329,
+         "hi": 59.999,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "45 Months 1 Day to less than 60 Months",
+         "n": 4,
+         "cite": 23
+        },
+        {
+         "lo": 60.0,
+         "hi": 120.0,
+         "rate": 7.25,
+         "rate_text": "7.25%",
+         "tenure": "60 Months to 120 Months",
+         "n": 4,
+         "cite": 24
+        }
+       ],
+       "effective": "16 December 2026",
+       "source_title": "Check Current FD Interest Rates 2026",
+       "source_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+       "disclaimer": "An illustration from AU's published rates, not an offer. The bank's own figure at booking is final.",
+       "mode": "cumulative",
+       "amount": 500000,
+       "years": 2.0,
+       "compounding": 4
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open_fd",
+      "label": "Open an FD online",
+      "url": "https://fixed-deposit.au.bank.in/fdself/mobile-number/?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=open_fd",
+      "kind": "primary",
+      "description": "",
+      "role": "start",
+      "product": "fd"
+     },
+     {
+      "id": "fd_rates",
+      "label": "See all FD interest rates",
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates?utm_source=au_saarthi&utm_medium=chat&utm_campaign=fd&utm_content=fd_rates",
+      "kind": "secondary",
+      "description": "",
+      "role": "learn",
+      "product": "fd"
+     }
+    ],
+    "suggestion": null,
+    "followups": [
+     "What is the senior citizen FD rate?",
+     "Documents to open an account?",
+     "Where is the schedule of charges?"
+    ],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [
+     {
+      "rank": 1,
+      "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+      "title": "Check Current FD Interest Rates 2026",
+      "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+      "snippet": "Tenures: 18 months 1 days to 24 months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+      "sentence_id": "b0937fcfd8de1ede4954:7",
+      "highlight_url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A7:~:text=18%20months%201%20days%20to%2024%20months",
+      "score": 0.899,
+      "cited": true,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 2,
+      "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+      "title": "Fixed Deposit Rates for Bulk Investments",
+      "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+      "snippet": "Tenure: 24 months 1 day to 36 months | 3 Cr to <=5 Cr: 6.6% | >5 Cr to <=10 Cr: 6.6% | >10 Cr to <=15 Cr: 6.6% | >15 Cr to <=20 Cr: 6.6% | >20 Cr to <=25 Cr: 6.6% | >25 Cr to <=35 Cr: 6.6% | >35 Cr to <=50 Cr: 6.6% | >50 Cr to <=70 Cr: 6.6%",
+      "sentence_id": "5ceda75b3c7a6ba414dd:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates#saarthi=5ceda75b3c7a6ba414dd%3A0:~:text=24%20months%201%20day%20to%2036%20months",
+      "score": 0.939,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 3,
+      "url": "https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
+      "title": "English",
+      "section": "",
+      "snippet": "Term Deposits: 18 Months 1 Day to 24 Months | Term Deposits: 7.00% | Term Deposits: 7.10% | Term Deposits: 7.60%",
+      "sentence_id": "16a078e1c3a93ad03035:1",
+      "highlight_url": "https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf#page=3",
+      "score": 0.895,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 3
+     },
+     {
+      "rank": 4,
+      "url": "https://www.au.bank.in/premium-banking/savings-account/au-royale-salary",
+      "title": "AU Royale Salary Account – Premium Banking",
+      "section": "AU Royale Salary Account › Things to know › Eligibility Criteria for Milestone",
+      "snippet": "Maintain a Fixed Deposit (FD) of Rs. 20 lakhs or more (tenure >= 6 months) across all customers grouped together, in the month when the spending criteria is met, within the 4th calendar month.",
+      "sentence_id": "d45be90ef54f1a74ec27:5",
+      "highlight_url": "https://www.au.bank.in/premium-banking/savings-account/au-royale-salary#saarthi=d45be90ef54f1a74ec27%3A5:~:text=Maintain%20a%20Fixed%20Deposit%20%28FD%29,within%20the%204th%20calendar%20month.",
+      "score": 0.815,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 5,
+      "url": "https://www.au.bank.in/premium-banking/savings-account/au-royale",
+      "title": "AU Royale Savings Account - Premium Banking",
+      "section": "AU Royale Savings Account › Things to know › Fees and charges",
+      "snippet": "Average Monthly Balance: INR 1 Lakh or Fixed Deposit (FD) of INR 20 lakhs at group level* (tenure >= 6 months)",
+      "sentence_id": "621042565affd711c79f:1",
+      "highlight_url": "https://www.au.bank.in/premium-banking/savings-account/au-royale#saarthi=621042565affd711c79f%3A1:~:text=Average%20Monthly%20Balance%3A%20INR%201,level%2A%20%28tenure%20%3E%3D%206%20months%29",
+      "score": 0.593,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     },
+     {
+      "rank": 6,
+      "url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf",
+      "title": "Tc For Insurance",
+      "section": "",
+      "snippet": "Cover shall be provided only to New Fixed Deposit (FD) account Holders of AU Small Finance Bank having FD value greater than or equal to INR 1 lakhs with FD term of 2 years or more.",
+      "sentence_id": "509ae79056eeef8b5404:5",
+      "highlight_url": "https://www.au.bank.in/insurance/TC_for_Insurance.pdf#page=1",
+      "score": 0.498,
+      "cited": false,
+      "pinned": false,
+      "kind": "pdf",
+      "pdf_page": 1
+     },
+     {
+      "rank": 7,
+      "url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+      "title": "Get High Savings Account Interest Rates In 2026",
+      "section": "Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account",
+      "snippet": "Balance Slab: INR 3 Lakhs to less than INR 5 Lakhs | Rate of Interest applicable (per annum): 2.75% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The appl",
+      "sentence_id": "dc9b3eb889594084fa20:0",
+      "highlight_url": "https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=dc9b3eb889594084fa20%3A0:~:text=INR%203%20Lakhs%20to%20less%20than%20INR%205%20Lakhs",
+      "score": 0.341,
+      "cited": false,
+      "pinned": false,
+      "kind": "page",
+      "pdf_page": 0
+     }
+    ],
+    "conflicts": [],
+    "interaction_id": "50f56a551f704d4ab0c8b5f1afe8fbdc",
+    "verified": true,
+    "timings_ms": {
+     "understand": 86.5,
+     "retrieve": 24599.5,
+     "total": 25927.4
+    }
+   },
+   "rendered": "In **2 years** at **7.25%** p.a. (18 months 1 day to 24 months), **₹5,00,000** grows to about **₹5,77,270**: about **₹22,730** short of **₹6,00,000**. [1] At AU's current rate, **₹5,00,000** grows to about **₹6,03,548** in **30 months** (24 months 1 day to 30 months, **7.60%** p.a.), the shortest published tenure that reaches **₹6,00,000**. [2] This is an estimate at today's published rates, before TDS, not a guarantee: the rate is fixed when you book, and AU's figure at booking is final.\n\n**What ₹5,00,000 grows to, by tenure**\n| Tenure | Rate (p.a.) | Maturity |\n| --- | --- | --- |\n| 6 months | 5.25% [3] | ₹5,13,211 |\n| 1 year | 6.35% [4] | ₹5,32,514 |\n| 15 months | 7.25% [5] | ₹5,46,985 |\n| 18 months | 7.25% [6] | ₹5,56,899 |\n| 2 years | 7.25% [1] | ₹5,77,270 |\n| ➤ 30 months | 7.60% [2] | ₹6,03,548 |\n| 3 years | 7.25% [7] | ₹6,20,273 |\n| 45 months | 7.00% [8] | ₹6,48,614 |\n| 59 months | 6.75% [9] | ₹6,94,884 |\n| 10 years | 6.75% [10] | ₹9,76,501 |\n_Source: Check Current FD Interest Rates 2026 · w.e.f. 16 Dec 2026_\n\n**FD returns · illustration** (interactive)\nAmount ₹5,00,000, 24 months at 7.25% p.a. (18 months 1 days to 24 months) → maturity ₹5,77,270, interest ₹77,270\nInterest compounds every quarter. Before tax (TDS). Breaking the FD early earns less.\nw.e.f. 16 December 2026 · An illustration from AU's published rates, not an offer. The bank's own figure at booking is final.\n\nSources:\n[1] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 18 months 1 days to 24 months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\"\n[2] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60% | Annualized Yield: 7.82%\"\n[3] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25% | Annualized Yield: 5.35%\"\n[4] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35% | Annualized Yield: 6.50%\"\n[5] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\"\n[6] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\"\n[7] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\"\n[8] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 36 Months 1 Day to 45 Months | Interest Rates (per annum): 7.00% | Annualized Yield: 7.19%\"\n[9] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 45 Months 1 Day to less than 60 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%\"\n[10] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%\"\n[11] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 3.50%\"\n[12] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore) (w.e.f. 16 December 2026): \"Tenures: 1 Month 16 Days to 3 Months | Interest Rates (per annum): 4.75%\"\n[13] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 7 Days to 1 Month 15 Days | Interest Rates (Per annum): 4.00%\"\n[14] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 1 Month 16 Days to 3 Months | Interest Rates (Per annum): 5.25%\"\n[15] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 3 Months 1 Day to 6 Months | Interest Rates (Per annum): 5.75% | Annualized Yield: 5.88%\"\n[16] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 6 Months 1 Day to 12 Months | Interest Rates (Per annum): 6.85% | Annualized Yield: 7.03%\"\n[17] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\"\n[18] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 15 Months 1 Day to 18 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\"\n[19] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 18 months 1 days to 24 months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\"\n[20] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (Per annum): 8.10% | Annualized Yield: 8.35%\"\n[21] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 30 Months 1 Day to 36 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\"\n[22] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 36 Months 1 Day to 45 Months | Interest Rates (Per annum): 7.50% | Annualized Yield: 7.71%\"\n[23] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 45 Months 1 Day to less than 60 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%\"\n[24] Check Current FD Interest Rates 2026 › Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)* (w.e.f. 16 December 2026): \"Tenures: 60 Months to 120 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%\"\nButtons: Open an FD online · See all FD interest rates\nSuggested: What is the senior citizen FD rate? · Documents to open an account? · Where is the schedule of charges?",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 107.7,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": false,
+      "lang": "en"
+     },
+     {
+      "stage": "understand",
+      "ms": 196.3,
+      "search_query": "Will ₹5 lakh in an FD for become ₹6 lakh? 24 months",
+      "sub_questions": [],
+      "topic": "",
+      "lang": "en",
+      "model_rewrite": false
+     },
+     {
+      "stage": "retrieve",
+      "ms": 24796.4,
+      "queries": [
+       "Will ₹5 lakh in an FD for become ₹6 lakh? 24 months",
+       "Will ₹5 lakh in an FD for 2 years become ₹6 lakh?"
+      ],
+      "facets": [],
+      "chunks": [
+       {
+        "rank": 1,
+        "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+        "title": "Fixed Deposit Rates for Bulk Investments",
+        "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+        "score": 0.9389,
+        "rerank": 0.9389,
+        "sentences": [
+         "Tenure: 24 months 1 day to 36 months | 3 Cr to <=5 Cr: 6.6% | >5 Cr to <=10 Cr: 6.6% | >10 Cr to <=15 Cr: 6.6% | >15 Cr to <=20 Cr: 6.6% | >20 Cr to <=25 Cr: 6.6% | >25 Cr to <=35 Cr: 6.6% | >35 Cr to <=50 Cr: 6.6% | >50 Cr to <=70 Cr: 6.6% | >70 Cr to <=95 Cr: 6.6% | >95 Cr to <=105 Cr: 6.6% | >105"
+        ]
+       },
+       {
+        "rank": 2,
+        "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+        "title": "Fixed Deposit Rates for Bulk Investments",
+        "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+        "score": 0.9295,
+        "rerank": 0.9295,
+        "sentences": [
+         "Tenure: 24 months 1 day to 36 months | 3 Cr to <=5 Cr: 6.56% | >5 Cr to <=10 Cr: 6.56% | >10 Cr to <=15 Cr: 6.56% | >15 Cr to <=20 Cr: 6.56% | >20 Cr to <=25 Cr: 6.56% | >25 Cr to <=35 Cr: 6.56% | >35 Cr to <=50 Cr: 6.56% | >50 Cr to <=70 Cr: 6.56% | >70 Cr to <=95 Cr: 6.56% | >95 Cr to <=105 Cr: 6."
+        ]
+       },
+       {
+        "rank": 3,
+        "url": "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
+        "title": "Fixed Deposit Rates for Bulk Investments",
+        "section": "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores › Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal › Applicable Interest Rates on Fixed Deposit w.e.f. 16-Dec-26",
+        "score": 0.9144,
+        "rerank": 0.9144,
+        "sentences": [
+         "Tenure: 18 months 1 day to 24 months | 3 Cr to <=5 Cr: 6.56% | >5 Cr to <=10 Cr: 6.56% | >10 Cr to <=15 Cr: 6.56% | >15 Cr to <=20 Cr: 6.56% | >20 Cr to <=25 Cr: 6.56% | >25 Cr to <=35 Cr: 6.56% | >35 Cr to <=50 Cr: 6.56% | >50 Cr to <=70 Cr: 6.56% | >70 Cr to <=95 Cr: 6.56% | >95 Cr to <=105 Cr: 6."
+        ]
+       },
+       {
+        "rank": 4,
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "title": "Check Current FD Interest Rates 2026",
+        "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)",
+        "score": 0.8987,
+        "rerank": 0.8987,
+        "sentences": [
+         "Applicable Interest Rates on Fixed Deposits w.e.f. 16 th December, 2026",
+         "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 3.50%",
+         "Tenures: 1 Month 16 Days to 3 Months | Interest Rates (per annum): 4.75%",
+         "Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25% | Annualized Yield: 5.35%",
+         "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35% | Annualized Yield: 6.50%",
+         "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+         "Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+         "Tenures: 18 months 1 days to 24 months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
+         "Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60% | Annualized Yield: 7.82%",
+         "Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%"
+        ]
+       },
+       {
+        "rank": 5,
+        "url": "https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
+        "title": "English",
+        "section": "",
+        "score": 0.8953,
+        "rerank": 0.8953,
+        "sentences": [
+         "Term Deposits: 15 Months 1 Day to 18 Months | Term Deposits: 7.00% | Term Deposits: 7.10% | Term Deposits: 7.90%",
+         "Term Deposits: 18 Months 1 Day to 24 Months | Term Deposits: 7.00% | Term Deposits: 7.10% | Term Deposits: 7.60%",
+         "Term Deposits: 24 Months 1 Day to 30 Months | Term Deposits: 7.10% | Term Deposits: 7.20% | Term Deposits: 7.65%",
+         "Term Deposits: 30 Months 1 Day to 36 Months | Term Deposits: 7.40% | Term Deposits: 7.50% | Term Deposits: 7.30%",
+         "Term Deposits: 36 Months 1 Day to 45 Months | Term Deposits: 7.00% | Term Deposits: - | Term Deposits: 7.00%",
+         "Term Deposits: 45 Months 1 Day to less than 60 Months | Term Deposits: 6.75% | Term Deposits: - | Term Deposits: 7.00%",
+         "60 Months to 120 Months | 6.75% | - | 7.00%",
+         "Domestic & NRE/NRO FD Rate for amount INR 3 Crore to 10 Crore (callable): Regular",
+         "c.: 7 days to 1 month | Domestic & NRE/NRO FD Rate for amount INR 3 Crore to 10 Crore (callable): 5.25%"
+        ]
+       },
+       {
+        "rank": 6,
+        "url": "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+        "title": "Check Current FD Interest Rates 2026",
+        "section": "Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 2. Senior Citizen Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)*",
+        "score": 0.8788,
+        "rerank": 0.8788,
+        "sentences": [
+         "Applicable Interest Rates on Fixed Deposits w.e.f. 16 th December, 2026",
+         "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (Per annum): 4.00%",
+         "Tenures: 1 Month 16 Days to 3 Months | Interest Rates (Per annum): 5.25%",
+         "Tenures: 3 Months 1 Day to 6 Months | Interest Rates (Per annum): 5.75% | Annualized Yield: 5.88%",
+         "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (Per annum): 6.85% | Annualized Yield: 7.03%",
+         "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+         "Tenures: 15 Months 1 Day to 18 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+         "Tenures: 18 months 1 days to 24 months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%",
+         "Tenures: 24 Months 1 Day to 30 Months | Interest Rates (Per annum): 8.10% | Annualized Yield: 8.35%",
+         "Tenures: 30 Months 1 Day to 36 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%"
+        ]
+       }
+      ],
+      "gate": 1.0
+     },
+     {
+      "stage": "answer_path",
+      "ms": 25919.4,
+      "path": "goal_fastpath",
+      "status": "answered"
+     }
+    ],
+    "path": "goal_fastpath",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 25928,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [],
+ "auto_pass": true,
+ "blocked": false,
+ "path": "goal_fastpath",
+ "latency_ms": 25928,
+ "last_latency_ms": 25928,
+ "tokens": 0,
+ "models": []
+}

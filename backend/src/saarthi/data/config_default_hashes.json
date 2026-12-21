@@ -12,6 +12,7 @@
   "e3322beaa5a0bf6d"
  ],
  "companion_searches": [
+  "d3ffc8c90242b4b8",
   "e812bb84ebdca825"
  ],
  "disclosure": [
@@ -52,6 +53,7 @@
  "rate_tables": [
   "1ede9c1944e80bc6",
   "76bf6d6647f8c7fc",
+  "770a63cb09521b6f",
   "9b094b16d0a31f5b",
   "e9884d991ddc1c40"
  ],
@@ -59,8 +61,7 @@
   "0bb52830818d52e2",
   "3e0ef53f29711e63",
   "cce202299e89a5b4",
-  "d0133a5708920689",
-  "23fdc9da5ec11d9a"
+  "d0133a5708920689"
  ],
  "thresholds": [
   "c849f9640bd0fa84"
@@ -72,6 +73,7 @@
   "81e6be1f884c3771"
  ],
  "troubleshoot": [
+  "d06c5f82b12bee26",
   "fad25341716f453c"
  ]
 }

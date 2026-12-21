@@ -1,0 +1,87 @@
+{
+ "attempts": 1,
+ "id": "V01",
+ "category": "vague",
+ "turns": [
+  {
+   "q": "What rate will I get?",
+   "answer": {
+    "status": "answered",
+    "intent": "information",
+    "lang": "en",
+    "text": "Which rate would you like to know?",
+    "simple": null,
+    "citations": [],
+    "cards": [
+     {
+      "type": "chooser",
+      "title": "",
+      "data": {
+       "id": "which_rate",
+       "options": [
+        {
+         "label": "Fixed deposit (FD)",
+         "ask": "What are AU's current FD interest rates?"
+        },
+        {
+         "label": "Recurring deposit (RD)",
+         "ask": "What are the current recurring deposit interest rates?"
+        },
+        {
+         "label": "Savings account",
+         "ask": "What is the interest rate on an AU savings account?"
+        },
+        {
+         "label": "Loans",
+         "ask": "What interest rates does AU charge on different types of loans?"
+        }
+       ]
+      }
+     }
+    ],
+    "actions": [],
+    "suggestion": null,
+    "followups": [],
+    "journeys": [],
+    "notices": [],
+    "search_results": [],
+    "pages": [],
+    "conflicts": [],
+    "interaction_id": "920701570d734cefbb0d6ce494dbb967",
+    "verified": true,
+    "timings_ms": {
+     "total": 7.2
+    }
+   },
+   "rendered": "Which rate would you like to know?\n\n[Choose one] Fixed deposit (FD) / Recurring deposit (RD) / Savings account / Loans",
+   "trace": {
+    "stages": [
+     {
+      "stage": "route",
+      "ms": 7.1,
+      "intent": "information",
+      "labels": [],
+      "topic": null,
+      "journey": null,
+      "troubleshoot": true,
+      "lang": "en"
+     }
+    ],
+    "path": "router",
+    "blocked": false,
+    "fallback_used": false
+   },
+   "latency_ms": 7,
+   "models": [],
+   "tokens": 0
+  }
+ ],
+ "checks": [],
+ "auto_pass": true,
+ "blocked": false,
+ "path": "router",
+ "latency_ms": 7,
+ "last_latency_ms": 7,
+ "tokens": 0,
+ "models": []
+}
