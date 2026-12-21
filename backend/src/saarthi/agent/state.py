@@ -86,6 +86,10 @@ _BROAD_RATE_ONLY = re.compile(r"^\s*(?:what\s+(?:are|is)\s+(?:the\s+)?)?(?:au\s+
 
 def extract_category(text: str) -> Literal["regular", "senior"] | None:
     """Explicit customer category stated in a single turn (never inherits previous turns)."""
+    from saarthi.rag.tenure import NEG_SENIOR
+
+    if NEG_SENIOR.search(text):
+        return "regular"
     if _SENIOR_PAT.search(text):
         return "senior"
     if _REGULAR_PAT.search(text):

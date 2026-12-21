@@ -218,10 +218,20 @@ _REGULAR = re.compile(
 )
 
 
+# "I am not a senior citizen", "isn't a senior", "senior citizen nahi hoon": the customer is a regular customer
+NEG_SENIOR = re.compile(
+    r"(?:\bnot|n't|\bno|\bnahi\w*|\bnever)\s+(?:an?\s+|yet\s+(?:an?\s+)?)?(?:senior(?:\s+citizens?)?|sr\.?\s*citizens?)\b"
+    r"|\bnon[- ]?senior|\bsenior(?:\s+citizens?)?\s+(?:nahi\w*|nahin|nhi)\b|वरिष्ठ\s*नागरिक\s*नहीं|सीनियर\s*सिटीजन\s*नहीं",
+    re.I,
+)
+
+
 def asked_category(*texts: str) -> str | None:
     """'senior' or 'regular' when the first text that names exactly one of them does; None otherwise.
     Pass the question first, then its rewrite: an explicit word in the question wins over carried-over context."""
     for t in texts:
+        if NEG_SENIOR.search(t or ""):
+            return "regular"
         s, r = bool(_SENIOR.search(t or "")), bool(_REGULAR.search(t or ""))
         if s != r:
             return "senior" if s else "regular"

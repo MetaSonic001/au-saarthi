@@ -90,6 +90,29 @@ def session_key(session_id: str) -> str:
     return "sess:" + hashlib.sha256(session_id.encode()).hexdigest()[:32]
 
 
+_COMPARE_LIST = re.compile(r"\b(?:compare|comparison of|difference between|differences between|choose between|vs\.?|versus)\b\s*(.+)", re.I)
+_LIST_SPLIT = re.compile(r"\s*(?:,|\band\b|\bor\b|\bvs\.?\b|\bversus\b|/|&)\s*", re.I)
+_SHARED_NOUN = re.compile(r"\b((?:savings?|current|salary|fixed|recurring|deposit|credit|debit|loan)\b[\w\s]*?(?:accounts?|deposits?|cards?|loans?|fds?|rds?))\s*[?.!]*$", re.I)
+
+
+def compared_items(question: str) -> list[str]:
+    """"Compare A, B and C savings accounts" → one search per named item ("A savings account", …), so every item
+    gets its own sources instead of one item's page filling the context. Nothing product-specific is listed here."""
+    m = _COMPARE_LIST.search(question)
+    if not m:
+        return []
+    tail = m.group(1).strip()
+    noun_m = _SHARED_NOUN.search(tail)
+    noun = noun_m.group(1).strip() if noun_m else ""
+    body = tail[: noun_m.start()] if noun_m else tail
+    body = re.sub(r"[?.!]+$", "", body)
+    items = [x.strip(" '\"") for x in _LIST_SPLIT.split(body) if x and x.strip(" '\"")]
+    items = [x for x in items if 1 <= len(x.split()) <= 5]
+    if len(items) < 2 or len(items) > 4:
+        return []
+    return [f"{x} {noun}".strip() for x in items][:3]
+
+
 class Engine:
     def __init__(self, rt: Runtime) -> None:
         self.rt = rt
@@ -335,13 +358,20 @@ class Engine:
         if _STYLE.search(search_query) and stripped and len(stripped.split()) >= 2:
             search_query = re.sub(r"\s+", " ", stripped)
         months = asked_tenure(question, search_query)
+        # AU's tables are in months: "3 years" becomes "36 months" (replaced, not appended: "3 years 36 months" would read
+        # as 72 months)
         if months and months >= 12 and months == int(months) and not re.search(r"\bmonths?\b", search_query, re.I):
+            search_query = re.sub(r"\b\d+(?:\.\d+)?\s*(?:years?|yrs?|saal)\b", " ", search_query, flags=re.I)
+            search_query = re.sub(r"\b(?:one|two|three|four|five|ten)\s+years?\b|\ba\s+year\b", " ", search_query, flags=re.I)
+            search_query = re.sub(r"\s+", " ", search_query).strip()
             search_query = f"{search_query} {int(months)} months"
         # AU's tables call the non-senior rate "Retail"; "regular customer" alone only finds the senior table (the
         # follow-up rewrite often still carries "senior" over from the last turn).
         if asked_category(question, search_query) == "regular":
             search_query = re.sub(r"\bsenior( citizens?)?\b|\bregular\b|\bcustomers?\b", " ", search_query, flags=re.I)
             search_query = re.sub(r"\s+", " ", f"{search_query} retail").strip()
+        if not subs:
+            subs = compared_items(question)
         trace.note("understand", search_query=search_query, sub_questions=subs, topic=topic, lang=lang.value, model_rewrite=needs_llm)
         return search_query, subs, topic, lang
 
@@ -481,6 +511,7 @@ class Engine:
             and features.get("rate_overview", True)
             and is_slot_fu
             and eff_slots.product in ("fd", "rd")
+            and prev_slots.payout_mode != "monthly"  # a monthly-income conversation stays on the income path
             and eff_slots.amount is not None
             and (eff_slots.tenure_months is not None or eff_slots.tenure_days is not None)
         ):
@@ -540,6 +571,23 @@ class Engine:
                     )
                 )
                 return done(await tool_fastpaths.build_emi(cfg, emi_ask, question, lang, trusted_link=tlink))
+            if loan_ask := tool_fastpaths.loan_table_asked(question, search_query):
+                _commit_slots(ag.BankingSlots(product="emi", amount=loan_ask[0], loan_rate_pct=loan_ask[1], loan_type=turn_slots.loan_type))
+                return done(await tool_fastpaths.build_loan_table(cfg, loan_ask, question, lang, trusted_link=tlink))
+            inc_follow = False
+            inc_ask = tool_fastpaths.monthly_income_asked(question, search_query)
+            if not inc_ask and history:
+                inc_ask = tool_fastpaths.monthly_income_followup(question, search_query, prev_slots.amount, prev_slots.payout_mode)
+                inc_follow = inc_ask is not None
+            if inc_ask:
+                said = ag.extract_category(question)
+                if inc_ans := await tool_fastpaths.build_monthly_income(
+                    self.pages, cfg, inc_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said, followup=inc_follow
+                ):
+                    _commit_slots(
+                        ag.BankingSlots(product="fd", amount=inc_ask[0], tenure_months=inc_ask[1], payout_mode="monthly", customer_category=said or prev_slots.customer_category)
+                    )
+                    return done(inc_ans)
             if emi_nr := tool_fastpaths.emi_without_rate_asked(question, search_query):
                 if emi_ans := await tool_fastpaths.build_emi_from_index(
                     chunks, cfg, emi_nr, question, lang, reader=self.pages, extra_urls=urls, trusted_link=tlink

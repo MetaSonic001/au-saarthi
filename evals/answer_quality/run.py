@@ -16,6 +16,8 @@ run folder holds the human verdict for each case (see report.py), and the report
 from __future__ import annotations
 
 import argparse
+
+CASES_FILE = "cases.yaml"
 import asyncio
 import json
 import math
@@ -194,6 +196,13 @@ def run_checks(checks: dict[str, Any], ans: dict[str, Any], rendered: str, refs:
             exp = ref_rd(refs, c["monthly"], c["months"])
         elif kind == "fd_monthly_payout":
             exp = ref_monthly_payout(refs, c["amount"], c.get("months"))
+        elif kind == "fd_monthly_best":
+            # best monthly income over all tenures > 3 months, at AU's published-style monthly rate (RBI method, 2 dp)
+            from saarthi.calculators.deposits import discounted_monthly_rate
+
+            t = refs.tables.get("fd_senior" if c.get("category") == "senior" else "fd")
+            rows = [r for r in (t.rows if t else []) if r.band[1] > 3]
+            exp = [max(int(c["amount"] * round(discounted_monthly_rate(r.rate), 2) / 1200 + 0.5) for r in rows)] if rows else []
         elif kind == "fd_highest_rate":
             t = refs.tables.get("fd")
             hi = t.highest.rate_text if t else "?"
@@ -297,7 +306,10 @@ async def main() -> None:
     ap.add_argument("--pace", type=float, default=4.0, help="seconds between turns and cases (Groq rate limits)")
     ap.add_argument("--force", action="store_true", help="allow writing into an existing run folder")
     ap.add_argument("--summarize-only", action="store_true", help="rebuild summary.json/md from the case files already in the run folder (a stopped run)")
+    ap.add_argument("--cases", default="cases.yaml", help="case file in evals/answer_quality (e.g. cases_round1.yaml)")
     args = ap.parse_args()
+    global CASES_FILE
+    CASES_FILE = args.cases
     if args.summarize_only:
         summarize_folder(HERE / "runs" / args.label)
         return
@@ -305,7 +317,7 @@ async def main() -> None:
     if out_dir.exists() and not args.force and not args.only:
         sys.exit(f"{out_dir} exists: choose another --label (runs are never overwritten)")
     out_dir.mkdir(parents=True, exist_ok=True)
-    raw = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load((HERE / CASES_FILE).read_text(encoding="utf-8"))
     cases = [{**c, "category": cat} for cat, items in raw.items() for c in items]
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     if only:
@@ -361,7 +373,7 @@ async def main() -> None:
 
 def summarize_folder(out_dir: Path) -> None:
     """Summary of a run that was stopped before the end: cases not run are listed as not run, never as passed."""
-    raw = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load((HERE / CASES_FILE).read_text(encoding="utf-8"))
     order = [c["id"] for items in raw.values() for c in items]
     cat = {c["id"]: k for k, items in raw.items() for c in items}
     rows = []

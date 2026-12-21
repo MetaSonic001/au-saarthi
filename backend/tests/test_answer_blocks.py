@@ -346,3 +346,142 @@ def test_unslop_conciseness_and_sanitize_markdown() -> None:
 
     emi = asyncio.run(tf.build_emi(cfg, (1_000_000.0, 9.5, 60), "EMI for 10 lakh car loan at 9.5% for 5 years", Lang.EN))
     assert len(emi.text) < 260
+
+
+# ---------------------------------------------------------------- monthly income and loan EMI tables (fast paths)
+
+_FD_URL = "https://bank.example/fd-rates"
+_FD_REG = [
+    "Applicable Interest Rates on Fixed Deposits less than INR 3 Crore w.e.f. 16th December, 2026",
+    "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 3.50%",
+    "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.50%",
+    "Tenures: 12 Months 1 Day to 24 Months | Interest Rates (per annum): 7.25%",
+]
+_FD_SEN = [
+    "Tenures: 7 Days to 1 Month 15 Days | Interest Rates (per annum): 4.00%",
+    "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 7.00%",
+    "Tenures: 12 Months 1 Day to 24 Months | Interest Rates (per annum): 7.75%",
+]
+
+
+class _FdReader:
+    async def chunks(self, url: str) -> list[Chunk]:
+        return [_chunk(0, _FD_REG, "FD › Regular", _FD_URL, "FD Rates"), _chunk(1, _FD_SEN, "FD › Senior Citizen", _FD_URL, "FD Rates")]
+
+
+def test_monthly_income_question_is_detected_and_not_confused_with_rd_or_loans() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    assert tf.monthly_income_asked("I have ₹15 lakh and want monthly income.") == (1_500_000.0, None)
+    assert tf.monthly_income_asked("15 lakh se har mahine income chahiye") is not None
+    assert tf.monthly_income_asked("If I deposit ₹10,000 every month for 3 years, how much will I get?") is None
+    assert tf.monthly_income_asked("EMI on a ₹15 lakh loan at 9% monthly") is None
+    assert tf.monthly_income_asked("What is the FD rate?") is None
+
+
+def test_monthly_income_table_from_published_rates() -> None:
+    from saarthi.calculators.deposits import discounted_monthly_rate
+    from saarthi.rag import tool_fastpaths as tf
+
+    cfg = default_config()
+    q = "I have ₹15 lakh and want monthly income."
+    ans = asyncio.run(tf.build_monthly_income(_FdReader(), cfg, tf.monthly_income_asked(q), q, "", Lang.EN, extra_urls=[_FD_URL]))  # type: ignore[arg-type]
+    assert ans is not None
+    table = next(c for c in ans.cards if c.type == "table")
+    assert table.data["columns"] == ["FD tenure", "Regular customer", "Senior citizen"]
+    # 7 days – 1.5 months is too short for monthly payout and is left out
+    assert len(table.data["rows"]) == 2
+    best = 1_500_000 * round(discounted_monthly_rate(7.25), 2) / 1200
+    assert int(best + 0.5) == 9_013  # 7.25% card rate → 7.21% monthly rate, as AU publishes it
+    hl = [r for r in table.data["rows"] if r["highlight"]]
+    assert len(hl) == 1 and hl[0]["cells"][1] == "~₹9,013"
+    assert ans.text.startswith("You can earn a regular monthly income by placing your **₹15,00,000**")
+    assert "16 December 2026" in ans.text
+    assert any(c.type == "calc_result" for c in ans.cards)
+    assert ans.verified
+
+
+def test_loan_amount_and_rate_give_emi_by_tenure_table() -> None:
+    from saarthi.calculators.loans import _emi_amount
+    from saarthi.rag import tool_fastpaths as tf
+
+    q = "I have a ₹50 lakh home loan at 9%. How much interest will I pay?"
+    ask = tf.loan_table_asked(q)
+    assert ask == (5_000_000.0, 9.0, None, False)
+    ans = asyncio.run(tf.build_loan_table(default_config(), ask, q, Lang.EN))
+    table = next(c for c in ans.cards if c.type == "table")
+    assert [r["cells"][0] for r in table.data["rows"]] == ["5 years", "10 years", "15 years", "20 years", "25 years", "30 years"]
+    emi20 = _emi_amount(5_000_000, 9.0, 240)
+    assert round(emi20) == 44_986
+    assert table.data["rows"][3]["cells"][1] == f"₹{44_986:,}".replace("44,986", "44,986")
+    assert ans.verified
+    # a personal loan gets short tenures; an asked tenure is highlighted and leads the answer
+    p = tf.loan_table_asked("Personal loan of ₹5 lakh at 12% for 3 years, what will I pay?")
+    assert p is not None and p[3] is True and p[2] == 36
+    pans = asyncio.run(tf.build_loan_table(default_config(), p, "Personal loan of ₹5 lakh at 12% for 3 years", Lang.EN))
+    prow = next(c for c in pans.cards if c.type == "table").data["rows"]
+    assert [r["cells"][0] for r in prow][:3] == ["1 years", "2 years", "3 years"] or [r["cells"][0] for r in prow][:3] == ["1 year", "2 years", "3 years"]
+    assert [r["cells"][0] for r in prow if r["highlight"]] == ["3 years"]
+    assert pans.text.startswith("Over **3 years**")
+    # prepayment questions stay with the prepayment calculator
+    assert tf.loan_table_asked("₹50 lakh home loan at 9% for 20 years, if I prepay ₹5 lakh after 24 EMIs?") is None
+
+
+def test_not_a_senior_is_a_regular_customer() -> None:
+    from saarthi.agent.state import extract_category
+
+    for q in ["Since I am not a senior citizen, how much max can I earn?", "I'm not a senior", "main senior citizen nahi hoon", "non-senior rates"]:
+        assert extract_category(q) == "regular", q
+    assert extract_category("I am a senior citizen") == "senior"
+
+
+def test_monthly_income_follow_up_uses_remembered_amount_and_category() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    q2 = "Since I am not a senior citizen, how much max can I earn?"
+    assert tf.monthly_income_followup(q2, "", 1_500_000.0, "monthly") == (1_500_000.0, None)
+    assert tf.monthly_income_followup("Can you calculate the income for a 2-year FD?", "", 1_500_000.0, "monthly") == (1_500_000.0, 24.0)
+    assert tf.monthly_income_followup(q2, "", 1_500_000.0, None) is None  # not after a monthly-income answer
+    assert tf.monthly_income_followup("What about ₹20 lakh?", "", 1_500_000.0, "monthly") is None  # a new amount starts afresh
+    ans = asyncio.run(
+        tf.build_monthly_income(_FdReader(), default_config(), (1_500_000.0, None), q2, "", Lang.EN, extra_urls=[_FD_URL], category="regular", followup=True)  # type: ignore[arg-type]
+    )
+    assert ans is not None
+    assert ans.text.startswith("As a regular (non-senior) customer, the most you can earn on **₹15,00,000**")
+    assert "~₹9,013/month" in ans.text and "12 Months 1 Day to 24 Months" in ans.text
+    assert ans.verified
+
+
+def test_round1_triggers_rd_monthly_saving_best_return_and_compared_items() -> None:
+    from saarthi.rag.engine import compared_items
+
+    assert rate_overview.calc_asked("I can save ₹10,000 monthly for 3 years. How much will I have in an RD?") == ("rd", 10000.0, 36.0)
+    assert rate_overview.calc_asked("I have ₹11 lakh. Which FD tenure gives me the best return for 18 months?") == ("fd", 1100000.0, 18.0)
+    assert rate_overview.calc_asked("I want monthly income from ₹15 lakh for 2 years, how much will I get?") is None
+    assert compared_items("Compare AU Lite, Smart Saver and Shakti savings accounts.") == [
+        "AU Lite savings accounts",
+        "Smart Saver savings accounts",
+        "Shakti savings accounts",
+    ]
+    assert compared_items("What are FD rates?") == []
+
+
+def test_account_balance_request_is_account_specific() -> None:
+    import re as _re
+
+    cfg = yaml.safe_load((Path(__file__).parents[1] / "src/saarthi/data/runtime_config.yaml").read_text(encoding="utf-8"))
+    pats = next(x["patterns"] for x in cfg["secure_intents"] if x["id"] == "account_specific")
+    hit = lambda q: any(_re.search(p, q, _re.I) for p in pats)  # noqa: E731
+    assert hit("Can you tell me my current savings account balance?")
+    assert hit("what is my balance")
+    assert not hit("What happens if I don't maintain the minimum balance in my savings account?")
+
+
+def test_rewrite_with_years_is_not_given_extra_months() -> None:
+    import inspect
+
+    from saarthi.rag import engine
+
+    src = inspect.getsource(engine.Engine._understand)
+    assert "replaced, not appended" in src  # "3 years" becomes "36 months", never "3 years 36 months"
+    assert asked_tenure("recurring deposit interest rate 3 years") == 36

@@ -848,7 +848,407 @@ async def build_emi(
         intent=Intent.INFORMATION,
         lang=lang,
         text=text,
-        cards=[calc_card],
+        cards=[calc_card, loan_tenure_table(principal, rate, months, bool(_SHORT_LOAN.search(question)), lang)[0]],
         actions=actions,
+        verified=vres.ok,
+    )
+
+
+# ------------------------------------------------------------------------------------------ monthly income from an FD
+# "I have ₹15 lakh and want monthly income": a lump sum that should pay out every month. The answer is AU's own FD
+# table turned into the monthly amount each tenure pays (regular and senior columns), worked out from the published
+# card rate with the RBI discounted-monthly method, never a rate typed into code or the prompt.
+
+_INCOME = re.compile(
+    r"\b(income|payouts?|pay\s*-?outs?|pension|monthly\s+interest|interest\s+(?:every|each|per)\s+month|"
+    r"kamai|aamdani|aay)\b|आय|आमदनी|कमाई|पेंशन|मासिक\s+ब्याज",
+    re.I,
+)
+_REGULAR_INCOME = re.compile(r"\bregular\s+(income|payouts?)\b|\bmonthly\s+(income|payouts?)\b", re.I)
+# "deposit ₹10,000 every month" is a recurring deposit, not income from a lump sum
+_INSTALMENT_SAVE = re.compile(
+    r"\b(deposit|invest|save|put|jama|daal)\w*\s+(?:rs\.?\s*|₹\s*|inr\s*)?[\d,.]+\s*(?:k|thousand|lakhs?|lacs?|crores?|cr)?\s+(?:every|each|per|a|har)\s+(?:month|mahine)",
+    re.I,
+)
+
+
+def monthly_income_asked(question: str, search_query: str = "") -> tuple[float, float | None] | None:
+    """`(lump_sum_inr, months or None)` when the customer wants a monthly income from an amount they already have."""
+    if not ((_MONTHLY_WORD.search(question) and _INCOME.search(question)) or _REGULAR_INCOME.search(question)):
+        return None
+    if _EMI.search(question) or _LOAN.search(question) or _RD.search(question) or _INSTALMENT_SAVE.search(question):
+        return None
+    if _SPECIAL_EXCLUDE.search(question):
+        return None
+    amount = ro.amount_asked(question)
+    if not amount or amount < 10_000 or amount >= rtab.RETAIL_FD_MAX_EXCLUSIVE:
+        return None
+    months = parse_tenure_months(question, search_query, default=None)
+    return amount, months
+
+
+_INCOME_FOLLOWUP = re.compile(
+    r"\b(earn|get|receive|income|payouts?|max(imum)?|highest|best|most|senior|regular|tenure|months?|years?|calculate|how\s+much|kitna|kitni)\b"
+    r"|ज़्यादा|ज्यादा|कितना|कितनी|वरिष्ठ",
+    re.I,
+)
+
+
+def monthly_income_followup(question: str, search_query: str, prev_amount: float | None, prev_payout: str | None) -> tuple[float, float | None] | None:
+    """A follow-up to a monthly-income answer ("I'm not a senior, how much max can I earn?", "and for 2 years?"):
+    the remembered amount, and a tenure if this turn names one. A new amount, or another product, starts afresh."""
+    if prev_payout != "monthly" or not prev_amount:
+        return None
+    if ro.amount_asked(question) or _EMI.search(question) or _LOAN.search(question) or _RD.search(question) or _SAVINGS.search(question):
+        return None
+    if not _INCOME_FOLLOWUP.search(question):
+        return None
+    return prev_amount, parse_tenure_months(question, search_query, default=None)
+
+
+def _monthly_payout(amount: float, card_rate: float) -> tuple[float, float]:
+    from saarthi.calculators.deposits import discounted_monthly_rate
+
+    # AU publishes its monthly-payout rates as this RBI formula rounded to 2 decimals (5.25% → 5.23%, 7.10% → 7.06%)
+    m_rate = round(discounted_monthly_rate(card_rate), 2)
+    return m_rate, float(int(amount * m_rate / 1200.0 + 0.5))  # whole rupees, half up
+
+
+async def build_monthly_income(
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    ask: tuple[float, float | None],
+    question: str,
+    search_query: str,
+    lang: Lang,
+    *,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    trusted_link: Any = lambda _u: True,
+    category: str | None = None,
+    followup: bool = False,
+) -> Answer | None:
+    """`category`: "regular" or "senior" when the customer said which they are (the answer leads with that column)."""
+    amount, months = ask
+    L = lang.value
+    tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
+    reg = rtab.pick(tables, "fd", "regular")
+    if not reg:
+        return None
+    sen = rtab.pick(tables, "fd", "senior")
+
+    rows: list[dict[str, Any]] = []
+    for r in reg.rows:
+        lo, hi = r.band
+        if hi <= 3 + 1e-6:  # monthly payout needs a tenure of more than 3 months
+            continue
+        s_row = sen.at((lo + hi) / 2) if sen else None
+        _, reg_pm = _monthly_payout(amount, r.rate)
+        sen_pm = _monthly_payout(amount, s_row.rate)[1] if s_row else None
+        rows.append({"row": r, "s_row": s_row, "reg": reg_pm, "sen": sen_pm})
+    if not rows:
+        return None
+
+    asked_i = next((i for i, x in enumerate(rows) if months and x["row"].band[0] - 1e-6 <= months <= x["row"].band[1] + 1e-6), None)
+    senior = category == "senior" and any(x["sen"] for x in rows)
+    col = "sen" if senior else "reg"
+    best_i = max(range(len(rows)), key=lambda i: rows[i][col] or 0)
+    focus_i = asked_i if asked_i is not None else best_i
+    focus = rows[focus_i]
+
+    cites = jr.Cites()
+    n_rate = cites.add(focus["row"].sentence, focus["row"].chunk)
+    n_sen = cites.add(focus["s_row"].sentence, focus["s_row"].chunk) if focus["s_row"] else n_rate
+    for item in cites.items:
+        if reg.effective:
+            item.effective = reg.effective
+    # a sentence on the table's own pages about monthly / discounted payouts, when the index has one
+    payout_note = None
+    for r in reg.rows:
+        for s in r.chunk.sentences:
+            if re.search(r"monthly\s+(interest\s+)?pay\s*-?out|discounted", s.text, re.I):
+                payout_note = (s, r.chunk)
+                break
+        if payout_note:
+            break
+    n_note = cites.add(*payout_note) if payout_note else n_rate
+
+    if category and not followup:
+        followup = False
+    when = rtab.short_date(reg.effective) if reg.effective else None
+    full_when = reg.effective or ""
+    tenure = focus["row"].tenure
+    sen_txt = {"en": f" (**~{ro.inr(focus['sen'])}** for senior citizens)", "hi": f" (वरिष्ठ नागरिकों के लिए **~{ro.inr(focus['sen'])}**)",
+               "hinglish": f" (senior citizens ke liye **~{ro.inr(focus['sen'])}**)"}[L] if focus["sen"] else ""  # fmt: skip
+    which = {
+        "en": "for the tenure you asked about" if asked_i is not None else "at the best-paying tenure",
+        "hi": "आपकी चुनी अवधि के लिए" if asked_i is not None else "सबसे ज़्यादा देने वाली अवधि पर",
+        "hinglish": "aapki tenure ke liye" if asked_i is not None else "best-paying tenure par",
+    }[L]
+    eff_en = f" effective **{full_when}**" if full_when else ""
+    text = {
+        "en": (
+            f"You can earn a regular monthly income by placing your **{ro.inr(amount)}** in an AU **monthly payout Fixed Deposit**. "
+            f"AU pays the interest out every month instead of adding it at maturity. [{n_note}]\n\n"
+            f"Based on AU's published FD rates{eff_en}, you could receive about **~{ro.inr(focus['reg'])}/month**{sen_txt} "
+            f"{which}, **{tenure}**. [{n_rate}] The table shows the estimate for every tenure."
+        ),
+        "hi": (
+            f"अपने **{ro.inr(amount)}** को AU की **मासिक ब्याज (monthly payout) FD** में रखकर आप हर महीने नियमित आय पा सकते हैं। "
+            f"इसमें ब्याज मैच्योरिटी पर जुड़ने के बजाय हर महीने मिलता है। [{n_note}]\n\n"
+            f"AU की प्रकाशित FD दरों{(' (' + full_when + ' से लागू)') if full_when else ''} के आधार पर {which} (**{tenure}**) "
+            f"लगभग **~{ro.inr(focus['reg'])}/माह**{sen_txt} मिल सकते हैं। [{n_rate}] हर अवधि का अनुमान तालिका में है।"
+        ),
+        "hinglish": (
+            f"Apne **{ro.inr(amount)}** ko AU ki **monthly payout FD** mein rakhkar aap har mahine regular income le sakte hain. "
+            f"Isme interest maturity par judne ke bajaye har mahine milta hai. [{n_note}]\n\n"
+            f"AU ki published FD rates{(' (effective ' + full_when + ')') if full_when else ''} ke hisaab se {which} (**{tenure}**) "
+            f"lagbhag **~{ro.inr(focus['reg'])}/month**{sen_txt} mil sakta hai. [{n_rate}] Har tenure ka estimate table mein hai."
+        ),
+    }[L]
+
+    if category or followup:
+        val = focus[col]
+        other = focus["sen"] if not senior else focus["reg"]
+        who = {
+            "en": "As a senior citizen" if senior else "As a regular (non-senior) customer" if category == "regular" else "For a regular customer",
+            "hi": "वरिष्ठ नागरिक के रूप में" if senior else "सामान्य (गैर-वरिष्ठ) ग्राहक के रूप में",
+            "hinglish": "Senior citizen ke taur par" if senior else "Regular (non-senior) customer ke taur par",
+        }[L]
+        if asked_i is not None:
+            lead = {
+                "en": f"{who}, **{ro.inr(amount)}** in an AU monthly payout FD for **{tenure}** pays about **~{ro.inr(val)}/month**. [{n_sen if senior else n_rate}]",
+                "hi": f"{who}, **{ro.inr(amount)}** की AU मासिक ब्याज FD (**{tenure}**) पर लगभग **~{ro.inr(val)}/माह** मिलेंगे। [{n_sen if senior else n_rate}]",
+                "hinglish": f"{who}, **{ro.inr(amount)}** ki AU monthly payout FD (**{tenure}**) par lagbhag **~{ro.inr(val)}/month** milega. [{n_sen if senior else n_rate}]",
+            }[L]
+        else:
+            lead = {
+                "en": f"{who}, the most you can earn on **{ro.inr(amount)}** in an AU monthly payout FD is about **~{ro.inr(val)}/month**, for **{tenure}**{(' (based on rates effective **' + full_when + '**)') if full_when else ''}. [{n_sen if senior else n_rate}]",
+                "hi": f"{who}, AU मासिक ब्याज FD में **{ro.inr(amount)}** पर आप ज़्यादा से ज़्यादा लगभग **~{ro.inr(val)}/माह** कमा सकते हैं, **{tenure}** के लिए। [{n_sen if senior else n_rate}]",
+                "hinglish": f"{who}, AU monthly payout FD mein **{ro.inr(amount)}** par aap maximum lagbhag **~{ro.inr(val)}/month** kama sakte hain, **{tenure}** ke liye. [{n_sen if senior else n_rate}]",
+            }[L]
+        tail = ""
+        if other and not senior and category == "regular":
+            tail = {"en": f" Senior-citizen rates do not apply to you (they would pay ~{ro.inr(other)}).", "hi": "", "hinglish": ""}[L]
+        text = lead + tail + {"en": " The table shows every tenure.", "hi": " हर अवधि तालिका में है।", "hinglish": " Har tenure table mein hai."}[L]
+
+    has_sen = any(x["sen"] for x in rows)
+    cols = {
+        "en": ["FD tenure", "Regular customer", "Senior citizen"],
+        "hi": ["FD अवधि", "सामान्य ग्राहक", "वरिष्ठ नागरिक"],
+        "hinglish": ["FD tenure", "Regular customer", "Senior citizen"],
+    }[L][: 3 if has_sen else 2]
+    table_rows = [
+        {"cells": [x["row"].tenure, f"~{ro.inr(x['reg'])}"] + ([f"~{ro.inr(x['sen'])}" if x["sen"] else "—"] if has_sen else []), "highlight": i == focus_i}
+        for i, x in enumerate(rows)
+    ]
+    notes = {
+        "en": [
+            f"Monthly amount = {ro.inr(amount)} × the monthly-payout equivalent of AU's quarterly card rate (RBI discounted method, as AU publishes it). Estimates before TDS.",
+            "Monthly payout is available for tenures of more than 3 months; the senior column applies to resident senior citizens.",
+        ],
+        "hi": [
+            f"मासिक राशि = {ro.inr(amount)} × AU की तिमाही कार्ड दर के बराबर मासिक दर (RBI डिस्काउंटेड तरीका)। TDS से पहले का अनुमान।",
+            "मासिक भुगतान 3 महीने से ज़्यादा की अवधि पर मिलता है; वरिष्ठ नागरिक कॉलम निवासी वरिष्ठ नागरिकों के लिए है।",
+        ],
+        "hinglish": [
+            f"Monthly amount = {ro.inr(amount)} × AU ki quarterly card rate ka monthly-payout equivalent (RBI discounted method). TDS se pehle ka estimate.",
+            "Monthly payout 3 mahine se zyada ki tenure par milta hai; senior column resident senior citizens ke liye hai.",
+        ],
+    }[L]
+    title = {"en": f"Estimated monthly income by FD tenure — {ro.inr(amount)}", "hi": f"FD अवधि के अनुसार अनुमानित मासिक आय — {ro.inr(amount)}",
+             "hinglish": f"FD tenure ke hisaab se monthly income — {ro.inr(amount)}"}[L]  # fmt: skip
+    table_card = Card(
+        type="table",
+        title=title,
+        data={
+            "columns": cols,
+            "rows": table_rows,
+            "notes": notes,
+            "source": {"n": n_rate, "title": reg.title, "url": reg.url, "effective": when},
+        },
+    )
+
+    calc_months = min(120.0, max(focus["row"].band[1], 3.5)) if months is None else months
+    res = run_tool(
+        "calc_fd_payout",
+        {
+            "principal": amount,
+            "months": calc_months,
+            "quarterly_rate_pct": focus["row"].rate,
+            "monthly_rate_pct": _monthly_payout(amount, focus["row"].rate)[0],  # the same published-style rate as the table
+            "payout": "monthly",
+            "category": "regular",
+            "tenure_band": tenure,
+        },
+    )
+    calc_card = Card(type="calc_result", title=res.title, data=so.enrich_calc_result_for_widget(res))
+
+    trusted = calc_result_numbers(res)
+    for x in rows:
+        for v in (x["reg"], x["sen"]):
+            if v:
+                trusted |= {float(round(v)), round(v, 2)}
+    trusted.add(float(amount))
+    for num in re.findall(r"\d+", full_when):  # the table's own effective date
+        trusted.add(float(num))
+    vres = verify_answer(
+        re.sub(r"\[(\d+)\]", r"[S\1]", text),
+        extra_texts=[],
+        sources={f"S{c.n}": c.quote for c in cites.items},
+        neighbours={},
+        question=question,
+        trusted_link=trusted_link,
+        context={f"S{c.n}": f"{c.title} {c.section} {c.url}" for c in cites.items},
+        lang=L,
+        trusted_numbers=trusted,
+    )
+    actions = [b for b in (button(cfg, "open_fd", L, kind="primary"),) if b]
+    return Answer(
+        status=AnswerStatus.ANSWERED,
+        intent=Intent.INFORMATION,
+        lang=lang,
+        text=text,
+        citations=cites.items,
+        cards=[table_card, calc_card],
+        actions=actions,
+        verified=vres.ok,
+    )
+
+
+# ------------------------------------------------------------------------------------------ loan EMI by tenure
+# "₹50 lakh loan at 9%, how much will I pay?": the rate is the customer's own, so the answer is the EMI, total interest
+# and total payable over the usual tenures for that kind of loan, with the asked tenure highlighted when there is one.
+
+_SHORT_LOAN = re.compile(r"\b(personal|car|auto|vehicle|bike|two[- ]?wheeler|gold|education|consumer)\b|पर्सनल|कार", re.I)
+_LONG_YEARS = (5, 10, 15, 20, 25, 30)
+_SHORT_YEARS = (1, 2, 3, 4, 5, 7)
+
+
+def loan_table_asked(question: str, search_query: str = "") -> tuple[float, float, float | None, bool] | None:
+    """`(principal, annual_rate_pct, months or None, short_loan)` for a loan amount with a customer-given rate."""
+    if not (_LOAN.search(question) or _EMI.search(question)) or _PREPAY_EXCLUDE.search(question):
+        return None
+    pct = _PCT.search(question)
+    principal = ro.amount_asked(question)
+    if not pct or not principal or principal < 10_000:
+        return None
+    rate = float(pct.group(1))
+    if not 1 <= rate <= 40:
+        return None
+    months = parse_tenure_months(question, search_query, default=None)
+    if months is not None and not 1 <= months <= 360:
+        months = None
+    return principal, rate, months, bool(_SHORT_LOAN.search(f"{question} {search_query}"))
+
+
+def loan_tenure_table(principal: float, rate: float, months: float | None, short: bool, lang: Lang) -> tuple[Card, list[dict[str, float]]]:
+    from saarthi.calculators.loans import _emi_amount
+
+    L = lang.value
+    terms = [y * 12 for y in (_SHORT_YEARS if short else _LONG_YEARS)]
+    if months and round(months) not in terms:
+        terms = sorted({*terms, round(months)})
+    data: list[dict[str, float]] = []
+    for n in terms:
+        emi = _emi_amount(principal, rate, n)
+        data.append({"months": n, "emi": emi, "interest": emi * n - principal, "total": emi * n})
+    yr = {"en": "years", "hi": "साल", "hinglish": "saal"}[L]
+    mo = {"en": "months", "hi": "महीने", "hinglish": "mahine"}[L]
+
+    def lbl(n: int) -> str:
+        return f"{n // 12} {yr}" if n % 12 == 0 else f"{n} {mo}"
+
+    cols = {
+        "en": ["Tenure", "Monthly EMI", "Total interest", "Total payable"],
+        "hi": ["अवधि", "मासिक EMI", "कुल ब्याज", "कुल भुगतान"],
+        "hinglish": ["Tenure", "Monthly EMI", "Total interest", "Total payable"],
+    }[L]
+    rows = [
+        {"cells": [lbl(int(d["months"])), ro.inr(d["emi"]), ro.inr(d["interest"]), ro.inr(d["total"])], "highlight": bool(months) and int(d["months"]) == round(months or 0)}
+        for d in data
+    ]
+    notes = {
+        "en": [f"Reducing-balance EMI at the {rate:g}% p.a. you gave; AU's actual rate and tenure depend on the loan type, your profile and the sanction."],
+        "hi": [f"आपकी बताई {rate:g}% सालाना दर पर घटते बैलेंस वाली EMI; AU की असल दर और अवधि लोन के प्रकार, प्रोफ़ाइल और मंज़ूरी पर निर्भर है।"],
+        "hinglish": [f"Aapki di hui {rate:g}% p.a. rate par reducing-balance EMI; AU ki actual rate aur tenure loan type, profile aur sanction par depend karti hai."],
+    }[L]
+    title = {"en": f"EMI by loan tenure — {ro.inr(principal)} at {rate:g}% p.a.", "hi": f"अवधि के अनुसार EMI — {ro.inr(principal)}, {rate:g}% सालाना",
+             "hinglish": f"Tenure ke hisaab se EMI — {ro.inr(principal)} @ {rate:g}% p.a."}[L]  # fmt: skip
+    return Card(type="table", title=title, data={"columns": cols, "rows": rows, "notes": notes}), data
+
+
+async def build_loan_table(
+    cfg: dict[str, Any],
+    ask: tuple[float, float, float | None, bool],
+    question: str,
+    lang: Lang,
+    *,
+    trusted_link: Any = lambda _u: True,
+) -> Answer:
+    principal, rate, months, short = ask
+    L = lang.value
+    card, data = loan_tenure_table(principal, rate, months, short, lang)
+    first, last = data[0], data[-1]
+
+    def yrs(d: dict[str, float]) -> str:
+        return _format_duration_short(d["months"], L)
+
+    picked = next((d for d in data if months and int(d["months"]) == round(months)), None)
+    lead = (
+        {
+            "en": f"Over **{yrs(picked)}**, your EMI would be about **{ro.inr(picked['emi'])}/month**, with **{ro.inr(picked['interest'])}** total interest.\n\n",
+            "hi": f"**{yrs(picked)}** में आपकी EMI लगभग **{ro.inr(picked['emi'])}/माह** होगी, कुल ब्याज **{ro.inr(picked['interest'])}**।\n\n",
+            "hinglish": f"**{yrs(picked)}** mein aapki EMI lagbhag **{ro.inr(picked['emi'])}/month** hogi, total interest **{ro.inr(picked['interest'])}**.\n\n",
+        }[L]
+        if picked
+        else ""
+    )
+
+    text = {
+        "en": (
+            f"At **{rate:g}% p.a.** on **{ro.inr(principal)}**, your monthly EMI depends on how long you borrow for: about "
+            f"**{ro.inr(first['emi'])}/month** over {yrs(first)}, down to **{ro.inr(last['emi'])}/month** over {yrs(last)}.\n\n"
+            f"A longer tenure lowers the EMI but raises the total interest: **{ro.inr(first['interest'])}** over {yrs(first)} "
+            f"against **{ro.inr(last['interest'])}** over {yrs(last)}. The table compares each tenure."
+        ),
+        "hi": (
+            f"**{ro.inr(principal)}** पर **{rate:g}%** सालाना दर से आपकी मासिक EMI अवधि पर निर्भर है: {yrs(first)} में लगभग "
+            f"**{ro.inr(first['emi'])}/माह**, और {yrs(last)} में **{ro.inr(last['emi'])}/माह**।\n\n"
+            f"लंबी अवधि में EMI कम होती है पर कुल ब्याज बढ़ता है: {yrs(first)} में **{ro.inr(first['interest'])}**, "
+            f"{yrs(last)} में **{ro.inr(last['interest'])}**। तालिका में हर अवधि की तुलना है।"
+        ),
+        "hinglish": (
+            f"**{ro.inr(principal)}** par **{rate:g}% p.a.** se aapki monthly EMI tenure par depend karti hai: {yrs(first)} mein lagbhag "
+            f"**{ro.inr(first['emi'])}/month**, aur {yrs(last)} mein **{ro.inr(last['emi'])}/month**.\n\n"
+            f"Lambi tenure mein EMI kam hoti hai par total interest badhta hai: {yrs(first)} mein **{ro.inr(first['interest'])}**, "
+            f"{yrs(last)} mein **{ro.inr(last['interest'])}**. Table mein har tenure ka comparison hai."
+        ),
+    }[L]
+    text = lead + text
+    mid = picked or data[len(data) // 2]
+    res = run_tool("calc_emi", {"principal": principal, "annual_rate_pct": rate, "months": int(mid["months"])})
+    calc_card = Card(type="calc_result", title=res.title, data=so.enrich_calc_result_for_widget(res, interactive_kind="emi"))
+    trusted = calc_result_numbers(res) | {float(principal), rate}
+    for d in data:
+        for v in (d["emi"], d["interest"], d["total"]):
+            trusted |= {float(round(v)), round(v, 2)}
+        trusted |= {float(d["months"]), float(d["months"]) / 12}  # the tenures themselves
+    vres = verify_answer(
+        text,
+        extra_texts=[],
+        sources={},
+        neighbours={},
+        question=question,
+        trusted_link=trusted_link,
+        require_citation=False,
+        lang=L,
+        trusted_numbers=trusted,
+    )
+    return Answer(
+        status=AnswerStatus.ANSWERED,
+        intent=Intent.INFORMATION,
+        lang=lang,
+        text=text,
+        cards=[card, calc_card],
         verified=vres.ok,
     )

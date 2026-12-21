@@ -42,7 +42,7 @@ _NARROW = re.compile(
     re.I,
 )
 _CALC = re.compile(
-    r"how much\b.{0,25}\b(get|earn|receive|make|return|grow|become)|what (will|would|can|do) i (get|earn|receive)|\bmaturity\b|"
+    r"how much\b.{0,25}\b(get|earn|receive|make|return|grow|become|have|accumulate|collect)|\b(best|highest|maximum)\s+returns?\b|what (will|would|can|do) i (get|earn|receive)|\bmaturity\b|"
     r"\b(earn|returns?|grow)\b.{0,30}\b(invest|deposit|put)|\binvest(ing|ed)?\b|kitna (milega|milenge|banega|hoga|byaj)|"
     r"kitne (milenge|banenge)|कितना (मिलेगा|ब्याज|बनेगा)|कितने मिलेंगे",
     re.I,
@@ -50,7 +50,8 @@ _CALC = re.compile(
 # "₹10,000 every month", "a monthly deposit of", "har mahine 5000 jama": a monthly instalment is a recurring deposit,
 # whatever the customer calls it. "monthly income / payout / interest" is the opposite (a lump sum paying out).
 _INSTALMENT = re.compile(
-    r"\b(every|each|per|a) month\b|\bmonthly (deposit|instal|saving|contribution|investment)|\bhar (mahine|mahina)\b|हर महीने",
+    r"\b(every|each|per|a) month\b|\bmonthly (deposit|instal|saving|contribution|investment)|\bhar (mahine|mahina)\b|हर महीने"
+    r"|\b(save|saving|deposit|invest|put|jama)\w*\b[^.?!]{0,25}\bmonthly\b",
     re.I,
 )
 _YES_NO = re.compile(r"^\s*(are|is|do|does|will|can|kya)\b|\b(different|differ|additional|extra|more|higher)\b.*\?", re.I)

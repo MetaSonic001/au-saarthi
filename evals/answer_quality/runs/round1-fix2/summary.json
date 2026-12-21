@@ -1,0 +1,83 @@
+{
+ "meta": {
+  "label": "round1-fix2",
+  "when": "2026-12-21 17:36:49",
+  "provider": "openai_compat",
+  "answer_model": "openai/gpt-oss-120b",
+  "fallback_model": "openai/gpt-oss-20b",
+  "fast_model": "openai/gpt-oss-20b",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "R09",
+   "category": "rates",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "table_fallback",
+   "latency_ms": 19783,
+   "last_latency_ms": 19783,
+   "tokens": 11280,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "mentions[0]: cumulative",
+    "mentions[2]: maturity",
+    "mentions[3]: discount|lower rate|slightly lower|compound"
+   ]
+  },
+  {
+   "id": "P07",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1153,
+   "last_latency_ms": 1153,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "D02",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "not_found",
+   "latency_ms": 3349,
+   "last_latency_ms": 3349,
+   "tokens": 8438,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "status: not_found",
+    "mentions[2]: shakti"
+   ]
+  }
+ ]
+}

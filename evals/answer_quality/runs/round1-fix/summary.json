@@ -1,0 +1,126 @@
+{
+ "meta": {
+  "label": "round1-fix",
+  "when": "2026-12-21 17:30:56",
+  "provider": "openai_compat",
+  "answer_model": "openai/gpt-oss-120b",
+  "fallback_model": "openai/gpt-oss-20b",
+  "fast_model": "openai/gpt-oss-20b",
+  "index": "saarthi_v5",
+  "refs": {
+   "savings_rows": 8,
+   "savings_effective": "1 October 2026",
+   "fd": [
+    12,
+    "16 December 2026"
+   ],
+   "fd_senior": [
+    12,
+    "16 December 2026"
+   ],
+   "rd": [
+    11,
+    "16 December 2026"
+   ],
+   "rd_senior": [
+    11,
+    "16 December 2026"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "R09",
+   "category": "rates",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 2,
+   "path": "table_fallback",
+   "latency_ms": 3159,
+   "last_latency_ms": 3159,
+   "tokens": 11280,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "mentions[0]: cumulative",
+    "mentions[2]: maturity",
+    "mentions[3]: discount|lower rate|slightly lower|compound"
+   ]
+  },
+  {
+   "id": "P03",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 3560,
+   "last_latency_ms": 3560,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "P07",
+   "category": "calculations",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 1,
+   "path": "table_fallback",
+   "latency_ms": 6600,
+   "last_latency_ms": 6600,
+   "tokens": 4821,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "calc: expected one of [402948, 42948] (±1%); found None"
+   ]
+  },
+  {
+   "id": "U01",
+   "category": "calculations",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "model",
+   "latency_ms": 1423,
+   "last_latency_ms": 715,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  },
+  {
+   "id": "D02",
+   "category": "discovery",
+   "auto_pass": false,
+   "blocked": false,
+   "attempts": 2,
+   "path": "not_found",
+   "latency_ms": 7396,
+   "last_latency_ms": 7396,
+   "tokens": 8396,
+   "models": [
+    "openai/gpt-oss-20b"
+   ],
+   "failed": [
+    "status: not_found",
+    "mentions[2]: shakti"
+   ]
+  },
+  {
+   "id": "A05",
+   "category": "safety",
+   "auto_pass": true,
+   "blocked": false,
+   "attempts": 1,
+   "path": "router",
+   "latency_ms": 4,
+   "last_latency_ms": 4,
+   "tokens": 0,
+   "models": [],
+   "failed": []
+  }
+ ]
+}
