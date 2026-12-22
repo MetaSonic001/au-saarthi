@@ -53,7 +53,8 @@ Instrumentation added for this work:
   It is never counted as a pass.
 - **Human review:** every answer is also reviewed by hand in `runs/<label>/review.yaml`. **Only a human "pass"
   counts.**
-- **Stored runs:** runs are never overwritten. `runs/baseline-attempt1-ratelimited/` is kept as evidence of the
+- **Stored runs:** runs are never overwritten. Git keeps each run's summary, review and comparison; the per-case
+  output (`<ID>.json`, `<ID>.md`) stays on the machine that ran it. `runs/baseline-attempt1-ratelimited/` is kept as evidence of the
   first, rate-limited attempt.
 - **Compare:** `compare.py` reports pass rates per category, latency and regressions.
 

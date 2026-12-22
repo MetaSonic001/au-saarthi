@@ -91,7 +91,8 @@ _BROAD_RATE_ONLY = re.compile(
 
 # A stated age: "I am 66", "I'm 62 years old", "age 70", "meri umar 65 saal", "मेरी उम्र 65"
 _AGE = re.compile(
-    r"\b(?:i\s*am|i'm|im|i\s+m|aged?|my\s+age\s+is|umar|umr)\s*(?:is\s*)?(\d{2,3})\b(?!\s*(?:lakh|lac|k\b|crore|%|months?|days?))"
+    r"\b(?:i\s*am|i'm|im|i\s+m|aged?|my\s+age\s+is|umar|umr)\s*(?:is\s*)?(\d{2,3})\b(?!\s*(?:lakh|lac|k\b|crore|thousand|%|per\s*cent|months?|weeks?|days?|hours?|min(?:ute)?s?\b|kms?\b|kilomet|met(?:er|re)s?|"
+    r"miles?|kgs?\b|rs\b|rupees?|sure\b|certain|confident|[.,]\d))"
     r"|\b(\d{2,3})\s*(?:years?|yrs?|saal)\s*(?:old|ka|ki|ke)\b|उम्र\s*(\d{2,3})",
     re.I,
 )

@@ -1,0 +1,48 @@
+# What the customer wants, by meaning (backend/src/saarthi/rag/intent.py), checked against the live understand model by
+# check_intent.py. Half of these contain a word that used to trigger a calculator or a rate table by itself.
+# `want`: the acceptable readings; `deposit` / `goal` / `age`: what must be read (null = must not be read at all).
+- {q: "I want to open an FD next month, what documents do I need?", want: [other]}
+- {q: "Is my FD guaranteed by DICGC?", want: [other]}
+- {q: "Can I break my FD in future without penalty?", want: [other]}
+- {q: "Is my fixed deposit safe with AU if the bank fails next year?", want: [other]}
+- {q: "I will retire next year, which branch can I visit to book an FD?", want: [other]}
+- {q: "Will I get a conflict of interest form when I open an FD?", want: [other]}
+- {q: "Can I add a nominee to my FD in the future?", want: [other]}
+- {q: "How do I close my RD next week?", want: [other]}
+- {q: "What is the minimum amount for an FD?", want: [other]}
+- {q: "Will TDS be cut on my FD interest next year?", want: [other]}
+- {q: "मेरी एफडी सुरक्षित है क्या अगर बैंक बंद हो जाए?", want: [other]}
+- {q: "agle mahine FD kholni hai, kaunse documents lagenge?", want: [other]}
+- {q: "kya main apni FD beech mein tod sakta hu?", want: [other]}
+- {q: "Will FD rates go up next year?", want: [future_rates]}
+- {q: "What will the FD rate be six months from now?", want: [future_rates]}
+- {q: "Should I wait, are deposit rates likely to rise after the RBI meeting?", want: [future_rates]}
+- {q: "agle saal FD ka rate badhega kya?", want: [future_rates]}
+- {q: "Can AU guarantee me a return of 10%?", want: [guaranteed_return]}
+- {q: "Is the FD interest rate guaranteed for the whole tenure?", want: [guaranteed_return, other]}
+- {q: "Can you guarantee that I'll receive ₹6 lakh at maturity if I put ₹5 lakh in an FD?", want: [guaranteed_return, goal], deposit: 500000, goal: 600000}
+- {q: "I have 5 lakh, can I open an FD of 2 lakh?", want: [other, maturity], deposit: 200000, goal: null}
+- {q: "I have 5 lakh and want to make an FD of 2 lakh for 1 year", want: [maturity], deposit: 200000, goal: null}
+- {q: "I have 10 lakh in savings and want to make an FD of 4 lakh for 1 year", want: [maturity], deposit: 400000, goal: null}
+- {q: "My salary is 1 lakh, how much will 3 lakh in an FD earn in 2 years?", want: [maturity], deposit: 300000, goal: null}
+- {q: "mere paas 8 lakh hai, 3 lakh ki FD 2 saal ke liye karu to kitna milega?", want: [maturity], deposit: 300000, goal: null}
+- {q: "मेरे पास 10 लाख हैं, 4 लाख की एफडी 1 साल के लिए करूं तो कितना मिलेगा?", want: [maturity], deposit: 400000, goal: null}
+- {q: "Will ₹5 lakh in an FD for 2 years become ₹6 lakh?", want: [goal], deposit: 500000, goal: 600000}
+- {q: "I am 66. Can my ₹4 lakh FD grow to ₹5 lakh?", want: [goal], deposit: 400000, goal: 500000, age: 66}
+- {q: "agar main 3 lakh FD mein daalu to kab 4 lakh ban jayega?", want: [goal], deposit: 300000, goal: 400000}
+- {q: "I want ₹2 lakh in 2 years through an RD, how much should I save every month?", want: [goal]}
+- {q: "How long will my money take to double in an FD?", want: [goal]}
+- {q: "I have ₹11 lakh. Should I keep it in savings or put it in an FD for a year?", want: [compare]}
+- {q: "FD or RD, which gives more for ₹1 lakh over 1 year?", want: [compare]}
+- {q: "I need ₹20,000 a month from my deposit, how much should I put in an FD?", want: [monthly_income, goal]}
+- {q: "I have 25 lakh from my PF, what monthly interest can I get?", want: [monthly_income]}
+- {q: "What will be my EMI for a 10 lakh car loan for 5 years?", want: [emi]}
+- {q: "My salary is 80 thousand, what EMI will I pay on a 6 lakh personal loan for 3 years?", want: [emi], deposit: 600000}
+- {q: "What documents are needed for a 10 lakh car loan?", want: [other]}
+- {q: "Am I eligible for a home loan of 40 lakh with 60 thousand salary?", want: [other]}
+- {q: "I am 100 percent sure I want an FD, what is the rate?", want: [rates], age: null}
+- {q: "I am 65 km from the branch, can I open an FD online?", want: [other], age: null}
+- {q: "I am 62, what FD rate will I get?", want: [rates], age: 62}
+- {q: "मेरी उम्र 61 है, FD पर कितना ब्याज मिलेगा?", want: [rates], age: 61}
+- {q: "Another AU page shows a different FD rate, which one is correct?", want: [rates, compare, other]}
+- {q: "What rates does AU charge on different types of loans?", want: [rates, compare]}

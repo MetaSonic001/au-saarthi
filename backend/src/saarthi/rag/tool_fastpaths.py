@@ -102,6 +102,10 @@ def parse_tenure_months(question: str, search_query: str = "", default: float | 
     return default
 
 
+_PLANS_FD = re.compile(r"\b(?:make|open|start|book|create)\s+(?:an?\s+|the\s+|my\s+)?(?:fd|fixed\s+deposit)\b", re.I)
+_WEIGHS = re.compile(r"\b(?:or|vs\.?|versus|compar\w*|better|difference|instead|rather|should|than|ya|behtar)\b|या|बेहतर|तुलना", re.I)
+
+
 def savings_vs_fd_asked(question: str, search_query: str = "") -> tuple[float, float] | None:
     """Return `(balance_inr, months)` when the user asks to compare savings vs FD for an amount (defaults to 12m)."""
     text = f"{question} {search_query}"
@@ -111,6 +115,8 @@ def savings_vs_fd_asked(question: str, search_query: str = "") -> tuple[float, f
         return None
     if _SPECIAL_EXCLUDE.search(question):
         return None
+    if _PLANS_FD.search(question) and not _WEIGHS.search(question):
+        return None  # "₹10 lakh in savings and want to make an FD of ₹4 lakh": the FD is decided, nothing is compared
     amount = ro.amount_asked(question)
     if not amount or amount <= 0:
         return None
@@ -731,13 +737,12 @@ async def build_emi_from_index(
                 found = _extract_loan_rate_from_chunks(page_chunks, loan_type)
                 if found:
                     break
-    roi_basis = None
-    if not found and reader is not None:
-        # No rate on the product pages: AU's average rate charged on this loan type last quarter (its ROI disclosure).
-        period, roi = await loan_rates.table(reader, cfg)
-        if row := loan_rates.row_for(roi, loan_type, cfg):
-            found = (row.average, row.sentence, row.chunk, "roi")
-            roi_basis = (row, period)
+    # What AU charged on this loan type last quarter (its ROI disclosure): the customer's rate isn't known, so the answer
+    # leads with the EMI at the lowest and the highest rate; the product page's rate, or the average, is the typical case.
+    period, roi = await loan_rates.table(reader, cfg) if reader is not None else ("", [])
+    row = loan_rates.row_for(roi, loan_type, cfg)
+    if not found and row:
+        found = (row.average, row.sentence, row.chunk, "average")
     if not found:
         return None
     rate, sentence, chunk, _rate_note = found
@@ -770,25 +775,42 @@ async def build_emi_from_index(
             f"(interest **~{ro.inr(sm['total_interest'])}**, total **~{ro.inr(sm['total_payable'])}**). Apni rate ke liye slider badlein."
         ),
     }[L]
-    if roi_basis:
-        row, period = roi_basis
-        rng = f"{row.low:.2f}%–{row.high:.2f}%"
+    trusted = calc_result_numbers(res)
+    if row and period and row.low < row.high:
+        ends = [run_tool("calc_emi", {"principal": principal, "annual_rate_pct": r, "months": months}) for r in (row.low, row.high)]
+        for e in ends:
+            trusted = trusted | calc_result_numbers(e)
+        trusted |= {float(x) for x in re.findall(r"\d+", period)} | {
+            2000.0 + int(x) for x in re.findall(r"['’](\d{2})\b", period)
+        }  # the quarter heads the same table
+        lo, hi = (ro.inr(e.summary["emi"]) for e in ends)
+        k = cites.add(row.sentence, row.chunk)
+        name = re.sub(r"\s+loans?$", "", loan_rates.name_for(loan_type, row, cfg), flags=re.I)
+        avg = found[3] == "average" or "average" in found[3]
+        basis = {
+            "en": "the average" if avg else "AU's published rate",
+            "hi": "औसत दर" if avg else "AU की प्रकाशित दर",
+            "hinglish": "Average rate" if avg else "AU ke published rate",
+        }[L]
+        period_hi, period_hing = period.replace(" to ", " से "), period.replace(" to ", " se ")
         text = {
             "en": (
-                f"Estimated EMI: **~{ro.inr(sm['emi'])}/month** for **{ro.inr(principal)}** over **{dur_lbl}** at **{rate:.2f}% p.a.**, "
-                f"AU's average rate on {loan_rates.name_for(loan_type, row, cfg)} loans in {period} (rates charged ranged {rng}) [{n}]. "
-                f"Interest **~{ro.inr(sm['total_interest'])}**, total **~{ro.inr(sm['total_payable'])}**. "
-                "Your rate is set on approval; adjust the slider below for your sanctioned rate."
+                f"Your EMI for **{ro.inr(principal)}** over **{dur_lbl}** would be about **{lo} to {hi} a month**, depending on the rate AU approves for you: "
+                f"AU charged **{row.low:.2f}% to {row.high:.2f}% p.a.** on {name} loans from {period} [{k}].\n\n"
+                f"At {basis}, **{rate:.2f}%** [{n}], it is about **{ro.inr(sm['emi'])}/month** (interest {ro.inr(sm['total_interest'])}, "
+                f"total {ro.inr(sm['total_payable'])}). Your rate is set when the loan is approved; move the slider to try yours."
             ),
             "hi": (
-                f"अनुमानित EMI: **~{ro.inr(sm['emi'])}/माह** — **{ro.inr(principal)}**, **{dur_lbl}**, **{rate:.2f}%** सालाना पर: "
-                f"{period} में AU की {loan_rates.name_for(loan_type, row, cfg)} लोन पर औसत दर (दरें {rng} रहीं) [{n}]। ब्याज **~{ro.inr(sm['total_interest'])}**, "
-                f"कुल **~{ro.inr(sm['total_payable'])}**। आपकी दर मंज़ूरी पर तय होती है; अपनी दर के लिए स्लाइडर बदलें।"
+                f"**{ro.inr(principal)}** के लोन पर **{dur_lbl}** के लिए आपकी EMI लगभग **{lo} से {hi} प्रति माह** होगी, जो आपको मिली दर पर निर्भर है: "
+                f"AU ने {period_hi} के बीच {name} लोन पर **{row.low:.2f}% से {row.high:.2f}%** सालाना ब्याज लिया [{k}]।\n\n"
+                f"{basis} **{rate:.2f}%** [{n}] पर यह लगभग **{ro.inr(sm['emi'])}/माह** है (ब्याज {ro.inr(sm['total_interest'])}, "
+                f"कुल {ro.inr(sm['total_payable'])})। आपकी दर लोन मंज़ूर होने पर तय होती है; अपनी दर के लिए स्लाइडर बदलें।"
             ),
             "hinglish": (
-                f"Est. EMI: **~{ro.inr(sm['emi'])}/month** — **{ro.inr(principal)}**, **{dur_lbl}**, **{rate:.2f}% p.a.** par: "
-                f"{period} mein AU ka {loan_rates.name_for(loan_type, row, cfg)} loans par average rate (rates {rng} rahi) [{n}]. Interest **~{ro.inr(sm['total_interest'])}**, "
-                f"total **~{ro.inr(sm['total_payable'])}**. Aapka rate approval par tay hota hai; apni rate ke liye slider badlein."
+                f"**{ro.inr(principal)}** ke loan par **{dur_lbl}** ke liye aapki EMI lagbhag **{lo} se {hi} per month** hogi, jo aapke approved rate par depend karti hai: "
+                f"AU ne {period_hing} ke beech {name} loans par **{row.low:.2f}% se {row.high:.2f}% p.a.** charge kiya [{k}].\n\n"
+                f"{basis} **{rate:.2f}%** [{n}] par yeh lagbhag **{ro.inr(sm['emi'])}/month** hai (interest {ro.inr(sm['total_interest'])}, "
+                f"total {ro.inr(sm['total_payable'])}). Aapka rate loan approve hone par tay hota hai; apna rate slider se try karein."
             ),
         }[L]
 
@@ -804,9 +826,9 @@ async def build_emi_from_index(
         neighbours={},
         question=question,
         trusted_link=trusted_link,
-        context={f"S{c.n}": f"{c.title} {c.section} {c.url}" for c in cites.items},
+        context={f"S{c.n}": f"{c.title} {c.section} {c.url} {lt_lbl} loan" for c in cites.items},  # each source was picked for this loan type
         lang=L,
-        trusted_numbers=calc_result_numbers(res),
+        trusted_numbers=trusted,
     )
 
     actions: list[ActionButton] = []

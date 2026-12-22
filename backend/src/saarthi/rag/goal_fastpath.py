@@ -19,23 +19,20 @@ from typing import Any
 
 from saarthi.calculators.deposits import _fd_maturity_exact
 from saarthi.conversion import journeys as jr
-from saarthi.domain import Answer, AnswerStatus, Card, Intent, Lang
+from saarthi.domain import Answer, AnswerStatus, Card, Lang
+from saarthi.domain import Intent as AnswerIntent
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import rate_tables as rtab
+from saarthi.rag.intent import Intent, target_stated
 from saarthi.rag.tenure import asked_tenure
 
 _FD_OR_DEPOSIT = re.compile(r"\b(fds?|fixed\s+deposits?|term\s+deposits?|deposit|invest\w*|put|park|keep)\b|एफडी|जमा|निवेश", re.I)
 _NOT_HERE = re.compile(
     r"\b(rds?|recurring|sip|emi|loans?|mortgage|savings?\s+account|mutual|ppf|nps|gold|non[- ]?callable|fcnr|nr[eio]|nri|"
-    r"tax[- ]?saver|monthly\s+(?:income|payout|interest)|every\s+month|per\s+month|a\s+month|each\s+month|har\s+mahine)\b",
+    r"tax[- ]?saver|dicgc|insur\w*|monthly\s+(?:income|payout|interest)|every\s+month|per\s+month|a\s+month|each\s+month|har\s+mahine)\b",
     re.I,
 )
 _MULT = re.compile(r"\b(double|doubled|doubles|triple|tripled|triples|do\s*guna|teen\s*guna)\b|दोगुना|तीन\s*गुना", re.I)
-_GROW = re.compile(
-    r"\b(become|becomes|grow\w*|turn\w*\s+into|reach\w*|get|receive|have|make|at\s+maturity|maturity\s+(?:amount|value)|target|goal|corpus|"
-    r"guarantee\w*|ban\s+jaye|ban\s+jayega|ho\s+jaye|ho\s+jayega|milenge|milega|banega)\b|बन\s+जाए|मिलेगा|मिलेंगे",
-    re.I,
-)
 _NEED_NOW = re.compile(
     r"\bhow\s+much\b[^?.]{0,40}\b(deposit|invest|put|park|keep|need|start)\b|\bkitna\b[^?.]{0,30}\b(daalu|dalu|lagau|lagana|jama|rakhu|rakhna)\b|कितना",
     re.I,
@@ -58,15 +55,18 @@ def _amounts(q: str) -> list[float]:
     return out
 
 
-def goal_asked(question: str, search_query: str = "") -> GoalAsk | None:
+def goal_asked(question: str, search_query: str = "", read: Intent | None = None) -> GoalAsk | None:
+    """`read` is the model's reading (rag/intent.py): it says which stated amount is the deposit and which the goal."""
     q = question
     if _NOT_HERE.search(q) or not _FD_OR_DEPOSIT.search(q):
         return None
     amts = _amounts(q)
     months = asked_tenure(q)
-    if len(amts) >= 2 and _GROW.search(q):
-        p, t = min(amts[0], amts[1]), max(amts[0], amts[1])
-        return GoalAsk(p, t, months) if t > p else None
+    if read is not None and read.goal and read.deposit:
+        return GoalAsk(read.deposit, read.goal, months) if read.goal > read.deposit else None
+    if len(amts) >= 2:
+        pair = target_stated(q)
+        return GoalAsk(pair[0], pair[1], months) if pair else None
     if len(amts) == 1 and (m := _MULT.search(q)):
         k = 3 if re.search(r"trip|teen|तीन", m.group(0), re.I) else 2
         return GoalAsk(amts[0], amts[0] * k, months)
@@ -233,7 +233,9 @@ async def build_goal(
         ro.calculator_card("fd", reg, sen, "senior" if lead is sen else "regular", seed_months, seed_amount, L, cites),
     ]
     ro._stamp(cites, tables)
-    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)
+    return Answer(
+        status=AnswerStatus.ANSWERED, intent=AnswerIntent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True
+    )
 
 
 # ---------------------------------------------------------------- RD: monthly saving for a target
@@ -320,4 +322,6 @@ async def build_rd_goal(
     card = ro.calculator_card("rd", reg, sen, "senior" if lead is sen else "regular", months, monthly, L, cites)
     card = card.model_copy(update={"data": {**card.data, "target": int(target)}})
     ro._stamp(cites, tables)
-    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=[card], verified=True)
+    return Answer(
+        status=AnswerStatus.ANSWERED, intent=AnswerIntent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=[card], verified=True
+    )

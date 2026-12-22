@@ -2,9 +2,10 @@
 
 import pytest
 
-from saarthi.agent.state import _EXCLUDE_CALC_CLARIFY
+from saarthi.agent.state import _EXCLUDE_CALC_CLARIFY, extract_category
 from saarthi.conversion.cards import fd_calculator_card
-from saarthi.domain import Citation
+from saarthi.domain import Citation, Lang
+from saarthi.rag import intent
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import savings_overview as so
 from saarthi.rag import tool_fastpaths as tf
@@ -98,7 +99,7 @@ def test_bank_name_is_not_a_claim_word() -> None:
     ],
 )
 def test_goal_questions_are_recognised_in_any_wording(q: str, principal: float | None, target: float, months: float | None) -> None:
-    from saarthi.rag.goal_fastpath import GoalAsk, goal_asked
+    from saarthi.rag.goal_fastpath import GoalAsk
 
     assert goal_asked(q) == GoalAsk(principal, target, months)
 
@@ -116,7 +117,6 @@ def test_goal_questions_are_recognised_in_any_wording(q: str, principal: float |
     ],
 )
 def test_other_questions_are_not_goal_questions(q: str) -> None:
-    from saarthi.rag.goal_fastpath import goal_asked
 
     assert goal_asked(q) is None
 
@@ -133,7 +133,6 @@ def test_other_questions_are_not_goal_questions(q: str) -> None:
     ],
 )
 def test_stated_age_sets_the_customer_category(q: str, cat: str | None) -> None:
-    from saarthi.agent.state import extract_category
 
     assert extract_category(q) == cat
 
@@ -147,7 +146,7 @@ import yaml  # noqa: E402
 from saarthi.domain import Chunk, Sentence  # noqa: E402
 from saarthi.rag import loan_rates  # noqa: E402
 from saarthi.rag.compare import facets  # noqa: E402
-from saarthi.rag.goal_fastpath import rd_goal_asked  # noqa: E402
+from saarthi.rag.goal_fastpath import goal_asked, rd_goal_asked  # noqa: E402
 from saarthi.rag.retriever import _is_own_page  # noqa: E402
 from saarthi.rag.router import route  # noqa: E402
 from saarthi.rag.verify import MAX_CITES_PER_SENTENCE, verify_answer  # noqa: E402
@@ -293,3 +292,120 @@ def test_rate_table_cells_without_a_percent_sign_support_a_percent_claim() -> No
     assert {11.5, 26.0, 19.59} <= pct
     assert 2026.0 in plain
     assert number_values("Annual fee: 500")[0] == set()  # a plain number under a non-rate header stays plain
+
+
+# ---------------------------------------------------------------- shortcuts answer only what the customer asked
+@pytest.mark.parametrize(
+    ("q", "want"),
+    [
+        ("Will FD rates go up next year?", "future"),
+        ("What will the FD rate be six months from now?", "future"),
+        ("Is the FD interest rate guaranteed?", "guarantee"),
+        ("Can you guarantee ₹6 lakh on my ₹5 lakh FD?", "guarantee"),
+        ("Another AU page shows a different FD rate, which one is correct?", "conflict"),
+        ("I want to open an FD next month, what documents do I need?", None),
+        ("Is my FD guaranteed by DICGC?", None),
+        ("Can I break my FD in future without penalty?", None),
+        ("Can I add a nominee to my FD in the future?", None),
+        ("Will I get a conflict of interest form when I open an FD?", None),
+        ("I will retire next year, which branch can I visit to book an FD?", None),
+    ],
+)
+def test_a_time_word_or_guarantee_alone_is_not_a_rate_question(q: str, want: str | None) -> None:
+    assert ro.stance(q) == want
+    if want:
+        assert ro.product_asked(q) == "fd"
+    elif "interest" not in q:  # without a model, "conflict of interest" still reads as an interest question
+        assert ro.product_asked(q) is None
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "I have 5 lakh, can I open an FD of 2 lakh?",
+        "I have 5 lakh and want to make an FD of 2 lakh for 1 year",
+        "I have 10 lakh in savings and want to make an FD of 4 lakh for 1 year",
+        "My salary is 1 lakh, how much will 3 lakh in an FD earn in 2 years?",
+        "mere paas 8 lakh hai, 3 lakh ki FD 2 saal ke liye karu to kitna milega?",
+    ],
+)
+def test_two_amounts_are_not_a_goal_unless_one_becomes_the_other(q: str) -> None:
+    assert goal_asked(q) is None
+    assert tf.savings_vs_fd_asked(intent.focus(q, None)) is None
+
+
+@pytest.mark.parametrize(
+    ("q", "want"),
+    [
+        ("I have 5 lakh and want to make an FD of 2 lakh for 1 year", ("fd", 200000.0, 12.0)),
+        ("I have 10 lakh in savings and want to make an FD of 4 lakh for 1 year", ("fd", 400000.0, 12.0)),
+        ("My salary is 1 lakh, how much will 3 lakh in an FD earn in 2 years?", ("fd", 300000.0, 24.0)),
+        ("I want to open an FD of 2 lakh for 1 year, what documents are needed?", None),
+    ],
+)
+def test_the_fd_amount_is_calculated_not_the_money_held(q: str, want: tuple[str, float, float] | None) -> None:
+    assert ro.calc_asked(intent.focus(q, None)) == want
+
+
+@pytest.mark.parametrize(
+    ("q", "senior"),
+    [
+        ("I am 62 what is the FD rate", True),
+        ("I am 66. Can my ₹4 lakh FD grow to ₹5 lakh?", True),
+        ("meri umar 65 saal hai", True),
+        ("मेरी उम्र 61 है", True),
+        ("I am 100 percent sure I want an FD", False),
+        ("I am 100% sure I want an FD", False),
+        ("I am 65 km from the branch", False),
+        ("I am 60 minutes away", False),
+        ("I am 5 lakh short", False),
+    ],
+)
+def test_only_an_age_is_read_as_an_age(q: str, senior: bool) -> None:
+    assert (extract_category(q) == "senior") is senior
+
+
+def test_an_unforeseen_wording_is_read_by_the_model_and_a_plain_one_is_not() -> None:
+    for q in ("Is my FD guaranteed by DICGC?", "I have 5 lakh, can I open an FD of 2 lakh?", "Can I break my FD in future?"):
+        assert intent.needs_reading(q), q
+    for q in ("What is the FD interest rate for 1 year?", "FD ka rate kya hai?", "एफडी पर ब्याज दर क्या है?", "Where is the nearest branch?"):
+        assert not intent.needs_reading(q), q
+
+
+def test_the_models_reading_never_adds_a_figure_the_customer_did_not_write() -> None:
+    q = "I am 100 percent sure, put 2 lakh in an FD"
+    got = intent.parse({"intent": "maturity", "deposit_amount": 200000, "goal_amount": 900000, "age": 61}, q)
+    assert got == intent.Intent("maturity", 200000.0, None, None)
+    assert intent.parse({"intent": "sell_shares"}, q) is None
+    assert intent.parse({}, q) is None
+
+
+def test_a_question_read_as_something_else_reaches_no_shortcut() -> None:
+    other = intent.Intent("other")
+    assert not any(intent.allows(other, s) for s in intent.SERVES)
+    assert all(intent.allows(None, s) for s in intent.SERVES)  # no model: the strict patterns decide
+    read = intent.Intent("maturity", deposit=400000.0)
+    q = intent.focus("I have 10 lakh in savings, 4 lakh I would lock away for a year in a fixed deposit", read)
+    assert "10 lakh" not in q and "4 lakh" in q
+
+
+def test_every_intent_in_the_prompt_is_known() -> None:
+    from saarthi.rag import prompts
+
+    assert all(f'"{k}"' in prompts.UNDERSTAND_SYSTEM for k in intent.INTENTS)
+    assert set().union(*intent.SERVES.values()) == intent.INTENTS - {"other"}
+
+
+@pytest.mark.parametrize("lang", list(Lang))
+def test_emi_without_a_rate_leads_with_the_range(lang: Lang) -> None:
+    rows_text = ["From: 1 st Jul’26 To 30 th Sep’26", "Product: A_Wheels | Min of ROI: 7.99 | Max of ROI: 28.00 | Average of ROI: 15.39"]
+    c = Chunk(
+        id="c", page_id="p", url="u", title="t", section="", text=" ".join(rows_text), sentences=[Sentence(id=f"s{i}", text=t) for i, t in enumerate(rows_text)]
+    )
+    a = asyncio.run(
+        tf.build_emi_from_index([], _CFG, (1000000.0, 60, "car"), "What will be my EMI for a 10 lakh car loan for 5 years?", lang, reader=_Reader([c]))
+    )
+    assert a is not None and a.verified
+    lead, typical = a.text.split("\n\n")
+    assert "₹20,27" in lead and "₹31,13" in lead and "7.99%" in lead and "28.00%" in lead
+    assert "15.39%" in typical and "₹23,99" in typical
