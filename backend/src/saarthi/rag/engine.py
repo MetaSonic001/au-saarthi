@@ -224,14 +224,14 @@ class Engine:
             ts = decision.troubleshoot
             pick = lambda d: d.get(lang.value) or d.get("en", "") if isinstance(d, dict) else str(d)  # noqa: E731
             options = [{"label": pick(o["label"]), "ask": pick(o["ask"])} for o in ts.get("options", [])]
-            card, buttons = conv.channel_card(ts, cfg) if ts.get("channels") else (None, [])
+            ts_card, ts_buttons = conv.channel_card(ts, cfg) if ts.get("channels") else (None, [])
             ans = Answer(
                 status=AnswerStatus.ANSWERED,
                 intent=Intent.INFORMATION,
                 lang=lang,
                 text=ts.get(f"prompt_{lang.value}") or ts.get("prompt", ""),
-                cards=[Card(type="chooser", title="", data={"id": ts.get("id"), "options": options}), *([card] if card else [])],
-                actions=buttons,
+                cards=[Card(type="chooser", title="", data={"id": ts.get("id"), "options": options}), *([ts_card] if ts_card else [])],
+                actions=ts_buttons,
                 verified=True,
             )
         elif decision.intent == Intent.HUMAN:

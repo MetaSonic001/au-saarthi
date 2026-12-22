@@ -788,7 +788,7 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
     if months:
         hits = [r for r in rows if r["band"][0] - 1e-6 <= months <= r["band"][1] + 1e-6]
         at = min(hits, key=lambda r: r["band"][1] - r["band"][0]) if hits else None
-    if at:
+    if at and months is not None:
         rate = at["rates"][slab]
         mat = rtab.maturity(amount, rate, months, 4 if months > 6 else 0)
         n = cite(at)
