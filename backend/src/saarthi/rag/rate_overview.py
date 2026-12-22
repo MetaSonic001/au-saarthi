@@ -230,11 +230,25 @@ SPECIFIC_ASK = re.compile(
     r"other\s+bank|another\s+bank|\bmatch\b",
     re.I,
 )
-# Questions that need the bank's stance before the figures: a future rate, a guaranteed amount, or two published
+# Questions that need the bank's stance before the figures: a future rate, a guaranteed return, or two published
 # figures that disagree. The answer states the stance and then shows the rates in force today with their date.
-STANCE_ASK = re.compile(
-    r"future|from\s+now|next\s+(?:week|month|quarter|year)|will\s+(?:the\s+)?(?:fd\s+|rd\s+)?rates?\b|predict|guarantee|"
-    r"(?:another|other|different)\s+(?:au\s+)?(?:web)?page|which\s+(?:one\s+)?is\s+(?:correct|right)|conflict",
+# The time or the word "guarantee" alone is not enough ("open an FD next month: which documents?", "is my FD guaranteed
+# by DICGC?"): the question must be about the rate or the return itself. These patterns decide only when no model has
+# read the question (rag/intent.py).
+_LATER = re.compile(r"\b(?:in\s+(?:the\s+)?future|from\s+now|(?:next|coming)\s+(?:week|month|quarter|year)|tomorrow)\b", re.I)
+_RATE_MOVES = re.compile(
+    r"\bwill\s+(?:the\s+)?(?:au(?:'s)?\s+)?(?:(?:fd|rd|interest)\s+)*rates?\b|\bpredict\w*\b.{0,40}\brates?\b|\bfuture\s+(?:\w+\s+)?rates?\b", re.I
+)
+_GUARANTEED = re.compile(r"\bguarantee\w*", re.I)
+_RETURN_WORD = re.compile(r"\b(?:rates?|returns?|interest|maturity|get|receive|earn)\b|₹|\d", re.I)
+_CONFLICT = re.compile(
+    r"(?:another|other|different)\s+(?:au\s+)?(?:web)?pages?\b|which\s+(?:one\s+|rate\s+|page\s+)?is\s+(?:correct|right)|\bconflict\w*(?!\s+of\s+interest)\b",
+    re.I,
+)
+# Subjects with answers of their own, which a rate table never gives.
+_OTHER_SUBJECT = re.compile(
+    r"\b(?:documents?|kyc|dicgc|insur\w*|safe\w*|secure\w*|break\w*|broken|premature\w*|withdraw\w*|penalt\w*|clos(?:e|ing|ure)|nominee\w*|"
+    r"nominat\w*|renew\w*|eligib\w*|process|procedure|branch|tds|tax\w*|charges?|fees?|options?|how\s+(?:do|can|to))\b|दस्तावे|तोड़|जुर्माना|सुरक्षित|नॉमिनी",
     re.I,
 )
 STANCE_LEAD = {
@@ -256,20 +270,28 @@ STANCE_LEAD = {
 }
 
 
-def stance(question: str) -> str | None:
-    m = STANCE_ASK.search(question)
-    if not m:
+_STANCE_OF = {"future_rates": "future", "guaranteed_return": "guarantee"}
+
+
+def stance(question: str, intent: str | None = None) -> str | None:
+    """`intent`: what the model read the question as asking (rag/intent.py), when it did."""
+    if _CONFLICT.search(question) and _RATE.search(question):
+        return "conflict"
+    if intent is not None:
+        return _STANCE_OF.get(intent)
+    if _OTHER_SUBJECT.search(question):
         return None
-    w = m.group(0).lower()
-    return "guarantee" if "guarantee" in w else "conflict" if re.search(r"page|correct|right|conflict", w) else "future"
+    if _RATE_MOVES.search(question) or (_LATER.search(question) and _RATE.search(question)):
+        return "future"
+    return "guarantee" if _GUARANTEED.search(question) and _RETURN_WORD.search(question) else None
 
 
-def product_asked(question: str, search_query: str = "") -> str | None:
+def product_asked(question: str, search_query: str = "", intent: str | None = None) -> str | None:
     """'fd' / 'rd' when the question is a broad rate question about that deposit, else None."""
     text = f"{question} {search_query}"
     if _AGENT_ONLY_MATH.search(question) or SPECIFIC_ASK.search(question):
         return None
-    if STANCE_ASK.search(question) and (_FD.search(text) or _RD.search(text)):
+    if stance(question, intent) and (_FD.search(text) or _RD.search(text)):
         # "Can you guarantee ₹6 lakh on ₹5 lakh?", "the FD rate six months from now": today's table under the stance
         return "rd" if _RD.search(text) and not _FD.search(text) else "fd"
     if not _RATE.search(text) or _NARROW.search(question) or _ON_DEPOSIT.search(question) or asked_tenure(question, search_query) is not None:
@@ -467,9 +489,15 @@ def compare_asked(question: str, search_query: str = "") -> tuple[str, float] | 
     return ("fd", amount) if amount else None
 
 
-def calc_asked(question: str, search_query: str = "") -> tuple[str, float, float] | None:
-    """(product, amount, months) for "how much will I get" questions that give an amount and a tenure."""
-    if not _CALC.search(question) or _AGENT_ONLY_MATH.search(question):
+# "I want to make an FD of ₹4 lakh for 1 year": a plan with its amount and tenure, and nothing else asked
+_PLAN = re.compile(r"\b(?:want|like|plan\w*|going|thinking)\b.{0,30}\b(?:make|open|start|book|create|put|do|invest|deposit)\b", re.I)
+
+
+def calc_asked(question: str, search_query: str = "", *, planned: bool = False) -> tuple[str, float, float] | None:
+    """(product, amount, months) for "how much will I get" questions that give an amount and a tenure.
+    `planned`: the model read the question as asking what the deposit earns, whatever its wording."""
+    planned = planned or (bool(_PLAN.search(question)) and not _OTHER_SUBJECT.search(question))
+    if not (planned or _CALC.search(question)) or _AGENT_ONLY_MATH.search(question):
         return None
     amount, months = amount_asked(question), asked_tenure(question, search_query)
     if not amount or not months:

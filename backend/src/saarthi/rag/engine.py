@@ -29,7 +29,7 @@ from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import blocks as blk
-from saarthi.rag import evidence, goal_fastpath, loan_rates, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
+from saarthi.rag import evidence, goal_fastpath, intent, loan_rates, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
 from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
@@ -49,6 +49,9 @@ _PROMPT_REV = hashlib.sha256(
     + Path(rate_tables.__file__).read_bytes()
     + Path(savings_overview.__file__).read_bytes()
     + Path(tool_fastpaths.__file__).read_bytes()
+    + Path(goal_fastpath.__file__).read_bytes()
+    + Path(loan_rates.__file__).read_bytes()
+    + Path(intent.__file__).read_bytes()
     + Path(verify.__file__).read_bytes()
     + Path(ag.__file__).read_bytes()
     + Path(ag_loop.__file__).read_bytes()
@@ -322,8 +325,9 @@ class Engine:
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
         return ans
 
-    async def _understand(self, req, question, lang, history, usage, generation_on) -> tuple[str, list[str], str, Lang]:  # type: ignore[no-untyped-def]
-        """Rewrite the question into an English search query (+ sub-questions, topic); may upgrade EN to Hinglish."""
+    async def _understand(self, req, question, lang, history, usage, generation_on, read=None) -> tuple[str, list[str], str, Lang]:  # type: ignore[no-untyped-def]
+        """Rewrite the question into an English search query (+ sub-questions, topic); may upgrade EN to Hinglish.
+        The model's reading of what the customer wants (rag/intent.py) is put into `read["intent"]`."""
         search_query, subs, topic = question, [], ""
         # The understand call (rewrite, follow-up resolution, splitting) is skipped for short, self-contained
         # questions: rules handle them (the Hindi/Hinglish word map below for those), saving a model call.
@@ -331,18 +335,22 @@ class Engine:
         # A question told through the customer's own situation ("I have ₹11 lakh…", "I am 62…") searches far better as
         # the products and facts it needs, without the personal figures diluting relevance (see _PERSONAL).
         needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8) or bool(_PERSONAL.search(question))
+        # A shortcut could answer it, but its words leave room for another meaning: the model decides what is asked.
+        needs_llm = needs_llm or intent.needs_reading(question)
         if not needs_llm:
             search_query = correct_spelling(question)
         elif generation_on and not self.breaker.is_open:
             try:
                 r = await self.rt.llm.chat(
-                    prompts.understand_messages(question, history), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=220, timeout=6
+                    prompts.understand_messages(question, history), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=400, timeout=6
                 )
                 usage.add(r, self.rt.settings.llm_prices)
                 u = parse_json(r.text)
                 search_query = str(u.get("search_query") or question)[:300]
                 subs = [str(s)[:200] for s in (u.get("sub_questions") or [])][:3]
                 topic = str(u.get("topic") or "")[:60]
+                if read is not None:
+                    read["intent"] = intent.parse(u, question)
                 # Script detection decides Hindi (Devanagari) vs Roman text; the model may only upgrade
                 # Roman text that looked English to Hinglish.
                 if req.lang == "auto" and lang == Lang.EN and u.get("language") == "hinglish":
@@ -441,7 +449,10 @@ class Engine:
         # 1. understand
         t = time.perf_counter()
         orig_lang = lang
-        search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on)
+        read: dict[str, Any] = {}
+        search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on, read)
+        want: intent.Intent | None = read.get("intent")
+        trace.note("intent", read=vars(want) if want else None)
         if cache_enabled and lang != orig_lang:
             cache_key = _make_cache_key(lang)
             if generation_on and (cached := await self.rt.cache.get(cache_key)):
@@ -484,12 +495,19 @@ class Engine:
         agent_loop_on = bool(features.get("agent_loop", False))
         prev_slots = ag.load_slots(sess)
         prev_pending = ag.load_pending(sess)
+        # The shortcuts below see the question as the model read it (which amount is the deposit, no false age) and
+        # answer only when they serve what the customer wants (`can`); "other" goes on to search and generation.
+        asked, question = question, intent.focus(question, want)
+        can = lambda shortcut: intent.allows(want, shortcut)  # noqa: E731
         turn_slots = ag.extract_slots_from_text(question, search_query)
         # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
         _prior_user_text = " ".join(t.get("content", "") for t in history if t.get("role") == "user")
         if history and ag.extract_category(question) is None and prev_slots.customer_category is None and ag.extract_category(_prior_user_text) is None:
             turn_slots.customer_category = None
         is_slot_fu = ag.is_slot_followup(question, prev_slots, turn_slots, prev_pending)
+        # A reply to our own question ("2 lakh") stays that reply; any other turn read as "other" is no recalculation.
+        aside = want is not None and want.kind == "other" and not (is_slot_fu and prev_pending)
+        is_slot_fu = is_slot_fu and not aside
         if is_slot_fu:
             eff_slots = ag.merge_slots(prev_slots, turn_slots)
         elif not turn_slots.is_empty():
@@ -519,7 +537,7 @@ class Engine:
                 _commit_slots(eff_slots)
                 return done(fu_early)
 
-        if features.get("rate_overview", True):
+        if features.get("rate_overview", True) and not aside:
             # Guard against _understand injecting "senior" from a previous assistant message that merely listed
             # "regular or senior-citizen deposits" when neither the current turn nor prior user turns asked for senior.
             user_cat = ag.extract_category(question)
@@ -531,7 +549,7 @@ class Engine:
                 cat = asked_category(question, search_query)
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
-            if svf_ask := tool_fastpaths.savings_vs_fd_asked(question, search_query):
+            if can("compare_products") and (svf_ask := tool_fastpaths.savings_vs_fd_asked(question, search_query)):
                 if svf_ans := await tool_fastpaths.build_savings_vs_fd(
                     self.pages, cfg, svf_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink
                 ):
@@ -544,7 +562,7 @@ class Engine:
                         )
                     )
                     return done(svf_ans)
-            if fvr_ask := tool_fastpaths.fd_vs_rd_asked(question, search_query):
+            if can("compare_products") and (fvr_ask := tool_fastpaths.fd_vs_rd_asked(question, search_query)):
                 if fvr_ans := await tool_fastpaths.build_fd_vs_rd(self.pages, cfg, fvr_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink):
                     _commit_slots(
                         ag.BankingSlots(
@@ -555,7 +573,7 @@ class Engine:
                         )
                     )
                     return done(fvr_ans)
-            if emi_ask := tool_fastpaths.emi_asked(question, search_query):
+            if can("emi") and (emi_ask := tool_fastpaths.emi_asked(question, search_query)):
                 _commit_slots(
                     ag.BankingSlots(
                         product="emi",
@@ -566,20 +584,23 @@ class Engine:
                     )
                 )
                 return done(await tool_fastpaths.build_emi(cfg, emi_ask, question, lang, trusted_link=tlink))
-            if loan_ask := tool_fastpaths.loan_table_asked(question, search_query):
+            if can("emi") and (loan_ask := tool_fastpaths.loan_table_asked(question, search_query)):
                 _commit_slots(ag.BankingSlots(product="emi", amount=loan_ask[0], loan_rate_pct=loan_ask[1], loan_type=turn_slots.loan_type))
                 return done(await tool_fastpaths.build_loan_table(cfg, loan_ask, question, lang, trusted_link=tlink))
-            if rdg := goal_fastpath.rd_goal_asked(question, search_query):  # "₹2 lakh in 2 years through an RD: how much a month?"
+            # "₹2 lakh in 2 years through an RD: how much a month?"
+            if can("goal") and (rdg := goal_fastpath.rd_goal_asked(question, search_query)):
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if rdg_ans := await goal_fastpath.build_rd_goal(self.pages, cfg, rdg, lang, extra_urls=urls, category=said):
                     _commit_slots(ag.BankingSlots(product="rd", tenure_months=rdg[1], customer_category=said))
                     return done(rdg_ans, "goal_fastpath.rd")
-            if goal := goal_fastpath.goal_asked(question, search_query):  # "will ₹5 lakh become ₹6 lakh?", "double in how long?"
+            # "will ₹5 lakh become ₹6 lakh?", "double in how long?"
+            if can("goal") and (goal := goal_fastpath.goal_asked(question, search_query, want)):
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, goal, lang, extra_urls=urls, category=said):
                     _commit_slots(ag.BankingSlots(product="fd", amount=goal.principal, customer_category=said))
                     return done(goal_ans, "goal_fastpath")
-            if tgt := tool_fastpaths.income_target_asked(question, search_query):  # "₹2 lakh a month: how much to deposit?"
+            # "₹2 lakh a month: how much to deposit?"
+            if can("income") and (tgt := tool_fastpaths.income_target_asked(question, search_query)):
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if tgt_ans := await tool_fastpaths.build_income_target(
                     self.pages, cfg, tgt, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said
@@ -587,7 +608,7 @@ class Engine:
                     _commit_slots(ag.BankingSlots(product="fd", payout_mode="monthly", customer_category=said))
                     return done(tgt_ans)
             inc_follow = inc_how = False
-            inc_ask = tool_fastpaths.monthly_income_asked(question, search_query)
+            inc_ask = tool_fastpaths.monthly_income_asked(question, search_query) if can("income") else None
             if not inc_ask and history and prev_slots.amount and tool_fastpaths.payout_mechanics_asked(question, prev_slots.payout_mode):
                 inc_ask, inc_how = (prev_slots.amount, prev_slots.tenure_months), True  # "when / how will I get it?"
             if not inc_ask and history:
@@ -618,10 +639,11 @@ class Engine:
                         )
                     )
                     return done(inc_ans)
-            if loan_rates.overview_asked(question):  # "What rates does AU charge on different loans?": AU's own table
+            # "What rates does AU charge on different loans?": AU's own table
+            if can("loan_rates") and loan_rates.overview_asked(question):
                 if lr_ans := await loan_rates.build_overview(self.pages, cfg, lang):
                     return done(lr_ans, "loan_rates.overview")
-            if emi_nr := tool_fastpaths.emi_without_rate_asked(question, search_query):
+            if can("emi") and (emi_nr := tool_fastpaths.emi_without_rate_asked(question, search_query)):
                 if emi_ans := await tool_fastpaths.build_emi_from_index(
                     chunks, cfg, emi_nr, question, lang, reader=self.pages, extra_urls=urls, trusted_link=tlink
                 ):
@@ -638,18 +660,19 @@ class Engine:
                     new_s = ag.BankingSlots(product="emi", amount=emi_nr[0], tenure_months=float(emi_nr[1]), loan_type=emi_nr[2])
                     _commit_slots(new_s, ag.PendingClarification(product="emi", missing_fields=["rate"], asked_at_turn=len(history)))
                     return done(ag.build_clarification(new_s, ["rate"], lang))
-            if variant := await rate_overview.fixed_tenure_variant(self.pages, cfg, question, search_query, lang, cat, urls):
+            if can("rates") and (variant := await rate_overview.fixed_tenure_variant(self.pages, cfg, question, search_query, lang, cat, urls)):
                 return done(variant)
-            if (sav_bal := savings_overview.savings_calc_asked(question, search_query)) is not None:
+            if can("maturity") and (sav_bal := savings_overview.savings_calc_asked(question, search_query)) is not None:
                 if sav_ans := await savings_overview.build_savings_overview(
                     self.pages, cfg, question, lang, balance=sav_bal, extra_urls=urls, trusted_link=tlink
                 ):
                     _commit_slots(ag.BankingSlots(product="savings", amount=sav_bal, customer_category="senior" if cat == "senior" else "regular"))
                     return done(sav_ans)
-            if savings_overview.savings_rate_asked(question, search_query):
+            if can("rates") and savings_overview.savings_rate_asked(question, search_query):
                 if sav_ans := await savings_overview.build_savings_overview(self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink):
                     return done(sav_ans)
-            if calc := rate_overview.calc_asked(question, search_query):
+            planned = want is not None and want.kind == "maturity"
+            if can("maturity") and (calc := rate_overview.calc_asked(question, search_query, planned=planned)):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
                     _commit_slots(
                         ag.BankingSlots(
@@ -660,7 +683,7 @@ class Engine:
                         )
                     )
                     return done(calc_ans)
-            elif cmp_ask := rate_overview.compare_asked(question, search_query):
+            elif can("maturity") and (cmp_ask := rate_overview.compare_asked(question, search_query)):
                 if cmp_ans := await rate_overview.compare(self.pages, cfg, cmp_ask, lang, cat, urls):
                     _commit_slots(
                         ag.BankingSlots(
@@ -670,17 +693,17 @@ class Engine:
                         )
                     )
                     return done(cmp_ans)
-            elif tr_ask := rate_overview.tenure_rate_asked(question, search_query):
+            elif can("rates") and (tr_ask := rate_overview.tenure_rate_asked(question, search_query)):
                 if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
                     return done(tenure_ans)
-            elif product := rate_overview.product_asked(question, search_query):
+            elif can("rates") and (product := rate_overview.product_asked(question, search_query, want.kind if want else None)):
                 if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls, question=question):
-                    if st := rate_overview.stance(question):
+                    if st := rate_overview.stance(question, want.kind if want else None):
                         overview.text = f"{rate_overview.STANCE_LEAD[st][lang.value]}\n\n{overview.text}"
                     return done(overview, "rate_overview.build")
 
         # Wave 2B: Multi-turn slot follow-ups & missing-slot clarifications (works offline & EN/HI/Hinglish).
-        if agent_loop_on and features.get("rate_overview", True):
+        if agent_loop_on and features.get("rate_overview", True) and not aside:
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
             if is_slot_fu and eff_slots.product:
@@ -698,6 +721,7 @@ class Engine:
                     _commit_slots(turn_slots, ag.PendingClarification(product=turn_slots.product, missing_fields=missing, asked_at_turn=len(history)))
                     return done(ag.build_clarification(turn_slots, missing, lang))
 
+        question = asked  # the agent, generation and the checks work from the customer's own words
         # Wave 2B: Bounded tool-calling AgentRunner for calculation / comparison / what-if questions
         # not covered by the deterministic fast paths above.
         if agent_loop_on and generation_on and not self.breaker.is_open and ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu):

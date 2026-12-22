@@ -36,3 +36,10 @@ notes/
 *.mov
 *.pptx
 docs/Au-saarthi-enigma-trio/*.pdf
+
+# benchmark runs: only each run's summary, review and comparison are kept in git (the per-case output is large)
+evals/answer_quality/runs/*/*
+!evals/answer_quality/runs/*/summary.json
+!evals/answer_quality/runs/*/summary.md
+!evals/answer_quality/runs/*/review.yaml
+!evals/answer_quality/runs/*/compare_*.md
