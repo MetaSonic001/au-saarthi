@@ -1374,14 +1374,14 @@ _YEARLY = re.compile(
 )
 
 
-def income_target_asked(question: str, search_query: str = "") -> tuple[float, str] | None:
+def income_target_asked(question: str, search_query: str = "", *, planned: bool = False) -> tuple[float, str] | None:
     """`(income_inr, "month" | "year")` when the customer names the income they want and asks what to deposit."""
     q = question
-    if not _TARGET_DEPOSIT.search(q) or _ASKS_INCOME.search(q) or _AMOUNT_IS_DEPOSIT.search(q):
+    if not (planned or _TARGET_DEPOSIT.search(q)) or _ASKS_INCOME.search(q) or _AMOUNT_IS_DEPOSIT.search(q):
         return None
     if _EMI.search(q) or _LOAN.search(q) or _RD.search(q) or _INSTALMENT_SAVE.search(q) or _SPECIAL_EXCLUDE.search(q):
         return None
-    if not (_TARGET_INCOME.search(q) or _REGULAR_INCOME.search(q) or (_MONTHLY_WORD.search(q) and _TARGET_WANT.search(q))):
+    if not (planned or _TARGET_INCOME.search(q) or _REGULAR_INCOME.search(q) or (_MONTHLY_WORD.search(q) and _TARGET_WANT.search(q))):
         return None
     target = ro.amount_asked(q)
     if not target or target < 100:

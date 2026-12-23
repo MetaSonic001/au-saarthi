@@ -109,6 +109,18 @@ class Settings(BaseSettings):
     crawl_contact: str = ""
     crawl_user_agent: str = "AU-Saarthi-Indexer/1.0 (pilot site assistant)"
     crawl_max_pages: int = 5000
+    # Updates run beside customers (ingest/job.py). They wait while a question is being answered or the machine is
+    # busy, and end at these limits; the rest is picked up by the next update.
+    crawl_max_cpu_pct: float = 75.0
+    crawl_max_memory_pct: float = 90.0
+    crawl_max_lag_ms: float = 250.0
+    crawl_max_wait_minutes: int = 20
+    crawl_max_minutes: int = 120
+    crawl_max_update_pages: int = 600
+    crawl_embed_batch: int = 4
+    crawl_rest_ratio: float = 1.0  # rest as long as each embedding batch took
+    # Rebuild the whole index inside the API process: only for a machine no customer is using.
+    crawl_full_in_api: bool = False
     # ---- PDFs ----
     pdf_enabled: bool = True
     pdf_max_mb: float = 60.0
@@ -152,7 +164,7 @@ class Settings(BaseSettings):
     aws_cost_tag_key: str = ""
     aws_cost_tag_value: str = ""
     max_question_chars: int = 1000
-    session_ttl_s: int = 1800
+    session_ttl_s: int = 14400  # a chat is remembered for four hours after its last message
     answer_cache_ttl_s: int = 6 * 3600
     log_retention_days: int = 30
     request_timeout_s: float = 45.0

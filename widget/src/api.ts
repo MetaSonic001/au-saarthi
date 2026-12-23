@@ -194,6 +194,15 @@ export function newSessionId(): string {
   }
 }
 
+/** Continue an earlier chat of this visit: a refresh then stays on it. */
+export function useSession(sid: string): void {
+  try {
+    sessionStorage.setItem("au-saarthi-sid", sid);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export function sessionId(): string {
   const k = "au-saarthi-sid";
   try {

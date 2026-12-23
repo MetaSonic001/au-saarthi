@@ -1,0 +1,135 @@
+# AU's website as a tree: department -> product. One source for three things: the coverage map in the admin console,
+# the product list the assistant can name, and which tools it is given for a question (area).
+# page: the product's own page. urls: path prefixes that belong to it (the longest match wins).
+# match: words that name the product. charges: where its fees are, when not on its own page.
+departments:
+  - id: deposits
+    name: Deposits
+    area: deposits
+    products:
+      - {id: fd, name: Fixed Deposit, page: /personal-banking/term-deposits/fixed-deposits, urls: [/personal-banking/term-deposits, /interest-rates/fixed-deposit-interest-rates, /interest-rates/green-fd-interest-rates, /term-deposits-faq, /personal-banking/interest-calculator/fd-calculator], match: '\b(fds?|fixed deposits?|term deposits?|tax saver)\b'}
+      - {id: bulk_fd, name: Bulk Fixed Deposit, page: /interest-rates/bulk-fixed-deposit-interest-rates, urls: [/interest-rates/bulk-fixed-deposit-interest-rates], match: '\bbulk\b'}
+      - {id: rd, name: Recurring Deposit, page: /personal-banking/term-deposits/recurring-deposits, urls: [/personal-banking/term-deposits/recurring-deposits, /personal-banking/term-deposits/step-up-recurring-deposit, /interest-rates/recurring-deposits-interest-rates], match: '\b(rds?|recurring deposits?)\b'}
+      - {id: fd_overdraft, name: Overdraft against Fixed Deposit, page: /personal-banking/term-deposits/overdraft-against-fixed-deposit, urls: [/personal-banking/term-deposits/overdraft-against-fixed-deposit], match: '(loan|overdraft|od) (against|on) (an? |my )?(fd|fixed deposit)', area: loans}
+  - id: accounts
+    name: Accounts
+    area: accounts
+    products:
+      - {id: savings, name: Savings Account, page: /personal-banking/savings-account, urls: [/personal-banking/savings-account, /personal-banking/3-in-1-account, /3-in-1, /interest-rates/savings-account-interest-rates, /personal-banking/interest-calculator/savings-account-calculator, /personal-banking/average-monthly-balance-calculator, /swadesh-banking, /family-banking-program], match: '\bsavings?( bank)? accounts?\b|zero balance'}
+      - {id: digital_savings, name: Digital Savings Account, page: /personal-banking/savings-account/digital-savings-account, urls: [/personal-banking/savings-account/digital-savings-account], match: 'digital savings'}
+      - {id: senior_savings, name: Senior Citizen Savings Account, page: /personal-banking/savings-account/senior-citizen-savings-account, urls: [/personal-banking/savings-account/senior-citizen-savings-account], match: 'senior citizens? (savings )?account'}
+      - {id: women_savings, name: Women Savings Account, page: /personal-banking/savings-account/women-savings-account, urls: [/personal-banking/savings-account/women-savings-account, /m-circle, /personal-banking/exclusive-offerings/m-circle], match: '\bwom[ae]n'}
+      - {id: kids_savings, name: Kids Savings Account, page: /personal-banking/savings-account/kids-savings-account, urls: [/personal-banking/savings-account/kids-savings-account], match: '\b(kids?|child|minor)'}
+      - {id: kisan_savings, name: Kisan Savings Account, page: /personal-banking/savings-account/kisan-savings-account, urls: [/personal-banking/savings-account/kisan-savings-account], match: '\bkisan|\bfarmers? account'}
+      - {id: basic_savings, name: Basic Savings Account (BSBDA), page: /personal-banking/savings-account/bsbda-savings-account, urls: [/personal-banking/savings-account/bsbda-savings-account], match: '\bbsbda?\b|basic savings'}
+      - {id: salary, name: Salary Account, page: /personal-banking/savings-account/salary-account, urls: [/personal-banking/savings-account/salary-account, /personal-banking/salary-account, /personal-banking/corporate-salary, /au-salary-account, /personal-banking/how-to-save-with-your-au-bank-salary-account, /personal-banking/savings-account/ivy-salary, /personal-banking/savings-account/eternity-salary], match: '\bsalary account'}
+      - {id: current, name: Current Account, page: /personal-banking/current-account, urls: [/personal-banking/current-account, /current-account-navigator, /brand-campaign/soch-badlo-aur-bank-bhi/current-account], match: '\bcurrent accounts?\b', area: business}
+      - {id: locker, name: Bank Locker, page: /personal-banking/bank-locker, urls: [/personal-banking/bank-locker, /locker-agreements], match: '\blockers?\b'}
+      - {id: account_services, name: Account Services and Forms, page: /au-forms, urls: [/au-forms, /home-services, /aadhaar-services, /link-pan-aadhaar, /officially-valid-documents-for-kyc, /deceased-claim-settlement, /video-banking, /personal-banking/video-banking, /personal-banking/digital-banking/video-banking], match: '\b(kyc|nominee|cheque book|account statement|address change)\b'}
+  - id: loans
+    name: Loans
+    area: loans
+    products:
+      - {id: home_loan, name: Home Loan, page: /personal-banking/home-loan, urls: [/personal-banking/home-loan, /personal-banking/home-purchase-loan, /personal-banking/emi-calculator/home-loan-calculator, /interest-rate/ahl], match: '\b(home|housing|house|flat|plot) (purchase |construction |improvement )?loans?\b|balance transfer', rate: home}
+      - {id: lap, name: Loan Against Property, page: /personal-banking/loan-against-property, urls: [/personal-banking/loan-against-property, /business-banking/loan-against-property], match: 'loan against property|\blap\b|mortgage loan'}
+      - {id: personal_loan, name: Personal Loan, page: /personal-banking/personal-loan, urls: [/personal-banking/personal-loan, /personal-banking/loan-on-credit-card, /personal-banking/emi-calculator/personal-loan-calculator, /tnc/xpress-loan], match: '\bpersonal loans?\b', rate: personal}
+      - {id: gold_loan, name: Gold Loan, page: /personal-banking/gold-loan, urls: [/personal-banking/gold-loan, /interest-rate/lag], match: '\bgold loans?\b|loan (on|against) gold', rate: gold}
+      - {id: car_loan, name: Car Loan, page: /personal-banking/vehicle-loan/car-loan, urls: [/personal-banking/vehicle-loan, /business-banking/vehicle-loan/car-loan, /charges-for-wheels-product, /personal-banking/emi-calculator/car-loan-calculator], match: '\b(car|auto|vehicle) loans?\b', rate: car}
+      - {id: two_wheeler_loan, name: Two-Wheeler Loan, page: /personal-banking/vehicle-loan/two-wheeler-loan, urls: [/personal-banking/vehicle-loan/two-wheeler-loan, /personal-banking/emi-calculator/two-wheeler-loan-calculator], match: '\b(two.?wheeler|bike|scooter|motorcycle)( loans?)?\b', rate: two_wheeler}
+      - {id: commercial_vehicle_loan, name: Commercial Vehicle and Equipment Loan, page: /personal-banking/vehicle-loan/commercial-vehicle-loan, urls: [/personal-banking/vehicle-loan/commercial-vehicle-loan, /personal-banking/vehicle-loan/used-commercial-vehicle-loans, /personal-banking/vehicle-loan/construction-equipment-loan, /business-banking/vehicle-loan], match: '\b(commercial vehicle|truck|construction equipment|taxi)\b', rate: car}
+      - {id: tractor_loan, name: Tractor Loan, page: /personal-banking/vehicle-loan/tractor-loan, urls: [/personal-banking/vehicle-loan/tractor-loan, /personal-banking/vehicle-loan/new-tractor-loan, /business-banking/agriculture-loan/tractor-loan], match: '\btractors?\b'}
+      - {id: loan_against_vehicle, name: Loan Against Vehicle, page: /personal-banking/loan-against-vehicle, urls: [/personal-banking/loan-against-vehicle], match: 'loan (against|on) (my |a )?(car|vehicle|tractor)'}
+      - {id: consumer_loan, name: Consumer Durable Loan, page: /personal-banking/consumer-finance-loan, urls: [/personal-banking/consumer-finance-loan], match: 'consumer (durable|finance)|\b(phone|laptop|tv|fridge|appliance) loan'}
+      - {id: education_loan, name: Education Loan, page: '', urls: [/content-fragmnets/pdf/service-fee/schedule-of-charges-education], match: '\b(education|student|study) loans?\b|(higher|abroad) stud(y|ies)|college fees'}
+      - {id: agri_loan, name: Agriculture Loan, page: /business-banking/agri-loans, urls: [/business-banking/agri-loans, /business-banking/agriculture-loan], match: '\b(agri\w*|farm\w*|kisan|kcc|crop) (loans?|credit)\b', area: business}
+      - {id: micro_loan, name: Micro Loan (Financial Inclusion), page: /loan/micro-loans, urls: [/loan/micro-loans, /interest-rate/micro-loans, /fair-practices-code-for-mfi-customers, /financial-inclusion], match: '\bmicro ?(loan|finance)|\bgroup loan'}
+      - {id: loan_common, name: Loan Rates and Common Questions, page: /loans-faq, urls: [/loans, /loans-faq, /loan, /personal-banking/loans, /personal-banking/emi-calculator, /interest-rates/mclr, /interest-rates/rates-previous-quarter-roi, /interest-rate, /emi-payment], match: '\bmclr\b'}
+  - id: business
+    name: Business Banking
+    area: business
+    products:
+      - {id: business_loan, name: Business Loan, page: /personal-banking/loans/micro-business-loan, urls: [/personal-banking/loans/micro-business-loan, /business-banking/business-loan, /business-banking/term-loan, /business-banking/gem-sahay-loan, /interest-rate/small-business-loan, /interest-rate/small-business-loans, /schedule-of-charges-for-secured-business-loans, /schedule-of-mbl], match: '\b(business|msme|mudra|shop|dukaan) loans?\b', rate: business}
+      - {id: working_capital, name: Working Capital and Overdraft, page: /business-banking/working-capital-loans, urls: [/business-banking/working-capital-loans], match: 'working capital|cash credit|overdraft'}
+      - {id: construction_finance, name: Construction Finance, page: /business-banking/construction-finance, urls: [/business-banking/construction-finance], match: 'construction finance|builder loan'}
+      - {id: trade_forex, name: Trade and Forex for Business, page: /business-banking/digital-trade, urls: [/business-banking/digital-trade, /business-banking/trade-account, /personal-banking/trade-account, /business-banking/letter-of-credit, /business-banking/letter-of-credit-backed-bill-discounting, /business-banking/bank-guarantee, /business-banking/import-and-export-bills-under-collection-and-lc, /business-banking/inward-outward-remittances, /business-banking/fx-retail-platform, /business-banking/trade-schedule-of-charges, /business-banking/trade-request-letter-formats, /business-banking/intermediary-bank-charges, /business-banking/swift-and-bic], match: 'letter of credit|bank guarantee|\b(import|export)\b|trade account'}
+      - {id: collections_payments, name: Collections and Payments, page: /business-banking/collection-receivable-solutions, urls: [/business-banking/collection-receivable-solutions, /business-banking/payment-solutions, /business-banking/api-banking, /personal-banking/digital-banking/merchant-payment-services], match: 'payment gateway|\bpos\b|qr code|\bnach\b|merchant'}
+      - {id: institutional, name: Institutional and Government Banking, page: /business-banking, urls: [/business-banking], match: '\b(escrow|nodal|rera|institution\w*) account'}
+  - id: cards
+    name: Cards
+    area: cards
+    products:
+      - {id: credit_card, name: Credit Card, page: /personal-banking/credit-cards, urls: [/personal-banking/credit-cards, /premium-banking/credit-cards, /premium-banking/cards, /cards, /credit-cards-bill-payment, /complimentary-amazon-prime-membership, /complimentary-eazydiner-membership, /complimentary-marriott-experience-certificates, /complimentary-moneycontrol-pro-membership, /swiggy-one-blck-membership, /lit-terms-and-conditions], match: '\bcredit ?cards?\b'}
+      - {id: commercial_card, name: Commercial Credit Card, page: /personal-banking/commercial-credit-cards, urls: [/personal-banking/commercial-credit-cards, /cards/commercial-credit-card, /commercial-credit-cards-bill-payment], match: '(commercial|corporate|business) credit card'}
+      - {id: debit_card, name: Debit Card, page: /personal-banking/debit-cards, urls: [/personal-banking/debit-cards, /premium-banking/debit-cards, /debit-card-services], match: '\b(debit|atm) ?cards?\b'}
+      - {id: prepaid_forex_card, name: Prepaid and Forex Cards, page: /personal-banking/forex-card, urls: [/personal-banking/forex-card, /personal-banking/prepaid-cards, /personal-banking/forex/forex-card-rates], match: '\b(forex|prepaid|travel|ncmc) cards?\b'}
+      - {id: fastag, name: FASTag, page: /faqs-for-au-fastag, urls: [/faqs-for-au-fastag, /fastag-terms-conditions, /schedule-of-charges-for-fastag], match: 'fas ?tag'}
+      - {id: tokenisation, name: Card Tokenisation, page: /personal-banking/tokenisation, urls: [/personal-banking/tokenisation, /cards/faqs-on-debit-and-credit-card-tokenisation], match: 'tokeni[sz]ation'}
+  - id: payments
+    name: Payments and Transfers
+    area: services
+    products:
+      - {id: upi, name: UPI, page: /personal-banking/digital-payments/upi, urls: [/personal-banking/digital-payments/upi, /personal-banking/digital-banking/payments/upi], match: '\bupi\b'}
+      - {id: transfers, name: 'IMPS, NEFT and RTGS', page: /personal-banking/digital-banking/payments, urls: [/personal-banking/digital-banking/payments, /personal-banking/digital-payments, /terms-and-conditions-for-au-positive-pay], match: '\b(imps|neft|rtgs|positive pay|fund transfer|bill pay\w*)\b'}
+      - {id: remittance, name: Send or Receive Money Abroad, page: /personal-banking/forex/send-money-abroad, urls: [/personal-banking/forex], match: '(send|receive|transfer) money (abroad|from abroad|overseas)|remittance'}
+      - {id: atm_branch, name: ATMs and Branches, page: /branch-locator, urls: [/branch-locator, /digital-banking-units, /tds-on-cash-withdrawal-faq, /faqs-tds-on-cash-withdrawal], match: '\b(atms?|branch(es)?)\b'}
+  - id: digital
+    name: Digital Banking
+    area: services
+    products:
+      - {id: au0101, name: AU 0101 App, page: /personal-banking/digital-banking/au-0101, urls: [/personal-banking/digital-banking, /net-banking-and-mobile-banking-faq], match: 'au ?0101|mobile (app|banking)'}
+      - {id: business_app, name: AU 0101 Business App, page: /personal-banking/digital-banking/au-0101-business-app, urls: [/personal-banking/digital-banking/au-0101-business-app, /personal-banking/digital-banking/au-0101-business-banking-app, /business-banking/digital-banking], match: 'business app'}
+      - {id: netbanking, name: Net Banking, page: /personal-banking/digital-banking/online-banking, urls: [/personal-banking/digital-banking/online-banking, /netbanking, /au-bank-faqs-au-personal-corporate-netbanking, /pin-set-and-ib-registration-process], match: 'net ?banking|internet banking|online banking'}
+      - {id: auro, name: AURO Assistant, page: /personal-banking/auro, urls: [/personal-banking/auro], match: '\bauro\b'}
+  - id: invest_insure
+    name: Investments and Insurance
+    area: investments
+    products:
+      - {id: mutual_funds, name: Mutual Funds and SIP, page: /personal-banking/mutual-funds, urls: [/personal-banking/mutual-funds, /investment, /personal-banking/investment-insights], match: 'mutual funds?|\bsips?\b'}
+      - {id: demat_ipo, name: 3-in-1 Account and IPO (ASBA), page: /personal-banking/3-in-1-account, urls: [/personal-banking/3-in-1-account, /3-in-1, /personal-banking/asba], match: '\b(demat|ipo|asba|trading account)\b'}
+      - {id: nps_apy, name: NPS and Atal Pension Yojana, page: /personal-banking/national-pension-system, urls: [/personal-banking/national-pension-system, /personal-banking/corporate-national-pension-system, /personal-banking/nps-vatsalya, /personal-banking/atal-pension-yojana], match: '\bnps\b|pension'}
+      - {id: life_insurance, name: Life Insurance, page: /personal-banking/life-insurance, urls: [/personal-banking/life-insurance, /insurance-mutual-funds/life-insurance], match: '(life|term) insurance|ulip'}
+      - {id: health_insurance, name: Health Insurance, page: /personal-banking/health-insurance, urls: [/personal-banking/health-insurance, /sampoorna-swasthya-suraksha, /personal-banking/Future-Generali-Care-Plus], match: '(health|medical) insurance|mediclaim'}
+      - {id: motor_insurance, name: Motor Insurance, page: /personal-banking/motor-insurance, urls: [/personal-banking/motor-insurance], match: '(motor|car|bike|vehicle) insurance'}
+      - {id: insurance_service, name: Insurance Claims and Renewal, page: /personal-banking/insurance-service, urls: [/personal-banking/insurance-service, /insurance-mutual-funds, /insurance-flow-on-whatsapp], match: 'insurance (claim|renewal)'}
+      - {id: social_security, name: Government Insurance (PMJJBY and PMSBY), page: /personal-banking/social-security, urls: [/personal-banking/social-security], match: '\b(pmjjby|pmsby)\b|jan suraksha'}
+  - id: premium
+    name: Priority Banking
+    area: accounts
+    products:
+      - {id: royale, name: AU Royale, page: /premium-banking/accounts/au-royale-banking-program, urls: [/premium-banking/accounts/au-royale-banking-program, /premium-banking/accounts/au-royale-business, /premium-banking/savings-account, /premium-banking/current-account/au-royale-business-program, /au-royale-tnc, /royale-offer-page], match: '\broyale\b|priority banking|relationship manager'}
+      - {id: eternity, name: AU Eternity, page: /premium-banking/accounts/au-eternity-banking-program, urls: [/premium-banking/accounts/au-eternity-banking-program, /premium-banking/au-eternity, /premium-banking/au-eternity-world, /premium-banking/current-account/au-eternity-business, /premium-banking/eternity-concierge-services, /eternity-hotel-privileges], match: '\beternity\b'}
+      - {id: ivy, name: AU Ivy, page: /premium-banking/accounts/au-ivy-banking-program, urls: [/premium-banking/accounts/au-ivy-banking-program, /premium-banking/accounts/au-ivy-world, /premium-banking/accounts/ivy, /premium-banking/ivy-concierge-services], match: '\bivy\b'}
+      - {id: platinum, name: AU Platinum, page: /personal-banking/savings-account/au-platinum, urls: [/personal-banking/savings-account/au-platinum, /personal-banking/savings-account/au-platinum-world-program], match: '\bplatinum (account|program\w*|banking)\b'}
+      - {id: premium_common, name: Premium Banking Overview, page: /premium-banking, urls: [/premium-banking], match: 'premium banking'}
+  - id: nri
+    name: NRI Banking
+    area: nri
+    products:
+      - {id: nri_account, name: NRE and NRO Savings Accounts, page: /nri-banking/savings-account, urls: [/nri-banking, /personal-banking/savings-account/nri-savings-account, /nri-po-box, /nri-po-page], match: '\b(nri|nre|nro|non.?resident)\b(( \w+){0,2} accounts?)?'}
+      - {id: fcnr, name: FCNR and RFC Deposits, page: /personal-banking/term-deposits/au-fcnr, urls: [/personal-banking/term-deposits/au-fcnr, /interest-rates/au-fcnr], match: '\b(fcnr|rfc)\b'}
+      - {id: nri_cards, name: NRI Credit Cards, page: /nri-banking/credit-cards, urls: [/nri-banking/credit-cards], match: 'nri credit card'}
+      - {id: nri_upi, name: UPI for NRIs, page: /personal-banking/digital-banking/upi-for-nris, urls: [/personal-banking/digital-banking/upi-for-nris], match: 'nri.{0,12}upi|upi.{0,12}nri'}
+      - {id: pis, name: Portfolio Investment Scheme, page: /nri-banking/portfolio-investment-scheme, urls: [/nri-banking/portfolio-investment-scheme], match: 'portfolio investment'}
+  - id: safety
+    name: Fraud and Security
+    area: services
+    products:
+      - {id: safe_banking, name: Safe Banking, page: /safe-banking, urls: [/safe-banking, /safe-banking-page, /safe-banking-tips, /tnc/tds-recovery], match: '\b(fraud|scam|phishing|safe banking|digital arrest)\b'}
+      - {id: report_fraud, name: Report an Unauthorised Transaction, page: /report-unauthorised-transactions, urls: [/report-unauthorised-transactions, /unauthorised-forex-transactions], match: 'unauthori[sz]ed'}
+  - id: help
+    name: Help, Fees and Rules
+    area: services
+    products:
+      - {id: charges, name: Schedule of Charges, page: /service-fee, urls: [/service-fee, /fincare-service-fee, /content-fragmnets/pdf/service-fee], match: '\b(charges|fees)\b'}
+      - {id: support, name: Support Questions, page: /support, urls: [/support, /faq], match: '\bsupport\b'}
+      - {id: complaints, name: Complaints, page: /support/contact-us/raise-complaint, urls: [/support/contact-us/raise-complaint, /investor-grievance], match: 'complain|grievance|ombudsman'}
+      - {id: tax, name: TDS and Tax, page: /faq/tax-deducted-at-source-faqs, urls: [/faq/tax-deducted-at-source-faqs, /faq/tax-on-deposits, /faq/tax-collected-at-source-faqs, /faq/tax-on-collected], match: '\b(tds|tcs|form 15|15g|15h)\b'}
+      - {id: legal, name: Terms and Policies, page: /terms-conditions, urls: [/terms-conditions, /terms-and-conditions, /terms-and-condition, /tnc, /privacy-policy, /responsible-marketing-practices, /personal-banking/responsible-marketing-practices], match: '\bterms and conditions\b'}
+  - id: corporate
+    name: About AU and Investors
+    area: services
+    products:
+      - {id: about, name: About AU, page: /about-us, urls: [/about-us, /au-journey, /csr, /sustainability, /events, /careers, /early-career, /research, /inclusion, /credit-rating, /au-jypore-trilogy], match: '\b(ceo|founder|board of directors|csr)\b'}
+      - {id: investors, name: Investor Information, page: /investors, urls: [/investors, /investor-disclosures, /reports, /reports-and-presentation, /shareholding-pattern, /stock-exchange-disclosures, /analyst-reports, /other-reports, /quarterly-earnings-call-dial-details, /content-fragmnets/pdf/reports-presentation], match: 'annual report|shareholding'}
+      - {id: offers, name: Offers and Campaigns, page: /offers, urls: [/offers, /offer, /campaign, /brand-campaign, /benefit-campaign-page], match: '\boffers?\b'}
+      - {id: blogs, name: Blog Articles, page: /blogs, urls: [/blogs], match: '\bblogs?\b'}

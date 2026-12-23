@@ -177,6 +177,9 @@ def api_keys(settings: Settings) -> list[str]:
     return keys
 
 
+_TOOLS_VS_REASONING = re.compile(r"tools?\b[^\"]{0,60}\breasoning_effort|reasoning_effort[^\"]{0,80}\btools?\b", re.I)
+
+
 def reasoning_effort(setting: str | None, model: str, vendor: str = "") -> str | None:
     """The reasoning_effort to send, or None. gpt-oss accepts low / medium / high only, so "minimal" becomes "low"
     (it always runs at low unless told); providers or models that don't take the parameter get none."""
@@ -237,6 +240,8 @@ class OpenAICompatLLM:
             limits=httpx.Limits(max_connections=settings.llm_max_concurrency * 2, max_keepalive_connections=settings.llm_max_concurrency),
         )
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
+        # Models that take tools only without reasoning (OpenAI's chat endpoint): learnt from its first refusal.
+        self._tools_no_reasoning: set[str] = set()
         # Parameters a model turned down once (e.g. a reasoning model that only takes the default temperature).
         self._unsupported: dict[str, set[str]] = {}
 
@@ -266,6 +271,8 @@ class OpenAICompatLLM:
         if effort and max_tokens > 16:
             body["reasoning_effort"] = effort
             body["max_tokens"] = max_tokens + 250  # room for brief reasoning without truncating JSON/answers
+        if tools and effort and model in self._tools_no_reasoning:
+            body["reasoning_effort"] = "none"
         if self.settings.llm_vendor == "openai":
             body["max_completion_tokens"] = body.pop("max_tokens")  # OpenAI's newer models refuse max_tokens
         t0 = time.perf_counter()
@@ -293,6 +300,11 @@ class OpenAICompatLLM:
                         log.info("llm.key_rate_limited", key=i, model=model, rest_s=round(reset, 1), others_free=free)
                         # Another key is free: switch to it at once instead of waiting.
                         raise RateLimited(0.0 if free else reset)
+                    if r.status_code == 400 and tools and body.get("reasoning_effort", "none") != "none" and _TOOLS_VS_REASONING.search(r.text):
+                        self._tools_no_reasoning.add(model)
+                        body["reasoning_effort"] = "none"
+                        log.warning("llm.tools_without_reasoning", model=model)
+                        raise RateLimited(0.0)  # retry at once: without this the agent never runs on such a model
                     if r.status_code == 400 and (p := _refused_param(r.text, body)):
                         self._unsupported.setdefault(model, set()).add(p)
                         log.info("llm.param_dropped", model=model, param=p)

@@ -107,7 +107,13 @@ export type CalculatorKind =
   | "post_tax_return"
   | "effective_yield"
   | "real_return"
-  | "simple_compound";
+  | "simple_compound"
+  | "loan_budget"
+  | "purchase_plan"
+  | "loan_options"
+  | "gold_loan"
+  | "study_loan"
+  | "sip";
 
 /** Unified calculator output contract mirroring backend/src/saarthi/calculators/schemas.py (audit 02 §6.2). */
 export interface CalcResult {
@@ -123,6 +129,8 @@ export interface CalcResult {
   disclaimer: string;
   citations?: CitationRef[];
   interactive?: CalcInteractive | null;
+  /** Headline figures already labelled in each language (planning tools). */
+  kpis?: { label: Partial<Record<Lang, string>> & { en: string }; value: string }[];
 }
 
 export interface TableCardSource {

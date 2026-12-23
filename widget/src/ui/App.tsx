@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ApiError, newSessionId, SaarthiApi } from "../api";
+import { ApiError, newSessionId, SaarthiApi, useSession } from "../api";
+import { type Chat, ChatHistory } from "../history";
 import { maskCredentials } from "../firewall";
 import { clearPage, highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
@@ -8,7 +9,7 @@ import type { Answer, Card, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
 import { dedupeSuggestion, scrollToTurn } from "./logic";
 import { stripMarkdown } from "./markdown";
-import { IChat, IChevDown, IClose, IExpand, IGlobe, IMic, IMore, INew, IPeople, IPercent, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
+import { IChat, IChevDown, IClose, IExpand, IGlobe, IHistory, IMic, IMore, INew, IPeople, IPercent, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
 import { stopSpeaking, ttsSupported } from "../voice";
 
 export interface AppProps {
@@ -61,9 +62,14 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const seenSuggestions = useRef<Set<string>>(new Set());
   const [cfg, setCfg] = useState<WidgetConfig | null>(null);
   const [sid, setSid] = useState(sessionId);
+  const historyRef = useRef<ChatHistory | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [showChats, setShowChats] = useState(false);
+  const now = useRef({ sid, turns, busy: false });
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  now.current = { sid, turns, busy };
   const [credWarn, setCredWarn] = useState(false);
   const [recording, setRecording] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
@@ -126,6 +132,31 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => (document.removeEventListener("mouseup", onUp), document.removeEventListener("keyup", onUp), window.removeEventListener("scroll", onScroll));
   }, []);
+
+  // Chats of this visit: restored after a refresh, shared with the other open tabs (history.ts).
+  useEffect(() => {
+    if (mode === "search") return;
+    const take = (list: Chat[], cleared: boolean) => {
+      setChats(list);
+      const { sid: mine, turns: shown, busy: working } = now.current;
+      if (working) return;
+      if (cleared) return shown.length ? resetView(newSessionId()) : undefined;
+      const same = list.find((c) => c.sid === mine);
+      if (same && same.turns.length > shown.filter((x) => !x.error).length) setTurns(same.turns);
+      else if (!shown.length && !same && list[0]) openChat(list[0]); // a tab opened from an answer continues that chat
+    };
+    const h = new ChatHistory(take);
+    historyRef.current = h;
+    const mine = h.list().find((c) => c.sid === sid);
+    setChats(h.list());
+    if (mine) setTurns(mine.turns);
+    return () => h.close();
+  }, []);
+  useEffect(() => {
+    if (busy || !turns.length || !historyRef.current) return;
+    historyRef.current.save(sid, turns);
+    setChats(historyRef.current.list());
+  }, [turns, busy]);
 
   const wasOpen = useRef(false);
   const recRef = useRef<MediaRecorder | null>(null);
@@ -207,6 +238,11 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       e.stopPropagation();
       return;
     }
+    if (e.key === "Escape" && showChats) {
+      setShowChats(false);
+      e.stopPropagation();
+      return;
+    }
     if (e.key === "Escape" && mode === "panel") {
       if (langMenu) setLangMenu(false);
       else setOpen(false);
@@ -220,6 +256,33 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       else if (!e.shiftKey && activeEl === f[f.length - 1]) (f[0].focus(), e.preventDefault());
     }
   };
+
+  /** Leave the current chat (it stays in the list) and show another one, or an empty one. */
+  function resetView(nextSid: string, shown: Turn[] = []) {
+    abortRef.current?.abort();
+    stopSpeaking();
+    setBusy(false);
+    anchorRef.current = null;
+    seenSuggestions.current = new Set();
+    setSpacer(0);
+    setTurns(shown);
+    setCredWarn(false);
+    setAnnouncement("");
+    setSid(nextSid);
+    setShowChats(false);
+  }
+
+  function openChat(c: Chat) {
+    if (c.sid === now.current.sid && now.current.turns.length) return setShowChats(false);
+    useSession(c.sid);
+    resetView(c.sid, c.turns);
+  }
+
+  function clearChats() {
+    historyRef.current?.clear();
+    setChats([]);
+    startNewChat();
+  }
 
   function askAboutSelection() {
     const text = selAsk?.text;
@@ -240,6 +303,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     let q = raw.trim();
     if (!q && opts.simple) q = [...turns].reverse().find((x) => x.role === "user")?.text || "";
     if (!q || busy) return;
+    setShowChats(false);
     const fw = maskCredentials(q);
     setCredWarn(false);
     clearPage();
@@ -468,18 +532,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     );
   }
 
-  async function startNewChat() {
-    abortRef.current?.abort();
-    stopSpeaking();
-    setBusy(false);
-    const nextId = newSessionId();
-    anchorRef.current = null;
-    seenSuggestions.current = new Set();
-    setSpacer(0);
-    setTurns([]);
-    setCredWarn(false);
-    setAnnouncement("");
-    setSid(nextId);
+  function startNewChat() {
+    resetView(newSessionId());
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -565,6 +619,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           ) : null}
         </div>
         <div class="head-actions">
+          <button type="button" class="icon-btn" title={t("chats", lang)} aria-label={t("chats", lang)} aria-pressed={showChats} onClick={() => (setLangMenu(false), setMoreMenu(false), setShowChats((v) => !v))}>
+            <IHistory />
+          </button>
           <div
             class="more-dd"
             onFocusOut={(e) => {
@@ -620,7 +677,45 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       {cfg && !cfg.generation ? <div class="paused" role="status">{t("searchOnly", lang)}</div> : null}
       {notice && <div class="top-notice" role="note">{notice}</div>}
 
-      <div class="log" ref={logRef}>
+      {showChats ? (
+        <section class="chats" aria-label={t("chats", lang)}>
+          <div class="chats-top">
+            <h2>{t("chats", lang)}</h2>
+            <button type="button" class="chip" onClick={startNewChat}>
+              + {t("newChat", lang)}
+            </button>
+          </div>
+          <p class="chats-note">{chats.length ? t("chatsNote", lang) : t("chatsEmpty", lang)}</p>
+          {chats.length ? (
+            <ul>
+              {chats.map((x) => ({ ...x, asked: x.turns.filter((u) => u.role === "user").length })).map((c) => (
+                <li key={c.sid}>
+                  <button type="button" class="chat-row" aria-current={c.sid === sid ? "true" : undefined} onClick={() => openChat(c)}>
+                    <b>{c.title}</b>
+                    <small>
+                      {c.sid === sid ? t("chatNow", lang) : new Date(c.at).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "numeric", minute: "2-digit" })}
+                      {" · "}
+                      {c.asked} {t(c.asked === 1 ? "questions1" : "questionsN", lang)}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div class="err-acts">
+            <button type="button" class="link-btn" onClick={() => setShowChats(false)}>
+              {t("backLbl", lang)}
+            </button>
+            {chats.length ? (
+              <button type="button" class="link-btn ghost" onClick={clearChats}>
+                {t("clearChats", lang)}
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      <div class="log" ref={logRef} hidden={showChats} style={showChats ? { display: "none" } : undefined}>
         {turns.length === 0 ? (
           <div class="welcome">
             <div class="disclosure">{disclosure}</div>

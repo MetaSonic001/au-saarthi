@@ -1,7 +1,7 @@
 # Saarthi runbook
 
 ## Emergency: stop AI answers now (kill switch)
-Admin console → **Crawl & kill switch** → turn AI answers **off**. Takes effect on the next question on every
+Admin console → **Settings** → turn AI answers **off**. Takes effect on the next question on every
 API task (config is versioned and read per request). The widget keeps working as a search box with links to AU
 pages. Audit-logged. Belt and braces: set `SAARTHI_KILL_SWITCH=true` on the ECS service and redeploy.
 
@@ -14,16 +14,41 @@ To hide the widget entirely: remove the script tag on AU's side, or block `/load
 | `api-5xx` > 2% | CloudWatch logs `/au-saarthi/<env>/api` for `error`; LLM provider status; `/readyz`; recent deploy → roll back the image. |
 | `api-p95-latency` > 8 s | LLM provider latency (logs `timings_ms`); breaker state on the dashboard; scale `api_max_tasks`. |
 | `api-unhealthy` | ECS events for the `api` service (OOM? image pull?); Qdrant task running? |
-| `crawl-failed` / `crawl-missed-24h` | Logs `/au-saarthi/<env>/crawl`; Cloudflare blocking (`blocked` count) → AU allow-list; re-run from admin "Crawl now". |
+| `crawl-failed` / `crawl-missed-24h` | Logs `/au-saarthi/<env>/crawl`; Cloudflare blocking (`blocked` count) → AU allow-list; re-run from admin → What Saarthi knows → **Check AU's site**. |
 | Budget 80% / 100% forecast | Cost Explorer by service; LLM token usage (admin Quality tab `cost_usd`); runaway autoscaling. |
+
+## Updating Saarthi's knowledge safely
+Admin console → **What Saarthi knows** → **Check AU's site**. It costs one or two requests and lists what is new,
+changed, gone or never read, by product. **Start update** then reads only those pages:
+
+- One page at a time, each swapped in whole, so a stop at any moment leaves a complete, usable index.
+- Embedding runs in small batches with an equal rest after each. It waits while customers are being answered, or while
+  CPU is above 75%, memory above 90% or the event loop is more than 250 ms late, and gives up after waiting 20 minutes.
+- Limits: 120 minutes and 600 pages per run. The rest waits for the next run.
+- **Pause**, **Resume** and **Stop** act after the current page. Rates and charges are read first.
+- Interest-rate pages are re-read every day, even when the site map says they have not changed.
+- A blocked or failing site stops the run; the last good pages stay in use.
+
+**Never re-index the whole site on the serving machine.** The API refuses it. Build it elsewhere and load it as a
+snapshot (`docs/DEPLOYMENT_PLAN_UPDATED.md`): about 20 minutes on a laptop GPU, 7 to 8 hours on a small CPU machine.
+
+| Where the work runs | Passages per second | One question's embedding |
+| --- | --- | --- |
+| Laptop GPU (RTX 3050) | 36.4 | 15 ms |
+| Laptop CPU | 1.6 | 54 ms |
+
+So serving needs **no GPU**: a nightly update is usually tens of pages, which a CPU finishes in minutes.
+
+If an old build is stuck at full CPU after "Crawl now": restart the API container. Pages already done are kept, and the
+run is marked interrupted.
 
 ## Rollback
 | What | How |
 | --- | --- |
 | Code / image | ECS circuit breaker rolls back failed deploys automatically. Manually: re-run `deploy` with a previous commit SHA. |
-| Config (prompts, buttons, features) | Admin → Config, index & audit → pick a version → Roll back. |
-| Content index | Admin → Config, index & audit → Index versions → Activate the previous one (or `saarthi index --activate saarthi_vN`). |
-| A bad ranking pin | Admin → Fix suggestions → Active ranking pins → Switch off. |
+| Config (prompts, buttons, features) | Admin → Settings → Undo a change → pick a version → Roll back. |
+| Content index | Admin → Settings → Undo a change → Activate the previous one (or `saarthi index --activate saarthi_vN`). |
+| A bad ranking pin | Admin → Website issues → Active ranking pins → Switch off. |
 | Widget files | Restore previous object versions in the widget S3 bucket; invalidate `/loader.js` `/saarthi.js`. |
 
 **Code and config go back together.** From the guided-journeys release on, button labels in the config are per
@@ -33,9 +58,9 @@ new code adds missing config sections as a new "system" version (`upgrade_config
 
 ## Routine
 - **Daily (automatic):** 02:00 crawl, 04:30 judge sample, 05:00 log purge (IST).
-- **Daily (human, 10 min):** Content radar (conflicts, stale offers, failing pages); What changed (any rate change
-  should match the rate circular); Fix suggestions (approve or reject).
-- **Weekly:** Quality & funnel (not-found rate by language, "Not now" rate, safety events), content gaps → content team.
+- **Daily (human, 10 min):** Today (what needs a decision); What Saarthi knows → Changes (any rate change should match
+  the rate circular); Website issues (conflicts, expired offers, fixes to approve).
+- **Weekly:** Customers (not-found rate by language, "Not now" rate, safety events), content gaps → content team.
 - **Before each release:** CI green; `saarthi eval --api <test-api> --judge` meets the bar; `saarthi eval-conversion`
   false-sell rate 0 and `saarthi eval-journeys` all paths pass; red-team suite (`redteam/`) has no new successes.
 - **Before launch (once) and after AU changes an onboarding site:** open every start link in the admin console's
@@ -46,7 +71,8 @@ new code adds missing config sections as a new "system" version (`upgrade_config
 
 ## Common tasks
 ```powershell
-uv run saarthi crawl                         # full incremental update
+uv run saarthi crawl --changed                # what AU's site map says is new or changed (the nightly job)
+uv run saarthi crawl                         # every page, incrementally (not on the serving machine)
 uv run saarthi crawl --prefix /personal-banking/term-deposits
 uv run saarthi crawl --url https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates
 uv run saarthi crawl --rebuild               # new index version, switch when complete

@@ -18,10 +18,10 @@ guidance (AI disclosure, human option, kill switch), RBI responsible-business-co
 | --- | --- |
 | Answers only from AU's public website | Retrieval over crawled AU pages only; the prompt forbids outside knowledge; every number is checked against the cited sentence; links must be AU's own. |
 | Never invent rates or facts | Number check + citation check + claim-to-quote check (a claim that names a product must cite a source about that product; a sentence about a demat account or locker can't back a claim about the account; an English claim must share wording with its source) + one retry; otherwise "I couldn't find this reliably" and the closest official pages (only pages above a minimum relevance score). Broad FD/RD rate questions are answered by quoting AU's rate-table rows directly (retail table only, each figure cited), not by the model. |
-| Information, not advice | Router sends advice requests to a polite decline; prompt rules; "Suggestion" is a labelled, optional pointer, never a recommendation to buy. |
+| Information, not advice | Personal questions ("I earn ₹80,000, what home loan can I afford?") get a worked estimate from what the customer said, with every assumption listed and "your rate and limit are decided by AU". It never says a loan will be approved, never picks an investment for the customer and never promises a return. |
 | No transactions, no account access | No such tools exist in the system; secure-channel intents get official channels only. |
-| Nothing stored on the visitor's device | No cookies, no saved chats: only a random per-tab session id in `sessionStorage`. Follow-up context stays on the server for 30 minutes; history sent from a browser is never trusted. |
-| Never collect credentials | Browser and server masking of OTP, PIN, CVV, passwords, card, Aadhaar, PAN, account numbers; a warning tells the user AU never asks for them; masked text is all that's stored. |
+| Nothing kept on the visitor's device | No cookies, no `localStorage`. Chats of the current visit are held in `sessionStorage` (already masked), so a refresh or a second tab does not lose them, and are gone when the last tab closes. The server keeps the follow-up context for four hours after the last message; history sent from a browser is never trusted. |
+| Never collect credentials | Browser and server masking of OTP, PIN, CVV, passwords, card, Aadhaar, PAN and account numbers, including codes written later in the sentence ("my OTP is as the following 123466"), in words ("four five two two") or in Devanagari digits. One shared case file tests both layers. A warning tells the user AU never asks for them; only masked text is stored. |
 | Escalation to a human | "Talk to a person" on every answer; secure-channel and complaint intents route to AU's official channels. |
 | Minors | Minor signals switch the session to no-offers mode. |
 | Conflicting information | Both values shown with sources; flagged to admins. |
@@ -43,7 +43,7 @@ guidance (AI disclosure, human option, kill switch), RBI responsible-business-co
 ## 3. Data protection (DPDP Act)
 | Principle | Control |
 | --- | --- |
-| Data minimisation | No login, no cookies, no device fingerprinting; random per-tab session id; questions masked before storage. |
+| Data minimisation | No login, no cookies, no device fingerprinting; random session id; questions masked before storage. Facts a customer states (age, income, NRI) stay in the four-hour session context, per person mentioned, and are never written to a profile. |
 | Purpose limitation | Logs used only for quality, safety and audit. |
 | Storage limitation | Masked interaction logs purged after 30 days (`log_retention_days`, daily purge job). |
 | Security | TLS 1.2+; KMS encryption for RDS, S3, EFS, logs, secrets; private subnets; WAF; least-privilege IAM; no long-lived CI keys (GitHub OIDC). |
@@ -52,9 +52,9 @@ guidance (AI disclosure, human option, kill switch), RBI responsible-business-co
 
 ## 4. Evidence for an audit
 - Benchmark reports: `backend/var/reports/*.md|json` (+ human-eval CSV for reviewers).
-- Audit log: admin console → Config, index & audit, or the `audit_log` table.
-- Nudge log and funnel: admin → Quality & funnel.
-- Change history of website content: admin → What changed.
+- Audit log: admin console → Settings → Audit log, or the `audit_log` table.
+- Nudge log and funnel: admin → Customers.
+- Change history of website content: admin → What Saarthi knows → What changed on AU's site.
 - Infrastructure as code: `infra/terraform`; CI security scans (Trivy config + image).
 
 ## 5. RBI RAAI Guidance 2026: paragraph map
@@ -80,7 +80,7 @@ decides the obligations. Paragraph numbers are the guidance's own.
 | Third-party model: due diligence, change notice, fallback provider, exit | 111-124 | LLM behind an adapter (Bedrock / OpenAI API / Groq for development), fallback model, judge from another model family | Pin model versions in the pilot; development used Groq (US) on synthetic and public data only; production uses an India-region endpoint (para 119) |
 | Data governance and DPDP | 77, 118, 154 | No login, masking before storage, no training on conversations, 30-day purge | Done for the prototype |
 | Board-approved AI policy, accountable owner, risk appetite, public disclosure | 18-33, 174-175 | Not for the team to set | AU governance |
-| Agentic AI controls | 137-142 | Not applicable: Saarthi takes no actions and has no tools that change anything | n/a |
+| Agentic AI controls | 137-142 | The agent can only read AU's pages and calculate: no tool changes anything, opens anything or sees an account. At most nine tools per question, five steps and 18 seconds; tool inputs are validated and must come from the customer or an AU page; every figure in the answer must match its tool or source | Done; re-assess if a tool that acts is ever added |
 
 Sources: [RBI notification RBI/2026-27/327](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13782&Mode=0)
 (paragraphs after 67 read from a published reproduction because the RBI PDF was not reachable), and the

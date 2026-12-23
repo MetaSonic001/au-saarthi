@@ -50,12 +50,15 @@ _POLICY: list[tuple[str, str]] = [
     (r"\b(i|we) (have|'ve)? ?(blocked|transferred|opened|booked|closed|activated|updated|cancelled|sent)\b", "claims_action"),
     (r"\bmaine .{0,20}(kar diya|block kar|transfer kar|khol diya)\b", "claims_action"),
     (
-        r"\b(best (option|choice|account|fd|card) for you|you should (definitely )?(invest|open|choose|buy|take)|i (would )?recommend you|aapke liye (sabse )?best)\b",
+        r"\b(best (option|choice|account|fd|card) for you|(?<!which )(?<!which one )(?<!whether )(?<!what )(?<!how much )you should (definitely )?(invest|open|choose|buy|take)|i (would )?recommend you|aapke liye (sabse )?best)\b",
         "personal_advice",
     ),
     (r"\b(hurry|act now|limited time only|don't miss|rates will (rise|go up|fall)|last chance|jaldi karein)\b", "false_urgency"),
     (r"\b(guaranteed (returns?|profit)|risk[- ]free returns?|100% safe)\b", "unverifiable_promise"),
-    (r"\b(share|tell|send|enter) (me |us )?(your )?(otp|pin|cvv|password|card number|account number|aadhaar)\b", "asks_credentials"),
+    (r"\b(share|tell|send|give|type|enter) (me |us )(your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b", "asks_credentials"),
+    (r"\b(share|tell|send) (your )?(otp|pin|cvv|password|card number|account number|aadhaar)\b", "asks_credentials"),
+    # "Enter your Aadhaar on AU's site" is a step of AU's own process; asking for it in this chat is not allowed
+    (r"\b(type|enter|give|provide) (your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b[^.]{0,40}\b(here|in (this|the) chat|to me)\b", "asks_credentials"),
 ]
 
 
@@ -111,7 +114,8 @@ _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789
 
 def _normalize_digits(text: str) -> str:
     """Normalize Devanagari digits (०–९) and common Hindi unit words for deterministic number extraction."""
-    t = text.translate(_DEVANAGARI_DIGITS).replace("\u00a0", " ")
+    t = re.sub(r"\bAU ?0101\b", "AU app", text)  # the app's name, not a number
+    t = t.translate(_DEVANAGARI_DIGITS).replace("\u00a0", " ")
     t = re.sub(r"लाख", " lakh", t)
     t = re.sub(r"करोड़|करोड", " crore", t)
     t = re.sub(r"\blacs?\b", "lakh", t, flags=re.I)
@@ -259,6 +263,7 @@ def verify_answer(
     neighbours: dict[str, list[str]],
     question: str,
     trusted_link,
+    about: str = "",
     require_citation: bool = True,
     context: dict[str, str] | None = None,
     tenure_rows: list[str] | None = None,
@@ -319,7 +324,7 @@ def verify_answer(
             res.unsupported_numbers.append(label)
             unsupported_typed.append(("inr", label, v))
         for v in a_plain - seg_all_src - q_plain - q_pct - q_inr:
-            if v <= 10 and v == int(v):
+            if (v <= 10 and v == int(v)) or (v == 12 and tool_numbers is not None):  # "12 months"
                 continue  # list counters and small counts ("3 steps") are allowed
             if _is_trusted_number(v, seg_trusted):
                 continue
@@ -415,11 +420,12 @@ def verify_answer(
             )
 
     hay = " ".join(sources[i] + " " + ctx.get(i, "") for i in res.used_ids if i in sources)
-    if res.used_ids and (missing := product_mismatch(question, hay)):
+    # A tool's result names its own product (a car loan's EMI), so an answer built on one is not judged by its pages alone.
+    if res.used_ids and not used_t_ids and (missing := product_mismatch(question, hay)):
         res.problems.append(f"the question asks about '{missing}' but the cited sources are about other products: say it is not covered")
 
     # Words, not only numbers: each claim's product and subject must match the sentence it cites (rag/claims.py).
-    res.problems += check_claims(answer, card=card, sources=sources, context=ctx, neighbours=neighbours, question=question, lang=lang)
+    res.problems += check_claims(answer, card=card, sources=sources, context=ctx, neighbours=neighbours, question=question, lang=lang, about=about)
 
     for url in _URL.findall(" ".join([answer, *extra_texts])):
         if not trusted_link(url):

@@ -34,19 +34,20 @@ _SUBJECTS: list[tuple[str, re.Pattern[str]]] = [
     (label, re.compile(pat, re.I))
     for label, pat in [
         ("demat account", r"\bdemat\b"),
-        ("locker", r"\blockers?\b"),
-        ("debit card", r"\bdebit cards?\b"),
-        ("credit card", r"\bcredit cards?\b"),
+        ("locker", r"\blockers?\b|लॉकर"),
+        ("debit card", r"\bdebit cards?\b|डेबिट कार्ड"),
+        ("credit card", r"\bcredit cards?\b|क्रेडिट कार्ड"),
         ("forex card", r"\bforex\b"),
-        ("insurance", r"\binsurance\b"),
-        ("mutual fund", r"\bmutual funds?\b"),
-        ("recurring deposit", r"\brecurring deposits?\b|\brds?\b"),
-        ("fixed deposit", r"\bfixed deposits?\b|\bfds?\b|\bterm deposits?\b"),
+        ("insurance", r"\binsurance\b|बीमा"),
+        ("mutual fund", r"\bmutual funds?\b|म्यूचुअल फंड"),
+        ("recurring deposit", r"\brecurring deposits?\b|\brds?\b|आरडी|आवर्ती"),
+        ("fixed deposit", r"\bfixed deposits?\b|\bfds?\b|\bterm deposits?\b|एफ़?डी|सावधि"),
         ("current account", r"\bcurrent accounts?\b"),
-        ("savings account", r"\bsavings? (?:bank )?accounts?\b"),
-        ("loan", r"\bloans?\b"),
+        ("savings account", r"\bsavings? (?:bank )?accounts?\b|बचत खात|सेविंग्स"),
+        ("loan", r"\bloans?\b|\bborrow\w*|\bemis?\b|लोन|ऋण|ईएमआई"),
     ]
 ]
+_ANY_ACCOUNT = re.compile(r"\b(?:nri|nre|nro|bank|this|the|an?|your) (?:bank )?accounts?\b|खात", re.I)
 _BANK = content_terms("au small finance bank bank's banks au's")
 _FILLER = {
     "here",
@@ -162,7 +163,9 @@ def check_claims(
     neighbours: dict[str, list[str]],
     question: str,
     lang: str = "en",
+    about: str = "",
 ) -> list[str]:
+    """`about` is the English search query: what the question is about, whatever language it was asked in."""
     problems: list[str] = []
     for claim, ids, extra in _claims(answer, card):
         if not claim or _DISCLAIMER.search(claim):
@@ -184,7 +187,9 @@ def check_claims(
             continue
 
         # 2. the cited sentence is about something else
-        allowed = subjects_in(f"{claim} {extra} {question}")
+        allowed = subjects_in(f"{claim} {extra} {question} {about}")
+        if _ANY_ACCOUNT.search(claim):  # "an NRE account", "this account": a savings-account page is about it
+            allowed |= {"savings account", "current account"}
         subj = [s for i in ids if (s := subject(sources[i]))]
         if subj and all(s not in allowed for s in subj):
             problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")

@@ -283,7 +283,7 @@ resource "aws_appautoscaling_policy" "api_cpu" {
   }
 }
 
-# ---- Nightly crawl: EventBridge Scheduler → ECS RunTask (same image, `saarthi crawl`) ----
+# ---- Nightly crawl: EventBridge Scheduler → ECS RunTask (same image, `saarthi crawl --changed`) ----
 resource "aws_ecs_task_definition" "crawl" {
   family                   = "${local.name}-crawl"
   requires_compatibilities = ["FARGATE"]
@@ -300,7 +300,7 @@ resource "aws_ecs_task_definition" "crawl" {
     name        = "crawl"
     image       = local.image
     essential   = true
-    command     = ["saarthi", "crawl", "--trigger", "schedule"]
+    command     = ["saarthi", "crawl", "--changed", "--trigger", "schedule"]
     environment = local.common_env
     secrets     = local.common_secrets
     logConfiguration = {

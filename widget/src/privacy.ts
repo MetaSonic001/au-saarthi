@@ -1,7 +1,7 @@
 /**
- * Nothing about a conversation is kept in the browser (INTEGRATION.md, COMPLIANCE.md): shared family phones and
- * cyber cafés are common, and history sent back from a browser could be forged. The only thing stored is a random
- * per-tab session id in sessionStorage (api.ts); the server keeps the last few turns for follow-ups, for 30 minutes.
+ * Nothing about a conversation outlives the tab (INTEGRATION.md, COMPLIANCE.md): shared family phones and cyber cafés
+ * are common. Chats of the visit are in sessionStorage (history.ts), gone when the tab closes. The server never accepts
+ * history from a browser, which could be forged: it keeps its own last few turns of the session.
  *
  * An earlier build saved encrypted chats on the device. This removes that data once, wherever it was written.
  */

@@ -28,13 +28,18 @@ def start_scheduler(rt: Runtime):  # type: ignore[no-untyped-def]
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
     from apscheduler.triggers.cron import CronTrigger
 
+    from saarthi.ingest.job import CrawlJob
     from saarthi.ingest.pipeline import IngestPipeline
+    from saarthi.ingest.update import check
 
     sched = AsyncIOScheduler(timezone="UTC")
 
     async def nightly() -> None:
         try:
-            await IngestPipeline(rt).run(trigger="schedule")
+            # Page by page beside customers, and only what AU changed: never a whole-site build in the API process.
+            plan = await check(rt)
+            job = rt.crawl_job = CrawlJob(rt.settings, started_by="schedule", customers=lambda: rt.asking)
+            await IngestPipeline(rt).update(plan.entries(), trigger="schedule", scope="new and changed pages", job=job)
         except Exception:
             log.exception("schedule.crawl_failed")
         await purge_old_records(rt)

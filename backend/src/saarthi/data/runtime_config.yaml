@@ -12,9 +12,9 @@ features:
   agent_loop: true        # bounded tool-calling agent loop + multi-turn slot memory
 
 agent:
-  max_steps: 8            # hard cap on tool-calling turns per request
+  max_steps: 5            # hard cap on tool-calling turns per request
   tool_timeout_s: 5.0     # per-tool-call timeout
-  total_timeout_s: 30.0   # total wall-clock budget for the agent loop
+  total_timeout_s: 18.0   # total wall-clock budget for the agent loop
 
 thresholds:
   breaker_error_rate: 0.5     # share of failed generations in the window that trips the breaker
@@ -279,6 +279,94 @@ actions:
     label: { en: "About the AU 0101 app", hi: "AU 0101 ऐप के बारे में", hinglish: "AU 0101 app ke baare mein" }
     url: "https://www.au.bank.in/personal-banking/digital-banking/au-0101"
     topics: [app, mobile banking, netbanking]
+  - id: mutual_funds
+    label: { en: "See AU mutual funds and SIP", hi: "AU म्यूचुअल फंड और SIP देखें", hinglish: "AU mutual funds aur SIP dekhein" }
+    url: "https://www.au.bank.in/personal-banking/mutual-funds"
+    topics: [mutual fund, sip, invest]
+  - id: demat
+    label: { en: "See the 3-in-1 account", hi: "3-इन-1 खाता देखें", hinglish: "3-in-1 account dekhein" }
+    url: "https://www.au.bank.in/personal-banking/3-in-1-account"
+    topics: [demat, trading account, ipo]
+  - id: nps
+    label: { en: "See NPS with AU", hi: "AU के साथ NPS देखें", hinglish: "AU ke saath NPS dekhein" }
+    url: "https://www.au.bank.in/personal-banking/national-pension-system"
+    topics: [nps, pension]
+  - id: life_insurance
+    label: { en: "See life insurance plans", hi: "जीवन बीमा योजनाएँ देखें", hinglish: "Life insurance plans dekhein" }
+    url: "https://www.au.bank.in/personal-banking/life-insurance"
+    topics: [life insurance, term insurance]
+  - id: health_insurance
+    label: { en: "See health insurance plans", hi: "स्वास्थ्य बीमा योजनाएँ देखें", hinglish: "Health insurance plans dekhein" }
+    url: "https://www.au.bank.in/personal-banking/health-insurance"
+    topics: [health insurance, mediclaim]
+  - id: motor_insurance
+    label: { en: "See motor insurance", hi: "मोटर बीमा देखें", hinglish: "Motor insurance dekhein" }
+    url: "https://www.au.bank.in/personal-banking/motor-insurance"
+    topics: [motor insurance, car insurance]
+  - id: debit_cards
+    label: { en: "See AU debit cards", hi: "AU डेबिट कार्ड देखें", hinglish: "AU debit cards dekhein" }
+    url: "https://www.au.bank.in/personal-banking/debit-cards"
+    topics: [debit card]
+  - id: forex_cards
+    label: { en: "See the AU forex card", hi: "AU फ़ॉरेक्स कार्ड देखें", hinglish: "AU forex card dekhein" }
+    url: "https://www.au.bank.in/personal-banking/forex-card"
+    topics: [forex card, travel card]
+  - id: send_abroad
+    label: { en: "See how to send money abroad", hi: "विदेश पैसे भेजने का तरीका देखें", hinglish: "Videsh paise bhejne ka tareeka dekhein" }
+    url: "https://www.au.bank.in/personal-banking/forex/send-money-abroad"
+    topics: [remittance, send money abroad]
+  - id: locker
+    label: { en: "See AU bank lockers", hi: "AU बैंक लॉकर देखें", hinglish: "AU bank locker dekhein" }
+    url: "https://www.au.bank.in/personal-banking/bank-locker"
+    topics: [locker]
+  - id: royale
+    label: { en: "See the AU Royale programme", hi: "AU Royale प्रोग्राम देखें", hinglish: "AU Royale programme dekhein" }
+    url: "https://www.au.bank.in/premium-banking/accounts/au-royale-banking-program"
+    topics: [royale, priority banking]
+  - id: ivy
+    label: { en: "See the AU ivy programme", hi: "AU ivy प्रोग्राम देखें", hinglish: "AU ivy programme dekhein" }
+    url: "https://www.au.bank.in/premium-banking/accounts/au-ivy-banking-program"
+    topics: [ivy]
+  - id: premium
+    label: { en: "Explore premium banking", hi: "प्रीमियम बैंकिंग देखें", hinglish: "Premium banking dekhein" }
+    url: "https://www.au.bank.in/premium-banking"
+    topics: [premium banking, relationship manager]
+  - id: agri_loan
+    label: { en: "See AU agriculture loans", hi: "AU कृषि लोन देखें", hinglish: "AU agriculture loans dekhein" }
+    url: "https://www.au.bank.in/business-banking/agri-loans"
+    topics: [agriculture loan, kisan, farm]
+  - id: tractor_loan
+    label: { en: "Go to AU's Tractor Loan page", hi: "AU का ट्रैक्टर लोन पेज देखें", hinglish: "AU ka Tractor Loan page dekhein" }
+    url: "https://www.au.bank.in/personal-banking/vehicle-loan/tractor-loan"
+    topics: [tractor loan]
+  - id: cv_loan
+    label: { en: "See commercial vehicle loans", hi: "कमर्शियल वाहन लोन देखें", hinglish: "Commercial vehicle loans dekhein" }
+    url: "https://www.au.bank.in/personal-banking/vehicle-loan/commercial-vehicle-loan"
+    topics: [commercial vehicle, truck]
+  - id: fd_od
+    label: { en: "See overdraft against FD", hi: "FD पर ओवरड्राफ्ट देखें", hinglish: "FD par overdraft dekhein" }
+    url: "https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
+    topics: [overdraft against fd, loan against fd]
+  - id: fcnr
+    label: { en: "See FCNR and RFC deposits", hi: "FCNR और RFC जमा देखें", hinglish: "FCNR aur RFC deposits dekhein" }
+    url: "https://www.au.bank.in/personal-banking/term-deposits/au-fcnr"
+    topics: [fcnr, rfc]
+  - id: collections
+    label: { en: "See payment collection for business", hi: "व्यापार के लिए भुगतान समाधान देखें", hinglish: "Business payment solutions dekhein" }
+    url: "https://www.au.bank.in/business-banking/collection-receivable-solutions"
+    topics: [payment gateway, pos, qr]
+  - id: trade
+    label: { en: "See trade and forex services", hi: "ट्रेड और फ़ॉरेक्स सेवाएँ देखें", hinglish: "Trade aur forex services dekhein" }
+    url: "https://www.au.bank.in/business-banking/digital-trade"
+    topics: [letter of credit, bank guarantee, import, export]
+  - id: safe_banking
+    label: { en: "Read safe banking tips", hi: "सुरक्षित बैंकिंग सुझाव पढ़ें", hinglish: "Safe banking tips padhein" }
+    url: "https://www.au.bank.in/safe-banking/safe-banking-tips"
+    topics: [fraud, scam, safe]
+  - id: emi_home
+    label: { en: "Open AU's home loan EMI calculator", hi: "AU का होम लोन EMI कैलकुलेटर खोलें", hinglish: "AU ka home loan EMI calculator kholein" }
+    url: "https://www.au.bank.in/personal-banking/emi-calculator/home-loan-calculator"
+    topics: [home loan emi]
 
 # Hosts AU's own application journeys live on (taken from "Apply now" / "Open account" links on AU's product pages).
 # Buttons may link only to the site's own hosts or to these. Verify each journey before launch.
@@ -412,6 +500,117 @@ products:
     start: apply_now
     learn: business_loan
     journey: business
+  mutual_funds:
+    name: { en: "Mutual Funds", hi: "म्यूचुअल फंड", hinglish: "Mutual Funds" }
+    match: ["\\b(mutual funds?|sips?)\\b", "म्यूचुअल फंड|एसआईपी"]
+    urls: ["/mutual-funds", "/investment"]
+    learn: mutual_funds
+  demat:
+    name: { en: "3-in-1 Account", hi: "3-इन-1 खाता", hinglish: "3-in-1 Account" }
+    beats: [savings]
+    match: ["\\b(demat|trading) accounts?\\b|\\bipo\\b|3.in.1", "डीमैट"]
+    urls: ["3-in-1", "/asba"]
+    learn: demat
+  nps:
+    name: { en: "National Pension System", hi: "नेशनल पेंशन सिस्टम", hinglish: "National Pension System" }
+    match: ["\\bnps\\b|\\bpension (plan|system|scheme)", "पेंशन योजना"]
+    urls: ["national-pension-system", "nps-vatsalya", "atal-pension"]
+    learn: nps
+  life_insurance:
+    name: { en: "Life Insurance", hi: "जीवन बीमा", hinglish: "Life Insurance" }
+    match: ["\\b(life|term) insurance\\b", "जीवन बीमा"]
+    urls: ["/life-insurance"]
+    learn: life_insurance
+  health_insurance:
+    name: { en: "Health Insurance", hi: "स्वास्थ्य बीमा", hinglish: "Health Insurance" }
+    match: ["\\b(health|medical) insurance\\b|\\bmediclaim\\b", "स्वास्थ्य बीमा|हेल्थ इंश्योरेंस"]
+    urls: ["/health-insurance"]
+    learn: health_insurance
+  motor_insurance:
+    name: { en: "Motor Insurance", hi: "मोटर बीमा", hinglish: "Motor Insurance" }
+    match: ["\\b(motor|car|bike|vehicle|two.?wheeler) insurance\\b", "मोटर बीमा|कार बीमा"]
+    urls: ["/motor-insurance"]
+    learn: motor_insurance
+  debit_card:
+    name: { en: "Debit Card", hi: "डेबिट कार्ड", hinglish: "Debit Card" }
+    match: ["\\bdebit ?cards?\\b", "डेबिट कार्ड"]
+    urls: ["/debit-cards"]
+    learn: debit_cards
+  forex_card:
+    name: { en: "Forex Card", hi: "फ़ॉरेक्स कार्ड", hinglish: "Forex Card" }
+    match: ["\\b(forex|travel) cards?\\b", "फ़?ॉरेक्स कार्ड"]
+    urls: ["/forex-card"]
+    learn: forex_cards
+  send_abroad:
+    name: { en: "Send Money Abroad", hi: "विदेश पैसे भेजना", hinglish: "Send Money Abroad" }
+    match: ["\\b(send|transfer) money (abroad|overseas)\\b|\\bremittance\\b"]
+    urls: ["send-money-abroad"]
+    learn: send_abroad
+  locker:
+    name: { en: "Bank Locker", hi: "बैंक लॉकर", hinglish: "Bank Locker" }
+    match: ["\\blockers?\\b", "लॉकर"]
+    urls: ["bank-locker", "safe-deposit-locker"]
+    learn: locker
+  royale:
+    name: { en: "AU Royale", hi: "AU Royale", hinglish: "AU Royale" }
+    beats: [savings, current]
+    match: ["\\broyale\\b"]
+    urls: ["au-royale"]
+    learn: royale
+  ivy:
+    name: { en: "AU ivy", hi: "AU ivy", hinglish: "AU ivy" }
+    beats: [savings, current]
+    match: ["\\bivy\\b"]
+    urls: ["au-ivy", "/accounts/ivy"]
+    learn: ivy
+  premium:
+    name: { en: "Premium Banking", hi: "प्रीमियम बैंकिंग", hinglish: "Premium Banking" }
+    match: ["\\b(premium|priority) banking\\b|\\brelationship manager\\b"]
+    urls: ["/premium-banking"]
+    learn: premium
+  agri_loan:
+    name: { en: "Agriculture Loan", hi: "कृषि लोन", hinglish: "Agriculture Loan" }
+    beats: [business_loan]
+    match: ["\\b(agri\\w*|farm\\w*|kisan|crop) (loans?|credit)\\b", "(कृषि|किसान|खेती).{0,8}(लोन|ऋण)"]
+    urls: ["agri-loans", "agriculture-loan"]
+    start: apply_now
+    learn: agri_loan
+  tractor_loan:
+    name: { en: "Tractor Loan", hi: "ट्रैक्टर लोन", hinglish: "Tractor Loan" }
+    beats: [car_loan, agri_loan]
+    match: ["\\btractors?\\b", "ट्रैक्टर"]
+    urls: ["tractor-loan"]
+    start: apply_now
+    learn: tractor_loan
+  cv_loan:
+    name: { en: "Commercial Vehicle Loan", hi: "कमर्शियल वाहन लोन", hinglish: "Commercial Vehicle Loan" }
+    beats: [car_loan]
+    match: ["\\b(commercial vehicle|truck|taxi|construction equipment) ?(loans?)?\\b", "ट्रक"]
+    urls: ["commercial-vehicle", "construction-equipment"]
+    start: apply_now
+    learn: cv_loan
+  fd_od:
+    name: { en: "Overdraft against FD", hi: "FD पर ओवरड्राफ्ट", hinglish: "Overdraft against FD" }
+    beats: [fd]
+    match: ["\\b(loan|overdraft|od) (against|on) (an? |my )?(fd|fixed deposit)"]
+    urls: ["overdraft-against-fixed-deposit"]
+    learn: fd_od
+  fcnr:
+    name: { en: "FCNR and RFC Deposits", hi: "FCNR और RFC जमा", hinglish: "FCNR and RFC Deposits" }
+    beats: [fd, nri]
+    match: ["\\b(fcnr|rfc)\\b"]
+    urls: ["au-fcnr"]
+    learn: fcnr
+  collections:
+    name: { en: "Business Payments", hi: "व्यापार भुगतान", hinglish: "Business Payments" }
+    match: ["\\bpayment gateway\\b|\\bpos machine\\b|\\bmerchant qr\\b"]
+    urls: ["collection-receivable", "merchant-payment"]
+    learn: collections
+  trade:
+    name: { en: "Trade and Forex", hi: "ट्रेड और फ़ॉरेक्स", hinglish: "Trade and Forex" }
+    match: ["\\bletter of credit\\b|\\bbank guarantee\\b|\\b(import|export) (finance|bills?|payment)"]
+    urls: ["digital-trade", "letter-of-credit", "bank-guarantee"]
+    learn: trade
 
 # Rate pages the answers, calculators and journeys quote from. If a table can't be read, the normal model answer
 # is used, journeys show no calculator, and the crawl logs a warning for the admin.
@@ -439,7 +638,8 @@ rate_tables:
       home: ["^home loan"]
       gold: ["^gold loan"]
       personal: ["^personal loan"]
-      business: ["^business banking"]
+      business: ["^mbl$", "^business banking"]  # MBL: micro business loan, the shop and small-business loan
+      agriculture: ["^agri$"]
     # how an EMI answer names the row (AU's row label "Wheels" covers its vehicle loans)
     names: { car: "vehicle ('Wheels')", two_wheeler: "two-wheeler" }
 

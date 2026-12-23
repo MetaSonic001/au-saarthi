@@ -1,4 +1,4 @@
-"""Agent tool layer: `lookup_rate`, `search_au`, and all 14 deterministic calculator registry tools."""
+"""Agent tool layer: deposit rates, site search, the calculators, and the all-product tools (agent/bank_tools.py)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from saarthi.agent import bank_tools
 from saarthi.agent.guard import ToolGuard
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
 from saarthi.calculators.registry import TOOL_REGISTRY, export_tool_schemas, run_tool
@@ -89,15 +90,17 @@ def build_input_models() -> dict[str, type[BaseModel]]:
     models: dict[str, type[BaseModel]] = dict(_EXTRA_INPUT_MODELS)
     for name, spec in TOOL_REGISTRY.items():
         models[name] = spec.input_model
+    models.update({name: model for name, (model, _) in bank_tools.INPUTS.items()})
     return models
 
 
-def build_tool_guard() -> ToolGuard:
-    return ToolGuard(build_input_models())
+def build_tool_guard(names: list[str] | None = None) -> ToolGuard:
+    models = build_input_models()
+    return ToolGuard({k: v for k, v in models.items() if names is None or k in names})
 
 
-def agent_tool_schemas() -> list[dict[str, Any]]:
-    """OpenAI-format tool schemas for `lookup_rate`, `search_au`, and all calculator registry tools."""
+def agent_tool_schemas(names: list[str] | None = None) -> list[dict[str, Any]]:
+    """OpenAI-format tool schemas: every tool, or only the named ones in that order (agent/router.py)."""
     extra = [
         {
             "type": "function",
@@ -123,7 +126,8 @@ def agent_tool_schemas() -> list[dict[str, Any]]:
             },
         },
     ]
-    return [*extra, *export_tool_schemas()]
+    every = {t["function"]["name"]: t for t in [*extra, *export_tool_schemas(), *bank_tools.schemas().values()]}
+    return list(every.values()) if names is None else [every[n] for n in names if n in every]
 
 
 @dataclass
@@ -133,7 +137,10 @@ class ToolContext:
     cfg: dict[str, Any]
     ledger: EvidenceLedger
     question: str = ""
+    customer_text: str = ""  # everything the customer wrote that a planning figure may come from
+    customer: dict[str, Any] = field(default_factory=dict)  # facts kept about the person asked about (agent/people.py)
     extra_urls: list[str] = field(default_factory=list)
+    plan: list[dict[str, Any]] = field(default_factory=list)  # the calculation behind the last answer
     seen_calls: dict[str, ToolEvidence] = field(default_factory=dict)
     per_call_timeout_s: float = 5.0
 
@@ -466,16 +473,15 @@ async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence
     chunks = await ctx.retriever.search([query], query, k=k)
     hits: list[dict[str, Any]] = []
     source_ids: list[str] = []
+    words = bank_tools.stems(query)
     for rc in chunks:
         c = rc.chunk
-        for s in c.sentences[:4]:
+        # the sentences that carry the query's words, not whichever come first in the passage
+        ranked = bank_tools.rank_sentences(bank_tools.current_sentences([c]), words)[:6]
+        for _, s, _c in sorted(ranked, key=lambda x: x[1].id):
             sid = ctx.ledger.add_source(s, c)
             source_ids.append(sid)
             hits.append({"id": sid, "title": c.title, "url": c.url, "text": s.text[:320]})
-            if len(hits) >= 12:
-                break
-        if len(hits) >= 12:
-            break
     if not hits:
         return ctx.ledger.add_tool("search_au", args, "No matching AU pages found.", data={"hits": []})
     summary = f"Found {len(hits)} cited sentences from AU pages."
@@ -619,6 +625,8 @@ async def execute_agent_tool(
             return await _run_lookup_rate(checked.validated_args, ctx)
         if name == "search_au":
             return await _run_search_au(checked.validated_args, ctx)
+        if name in bank_tools.INPUTS:
+            return await bank_tools.run(name, checked.validated_args, ctx)
         return await _run_calc_tool(name, checked.validated_args, ctx)
 
     try:

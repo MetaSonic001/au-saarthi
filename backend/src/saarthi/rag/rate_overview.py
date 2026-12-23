@@ -58,7 +58,9 @@ _YES_NO = re.compile(r"^\s*(are|is|do|does|will|can|kya)\b|\b(different|differ|a
 _PAYOUT = re.compile(r"\b(income|payout|pay ?out|interest (paid|payment)|pension)\b", re.I)
 _UNIT = r"(lakhs?|lacs?|l\b|crores?|cr\b|k\b|thousand|hazaar|hazar|हज़ार|हजार|लाख|करोड़)"
 _AMOUNT = re.compile(
-    rf"(?:₹|\brs\.?|\binr\b|rupees?)\s*([\d,]+(?:\.\d+)?)\s*{_UNIT}?|([\d,]+(?:\.\d+)?)\s*{_UNIT}|([\d,]{{3,}}(?:\.\d+)?)\s*(?:rs\b|rs\.|rupees?|rupaye|₹|inr\b|रुपये)",
+    rf"(?:₹|\brs\.?|\binr\b|rupees?)\s*([\d,]+(?:\.\d+)?)\s*{_UNIT}?|([\d,]+(?:\.\d+)?)\s*{_UNIT}|([\d,]{{3,}}(?:\.\d+)?)\s*(?:rs\b|rs\.|rupees?|rupaye|₹|inr\b|रुपये)"
+    # "25,000 every month": digits grouped as money are money, unless they count something else
+    r"|(?<![\d,.$])(\d{1,3}(?:,\d{2})*,\d{3})(?![\d,]|\.\d)(?!\s*(?:%|reward|points?|dollars?|usd|dirhams?|aed|euros?|pounds?|steps?|people|customers?|branch|km|sq))",
     re.I,
 )
 COMMON = [(12, "y1"), (24, "y2"), (36, "y3"), (60, "y5")]
@@ -307,9 +309,9 @@ def product_asked(question: str, search_query: str = "", intent: str | None = No
 
 
 def amount_asked(question: str) -> float | None:
-    """The rupee amount in the question: '₹5 lakh', '1500rs', '5,00,000 rupees', '10k', '2 crore'."""
+    """The rupee amount in the question: '₹5 lakh', '1500rs', '5,00,000 rupees', '10k', '2 crore', a bare '25,000'."""
     for m in _AMOUNT.finditer(question):
-        num, unit = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4)) if m.group(3) else (m.group(5), None)
+        num, unit = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4)) if m.group(3) else (m.group(5) or m.group(6), None)
         try:
             v = float(num.replace(",", ""))
         except ValueError:

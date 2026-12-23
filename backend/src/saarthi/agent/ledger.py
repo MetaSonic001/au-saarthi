@@ -8,6 +8,7 @@ from typing import Any
 from saarthi.calculators.schemas import CalcResult
 from saarthi.domain import Card, Chunk, Citation, Sentence, source_kind
 from saarthi.rag.links import highlight_url
+from saarthi.rag.verify import number_values
 
 
 @dataclass
@@ -103,7 +104,13 @@ class EvidenceLedger:
 
     def tool_numbers_map(self) -> dict[str, set[float]]:
         """Map each [T#] id to the exact numbers that citation authorizes."""
-        return {tid: ev.verified_numbers for tid, ev in self.tools.items() if not ev.error}
+        out = {}
+        for tid, ev in self.tools.items():
+            if not ev.error:
+                # its results, the inputs it accepted, and the figures in the one-line summary it returned (dates, range)
+                given = {float(v) for v in ev.args.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+                out[tid] = ev.verified_numbers | given | set().union(*number_values(ev.summary))
+        return out
 
     def sources_text_map(self) -> dict[str, str]:
         return {sid: str(v["text"]) for sid, v in self.sid_map.items()}

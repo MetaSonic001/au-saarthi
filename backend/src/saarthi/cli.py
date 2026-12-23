@@ -20,9 +20,16 @@ async def _crawl(args: argparse.Namespace) -> int:
 
     rt = await build_runtime()
     try:
-        res = await IngestPipeline(rt).run(
-            trigger=args.trigger, urls=args.url or None, prefix=args.prefix, rebuild=args.rebuild, fetch=not args.no_fetch, max_pages=args.max_pages
-        )
+        if args.changed:
+            from saarthi.ingest.update import check
+
+            plan = await check(rt, live=not args.no_fetch)
+            print(f"new {len(plan.new)} · changed {len(plan.changed)} · saved, waiting {len(plan.saved)} · retry {len(plan.retry)} · rate pages to re-read {len(plan.rates)}")
+            res = await IngestPipeline(rt).update(plan.entries()[: args.max_pages], trigger=args.trigger, scope="new and changed pages", fetch=not args.no_fetch)
+        else:
+            res = await IngestPipeline(rt).run(
+                trigger=args.trigger, urls=args.url or None, prefix=args.prefix, rebuild=args.rebuild, fetch=not args.no_fetch, max_pages=args.max_pages
+            )
         print(json.dumps(res, indent=2, default=str))
         ok = res["status"] in ("ok", "degraded")
     finally:
@@ -294,6 +301,7 @@ def main(argv: list[str] | None = None) -> int:
 
     c = sub.add_parser("crawl", help="discover, fetch, index (the nightly job)")
     c.add_argument("--url", action="append", help="crawl only this URL (repeatable)")
+    c.add_argument("--changed", action="store_true", help="only pages AU added or changed (by its site map), one page at a time")
     c.add_argument("--prefix", help="crawl only paths starting with this, e.g. /personal-banking")
     c.add_argument("--rebuild", action="store_true", help="build a new index version and switch to it")
     c.add_argument("--no-fetch", action="store_true", help="re-process stored/captured pages without fetching")

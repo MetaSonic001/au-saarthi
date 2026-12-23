@@ -21,6 +21,7 @@ import {
 import type { RateBand } from "./logic";
 import { renderInline, stripMarkdown } from "./markdown";
 import type { SaarthiApi } from "../api";
+import { calcText } from "../calcText";
 import { t } from "../i18n";
 import type { ActionButton, Answer, CalcResult, Card, Lang, ScheduleRow, TableCardData, TableCell } from "../types";
 import { IChevron, IExternal, IHeadset, IPhone, IShield } from "./icons";
@@ -705,6 +706,8 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
   if (s.max_loan != null) initKpis.push({ label: "Max loan", value: inr(Number(s.max_loan)) });
   if (s.maturity_date) initKpis.push({ label: "Maturity date", value: String(s.maturity_date) });
 
+  if (res.kpis?.length) initKpis.splice(0, initKpis.length, ...res.kpis.map((k) => ({ label: k.label[lang] ?? k.label.en, value: k.value })));
+
   // Generic fallback for newer calculator kinds (expression, loan_prepayment, post_tax_return, effective_yield, real_return, etc.)
   const genericSummary = initKpis.length === 0;
   if (genericSummary) {
@@ -767,8 +770,8 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
   const ru = res.rate_used;
 
   return (
-    <div class="card calc calc-res" role="group" aria-label={res.title || card.title}>
-      <h4>{res.title || card.title}</h4>
+    <div class="card calc calc-res" role="group" aria-label={calcText(res.title || card.title, lang)}>
+      <h4>{calcText(res.title || card.title, lang)}</h4>
 
       {/* Interactive toggles */}
       {isFd && inter?.table_senior?.length ? (
@@ -879,15 +882,15 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
         </div>
       ) : null}
 
-      {/* "Earn more" alternatives callout */}
+      {/* Alternatives: more to earn on a deposit, or the same loan at other rates and tenures */}
       {res.alternatives?.length ? (
         <div class="calc-alt" role="note">
-          <span class="tag">{t("earnMore", lang)}</span>
+          <span class="tag">{t(res.alternatives.some((a) => a.gain != null) ? "earnMore" : "otherOptions", lang)}</span>
           {res.alternatives.map((alt, i) => (
             <div key={i} class="calc-alt-row">
               <div>
-                <b>{renderInline(stripSourceIds(alt.label))}</b>
-                {alt.detail ? <div class="fine" style={{ marginTop: "1px" }}>{renderInline(stripSourceIds(alt.detail))}</div> : null}
+                <b>{renderInline(calcText(stripSourceIds(alt.label), lang))}</b>
+                {alt.detail ? <div class="fine" style={{ marginTop: "1px" }}>{renderInline(calcText(stripSourceIds(alt.detail), lang))}</div> : null}
               </div>
               {alt.gain != null ? <span class="badge ok">{typeof alt.gain === "number" ? `+${inr(alt.gain)}` : alt.gain}</span> : null}
             </div>
@@ -913,13 +916,13 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
           <summary>{t("assumptions", lang)}</summary>
           <ul>
             {res.assumptions.map((a, i) => (
-              <li key={i}>{renderInline(stripSourceIds(a))}</li>
+              <li key={i}>{renderInline(calcText(stripSourceIds(a), lang))}</li>
             ))}
           </ul>
         </details>
       ) : null}
 
-      {res.disclaimer ? <p class="fine calc-disc">{renderInline(stripSourceIds(res.disclaimer))}</p> : null}
+      {res.disclaimer ? <p class="fine calc-disc">{renderInline(calcText(stripSourceIds(res.disclaimer), lang))}</p> : null}
     </div>
   );
 }

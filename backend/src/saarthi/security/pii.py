@@ -83,7 +83,12 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("pin", re.compile(rf"(?i)\b{_PIN_KW}(?![A-Za-z0-9]){_JOIN}(\d{{4,6}})\b")),
     ("pin", re.compile(rf"(?i)\b(\d{{4,6}})\b\s*(?:is|hai|h|है)?\s*(?:my|mera|meri)?\s*{_PIN_KW}(?![A-Za-z0-9])")),
     # the value is the next token, unless it is a word describing what happened to the password ("was stolen")
-    ("password", re.compile(rf"(?i)\b{_PWD_KW}\b{_JOIN}(?!{_PWD_EVENT}\b)(\S{{4,64}})")),
+    # ("password is sunshine", "password: x"); with nothing joining them it must contain a digit ("password abc123"),
+    # so "one time password they sent me" does not lose the word "they"
+    (
+        "password",
+        re.compile(rf"(?i)\b{_PWD_KW}\b(?:\s*[:=\-–—]+\s*|\s+(?:{_ARRIVED}|is|was|hai|h|है)[\s:=\-–—,]+|[\s,]+(?=\S*\d))(?!{_PWD_EVENT}\b|(?:\[\w+ )?hidden\])(\S{{4,64}})"),
+    ),
     ("pan", re.compile(r"\b([A-Z]{5}[0-9]{4}[A-Z])\b", re.I)),
     ("upi_id", re.compile(r"\b([\w.\-]{2,64}@(?:ok\w+|ybl|ibl|axl|paytm|upi|apl|aubank|au|sbi|hdfcbank|icici|kotak|yesbank)\b)", re.I)),
     ("email", re.compile(r"\b([\w.+\-]+@[\w\-]+\.[\w.\-]+)\b")),
@@ -121,6 +126,101 @@ def _classify_digits(digits: str, context: str) -> str | None:
     return None
 
 
+# People put any words between the keyword and the code ("OTP is as the following 123466"), so after the exact
+# patterns every number close behind a keyword is treated as that secret, unless the words around it say it is
+# something else (an amount, a year, a helpline, "10 minutes"). Mirrored in widget/src/firewall.ts.
+_NEAR_CHARS = 80
+_NEAR_KW: list[tuple[str, re.Pattern[str], int, int]] = [
+    ("otp", re.compile(rf"(?i)(?<![A-Za-z0-9\[]){_SECRET_KW}(?![A-Za-z0-9])"), 4, 8),
+    ("cvv", re.compile(rf"(?i)(?<![A-Za-z0-9\[]){_CVV_KW}(?![A-Za-z0-9])"), 3, 4),
+    ("pin", re.compile(rf"(?i)(?<![A-Za-z0-9\[]){_PIN_KW}(?![A-Za-z0-9])"), 4, 6),
+    ("password", re.compile(rf"(?i)(?<![A-Za-z0-9\[]){_PWD_KW}(?![A-Za-z0-9])"), 4, 12),
+]
+_NEAR_NUM = re.compile(r"\d(?:[ \-]?\d)+")
+_NEAR_OTHER = re.compile(
+    r"(?i)₹|\b(?:rs|inr|rupees?|amount|balance|limit|loan|fd|rd|deposit|salary|emi|invest\w*|sav(?:e|ings?)|debited|deducted|"
+    r"withdrawn|withdrew|transferred|paid|pay|lost|gone|stolen|spent|charged|fees?|kat|kate|paise|paisa|helpline|call|dial|"
+    r"pin\s*-?code|area|city|branch|ifsc)\b|रुपये|रुपए|रुपया|लोन|जमा|कॉल|हेल्पलाइन"
+)
+_NEAR_PREV = re.compile(r"(?i)\b(?:ending|ending\s+(?:in|with)|last|above|below|over|than|upto|up\s+to|since|year)\s*$")
+_NEAR_UNIT = re.compile(
+    r"(?i)^\s*(?:%|/-|rs\b|rupees?|rupaye|lakhs?|lacs?|crores?|k\b|thousand|hazaa?r|digits?|min(?:ute)?s?\b|sec(?:ond)?s?\b|"
+    r"hours?|days?|months?|years?|times?|attempts?|रुपये|रुपए|लाख|हज़ार|हजार|अंक|मिनट)"
+)
+# "123466 is the OTP for my card": only linking words may stand between the number and the keyword.
+_REVERSED = re.compile(
+    rf"(?i)(?<![\d,.₹])(\d{{4,8}})\s+(?:(?:is|was|hai|h|the|this|my|mera|meri|a|code|number|as|for|from|credit|debit|card|bank|au|atm|है|मेरा|मेरी)\s+){{1,7}}"
+    rf"(?:({_SECRET_KW})|({_PIN_KW}))(?![A-Za-z0-9])"
+)
+# "password is as follows Secret@12": the value is a later word that mixes letters with digits.
+_NEAR_PWD = re.compile(rf"(?i)(?<![A-Za-z0-9\[]){_PWD_KW}(?![A-Za-z0-9])[^\d\[\n]{{0,60}}?\s((?=\S*[A-Za-z])(?=\S*\d)[^\s\[\]₹]{{6,64}})")
+
+
+# A code read out in words ("OTP is four five two two one one", "ek do teen chaar"): four or more digit words in a row,
+# in a message that names a secret.
+_DIGIT_WORD = r"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|shunya|ek|do|teen|tin|char|chaar|paanch|panch|chhe|chhah|che|saat|aath|nau|शून्य|ज़ीरो|जीरो|एक|दो|तीन|चार|पांच|पाँच|छह|छः|छे|सात|आठ|नौ)"
+_SPOKEN = re.compile(rf"(?i)(?<![A-Za-z\u0900-\u097F]){_DIGIT_WORD}(?:[\s,.\-]+{_DIGIT_WORD}){{3,}}(?![A-Za-z\u0900-\u097F])")
+# "the code is 123466", with no word saying what it is for: a six-digit code is an OTP unless it is a PIN code, a branch…
+_BARE_CODE = re.compile(rf"(?i)(?:([A-Za-z]+)[\s\-]+)?(?<![A-Za-z])(?:code|कोड){_JOIN}(\d{{6}})(?![\d%]|[,.]\d)")
+_NOT_SECRET_CODE = frozenset("pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr".split("|"))
+
+
+def _mask_near(text: str, found: list[str]) -> str:
+    def spoken(m: re.Match[str]) -> str:
+        found.append("otp")
+        return "[OTP hidden]"
+
+    def bare(m: re.Match[str]) -> str:
+        if (m.group(1) or "").lower() in _NOT_SECRET_CODE:
+            return m.group(0)
+        found.append("otp")
+        return m.group(0)[: m.start(2) - m.start(0)] + "[OTP hidden]"
+
+    if any(kw.search(text) for _, kw, _, _ in _NEAR_KW):
+        text = _SPOKEN.sub(spoken, text)
+    text = _BARE_CODE.sub(bare, text)
+
+    def rev(m: re.Match[str]) -> str:
+        if len(m.group(1)) == 4 and m.group(1).startswith(("19", "20")):
+            return m.group(0)
+        kind = "otp" if m.group(2) else "pin"
+        found.append(kind)
+        return f"[{kind.upper()} hidden]" + m.group(0)[len(m.group(1)) :]
+
+    def pwd(m: re.Match[str]) -> str:
+        found.append("password")
+        return m.group(0)[: m.start(1) - m.start(0)] + "[PASSWORD hidden]"
+
+    text = _NEAR_PWD.sub(pwd, _REVERSED.sub(rev, text))
+    spans: dict[tuple[int, int], str] = {}
+    for kind, kw, lo, hi in _NEAR_KW:
+        for m in kw.finditer(text):
+            window = text[m.end() : m.end() + _NEAR_CHARS]
+            seg = 0
+            for n in _NEAR_NUM.finditer(window):
+                between, seg = window[seg : n.start()], n.end()
+                if "hidden]" in between:
+                    break  # this keyword's value is already masked
+                start, end = m.end() + n.start(), m.end() + n.end()
+                digits = re.sub(r"\D", "", n.group(0))
+                after = text[end : end + 14]
+                if (
+                    not lo <= len(digits) <= hi
+                    or (len(digits) == 4 and digits.startswith(("19", "20")))  # a year, or the 1930 helpline
+                    or _NEAR_OTHER.search(between)
+                    or _NEAR_PREV.search(between)
+                    or text[start - 1] in ",.₹"
+                    or re.match(r"[A-Za-z\d]|[,.]\d", after)
+                    or _NEAR_UNIT.match(after)
+                ):
+                    continue
+                spans.setdefault((start, end), kind)
+    for (start, end), kind in sorted(spans.items(), reverse=True):
+        found.append(kind)
+        text = f"{text[:start]}[{kind.upper()} hidden]{text[end:]}"
+    return text
+
+
 def mask(text: str) -> MaskResult:
     """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden]."""
     found: list[str] = []
@@ -136,6 +236,8 @@ def mask(text: str) -> MaskResult:
             return f"{whole[:s_start]}[{kind.replace('_', ' ').upper()} hidden]{whole[s_end:]}"
 
         out = pat.sub(_sub, out)
+
+    out = _mask_near(out, found)
 
     def _digits(m: re.Match[str]) -> str:
         raw = m.group(1)

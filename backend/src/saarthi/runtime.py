@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Coroutine
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from sqlalchemy import select, update
@@ -21,6 +21,9 @@ from saarthi.rag.pins import PinStore
 from saarthi.storage.blobs import BlobStore, LocalBlobStore, S3BlobStore
 from saarthi.storage.db import Database, IndexVersion
 from saarthi.storage.vectors import PREFIX, VectorStore
+
+if TYPE_CHECKING:
+    from saarthi.ingest.job import CrawlJob
 
 log = structlog.get_logger(__name__)
 
@@ -39,6 +42,8 @@ class Runtime:
     rules: SiteRules
     config: ConfigStore
     crawl_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    crawl_job: CrawlJob | None = None  # the running or last content update
+    asking: int = 0  # questions being answered now: updates wait for them
     pins: PinStore = field(default_factory=PinStore)
     pending: set[asyncio.Task[Any]] = field(default_factory=set)
 

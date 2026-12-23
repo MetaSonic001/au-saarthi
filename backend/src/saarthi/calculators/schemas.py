@@ -29,6 +29,12 @@ CalculatorKind = Literal[
     "effective_yield",
     "real_return",
     "simple_compound",
+    "loan_budget",
+    "purchase_plan",
+    "loan_options",
+    "gold_loan",
+    "study_loan",
+    "sip",
 ]
 
 
@@ -60,6 +66,7 @@ class CalcResult(BaseModel):
     inputs: dict[str, Any]
     rate_used: dict[str, Any] | None = None  # {value, text, tenure_band, compounding, source: CitationRef | None}
     summary: dict[str, Any]
+    kpis: list[dict[str, Any]] = Field(default_factory=list)  # headline figures: {label: {en, hi, hinglish}, value}
     schedule: list[ScheduleRow] = Field(default_factory=list)
     tax_and_safety: dict[str, Any] = Field(default_factory=dict)
     alternatives: list[dict[str, Any]] = Field(default_factory=list)

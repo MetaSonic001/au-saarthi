@@ -126,6 +126,24 @@ budget's $15 alert will trip near the end; that's expected.
   allow-list the Elastic IP and the crawler's user agent (email draft in `CRAWLER_ACCESS.md`). Only then turn on
   `SAARTHI_SCHEDULER_ENABLED`.
 
+### 5a. Updating while people are chatting
+
+A full re-index on this instance takes all the CPU for hours and is what froze an earlier build. It is now refused by
+the API. What to use instead:
+
+| What changed | How to update | Effect on customers |
+| --- | --- | --- |
+| Rates, or a few pages | Admin → What Saarthi knows → Check AU's site → Start update. Limits and **Stop** are in `RUNBOOK.md`. | Pauses itself while anyone is being answered |
+| The index format, the embedding model, or hundreds of pages | Build on a laptop GPU (about 20 minutes), `saarthi snapshot export`, import on the instance, restart `api` | One restart |
+
+**Instance:** no GPU. One question needs one short embedding (about 50 ms on a laptop CPU); the wait is the language
+model. T4g instances earn CPU credits: check that **unlimited mode** is on before the finale, or a busy hour drops them
+to their baseline speed.
+
+**AU's CDN** refuses automated requests from cloud addresses, so an update started on the instance reports "AU's site is
+refusing this server" and stops, keeping the last good pages. Until AU allow-lists the Elastic IP, capture on a laptop
+and ship a snapshot.
+
 ## 6. Steps
 
 1. Sign in through the access portal; `aws configure sso` (ap-south-1); check `aws sts get-caller-identity`.

@@ -14,7 +14,7 @@ cap) the intent is None and the shortcuts fall back to their own, strict pattern
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from saarthi.rag import rate_overview as ro
@@ -39,6 +39,14 @@ class Intent:
     deposit: float | None = None  # the amount being deposited / borrowed, as the customer wrote it
     goal: float | None = None  # the amount they want to end up with
     age: int | None = None
+    need: str = ""  # fact | howto | calculate | advise | compare
+    area: str = ""  # product area, for choosing the agent's tools (agent/router.py)
+    person: str | None = None  # who it is for, when the question says (agent/people.py)
+    facts: dict[str, Any] = field(default_factory=dict)
+    followup: bool = False  # it continues the answer before (a change to it, or a question about it)
+
+
+NEEDS = frozenset({"fact", "howto", "calculate", "advise", "compare"})
 
 
 def allows(intent: Intent | None, shortcut: str) -> bool:
@@ -61,7 +69,10 @@ def parse(data: dict[str, Any], question: str) -> Intent | None:
     """The model's reading, kept only as far as the question supports it."""
     kind = str(data.get("intent") or "").strip().lower()
     if kind not in INTENTS:
-        return None
+        # a word of its own for the intent, but a clear reading otherwise: keep the reading
+        if str(data.get("need") or "").strip().lower() not in NEEDS:
+            return None
+        kind = "other"
     said = [v for _, _, v in amount_spans(question)]
 
     def stated(key: str) -> float | None:
@@ -70,7 +81,21 @@ def parse(data: dict[str, Any], question: str) -> Intent | None:
 
     age = _num(data.get("age"))
     known = age is not None and 0 < age <= 120 and re.search(rf"(?<!\d){int(age)}(?!\d)", question)
-    return Intent(kind, stated("deposit_amount"), stated("goal_amount"), int(age) if known and age is not None else None)
+    from saarthi.agent import people
+
+    person, facts = people.read(data, question)
+    need = str(data.get("need") or "").strip().lower()
+    return Intent(
+        kind,
+        stated("deposit_amount"),
+        stated("goal_amount"),
+        int(age) if known and age is not None else None,
+        need if need in NEEDS else "",
+        str(data.get("area") or "").strip().lower(),
+        person,
+        facts,
+        data.get("is_followup") is True,
+    )
 
 
 # ---------------------------------------------------------------- when the model must be asked

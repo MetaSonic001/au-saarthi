@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,9 +19,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 
+from saarthi.agent import catalog
 from saarthi.api.security import SESSION_COOKIE, AdminPrincipal, authenticate_admin, client_ip, make_session, verify_password
+from saarthi.ingest.job import CrawlJob
 from saarthi.ingest.pipeline import IngestPipeline, save_capture
 from saarthi.ops.config_store import validate_config
+from saarthi.ops.load import measure
 from saarthi.ops.maintenance import purge_old_records
 from saarthi.rag.engine import _PROMPT_REV
 from saarthi.rag.pins import pin_terms
@@ -160,7 +163,7 @@ def _rt(request: Request) -> Runtime:
 
 
 class CrawlIn(BaseModel):
-    scope: str = Field(default="all", description="all | prefix | urls")
+    scope: Literal["updates", "prefix", "urls", "all"] = "updates"
     prefix: str | None = None
     urls: list[str] | None = None
     rebuild: bool = False
@@ -236,7 +239,7 @@ async def overview(request: Request) -> dict[str, Any]:
         "config_version": version,
         "generation_enabled": cfg.get("features", {}).get("generation", True) and not rt.settings.kill_switch,
         "breaker_open": engine.breaker.is_open,
-        "crawl_running": rt.crawl_lock.locked(),
+        "crawl_running": rt.crawl_lock.locked() or bool(rt.crawl_job and rt.crawl_job.active),
         "last_successful_crawl": last_ok.finished_at if last_ok else None,
         "runs": [
             {
@@ -258,29 +261,127 @@ async def overview(request: Request) -> dict[str, Any]:
     }
 
 
+def _job(rt: Runtime, who: str) -> CrawlJob:
+    return CrawlJob(rt.settings, started_by=who, customers=lambda: rt.asking)
+
+
 @router.post("/crawl")
 async def trigger_crawl(body: CrawlIn, request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, Any]:
+    """Start a content update. `updates` (the default) reads AU's site map and refreshes only the pages that are new or
+    changed; `prefix` / `urls` refresh a section or given pages. All of these run page by page beside customers and can
+    be stopped. `all` and `rebuild` process the whole site at once and are refused on a server that answers customers."""
     rt = _rt(request)
-    if rt.crawl_lock.locked():
-        raise HTTPException(409, "a crawl is already running")
+    if rt.crawl_lock.locked() or (rt.crawl_job and rt.crawl_job.active):
+        raise HTTPException(409, "an update is already running")
+    if (body.scope == "all" or body.rebuild) and not rt.settings.crawl_full_in_api:
+        raise HTTPException(
+            409,
+            "A whole-site rebuild takes every CPU core for hours, so it does not run on the server that answers customers. "
+            "Use 'Check for updates' here, or run `saarthi crawl` on another machine and import its snapshot.",
+        )
+    if body.scope in ("prefix", "urls") and not (body.prefix if body.scope == "prefix" else body.urls):
+        raise HTTPException(422, "say which section or pages to refresh")
     await rt.db.audit(who.name, "crawl.trigger", **body.model_dump())
+    job = rt.crawl_job = _job(rt, f"admin:{who.name}")
 
-    async def job() -> None:
+    async def work() -> None:
         try:
-            await IngestPipeline(rt).run(
-                trigger=f"admin:{who.name}",
-                urls=body.urls if body.scope == "urls" else None,
-                prefix=body.prefix if body.scope == "prefix" else None,
-                rebuild=body.rebuild,
-                fetch=body.fetch,
-            )
-            await request.app.state.engine.sync(force=True)
-        except Exception:
-            log.exception("admin.crawl_failed")
+            if body.scope == "updates":
+                from saarthi.ingest.update import check
 
-    request.app.state.bg.add(t := asyncio.create_task(job()))
+                job.note = "reading AU's site map"
+                plan = await check(rt, live=body.fetch)
+                urls = [e.url for e in plan.entries()]
+                if not urls:
+                    return job.finish("done", "nothing new: every page on AU's site map is already up to date")
+                job.checked = {"new": len(plan.new), "changed": len(plan.changed), "saved": len(plan.saved), "retry": len(plan.retry), "rates": len(plan.rates), "live": plan.live}
+                await IngestPipeline(rt).update(plan.entries(), trigger=job.started_by, scope="new and changed pages", fetch=body.fetch, job=job)
+            else:
+                await IngestPipeline(rt).run(
+                    trigger=job.started_by,
+                    urls=body.urls if body.scope == "urls" else None,
+                    prefix=body.prefix if body.scope == "prefix" else None,
+                    rebuild=body.rebuild,
+                    fetch=body.fetch,
+                    job=job,
+                )
+            await request.app.state.engine.sync(force=True)
+        except Exception as exc:
+            log.exception("admin.crawl_failed")
+            job.finish("failed", repr(exc)[:200])
+        finally:
+            if job.active:
+                job.finish("done")
+
+    request.app.state.bg.add(t := asyncio.create_task(work()))
     t.add_done_callback(request.app.state.bg.discard)
     return {"started": True}
+
+
+@router.get("/crawl")
+async def crawl_status(request: Request) -> dict[str, Any]:
+    rt = _rt(request)
+    now = await measure(0.2)
+    return {
+        "job": rt.crawl_job.view() if rt.crawl_job else None,
+        "server": {"cpu_pct": now.cpu_pct, "memory_pct": now.memory_pct, "answering": rt.asking},
+        "limits": {
+            "cpu_pct": rt.settings.crawl_max_cpu_pct,
+            "memory_pct": rt.settings.crawl_max_memory_pct,
+            "minutes": rt.settings.crawl_max_minutes,
+            "pages": rt.settings.crawl_max_update_pages,
+            "seconds_between_pages": rt.settings.crawl_delay_s,
+        },
+        "full_rebuild_here": rt.settings.crawl_full_in_api,
+    }
+
+
+@router.post("/crawl/{action}")
+async def crawl_control(action: Literal["stop", "pause", "resume"], request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, Any]:
+    job = _rt(request).crawl_job
+    if not job or not job.active:
+        raise HTTPException(409, "no update is running")
+    if action == "stop":
+        job.stop(f"stopped by {who.name}")
+    else:
+        job.pause(action == "pause")
+    await _rt(request).db.audit(who.name, f"crawl.{action}", done=job.done, total=job.total)
+    return job.view()
+
+
+@router.post("/coverage/check")
+async def coverage_check(request: Request, who: AdminPrincipal = Depends(admin)) -> dict[str, Any]:
+    """Read AU's site map now and say what an update would do. Nothing is fetched beyond the site map or indexed."""
+    from saarthi.ingest.update import check
+
+    plan = await check(_rt(request), live=True)
+    await _rt(request).db.audit(who.name, "coverage.check", live=plan.live, new=len(plan.new), changed=len(plan.changed))
+    return {
+        "live": plan.live,
+        "checked_at": plan.checked_at,
+        "on_site": plan.on_site,
+        "new": len(plan.new),
+        "changed": len(plan.changed),
+        "saved": len(plan.saved),
+        "retry": len(plan.retry), "rates": len(plan.rates),
+        "gone": len(plan.gone),
+        "errors": plan.errors[:5],
+    }
+
+
+@router.get("/coverage")
+async def coverage_tree(request: Request, product: str | None = None) -> dict[str, Any]:
+    """Departments and products with page counts; with ?product=, that product's pages."""
+    from saarthi.ingest.coverage import coverage, slim
+
+    tree = await coverage(_rt(request))
+    if product is None:
+        return slim(tree)
+    for d in tree["departments"]:
+        for p in d["products"]:
+            if p["id"] == product:
+                return {**p, "pages": p["pages"][:500], "department": d["name"]}
+    raise HTTPException(404, "no such product")
 
 
 @capture_router.post("/capture")
@@ -322,7 +423,8 @@ def _queue_index(request: Request, urls: list[str]) -> None:
         batch = sorted(pending)
         pending.clear()
         try:
-            await IngestPipeline(rt).run(trigger="capture", urls=batch, fetch=False)
+            rt.crawl_job = _job(rt, "capture")
+            await IngestPipeline(rt).run(trigger="capture", urls=batch, fetch=False, job=rt.crawl_job)
             await st.engine.sync(force=True)
         except Exception:
             log.exception("capture.index_failed")
@@ -645,13 +747,16 @@ def _quality(rows: Sequence[Any], cite_opens: int) -> dict[str, Any]:
 
 
 def _product_interest(rows: Sequence[Any]) -> list[dict[str, Any]]:
-    """Which parts of AU's site answers came from (first cited page's section), most asked first."""
+    """Which products answers were about (the first cited page's product, else its section), most asked first."""
     counts: dict[str, int] = {}
     for r in rows:
         cites = r[4] or []
         first = cites[0] if cites else ""
         url = first.get("url", "") if isinstance(first, dict) else str(first)
         skip = ("personal-banking", "en", "blogs", "pdf", "terms-and-conditions")
+        if url and (product := catalog.for_url(url)):
+            counts[product.name] = counts.get(product.name, 0) + 1
+            continue
         parts = [p for p in url.split("://", 1)[-1].split("?")[0].split("/")[1:] if p and p not in skip and not p.endswith(".pdf")]
         if parts:
             key = parts[0].replace("-", " ")

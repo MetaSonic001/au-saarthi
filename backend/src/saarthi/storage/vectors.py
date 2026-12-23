@@ -85,7 +85,8 @@ class VectorStore:
         ]
         for i in range(0, len(points), 128):
             await self.client.upsert(col, points=points[i : i + 128], wait=True)
-        self._mirror = None
+        if self._mirror is not None and self._mirror.collection == self._col(collection):
+            await asyncio.to_thread(self._mirror.replace, set(), chunks, dense, sparse)
 
     async def delete_pages(self, page_ids: list[str], collection: str | None = None) -> None:
         if not page_ids:
@@ -96,7 +97,8 @@ class VectorStore:
             points_selector=models.FilterSelector(filter=models.Filter(must=[models.FieldCondition(key="page_id", match=models.MatchAny(any=page_ids))])),
             wait=True,
         )
-        self._mirror = None
+        if self._mirror is not None and self._mirror.collection == self._col(collection):
+            await asyncio.to_thread(self._mirror.replace, set(page_ids), [], [], [])
 
     async def ping(self) -> bool:
         try:
@@ -143,10 +145,14 @@ class VectorStore:
         return out
 
     async def get_chunk(self, chunk_id: str) -> Chunk | None:
+        if self._local and self._mirror is not None:
+            return self._mirror.by_id(chunk_id)
         pts = await self.client.retrieve(self._col(None), ids=[_point_id(chunk_id)], with_payload=True)
         return Chunk.model_validate(pts[0].payload) if pts else None
 
     async def scroll_page(self, page_id: str) -> list[Chunk]:
+        if self._local and self._mirror is not None:  # a dictionary lookup; the embedded store scans every point
+            return self._mirror.page(page_id)
         pts, _ = await self.client.scroll(
             self._col(None),
             scroll_filter=models.Filter(must=[models.FieldCondition(key="page_id", match=models.MatchValue(value=page_id))]),
@@ -177,7 +183,7 @@ def _point_id(chunk_id: str) -> str:
 
 class _Mirror:
     """In-memory copy of one collection for local search: dense cosine (numpy) + BM25 with IDF (scipy CSR),
-    fused with RRF like the Qdrant server query. Rebuilt after any write."""
+    fused with RRF like the Qdrant server query. A write changes only the pages it touches (`replace`)."""
 
     def __init__(self, collection: str) -> None:
         self.collection = collection
@@ -224,12 +230,66 @@ class _Mirror:
         m.dense = mat / np.maximum(norms, 1e-9)
         m.vocab = vocab
         m.sparse = csr_matrix((vals, (rows, cols)), shape=(n, max(1, len(vocab))), dtype=np.float32)
-        df = np.bincount(np.asarray(cols, dtype=np.int64), minlength=max(1, len(vocab))) if cols else np.zeros(1)
-        m.idf = np.log(1.0 + (n - df + 0.5) / (df + 0.5)).astype(np.float32)
-        m.types = np.asarray([p.get("page_type", "") for p in payloads])
+        m._derive()
         m.uses_bm25 = any(k >= (1 << 20) for k in vocab)
         log.info("vectors.local_mirror", collection=collection, points=n, terms=len(vocab), seconds=round(time.time() - t0, 1))
         return m
+
+    def _derive(self) -> None:
+        """What depends on the whole collection: term rarity, page types and the page and passage lookups."""
+        import numpy as np
+
+        n = len(self.payloads)
+        df = np.bincount(self.sparse.indices, minlength=self.sparse.shape[1]) if self.sparse.nnz else np.zeros(self.sparse.shape[1])
+        self.idf = np.log(1.0 + (n - df + 0.5) / (df + 0.5)).astype(np.float32)
+        self.types = np.asarray([p.get("page_type", "") for p in self.payloads])
+        self.pages: dict[str, list[int]] = {}
+        self.ids: dict[str, int] = {}
+        for i, p in enumerate(self.payloads):
+            self.pages.setdefault(p.get("page_id", ""), []).append(i)
+            self.ids[p.get("id", "")] = i
+
+    def page(self, page_id: str) -> list[Chunk]:
+        return [self._chunk(i) for i in self.pages.get(page_id, [])[:200]]
+
+    def by_id(self, chunk_id: str) -> Chunk | None:
+        i = self.ids.get(chunk_id)
+        return self._chunk(i) if i is not None else None
+
+    def replace(self, drop_pages: set[str], chunks: list[Chunk], dense: list[list[float]], sparse: list[SparseVec]) -> None:
+        """Remove these pages and add (or overwrite) these passages. The new arrays are built aside and swapped in
+        together, so a search running meanwhile sees either the old index or the new one."""
+        import copy
+
+        import numpy as np
+        from scipy.sparse import csr_matrix, vstack
+
+        new = copy.copy(self)
+        incoming = {c.id for c in chunks}
+        keep = [i for i, p in enumerate(self.payloads) if p.get("page_id") not in drop_pages and p.get("id") not in incoming]
+        new.vocab = dict(self.vocab)
+        rows: list[int] = []
+        cols: list[int] = []
+        vals: list[float] = []
+        for r, sp in enumerate(sparse):
+            for idx, val in zip(sp.indices, sp.values, strict=True):
+                rows.append(r)
+                cols.append(new.vocab.setdefault(idx, len(new.vocab)))
+                vals.append(val)
+        width = max(1, len(new.vocab))
+        old = self.sparse[keep]
+        old = csr_matrix((old.data, old.indices, old.indptr), shape=(len(keep), width), dtype=np.float32)
+        new.sparse = old if not chunks else vstack([old, csr_matrix((vals, (rows, cols)), shape=(len(chunks), width), dtype=np.float32)], format="csr")
+        kept = self.dense[keep]
+        if chunks:
+            add = np.asarray(dense, dtype=np.float32)
+            add /= np.maximum(np.linalg.norm(add, axis=1, keepdims=True), 1e-9)
+            kept = np.vstack([kept, add]) if len(keep) else add
+        new.dense = kept
+        new.payloads = [self.payloads[i] for i in keep] + [c.model_dump(mode="json") for c in chunks]
+        new.chunks = [self.chunks[i] for i in keep] + [None] * len(chunks)
+        new._derive()
+        self.__dict__ = new.__dict__  # one assignment: the swap is atomic for readers
 
     def _chunk(self, i: int) -> Chunk:
         c = self.chunks[i]
@@ -240,8 +300,11 @@ class _Mirror:
     def hybrid(
         self, dense: list[float], sparse: SparseVec, k: int, exclude_types: list[str] | None, with_vectors: bool
     ) -> list[tuple[Chunk, float, list[float] | None]]:
+        import copy
+
         import numpy as np
 
+        self = copy.copy(self)  # one consistent view, even if a crawl swaps the index during this search
         n = len(self.payloads)
         if not n:
             return []

@@ -81,9 +81,21 @@ No unverified text is ever shown.
 | Versioned index | A full rebuild creates a new index version; switching back is one click (rollback). |
 
 ### 3.2 The answer engine
-Grounded answers with sentence-level citations, multi-page answers, follow-up memory, English / Hindi / Hinglish
-with typos, voice input (Whisper), "explain simply", read-aloud, number / citation / link / language checks,
-one retry, circuit breaker (falls back to search-only if the LLM provider fails), answer cache, kill switch.
+Most questions are facts and take the short path: search, answer, verify. If the first pages don't state something, the
+model names what is missing, one more search is made for exactly that, and it answers again.
+
+Questions that need working out go to the **agent**: "I earn ₹80,000, what home loan can I afford?", "I need ₹20 lakh in
+5 years", "personal loan or gold loan for ₹3 lakh?", in any language. A router picks at most nine fitting tools
+(loan budget, EMI options, purchase plan, study, gold, SIP, FD, RD, savings, eligibility, product facts, search). The
+agent has five steps and 18 seconds. Its inputs must be the customer's own figures or AU's; every figure in the answer
+must match a tool or a source, or the answer is not shown.
+
+**Memory.** What the customer says about themselves and about others is kept apart: "for my mother, 65" and then "and for
+me?" use different facts. A follow-up ("what if my wife earns ₹60,000 too?", "and over 15 years?") changes the plan it
+was about instead of starting again.
+
+Also: voice input (Whisper), "explain simply", read-aloud, a circuit breaker to search-only, an answer cache and a kill
+switch.
 
 ### 3.3 The widget (what customers see)
 - One script tag; Shadow DOM so AU's CSS and Saarthi's never clash; ~26 KB gzipped; loader 0.6 KB.
@@ -97,14 +109,13 @@ one retry, circuit breaker (falls back to search-only if the LLM provider fails)
 - Official action button + "Explore other options" + "Not now"; a clearly labelled "Suggestion"; "Talk to a person".
 
 ### 3.4 The admin console
-| Tab | What the bank's team does there |
+| Section | The question it answers |
 | --- | --- |
-| Crawl & kill switch | Start a crawl, see status, switch AI answers off instantly (site keeps working in search-only mode). |
-| Content radar | Coverage %, questions the site doesn't answer (content gaps), conflicting values, stale offers, quarantined pages, removed pages, thin/script-only pages, same title on different pages, duplicates, failing/blocked pages, pages not refreshed in 48 h. |
-| What changed | Per crawl: new / updated / removed pages and **every changed rate, fee or limit (old → new)**. |
-| Fix suggestions | Users' "wrong page" picks and low judge scores, grouped by question. **Approve & pin** makes that page rank higher for similar questions; **Reject** closes it. Pins can be switched off. Run the judge on demand. |
-| Quality & funnel | Answer / not-found / redirect rates per language, feedback, unanswered questions, button clicks vs "Not now" (dark-pattern audit), safety events. |
-| Config, index & audit | Versioned config with rollback, index versions with rollback, full audit log of every admin action. |
+| Today | Is Saarthi healthy, and what needs a decision from me? |
+| Customers | What do people ask, by product and language? Where do they leave without an answer? Which buttons do they use? |
+| What Saarthi knows | AU's website as a tree of departments and products: what is read, changed, missing or failing, down to each page. Check, start, pause and **stop** an update here. |
+| Website issues | Pages that disagree with each other, expired offers, questions the site does not answer, fixes to approve. |
+| Settings | AI answers on or off, buttons and suggestions, versions with rollback, the audit log. |
 
 Sign-in: local key for development; in AWS, the bank's SSO (Cognito, MFA required, or federated to AU's IdP),
 and only members of the `saarthi-admin` group can use the admin API.
@@ -153,13 +164,13 @@ slowly and politely, stopping on any challenge. Measured results and the require
    `crawler_egress_ips`) and its user agent in Cloudflare. Then the nightly job covers the full site.
 2. **Demo:** turn on "Learn pages as I browse" in the extension and click through the site; each page is indexed
    within seconds.
-3. **Any time:** the admin "Crawl now" button, or `saarthi crawl` (full) / `saarthi crawl --prefix /personal-banking`.
+3. **Any time:** admin → What Saarthi knows → Check AU's site → Start update, or `saarthi crawl --changed`.
 
 ### The update worker ("whenever I run it, it checks for updates")
 | How to run it | Where |
 | --- | --- |
-| Automatically every night at 02:00 IST | AWS EventBridge Scheduler → ECS task (`saarthi crawl`). Alarm if it fails or doesn't finish in 24 h. |
-| On demand | Admin console → "Crawl now", or `uv run saarthi crawl` locally. |
+| Automatically every night at 02:00 IST | AWS EventBridge Scheduler → ECS task (`saarthi crawl --changed`). Alarm if it fails or doesn't finish in 24 h. |
+| On demand | Admin console → What Saarthi knows, or `uv run saarthi crawl --changed`. See `RUNBOOK.md` for the load limits and Stop. |
 | A rebuild into a new index version (safe switch, rollback) | `saarthi crawl --rebuild` or the admin option. |
 | Locally, on a timer | `SAARTHI_SCHEDULER_ENABLED=true` runs the same job in-process. |
 

@@ -64,6 +64,9 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
         yield
         if sched:
             sched.shutdown(wait=False)
+        if rt.crawl_job and rt.crawl_job.active:  # end between two pages, not in the middle of one
+            rt.crawl_job.stop("the server is restarting")
+            await asyncio.wait(list(app.state.bg), timeout=10)
         for t in list(app.state.bg):
             t.cancel()
         if runtime is None:

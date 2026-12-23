@@ -26,6 +26,7 @@ from saarthi.ingest.dedupe import resolve_duplicates
 from saarthi.ingest.discover import Discoverer, SitemapEntry, is_challenge
 from saarthi.ingest.extract import extract
 from saarthi.ingest.facts import extract_facts, find_conflicts, product_of, stale_dates
+from saarthi.ingest.job import CrawlJob
 from saarthi.ingest.pdf import PdfPolicy, extract_pdf, pdf_links_of, select_pdfs
 from saarthi.ingest.recheck import recheck_radar
 from saarthi.runtime import Runtime
@@ -308,11 +309,66 @@ class IngestPipeline:
         fetch: bool = True,
         rebuild: bool = False,
         max_pages: int | None = None,
+        job: CrawlJob | None = None,
     ) -> dict[str, Any]:
+        """The given pages or section are refreshed one at a time (update.py). Without a scope, or with `rebuild`, the
+        whole site is processed at once, which needs an offline machine (minutes on a GPU, hours on a small CPU)."""
         if self.rt.crawl_lock.locked():
             raise RuntimeError("a crawl is already running")
         async with self.rt.crawl_lock:
+            if (urls or prefix) and not rebuild and await self.rt.vectors.count():  # a first build looks at its pages together
+                return await self._update(trigger=trigger, urls=urls, prefix=prefix, use_captures=use_captures, fetch=fetch, max_pages=max_pages, job=job)
             return await self._run(trigger=trigger, urls=urls, prefix=prefix, use_captures=use_captures, fetch=fetch, rebuild=rebuild, max_pages=max_pages)
+
+    async def _update(self, *, trigger, urls, prefix, use_captures, fetch, max_pages, job) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+        from saarthi.ingest.update import Updater
+
+        rt = self.rt
+        if urls:
+            entries = [SitemapEntry(rt.rules.normalize(u), None, "manual") for u in dict.fromkeys(urls)]
+            scope = f"{len(entries)} url(s)"
+        else:
+            async with rt.db.session() as s:
+                rows = (await s.execute(select(Page.url, Page.sitemap_lastmod))).all()
+            entries = [SitemapEntry(u, lm, "known") for u, lm in rows if u.split(rt.rules.canonical_host, 1)[-1].startswith(prefix)]
+            scope = prefix
+        job = job or CrawlJob(rt.settings, started_by=trigger, guard=False)
+        return await Updater(rt, job).run(entries[:max_pages], trigger=trigger, scope=scope, fetch=fetch, use_captures=use_captures)
+
+    async def update(self, entries: list[SitemapEntry], *, trigger: str, scope: str, fetch: bool = True, job: CrawlJob | None = None) -> dict[str, Any]:
+        """Refresh these pages one at a time, keeping AU's own change dates (what `check` found)."""
+        from saarthi.ingest.update import Updater
+
+        if self.rt.crawl_lock.locked():
+            raise RuntimeError("a crawl is already running")
+        async with self.rt.crawl_lock:
+            return await Updater(self.rt, job or CrawlJob(self.rt.settings, started_by=trigger)).run(entries, trigger=trigger, scope=scope, fetch=fetch)
+
+    def page_chunks(self, url: str, title: str, blocks: list[Block], boilerplate: set[Any], crawled: Any, modified: Any) -> tuple[list[Chunk], list[str]]:
+        """A page's passages, without those holding planted instructions, credential requests or implausible deposit
+        rates (outside AU's rate pages). The labels say what was held back; the page is then flagged for review."""
+        rules = self.rt.rules
+        chunks = chunk_page(
+            page_id=page_id(url),
+            url=url,
+            title=title,
+            blocks=blocks,
+            boilerplate=boilerplate,
+            page_type=rules.page_type(url),
+            authority=rules.authority_for(url)[0],
+        )
+        rate_page = "interest-rates" in url
+        keep: list[Chunk] = []
+        labels: set[str] = set()
+        for c in chunks:
+            c.crawled_at, c.last_modified = crawled, modified
+            scan = scan_document_text(c.text)
+            odd_rate = not rate_page and implausible_deposit_rate(c.text) is not None
+            if scan.is_attack or odd_rate:
+                labels |= {*scan.labels, *(["implausible_deposit_rate"] if odd_rate else [])}
+            else:
+                keep.append(c)
+        return keep, sorted(labels)
 
     async def _run(self, *, trigger, urls, prefix, use_captures, fetch, rebuild, max_pages) -> dict[str, Any]:  # type: ignore[no-untyped-def]
         rt, rules, t0 = self.rt, self.rt.rules, time.perf_counter()
@@ -334,6 +390,10 @@ class IngestPipeline:
                 await disc.load_robots()
             else:
                 entries = await disc.discover(max_urls=max_pages or rt.settings.crawl_max_pages) if fetch else []
+                if entries and not (prefix or max_pages):
+                    from saarthi.ingest.update import save_sitemap
+
+                    save_sitemap(rt, entries)
                 if not entries:
                     # Sitemap unreachable (e.g. CDN challenge): fall back to every known page + captures.
                     async with rt.db.session() as s:
@@ -566,39 +626,21 @@ class IngestPipeline:
 
             # ---------- 5. boilerplate, injection scan, chunk ----------
             bp = boilerplate_keys(page_blocks.values(), rules.boilerplate_page_share, rules.boilerplate_min_pages)
+            if full_scope and len(page_blocks) >= 300:
+                rt.blobs.put("crawl/boilerplate.json", json.dumps(sorted(bp)).encode())  # reused by page-by-page updates
             all_chunks: list[Chunk] = []
             quarantined: list[str] = []
             for url, blocks in page_blocks.items():
                 if url in dup_urls:
                     continue
-                authority, _ = rules.authority_for(url)
-                chunks = chunk_page(
-                    page_id=page_id(url),
-                    url=url,
-                    title=page_titles.get(url, ""),
-                    blocks=blocks,
-                    boilerplate=bp,
-                    page_type=rules.page_type(url),
-                    authority=authority,
-                )
                 p = pages_now.get(url)
-                for c in chunks:
-                    c.crawled_at = p.last_crawled if p else utcnow()
-                    c.last_modified = p.sitemap_lastmod if p else None
-                # Planted instructions, credential requests and implausible deposit rates (outside AU's rate
-                # pages) are held back from the index and flagged for review.
-                rate_page = "interest-rates" in url
-                flagged = {
-                    c.id: scan_document_text(c.text).labels + ([] if rate_page or implausible_deposit_rate(c.text) is None else ["implausible_deposit_rate"])
-                    for c in chunks
-                }
-                bad = [c for c in chunks if scan_document_text(c.text).is_attack or "implausible_deposit_rate" in flagged[c.id]]
-                if bad:
-                    labels = sorted({lab for c in bad for lab in flagged[c.id]})
+                chunks, labels = await asyncio.to_thread(
+                    self.page_chunks, url, page_titles.get(url, ""), blocks, bp, p.last_crawled if p else utcnow(), p.sitemap_lastmod if p else None
+                )
+                if labels:
                     quarantined.append(url)
                     await self._upsert_page(url, status="quarantined", flags=labels)
                     await self._event(run_id, url, "quarantined", ", ".join(labels))
-                    chunks = [c for c in chunks if c not in bad]  # keep the clean parts of the page
                 all_chunks.extend(chunks)
                 await self._upsert_page(url, chunk_count=len(chunks))
             stats.quarantined = len(quarantined)

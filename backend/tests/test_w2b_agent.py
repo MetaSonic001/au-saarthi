@@ -206,8 +206,7 @@ async def test_agent_loop_enforces_max_steps_cap(indexed: Any) -> None:
     )
 
     assert outcome.steps == 4
-    assert len(outcome.tool_trace) == 4
-    assert outcome.reason == "max_steps_synthesized"
+    assert len(outcome.tool_trace) == 3  # the last step has no tools: it must answer from what was found
     assert outcome.answer is not None
     assert llm.calls[-1]["tool_choice"] == "none"
 

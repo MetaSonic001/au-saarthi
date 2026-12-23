@@ -9,7 +9,7 @@ def test_product_interest_reads_url_strings_and_dicts():
         ("answered", 1, True, None, ["https://www.au.bank.in/blogs/fd-premature-closure"]),
     ]
     areas = {x["area"]: x["count"] for x in _product_interest(rows)}
-    assert areas == {"term deposits faq": 1, "interest rates": 1, "savings account": 1, "fd premature closure": 1}
+    assert areas == {"Fixed Deposit": 2, "Savings Account": 1, "Blog Articles": 1}
 
 
 def test_quality_rates_and_percentiles():

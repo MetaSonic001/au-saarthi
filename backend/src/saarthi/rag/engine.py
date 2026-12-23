@@ -18,7 +18,10 @@ import structlog
 from sqlalchemy import func, select
 
 from saarthi import agent as ag
+from saarthi.agent import bank_tools, people
 from saarthi.agent import loop as ag_loop
+from saarthi.agent import router as tool_router
+from saarthi.calculators import planning
 from saarthi.conversion import cards as conv
 from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
@@ -50,6 +53,8 @@ _PROMPT_REV = hashlib.sha256(
     + Path(savings_overview.__file__).read_bytes()
     + Path(tool_fastpaths.__file__).read_bytes()
     + Path(goal_fastpath.__file__).read_bytes()
+    + Path(bank_tools.__file__).read_bytes()
+    + Path(planning.__file__).read_bytes()
     + Path(loan_rates.__file__).read_bytes()
     + Path(intent.__file__).read_bytes()
     + Path(verify.__file__).read_bytes()
@@ -87,6 +92,20 @@ class Usage:
         self.calls.append(r.model)
         m.LLM_TOKENS.labels(r.model, "prompt").inc(r.prompt_tokens)
         m.LLM_TOKENS.labels(r.model, "completion").inc(r.completion_tokens)
+
+
+@dataclass
+class Evidence:
+    """One round of retrieval, as the model and the checks see it."""
+
+    sources: list[dict[str, Any]]
+    sid_map: dict[str, dict[str, Any]]
+    neighbours: dict[str, list[str]]
+    tables: list[evidence.SourceTable]
+    payload: list[dict[str, Any]]
+    sid_of: dict[str, str]
+    context: dict[str, str]
+    rows: list[str]
 
 
 def session_key(session_id: str) -> str:
@@ -154,6 +173,13 @@ class Engine:
 
     # ------------------------------------------------------------------ public
     async def ask(self, req: AskRequest, emit: Emit | None = None) -> Answer:
+        self.rt.asking += 1  # content updates wait while a customer is being answered
+        try:
+            return await self._ask(req, emit)
+        finally:
+            self.rt.asking -= 1
+
+    async def _ask(self, req: AskRequest, emit: Emit | None = None) -> Answer:
         t0 = time.perf_counter()
         timings: dict[str, float] = {}
         usage = Usage()
@@ -336,13 +362,15 @@ class Engine:
         # the products and facts it needs, without the personal figures diluting relevance (see _PERSONAL).
         needs_llm = bool(history) or words > 14 or bool(_MULTI.search(question)) or (lang != Lang.EN and words > 8) or bool(_PERSONAL.search(question))
         # A shortcut could answer it, but its words leave room for another meaning: the model decides what is asked.
-        needs_llm = needs_llm or intent.needs_reading(question)
+        # Everything else is read too, except a plain rate / amount / tenure question: what the customer wants decides
+        # who answers (page facts or the agent with its tools), and that must not depend on English keywords.
+        needs_llm = needs_llm or not intent.plain_ask(question)
         if not needs_llm:
             search_query = correct_spelling(question)
         elif generation_on and not self.breaker.is_open:
             try:
                 r = await self.rt.llm.chat(
-                    prompts.understand_messages(question, history), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=400, timeout=6
+                    prompts.understand_messages(question, history), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=500, timeout=6
                 )
                 usage.add(r, self.rt.settings.llm_prices)
                 u = parse_json(r.text)
@@ -427,7 +455,7 @@ class Engine:
         if generation_on and await spend.over_budget(self.rt):
             generation_on = False  # the day's model budget is used up: search-only until midnight IST
             m.BUDGET_CAPPED.inc()
-        history = sess.get("turns", [])[-3:]
+        history = sess.get("turns", [])[-6:]
         await self.sync()
 
         cache_enabled = bool(features.get("answer_cache", True)) and not history and not req.simple
@@ -444,6 +472,7 @@ class Engine:
         cache_key = _make_cache_key(lang) if cache_enabled else None
         if cache_key and generation_on and (cached := await self.rt.cache.get(cache_key)):
             m.CACHE_HITS.inc()
+            _restore_people(sess, cached)
             return _restore_cached_answer(cached)
 
         # 1. understand
@@ -452,11 +481,16 @@ class Engine:
         read: dict[str, Any] = {}
         search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on, read)
         want: intent.Intent | None = read.get("intent")
-        trace.note("intent", read=vars(want) if want else None)
+        # Who this is for, and what they said about that person: "for my mother, 65" must not follow into "and for me?"
+        switched = people.update(sess, want.person, want.facts) if want else False
+        customer = people.current(sess)
+        their_category = people.category(customer)
+        trace.note("intent", read=vars(want) if want else None, person=sess.get("person"), customer=customer)
         if cache_enabled and lang != orig_lang:
             cache_key = _make_cache_key(lang)
             if generation_on and (cached := await self.rt.cache.get(cache_key)):
                 m.CACHE_HITS.inc()
+                _restore_people(sess, cached)
                 return _restore_cached_answer(cached)
         if decision.topic and decision.topic.get("search"):
             search_query = str(decision.topic["search"])  # a topic route names the pages to search; the question stays a query too
@@ -484,6 +518,7 @@ class Engine:
 
         def done(a: Answer, path: str = "model") -> Answer:
             trace.note("answer_path", path=path, status=a.status.value)
+            log.info("answer.path", path=path, status=a.status.value, intent=want.kind if want else "", need=want.need if want else "", area=want.area if want else "")
             a.pages = _page_hits(ranked_pages, a)
             a.search_query = search_query
             return a
@@ -495,6 +530,13 @@ class Engine:
         agent_loop_on = bool(features.get("agent_loop", False))
         prev_slots = ag.load_slots(sess)
         prev_pending = ag.load_pending(sess)
+        if their_category or switched:
+            prev_slots.customer_category = their_category  # type: ignore[assignment]  # this person's, not the last one's
+        # A follow-up to something the agent worked out ("what if my wife earns 60,000 too?", "and for 15 years?") goes back
+        # to the agent with that calculation's inputs. The shortcuts see one question at a time: they would take the
+        # wife's salary for the loan amount.
+        plan: list[dict[str, Any]] = list(sess.get("plan") or [])
+        continuing = bool(plan and want and want.followup and agent_loop_on and generation_on and not self.breaker.is_open)
         # The shortcuts below see the question as the model read it (which amount is the deposit, no false age) and
         # answer only when they serve what the customer wants (`can`); "other" goes on to search and generation.
         asked, question = question, intent.focus(question, want)
@@ -504,9 +546,14 @@ class Engine:
         _prior_user_text = " ".join(t.get("content", "") for t in history if t.get("role") == "user")
         if history and ag.extract_category(question) is None and prev_slots.customer_category is None and ag.extract_category(_prior_user_text) is None:
             turn_slots.customer_category = None
+        if ag.extract_category(question) is None and (their_category or switched):
+            turn_slots.customer_category = their_category  # type: ignore[assignment]
         is_slot_fu = ag.is_slot_followup(question, prev_slots, turn_slots, prev_pending)
+        # "and for me?" after a figure for someone else: the same sum, for this person
+        if switched and prev_slots.product in ("fd", "rd") and prev_slots.amount and turn_slots.amount is None and (want and want.followup and want.kind in ("maturity", "rates", "other")):
+            is_slot_fu = True
         # A reply to our own question ("2 lakh") stays that reply; any other turn read as "other" is no recalculation.
-        aside = want is not None and want.kind == "other" and not (is_slot_fu and prev_pending)
+        aside = continuing or (want is not None and want.kind == "other" and not (is_slot_fu and prev_pending))
         is_slot_fu = is_slot_fu and not aside
         if is_slot_fu:
             eff_slots = ag.merge_slots(prev_slots, turn_slots)
@@ -518,6 +565,8 @@ class Engine:
         def _commit_slots(slots: ag.BankingSlots, pending: ag.PendingClarification | None = None) -> None:
             ag.save_slots(sess, slots, pending)
             sess["_slots_touched"] = True
+            if not continuing:
+                sess["plan"] = []  # the last figures now come from a shortcut, which has its own memory (the slots)
 
         # A short follow-up to a full FD/RD calculation ("and for senior citizen?", "what about 3 years?") recalculates
         # with the remembered amount/tenure, before the rewritten query can reach a plain rate-only fast path.
@@ -547,6 +596,8 @@ class Engine:
                 cat = None
             else:
                 cat = asked_category(question, search_query)
+            if user_cat is None and (their_category or switched):
+                cat = their_category
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
             if can("compare_products") and (svf_ask := tool_fastpaths.savings_vs_fd_asked(question, search_query)):
@@ -600,7 +651,8 @@ class Engine:
                     _commit_slots(ag.BankingSlots(product="fd", amount=goal.principal, customer_category=said))
                     return done(goal_ans, "goal_fastpath")
             # "₹2 lakh a month: how much to deposit?"
-            if can("income") and (tgt := tool_fastpaths.income_target_asked(question, search_query)):
+            wants_income = want is not None and want.kind == "monthly_income" and want.deposit is None
+            if can("income") and (tgt := tool_fastpaths.income_target_asked(question, search_query, planned=wants_income)):
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if tgt_ans := await tool_fastpaths.build_income_target(
                     self.pages, cfg, tgt, question, search_query, lang, extra_urls=urls, trusted_link=tlink, category=said
@@ -671,8 +723,9 @@ class Engine:
             if can("rates") and savings_overview.savings_rate_asked(question, search_query):
                 if sav_ans := await savings_overview.build_savings_overview(self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink):
                     return done(sav_ans)
-            planned = want is not None and want.kind == "maturity"
-            if can("maturity") and (calc := rate_overview.calc_asked(question, search_query, planned=planned)):
+            # A rate asked for with an amount and a tenure is answered with what it earns too (the rate is part of it).
+            planned = want is not None and (want.kind == "maturity" or (want.kind == "rates" and want.deposit is not None))
+            if (can("maturity") or planned) and (calc := rate_overview.calc_asked(question, search_query, planned=planned)):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
                     _commit_slots(
                         ag.BankingSlots(
@@ -703,6 +756,8 @@ class Engine:
                     return done(overview, "rate_overview.build")
 
         # Wave 2B: Multi-turn slot follow-ups & missing-slot clarifications (works offline & EN/HI/Hinglish).
+        # Asking back is the fallback for when no model is reading: the agent answers with a usual tenure and says so.
+        ask_back = want is None or not generation_on or self.breaker.is_open
         if agent_loop_on and features.get("rate_overview", True) and not aside:
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
@@ -712,58 +767,59 @@ class Engine:
                     _commit_slots(eff_slots)
                     return done(fu_ans)
                 fu_missing = ag.missing_slots_for(question, eff_slots, is_followup=True)
-                if fu_missing:
+                if fu_missing and ask_back:
                     _commit_slots(eff_slots, ag.PendingClarification(product=eff_slots.product, missing_fields=fu_missing, asked_at_turn=len(history)))
                     return done(ag.build_clarification(eff_slots, fu_missing, lang))
             elif turn_slots.product and not prev_pending:
                 missing = ag.missing_slots_for(question, turn_slots, is_followup=False)
-                if missing and (turn_slots.amount is not None or turn_slots.tenure_months is not None):
+                if ask_back and missing and (turn_slots.amount is not None or turn_slots.tenure_months is not None):
                     _commit_slots(turn_slots, ag.PendingClarification(product=turn_slots.product, missing_fields=missing, asked_at_turn=len(history)))
                     return done(ag.build_clarification(turn_slots, missing, lang))
 
         question = asked  # the agent, generation and the checks work from the customer's own words
-        # Wave 2B: Bounded tool-calling AgentRunner for calculation / comparison / what-if questions
-        # not covered by the deterministic fast paths above.
-        if agent_loop_on and generation_on and not self.breaker.is_open and ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu):
-            agent_cfg = cfg.get("agent") or {}
-            ag_sources, ag_sid_map, ag_neighbours = self._sources(chunks)
-            ledger = ag.EvidenceLedger(sources=ag_sources, sid_map=ag_sid_map, neighbours=ag_neighbours)
-            runner = ag.AgentRunner(
-                self.rt.llm,
-                self.pages,
-                self.retriever,
-                max_steps=int(agent_cfg.get("max_steps", 8)),
-                per_call_timeout_s=float(agent_cfg.get("tool_timeout_s", 5.0)),
-                total_timeout_s=float(agent_cfg.get("total_timeout_s", 30.0)),
+        # The agent (bounded tool loop) works out figures and advice for any product. The model's reading decides, in any
+        # language; the keyword patterns are the fallback when there is no reading.
+        agent_ready = agent_loop_on and generation_on and not self.breaker.is_open
+        by_words = ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu)
+        need = want.need if want else ""
+        use_agent = continuing or is_slot_fu or need in ("calculate", "advise") or (by_words and need not in ("fact", "howto"))
+        agent_tried = False
+
+        async def _agent() -> Answer | None:
+            nonlocal agent_tried
+            if not agent_ready or agent_tried:
+                return None
+            agent_tried = True
+            said = [t.get("q", "") for t in history] if not switched else []
+            got = await self._run_agent(
+                question,
+                search_query,
+                lang,
+                cfg,
+                chunks,
+                history,
+                [p["url"] for p in ranked_pages[:5]],
+                usage,
+                emit,
+                area=want.area if want else "",
+                slots=None if eff_slots.is_empty() else eff_slots.model_dump(exclude_none=True),
+                customer=customer,
+                customer_text=" . ".join([*said, question]),
+                sess=sess,
+                plan=plan if continuing else None,
             )
-            slots_summary = eff_slots.model_dump(exclude_none=True) if not eff_slots.is_empty() else None
-            outcome = await runner.run(
-                question=question,
-                search_query=search_query,
-                lang=lang,
-                model=self.rt.settings.llm_model_answer,
-                cfg=cfg,
-                ledger=ledger,
-                history=history,
-                extra_urls=[p["url"] for p in ranked_pages[:5]],
-                slots_summary=slots_summary,
-                trusted_link=self.rt.rules.is_trusted_link,
-                breaker_open=self.breaker.is_open,
-                emit=emit,
-            )
-            for lr in outcome.llm_results:
-                usage.add(lr, self.rt.settings.llm_prices)
-            trace.note("agent", reason=outcome.reason, answered=outcome.answer is not None, steps=len(outcome.llm_results))
-            if outcome.answer is not None:
-                if outcome.llm_results:
-                    self._breaker(True, cfg)
-                if not eff_slots.is_empty():
-                    _commit_slots(eff_slots)
-                await rate_tables.stamp_effective(self.pages, outcome.answer.citations)
-                return done(outcome.answer, "agent_runner")
-            if outcome.reason == "llm_error":
-                self._breaker(False, cfg)
-            # Graceful fallback to standard RAG generate+verify path.
+            if got is None:
+                return None
+            if not eff_slots.is_empty():
+                _commit_slots(eff_slots)
+            await rate_tables.stamp_effective(self.pages, got.citations)
+            ans = done(got, "agent_runner")
+            if cache_key:
+                await self._cache_answer(cache_key, ans, search_query, sess)
+            return ans
+
+        if use_agent and (agent_ans := await _agent()):
+            return agent_ans
         if not generation_on or self.breaker.is_open:
             return done(self._search_only(chunks, lang, "search_only"), "search_only")
         best = max((c.rerank_score or -99 for c in chunks), default=-99)
@@ -772,12 +828,177 @@ class Engine:
             # match (authority boosts included) does. Point to those pages; nothing is generated.
             if chunks and _NAV.search(question) and max(c.score for c in chunks) >= self.retriever.gate:
                 return done(self._navigate(chunks, lang), "navigate")
+            if want is not None and (agent_ans := await _agent()):
+                return agent_ans
             return done(self._not_found(chunks, lang), "not_found_gate")
 
         # 3. generate + verify (one regeneration on failure). The pages being read go out first, so the customer sees
         # where the answer comes from while it is written and checked; the text itself is shown only once verified.
         await emit({"type": "sources", "pages": [{"title": p["title"], "url": p["url"], "section": p["section"]} for p in ranked_pages[:4]]})
         await emit({"type": "status", "stage": "checking"})
+        ev = await self._evidence(chunks, question, search_query, features)
+        page_plan: blk.Plan | None = None
+        allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
+        t = time.perf_counter()
+        feedback = None
+        data: dict[str, Any] | None = None
+        vres = None
+        category = asked_category(question, search_query)
+        first: tuple[Any, ...] | None = None  # the partial answer kept while one more search looks for what it lacks
+        attempts = 2
+        llm_ok = False
+        attempt = -1
+        while (attempt := attempt + 1) < attempts:
+            msgs = prompts.answer_messages(
+                question=question,
+                search_query=search_query,
+                lang=lang.value,
+                sources=ev.sources,
+                allowed_actions=allowed,
+                history=history,
+                feedback=feedback,
+                simple=req.simple,
+                tenure_rows=ev.rows,
+                tables=ev.payload,
+                compare=facets(question) or facets(search_query),
+            )
+            trace.note("prompt", attempt=attempt, messages=msgs)
+            try:
+                r = await self._generate(msgs)
+            except Exception as exc:
+                trace.note("model_error", attempt=attempt, error=repr(exc)[:300])
+                log.warning("generate.failed", error=repr(exc))
+                # A rate limit is the provider pacing us, not an outage: it must not open the breaker for minutes.
+                if not isinstance(exc, RateLimited):
+                    self._breaker(False, cfg)
+                if len(ev.rows) == 1 and (quoted := self._quote_row(ev.rows[0], ev.sid_map, lang)):
+                    data, vres = quoted, None
+                    break
+                return done(self._search_only(chunks, lang, "busy"), "busy")
+            usage.add(r, self.rt.settings.llm_prices)
+            trace.note("model_output", attempt=attempt, model=r.model, text=r.text, prompt_tokens=r.prompt_tokens, completion_tokens=r.completion_tokens)
+            try:
+                data = parse_json(r.text)
+            except Exception:
+                feedback, data = "output was not valid JSON", None
+                m.VERIFY_FAIL.labels("bad_json").inc()
+                continue
+            llm_ok = True
+            if not data.get("answerable"):
+                if first is None and (more := await self._look_for(data.get("missing") or search_query, chunks)):
+                    first, chunks = (None, None, None, ev), more
+                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features)
+                    data, feedback, attempts = None, None, attempt + 2
+                    continue
+                break
+            for fld in ("answer", "simple"):
+                if isinstance(data.get(fld), str):
+                    data[fld] = normalize_citations(data[fld])
+            card_text = _card_text(data.get("card"))
+            # A comparison whose every cell cites a source but whose prose cites nothing: the prose is unchecked,
+            # so it is replaced by a fixed intro and the (checked) card carries the answer.
+            if card_text and not CITE.search(str(data.get("answer", ""))) and _card_fully_cited(data.get("card")):
+                data["answer"], data["simple"] = msg("compare_intro", lang.value), None
+            page_plan = blk.plan(data.get("blocks"), ev.tables, ev.sid_of, ev.sid_map)
+            trace.note("plan", attempt=attempt, blocks=[{k: v for k, v in b.items() if k in ("type", "id")} for b in page_plan.blocks], problems=page_plan.problems)
+            extra = [str(data.get("simple") or ""), card_text, *page_plan.verify_texts]
+            lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
+            vres = verify_answer(
+                str(data.get("answer", "")),
+                extra_texts=extra,
+                sources={k: v["text"] for k, v in ev.sid_map.items()},
+                neighbours=ev.neighbours,
+                question=question,
+                trusted_link=self.rt.rules.is_trusted_link,
+                context=ev.context,
+                tenure_rows=ev.rows,
+                asked_months=asked_tenure(question, search_query),
+                category=category,
+                about=search_query,
+                card=data.get("card") if isinstance(data.get("card"), dict) else None,
+                lang=lang.value,
+            )
+            if lang_problem:
+                vres.problems.append(lang_problem)
+            if page_plan.problems:
+                vres.problems.extend(page_plan.problems)
+                vres.ok = False
+            trace.note("verify", attempt=attempt, ok=vres.ok and not lang_problem, problems=list(vres.problems))
+            if vres.ok and not lang_problem:
+                # Corrective search: the answer says what the pages found do not state ("the annual fee"). AU often states it
+                # on another page (the charges PDF), so that one thing is searched for before telling the customer it is missing.
+                if first is None and (more := await self._look_for(data.get("missing"), chunks)):
+                    first, chunks = (data, vres, page_plan, ev), more
+                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features)
+                    data, feedback, attempts = None, None, attempt + 2
+                    continue
+                break
+            log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
+            for p in vres.problems:
+                m.VERIFY_FAIL.labels(_verify_reason_code(p)).inc()
+            # A rate question whose matching table row is known: quote that row instead of a whole second generation
+            # (faster, and the quote is the source itself).
+            if len(ev.rows) == 1 and (quoted := self._quote_row(ev.rows[0], ev.sid_map, lang)):
+                log.info("verify.quoted_row", row=ev.rows[0])
+                m.VERIFY_FAIL.labels("quoted_row").inc()
+                data, vres = quoted, None
+                break
+            feedback = "; ".join(vres.problems)
+            data = None if attempt == attempts - 1 else data
+        timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
+        m.STAGE.labels("generate").observe(timings["generate"] / 1000)
+        if llm_ok:
+            self._breaker(True, cfg)
+
+        if first is not None and first[0] and not (data and data.get("answerable") and vres and not vres.problems):
+            data, vres, page_plan, ev = first  # the second look added nothing usable: the checked partial answer stands
+        model_ok = bool(data and data.get("answerable") and vres and not vres.problems)
+        if not model_ok and not (data and data.get("quoted_row")):
+            # The model said "not in the sources" or failed the checks twice: the one matching row still answers it.
+            data = self._quote_row(ev.rows[0], ev.sid_map, lang) if len(ev.rows) == 1 else None
+        table_fallback = False
+        t0_ = next((t for t in ev.tables if evidence.subject_match(search_query or question, t)), None)
+        if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}"):
+            # The wording failed the checks twice, but the question is about a published table that was found: show
+            # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".
+            data, page_plan, table_fallback = self._table_answer(t0_, ev.sid_of, lang), blk.Plan(), True
+            page_plan.blocks.append({"type": "table", "table": t0_, "highlight": []})
+            page_plan.sids += [x for x in (ev.sid_of.get(r.sentence.id) for r in t0_.rows) if x]
+        if not data:
+            # The pages found did not answer it: the agent gets one try with its own searches and the product's pages.
+            if want is not None and (agent_ans := await _agent()):
+                return agent_ans
+            return done(self._not_found(chunks, lang), "not_found")
+
+        if page_plan is None or not (model_ok or table_fallback):
+            page_plan = blk.Plan()
+        data["_plan"], data["_sid_of"] = page_plan, ev.sid_of
+        ans = done(
+            self._compose(data, ev.sid_map, lang, question, search_query, topic, cfg, sess, decision, simple=bool(req.simple)),
+            "table_fallback" if table_fallback else "model",
+        )
+        await rate_tables.stamp_effective(self.pages, ans.citations)
+        if agent_loop_on and ans.status == AnswerStatus.ANSWERED and not eff_slots.is_empty():
+            _commit_slots(eff_slots)
+        if cache_key and ans.status == AnswerStatus.ANSWERED:
+            await self._cache_answer(cache_key, ans, search_query, sess)
+        return ans
+
+    async def _look_for(self, missing: Any, have: list[RetrievedChunk]) -> list[RetrievedChunk] | None:
+        """One more search, for the thing the first pages did not state; None when it finds no new passage."""
+        what = re.sub(r"\s+", " ", str(missing or "")).strip()[:160]
+        if len(what) < 6 or detect(what).is_attack:
+            return None
+        known = {c.chunk.id for c in have}
+        found = [c for c in await self.retriever.search([what, f"{what} schedule of charges"], what, k=self.rt.settings.context_k) if c.chunk.id not in known]
+        if not found or max((c.rerank_score or -99 for c in found), default=-99) < self.retriever.gate:
+            return None
+        trace.note("look_for", missing=what, chunks=trace.chunks_summary(found))
+        log.info("answer.look_for", missing=what, new=len(found))
+        return [*found[:5], *have[:4]]
+
+    async def _evidence(self, chunks: list[RetrievedChunk], question: str, search_query: str, features: dict[str, Any]) -> Evidence:
+        """What the model may answer from: the passages, the whole tables they belong to, and the rows that fit the question."""
         sources, sid_map, neighbours = self._sources(chunks)
         # Complete source tables for the question (a table split over several chunks is put back together), each
         # row citable; the model plans table / conditions blocks over them and never retypes their numbers.
@@ -799,12 +1020,6 @@ class Engine:
                     {"id": t["id"], "section": t["section"], "rows": len(t["rows"]), "kind": t["kind"], "effective": t.get("effective")} for t in tables_payload
                 ],
             )
-        plan: blk.Plan | None = None
-        allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
-        t = time.perf_counter()
-        feedback = None
-        data: dict[str, Any] | None = None
-        vres = None
         context = {k: f"{v['chunk'].title} {v['chunk'].section} {v['chunk'].url}" for k, v in sid_map.items()}
         category = asked_category(question, search_query)
         rows = matching_rows(question, search_query, {k: v["text"] for k, v in sid_map.items()})
@@ -813,124 +1028,79 @@ class Engine:
             rows = [r for r in rows if row_category(f"{context[r]} {sid_map[r]['text']}", sid_map[r]["text"]) in (category, None)]
         # Special-variant tables (non-callable, ≥ ₹1 crore, bulk) only when the customer asked about that variant.
         rows = [r for r in rows if not special_slab(context[r], f"{question} {search_query}")] or rows
-        llm_ok = False
-        for attempt in range(2):
-            msgs = prompts.answer_messages(
-                question=question,
-                search_query=search_query,
-                lang=lang.value,
-                sources=sources,
-                allowed_actions=allowed,
-                history=history,
-                feedback=feedback,
-                simple=req.simple,
-                tenure_rows=rows,
-                tables=tables_payload,
-                compare=facets(question) or facets(search_query),
-            )
-            trace.note("prompt", attempt=attempt, messages=msgs)
-            try:
-                r = await self._generate(msgs)
-            except Exception as exc:
-                trace.note("model_error", attempt=attempt, error=repr(exc)[:300])
-                log.warning("generate.failed", error=repr(exc))
-                # A rate limit is the provider pacing us, not an outage: it must not open the breaker for minutes.
-                if not isinstance(exc, RateLimited):
-                    self._breaker(False, cfg)
-                if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
-                    data, vres = quoted, None
-                    break
-                return done(self._search_only(chunks, lang, "busy"), "busy")
-            usage.add(r, self.rt.settings.llm_prices)
-            trace.note("model_output", attempt=attempt, model=r.model, text=r.text, prompt_tokens=r.prompt_tokens, completion_tokens=r.completion_tokens)
-            try:
-                data = parse_json(r.text)
-            except Exception:
-                feedback, data = "output was not valid JSON", None
-                m.VERIFY_FAIL.labels("bad_json").inc()
-                continue
-            llm_ok = True
-            if not data.get("answerable"):
-                break
-            for fld in ("answer", "simple"):
-                if isinstance(data.get(fld), str):
-                    data[fld] = normalize_citations(data[fld])
-            card_text = _card_text(data.get("card"))
-            # A comparison whose every cell cites a source but whose prose cites nothing: the prose is unchecked,
-            # so it is replaced by a fixed intro and the (checked) card carries the answer.
-            if card_text and not CITE.search(str(data.get("answer", ""))) and _card_fully_cited(data.get("card")):
-                data["answer"], data["simple"] = msg("compare_intro", lang.value), None
-            plan = blk.plan(data.get("blocks"), tables, sid_of, sid_map)
-            trace.note("plan", attempt=attempt, blocks=[{k: v for k, v in b.items() if k in ("type", "id")} for b in plan.blocks], problems=plan.problems)
-            extra = [str(data.get("simple") or ""), card_text, *plan.verify_texts]
-            lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
-            vres = verify_answer(
-                str(data.get("answer", "")),
-                extra_texts=extra,
-                sources={k: v["text"] for k, v in sid_map.items()},
-                neighbours=neighbours,
-                question=question,
-                trusted_link=self.rt.rules.is_trusted_link,
-                context=context,
-                tenure_rows=rows,
-                asked_months=asked_tenure(question, search_query),
-                category=category,
-                card=data.get("card") if isinstance(data.get("card"), dict) else None,
-                lang=lang.value,
-            )
-            if lang_problem:
-                vres.problems.append(lang_problem)
-            if plan.problems:
-                vres.problems.extend(plan.problems)
-                vres.ok = False
-            trace.note("verify", attempt=attempt, ok=vres.ok and not lang_problem, problems=list(vres.problems))
-            if vres.ok and not lang_problem:
-                break
-            log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
-            for p in vres.problems:
-                m.VERIFY_FAIL.labels(_verify_reason_code(p)).inc()
-            # A rate question whose matching table row is known: quote that row instead of a whole second generation
-            # (faster, and the quote is the source itself).
-            if len(rows) == 1 and (quoted := self._quote_row(rows[0], sid_map, lang)):
-                log.info("verify.quoted_row", row=rows[0])
-                m.VERIFY_FAIL.labels("quoted_row").inc()
-                data, vres = quoted, None
-                break
-            feedback = "; ".join(vres.problems)
-            data = None if attempt == 1 else data
-        timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
-        m.STAGE.labels("generate").observe(timings["generate"] / 1000)
-        if llm_ok:
-            self._breaker(True, cfg)
+        return Evidence(sources, sid_map, neighbours, tables, tables_payload, sid_of, context, rows)
 
-        model_ok = bool(data and data.get("answerable") and vres and not vres.problems)
-        if not model_ok and not (data and data.get("quoted_row")):
-            # The model said "not in the sources" or failed the checks twice: the one matching row still answers it.
-            data = self._quote_row(rows[0], sid_map, lang) if len(rows) == 1 else None
-        table_fallback = False
-        t0_ = next((t for t in tables if evidence.subject_match(search_query or question, t)), None)
-        if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}"):
-            # The wording failed the checks twice, but the question is about a published table that was found: show
-            # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".
-            data, plan, table_fallback = self._table_answer(t0_, sid_of, lang), blk.Plan(), True
-            plan.blocks.append({"type": "table", "table": t0_, "highlight": []})
-            plan.sids += [x for x in (sid_of.get(r.sentence.id) for r in t0_.rows) if x]
-        if not data:
-            return done(self._not_found(chunks, lang), "not_found")
+    async def _cache_answer(self, key: str, ans: Answer, search_query: str, sess: dict[str, Any]) -> None:
+        value = {"answer": ans.model_dump(mode="json"), "search_query": search_query, "people": sess.get("people"), "person": sess.get("person")}
+        await self.rt.cache.set(key, value, self.rt.settings.answer_cache_ttl_s)
 
-        if plan is None or not (model_ok or table_fallback):
-            plan = blk.Plan()
-        data["_plan"], data["_sid_of"] = plan, sid_of
-        ans = done(
-            self._compose(data, sid_map, lang, question, search_query, topic, cfg, sess, decision, simple=bool(req.simple)),
-            "table_fallback" if table_fallback else "model",
+    async def _run_agent(
+        self,
+        question: str,
+        search_query: str,
+        lang: Lang,
+        cfg: dict[str, Any],
+        chunks: list[RetrievedChunk],
+        history: list[dict[str, Any]],
+        urls: list[str],
+        usage: Usage,
+        emit: Emit,
+        *,
+        area: str,
+        slots: dict[str, Any] | None,
+        customer: dict[str, Any],
+        customer_text: str,
+        sess: dict[str, Any],
+        plan: list[dict[str, Any]] | None = None,
+    ) -> Answer | None:
+        """One bounded agent run with the tools that fit the question; None when it could not answer."""
+        agent_cfg = cfg.get("agent") or {}
+        sources, sid_map, neighbours = self._sources(chunks)
+        ledger = ag.EvidenceLedger(sources=sources, sid_map=sid_map, neighbours=neighbours)
+        runner = ag.AgentRunner(
+            self.rt.llm,
+            self.pages,
+            self.retriever,
+            max_steps=int(agent_cfg.get("max_steps", 8)),
+            per_call_timeout_s=float(agent_cfg.get("tool_timeout_s", 5.0)),
+            total_timeout_s=float(agent_cfg.get("total_timeout_s", 30.0)),
         )
-        await rate_tables.stamp_effective(self.pages, ans.citations)
-        if agent_loop_on and ans.status == AnswerStatus.ANSWERED and not eff_slots.is_empty():
-            _commit_slots(eff_slots)
-        if cache_key and ans.status == AnswerStatus.ANSWERED:
-            await self.rt.cache.set(cache_key, {"answer": ans.model_dump(mode="json"), "search_query": search_query}, self.rt.settings.answer_cache_ttl_s)
-        return ans
+        text = f"{search_query} {question}"
+        tools = tool_router.tools_for(text, tool_router.area_of(search_query, area))
+        tools = list(dict.fromkeys([*(p["tool"] for p in plan or []), *tools]))[: max(len(tools), 1)]
+        outcome = await runner.run(
+            question=question,
+            search_query=search_query,
+            lang=lang,
+            model=self.rt.settings.llm_model_answer,
+            cfg=cfg,
+            ledger=ledger,
+            history=history,
+            extra_urls=urls,
+            slots_summary=slots,
+            customer=customer,
+            customer_text=customer_text,
+            plan=plan,
+            tool_names=tools,
+            trusted_link=self.rt.rules.is_trusted_link,
+            breaker_open=self.breaker.is_open,
+            emit=emit,
+        )
+        for lr in outcome.llm_results:
+            usage.add(lr, self.rt.settings.llm_prices)
+        calls = [f"{c['tool']}{'!' + c['error'] if c['error'] else ''}" for c in outcome.tool_trace]
+        log.info("agent.done", reason=outcome.reason, answered=outcome.answer is not None, steps=outcome.steps, calls=calls)
+        trace.note("agent", reason=outcome.reason, answered=outcome.answer is not None, steps=len(outcome.llm_results), tools=tools, calls=outcome.tool_trace)
+        if outcome.answer is not None:
+            # What the answer was worked out from, so "and for 15 years?" changes that and nothing else.
+            done = [t for t in (ledger.tools[i] for i in ledger.tool_order) if t.calc_result is not None and not t.error and t.tool != "calculate"]
+            if done:
+                sess["plan"] = [{"tool": t.tool, "inputs": t.args} for t in done[-2:]]
+        if outcome.answer is not None and outcome.llm_results:
+            self._breaker(True, cfg)
+        elif outcome.reason == "llm_error":
+            self._breaker(False, cfg)
+        return outcome.answer
 
     @staticmethod
     def _table_answer(t: evidence.SourceTable, sid_of: dict[str, str], lang: Lang) -> dict[str, Any]:
@@ -1383,7 +1553,7 @@ class Engine:
             merged["slots"] = latest["slots"]
         if not slots_touched and "pending" in latest:
             merged["pending"] = latest["pending"]
-        merged["turns"] = turns[-6:]
+        merged["turns"] = turns[-12:]
         merged["minor"] = bool(latest.get("minor") or sess.get("minor"))
         merged["not_now"] = list(dict.fromkeys([*(latest.get("not_now") or []), *(sess.get("not_now") or [])]))
         shown: dict[str, int] = dict(latest.get("start_shown") or {})
@@ -1546,6 +1716,12 @@ _STYLE = re.compile(
     r"|\b(aasan|asaan|aasaan|saral|simple)\s+(bhasha|bhaasha|shabdon|words|language)\s*(mein|me)?\b|(आसान|सरल) (भाषा|शब्दों) में",
     re.I,
 )
+def _restore_people(sess: dict[str, Any], cached: dict[str, Any]) -> None:
+    """A cached answer still tells us who was asked about, for the follow-ups."""
+    if cached.get("people"):
+        sess["people"], sess["person"] = cached["people"], cached.get("person") or "self"
+
+
 _PERSONAL = re.compile(r"\b(i have|i've|i hold|i am|i'm|my|mere paas|mera|meri)\b.{0,60}(\d|₹|lakh|crore|years? old)", re.I)
 _MULTI = re.compile(r"\b(compare|comparison|vs\.?|versus|difference|both|and also|as well as)\b|\?.+\?", re.I)
 

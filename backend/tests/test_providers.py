@@ -90,3 +90,26 @@ async def test_request_body_per_provider(kw, expect_effort) -> None:  # type: ig
     assert seen[0]["url"].startswith(s.llm_base_url)
     assert seen[0]["body"].get("reasoning_effort") == expect_effort
     assert seen[0]["auth"] == f"Bearer {s.llm_api_key.get_secret_value()}"  # type: ignore[union-attr]
+
+
+async def test_tools_run_without_reasoning_when_the_provider_refuses_both() -> None:
+    """OpenAI's chat endpoint refuses tools together with reasoning_effort. The agent must still run, and remember."""
+    bodies: list[dict] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(req.content))
+        if bodies[-1].get("tools") and bodies[-1].get("reasoning_effort") != "none":
+            return httpx.Response(400, json={"error": {"message": "Function tools with reasoning_effort are not supported for this model."}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {}})
+
+    s = _s(openai_api_key=SecretStr("sk-o"))
+    llm = OpenAICompatLLM(s)
+    await llm.aclose()
+    llm._client = httpx.AsyncClient(base_url=s.llm_base_url, transport=httpx.MockTransport(handler))
+    tool = [{"type": "function", "function": {"name": "x", "parameters": {"type": "object", "properties": {}}}}]
+    try:
+        for _ in range(2):
+            await llm.chat([{"role": "user", "content": "hi"}], model=s.llm_model_answer, tools=tool)
+    finally:
+        await llm.aclose()
+    assert [b.get("reasoning_effort") for b in bodies] == ["low", "none", "none"]
