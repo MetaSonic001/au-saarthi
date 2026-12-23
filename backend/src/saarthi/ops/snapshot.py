@@ -253,7 +253,7 @@ def list_local(out_root: Path) -> list[Snapshot]:
     if out_root.exists():
         for m in out_root.glob("saarthi-data-*/saarthi-data-*.manifest.json"):
             try:
-                snaps.append(Snapshot(m.parent, json.loads(m.read_text(encoding="utf-8"))))
+                snaps.append(Snapshot(m.parent.resolve(), json.loads(m.read_text(encoding="utf-8"))))
             except (OSError, ValueError):
                 continue
     return sorted(snaps, key=lambda s: s.manifest.get("created_at", ""))

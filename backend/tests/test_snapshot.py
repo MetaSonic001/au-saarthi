@@ -88,3 +88,12 @@ def test_snapshot_keeps_only_recent_exports(tmp_path: Path) -> None:
         c.commit()
         c.close()
     assert len(snap.list_local(src / "snapshots")) <= 2
+
+
+def test_listed_snapshots_have_absolute_paths(tmp_path, monkeypatch) -> None:
+    """`publish` runs gh from the repo folder, so a relative `var/snapshots` must not leak into the upload paths."""
+    folder = tmp_path / "snapshots" / "saarthi-data-x"
+    folder.mkdir(parents=True)
+    (folder / "saarthi-data-x.manifest.json").write_text('{"name": "saarthi-data-x", "created_at": "x"}', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert [s.folder for s in snap.list_local(Path("snapshots"))] == [folder.resolve()]
