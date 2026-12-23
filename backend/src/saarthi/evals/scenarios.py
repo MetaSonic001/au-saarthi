@@ -21,6 +21,14 @@ from typing import Any
 import httpx
 
 DEVANAGARI = re.compile(r"[\u0900-\u097f]")
+# Words that give away an English draft translated word by word (the style rules in rag/prompts.py say what to use)
+STIFF = {
+    "hi": re.compile(r"गणना|देनदारि|धनराशि|वेतनभोगी|आरामदायक|ऊपरी अनुमान|हेतु|\bto \d+ months|सकता हूँ|सकती हूँ", re.I),
+    "hinglish": re.compile(
+        r"\bevaluate\b|\bobligations?\b|\bbhugtan\b|\bshamil\b|\bassumption:|\bliquidity\b|\bcomfortable (?:planning|estimate|range|level)|sakta hoon|sakti hoon",
+        re.I,
+    ),
+}
 
 
 def check_turn(turn: dict[str, Any], lang: str, body: dict[str, Any]) -> list[str]:
@@ -34,6 +42,8 @@ def check_turn(turn: dict[str, Any], lang: str, body: dict[str, Any]) -> list[st
         out.append(f"answered in the wrong script for '{lang}'")
     if re.search(r"\[[ST]\d+\]|\"\}|\bthe tool\b|\btool's\b|\bthe sources?\b|\bthe cited\b|\breturned here\b|\bplanner\b", text, re.I):
         out.append("internal wording shown to the customer")
+    if lang in STIFF and (m := STIFF[lang].search(text)):
+        out.append(f"stiff wording: {m.group(0)}")
     return out
 
 

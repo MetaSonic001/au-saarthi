@@ -49,7 +49,10 @@ def amount_range(cell: str) -> tuple[float, float] | None:
     """An amount-range cell: 'INR 1 Lakh to less than INR 3 Lakhs' → (1e5, 3e5); 'Less than INR 1 Lakh' → (0, 1e5);
     'INR 750 Crores & above' → (7.5e9, inf); 'Up to ₹5 lakh' → (0, 5e5). None if the cell is not an amount range."""
     text = cell.split(":", 1)[1] if ":" in cell and not re.match(r"\s*(₹|rs|inr|\d)", cell, re.I) else cell
-    vals = [float(n.replace(",", "")) * _UNIT.get((u or "").lower(), 1) for n, u in re.findall(r"([\d][\d,]*(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr|thousand|k)?\b", text, re.I)]
+    vals = [
+        float(n.replace(",", "")) * _UNIT.get((u or "").lower(), 1)
+        for n, u in re.findall(r"([\d][\d,]*(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|cr|thousand|k)?\b", text, re.I)
+    ]
     vals = [v for v in vals if v >= 100]  # "1 Lakh" yes; stray small numbers (footnote marks) no
     if not vals or not re.search(r"₹|rs\.?|inr|lakh|lac|crore|\bcr\b", text, re.I):
         return None
@@ -177,7 +180,11 @@ def balance_interest(rows: list[TableRow], balance: float, *, method: str = "inc
     calc = Calculation(
         kind="balance_interest",
         title="Interest on your balance" if method == "incremental" else "Interest on your balance (single slab rate)",
-        inputs=[("Balance", inr(balance)), ("Period", f"{days} days" if days != 365 else "1 year (365 days)"), ("Method", "Incremental slabs" if method == "incremental" else "Whole balance at its slab's rate")],
+        inputs=[
+            ("Balance", inr(balance)),
+            ("Period", f"{days} days" if days != 365 else "1 year (365 days)"),
+            ("Method", "Incremental slabs" if method == "incremental" else "Whole balance at its slab's rate"),
+        ],
         result_label="",
         result_value="",
     )
@@ -222,7 +229,11 @@ def balance_interest(rows: list[TableRow], balance: float, *, method: str = "inc
         calc.values["total_with_monthly_credit"] = total
         calc.assumptions.append(f"If each month's interest stays in the account, it earns interest too: about {inr(total)} over the period.")
     calc.values["monthly_avg"] = calc.values["total"] / 12
-    calc.method = "Interest = (daily closing balance × rate × days) / 365, worked out slab by slab." if method == "incremental" else "Interest = (daily closing balance × rate × days) / 365."
+    calc.method = (
+        "Interest = (daily closing balance × rate × days) / 365, worked out slab by slab."
+        if method == "incremental"
+        else "Interest = (daily closing balance × rate × days) / 365."
+    )
     calc.assumptions += [
         "The balance stays the same every day of the period; with a changing balance each day earns on that day's balance.",
         "Before tax. The bank's own statement is final.",
@@ -277,7 +288,10 @@ def deposit_maturity(rows: list[TableRow], amount: float, months: float, *, peri
     else:
         calc.steps.append(Step(f"{_months_text(months)} at {r.rate_text} p.a. simple interest → {inr(value)}", r.sid))
         calc.method = "Simple interest: amount × rate × years."
-    calc.assumptions += ["An illustration from the published rate, before tax (TDS). The bank's figure at booking is final.", "Closing the deposit early earns less."]
+    calc.assumptions += [
+        "An illustration from the published rate, before tax (TDS). The bank's figure at booking is final.",
+        "Closing the deposit early earns less.",
+    ]
     return calc
 
 

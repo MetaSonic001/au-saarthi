@@ -34,9 +34,10 @@ _NOT_HERE = re.compile(
 )
 _MULT = re.compile(r"\b(double|doubled|doubles|triple|tripled|triples|do\s*guna|teen\s*guna)\b|दोगुना|तीन\s*गुना", re.I)
 _NEED_NOW = re.compile(
-    r"\bhow\s+much\b[^?.]{0,40}\b(deposit|invest|put|park|keep|need|start)\b|\bkitna\b[^?.]{0,30}\b(daalu|dalu|lagau|lagana|jama|rakhu|rakhna)\b|कितना",
+    r"\bhow\s+much\b[^?.]{0,40}\b(deposit|invest|put|park|keep|need|start)\b|\bkitna\b[^?.]{0,30}\b(daalun?|dalun?|daalna|lagaun?|lagana|jama|rakhu|rakhna)\b|कितना",
     re.I,
 )
+_MONTHLY = re.compile(r"\b(monthly|mahin[ae]|instal\w*)\b(?!.{0,6}\b(?:baad|mein|me)\b)|हर महीने|महीने का", re.I)
 _NEED_TARGET = re.compile(r"\b(need|want|require|goal|target|plan\w*|chahiye|chahta|chahti)\b|चाहिए", re.I)
 
 
@@ -70,6 +71,8 @@ def goal_asked(question: str, search_query: str = "", read: Intent | None = None
     if len(amts) == 1 and (m := _MULT.search(q)):
         k = 3 if re.search(r"trip|teen|तीन", m.group(0), re.I) else 2
         return GoalAsk(amts[0], amts[0] * k, months)
+    if read is not None and read.kind == "goal" and read.goal and not read.deposit and len(amts) == 1 and months and not _MONTHLY.search(q):
+        return GoalAsk(None, read.goal, months)  # in any wording: "20 lakh chahiye, aaj kitna dalun?"
     if len(amts) == 1 and months and _NEED_NOW.search(q) and _NEED_TARGET.search(q):
         return GoalAsk(None, amts[0], months)
     return None
@@ -95,17 +98,17 @@ T: dict[str, dict[str, str]] = {
     "no": {"en": "about **{s}** short of **{g}**.", "hi": "**{g}** से लगभग **{s}** कम।", "hinglish": "**{g}** se lagbhag **{s}** kam."},
     "need": {
         "en": "To have **{g}** in **{d}**, put about **{n}** in an AU FD today ({t}, **{r}** p.a.).",
-        "hi": "**{d}** में **{g}** पाने के लिए आज AU FD में लगभग **{n}** जमा करें ({t}, **{r}** सालाना)।",
-        "hinglish": "**{d}** mein **{g}** paane ke liye aaj AU FD mein lagbhag **{n}** jama karein ({t}, **{r}** p.a.).",
+        "hi": "**{d}** में **{g}** चाहिए, तो आज AU की FD में लगभग **{n}** जमा करने होंगे ({t} की FD पर **{r}** सालाना ब्याज)।",
+        "hinglish": "**{d}** mein **{g}** chahiye, toh aaj AU ki FD mein lagbhag **{n}** daalne honge ({t} ki FD par **{r}** saalana byaj).",
     },
     "need_senior": {
         "en": " A senior citizen would need about **{n}** (**{r}** p.a.).",
-        "hi": " वरिष्ठ नागरिक को लगभग **{n}** चाहिए (**{r}** सालाना)।",
+        "hi": " अगर FD वरिष्ठ नागरिक के नाम पर हो, तो लगभग **{n}** ही काफ़ी हैं (**{r}** सालाना)।",
         "hinglish": " Senior citizen ko lagbhag **{n}** chahiye (**{r}** p.a.).",
     },
     "estimate": {
         "en": "This is an estimate at today's published rates, before TDS, not a guarantee: the rate is fixed when you book, and AU's figure at booking is final.",
-        "hi": "यह आज की प्रकाशित दरों पर TDS से पहले का अनुमान है, गारंटी नहीं: दर बुकिंग के समय तय होती है और AU का आँकड़ा ही अंतिम है।",
+        "hi": "यह आज की दरों पर, TDS कटने से पहले का हिसाब है, गारंटी नहीं। असली दर FD खुलवाने के दिन तय होती है और AU की बताई रकम ही मान्य होगी।",
         "hinglish": "Yeh aaj ki published rates par TDS se pehle ka estimate hai, guarantee nahi: rate booking ke time fix hoti hai aur AU ka figure hi final hai.",
     },
     "table": {"en": "What {p} grows to, by tenure", "hi": "{p} अवधि के अनुसार कितना होगा", "hinglish": "{p} tenure ke hisaab se kitna banega"},

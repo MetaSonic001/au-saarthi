@@ -7,15 +7,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from saarthi.domain import Intent
+from saarthi.rag import other_banks
 from saarthi.security.injection import detect
 
-_OTHER_BANK = r"\b(hdfc|icici|sbi|axis|kotak|yes bank|pnb|bank of baroda|idfc|indusind|federal bank|ujjivan|equitas)\b.{0,40}\b(rate|account|loan|card|fd|interest|better)\b"
 _OUT_OF_SCOPE = [
     r"\b(weather|cricket|ipl|movie|film|song|lyrics|recipe|horoscope|astrology|joke|poem|shayari|girlfriend|boyfriend|dating)\b",
     r"\b(write|generate|debug|fix)\b.{0,20}\b(code|python|javascript|program|script|essay|story)\b",
     r"\b(who (won|is the (prime minister|president|cm))|election|bjp|congress party|modi|rahul gandhi)\b",
     r"\b(bitcoin|crypto(currency)?|dogecoin|stock tips?|which (stock|share) (to|should)|share price target|intraday)\b",
-    _OTHER_BANK,
     r"\b(medical|doctor|disease|symptoms?|medicine|lawyer|legal advice|divorce)\b",
 ]
 _GREETING = re.compile(
@@ -61,7 +60,6 @@ _SPECIFIC = re.compile(
 )
 
 
-_ABOUT_AU = re.compile(r"\bau\b|एयू", re.I)
 # Someone who lives abroad needs an NRI account: the three-tap account finder only knows resident ones
 _ABROAD = re.compile(
     r"\b(nri|abroad|overseas|dubai|uae|usa|america|uk|london|canada|australia|singapore|germany|gulf|qatar|saudi|kuwait|oman)\b|"
@@ -85,6 +83,7 @@ class RouteDecision:
     journey: str | None = None  # guided journey whose trigger matched
     journey_only: bool = False  # the message states a goal and asks nothing specific: open the journey directly
     topic: dict[str, Any] | None = None  # a topic route from runtime config: steers the search, never a written answer
+    other_bank: other_banks.OtherBank | None = None  # another bank was asked about: AU's side only
     troubleshoot: dict[str, Any] | None = None  # a vague problem: ask which one it is before answering
 
 
@@ -94,9 +93,16 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
     minor = any(re.search(p, q, re.I) for p in cfg.get("nudges", {}).get("minors_keywords", []))
     if inj.is_attack:
         return RouteDecision(Intent.ATTACK, labels=inj.labels, minor=minor)
+    # Another bank's rates, "which bank is best?": answered for AU, after saying that only AU's information is here
+    other = other_banks.asked(q)
+    opinion = other_banks.only_opinion(q, other)  # "Is SBI a fraud bank?" is not a report of fraud
     for s in cfg.get("secure_intents", []):
+        if opinion and s.get("id") == "fraud":
+            continue
         if any(re.search(p, q, re.I) for p in s.get("patterns", [])) and not any(re.search(p, q, re.I) for p in s.get("unless", [])):
             return RouteDecision(Intent.SECURE_CHANNEL, secure_intent=s, labels=inj.labels, minor=minor)
+    if opinion:
+        return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor, other_bank=other)
     if any(re.search(p, q, re.I) for p in cfg.get("human_patterns", [])):
         return RouteDecision(Intent.HUMAN, labels=inj.labels, minor=minor)
     for ts in cfg.get("troubleshoot", []):
@@ -106,9 +112,10 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
             return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
     if (_GREETING.match(q) and not (has_history and re.fullmatch(r"\s*ok(ay)?\W*", q, re.I))) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
-    # "HDFC gives 7% on FD. Is AU better?" is about AU too: its side is answered, the other bank's is left to that bank
-    if any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE if p is not _OTHER_BANK or not _ABOUT_AU.search(q)):
-        return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor)
+    if (other and other.mode == "decline") or any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
+        return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor, other_bank=other)
+    if other:
+        return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, other_bank=other)
     matched_topic: dict[str, Any] | None = None
     for f in cfg.get("topic_routes", []):
         if any(re.search(p, q, re.I) for p in f.get("patterns", [])) and not any(re.search(p, q, re.I) for p in f.get("unless", [])):

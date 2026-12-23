@@ -32,13 +32,27 @@ from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import blocks as blk
-from saarthi.rag import evidence, goal_fastpath, intent, loan_rates, prompts, rate_overview, rate_tables, savings_overview, tool_fastpaths, trace, verify
+from saarthi.rag import (
+    evidence,
+    goal_fastpath,
+    intent,
+    loan_rates,
+    other_banks,
+    prompts,
+    rate_overview,
+    rate_tables,
+    savings_overview,
+    tool_fastpaths,
+    trace,
+    verify,
+)
 from saarthi.rag.compare import facets
+from saarthi.rag.hindi_units import hindi_units, plain_labels
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import _RATE_Q, Retriever, internal_list
 from saarthi.rag.router import RouteDecision, lives_abroad, route
-from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_slab
+from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_row, special_slab
 from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security import pii
@@ -53,6 +67,7 @@ _PROMPT_REV = hashlib.sha256(
     + Path(savings_overview.__file__).read_bytes()
     + Path(tool_fastpaths.__file__).read_bytes()
     + Path(goal_fastpath.__file__).read_bytes()
+    + Path(other_banks.__file__).read_bytes()
     + Path(bank_tools.__file__).read_bytes()
     + Path(planning.__file__).read_bytes()
     + Path(loan_rates.__file__).read_bytes()
@@ -281,7 +296,7 @@ class Engine:
                 status=AnswerStatus.REFUSED,
                 intent=Intent.OUT_OF_SCOPE,
                 lang=lang,
-                text=msg("out_of_scope", lang.value),
+                text=other_banks.decline(decision.other_bank, lang.value) if decision.other_bank else msg("out_of_scope", lang.value),
                 followups=self._default_prompts(cfg, req.page_url, lang)[:3],
             )
         elif (
@@ -302,7 +317,14 @@ class Engine:
                 verified=True,
             )
         else:
-            ans = await self._information(req, question, lang, decision, cfg, version, sess, usage, timings, emit)
+            other = decision.other_bank
+            au_question = other_banks.for_au(question, other) if other else question
+            ans = await self._information(req, au_question, lang, decision, cfg, version, sess, usage, timings, emit)
+            if other and ans.intent == Intent.INFORMATION:
+                # Said by us, not left to the model: every answer that touches another bank starts by saying whose facts these are
+                said = ans.lang.value
+                found = ans.status == AnswerStatus.ANSWERED
+                ans.text = f"{other_banks.lead(other, said)}\n\n{ans.text}" if found else other_banks.decline(other, said)
 
         ans.notices = notices + ans.notices
         if not (decision.topic and decision.topic.get("minor")) and not decision.troubleshoot:
@@ -460,7 +482,8 @@ class Engine:
         history = sess.get("turns", [])[-6:]
         await self.sync()
 
-        cache_enabled = bool(features.get("answer_cache", True)) and not history and not req.simple
+        note = other_banks.note(decision.other_bank) if decision.other_bank else ""
+        cache_enabled = bool(features.get("answer_cache", True)) and not history and not req.simple and not note
         norm = _cache_norm(question) if cache_enabled else ""
 
         def _make_cache_key(lg: Lang) -> str:
@@ -538,6 +561,10 @@ class Engine:
             )
             a.pages = _page_hits(ranked_pages, a)
             a.search_query = search_query
+            if a.lang != Lang.EN:
+                a.text = plain_labels(a.text)
+            if a.lang == Lang.HI:
+                a.text = hindi_units(a.text)  # after the checks: "24 Months 1 Day to 30 Months" reads as Hindi
             return a
 
         timings["retrieve"] = round((time.perf_counter() - t) * 1000, 1)
@@ -826,7 +853,12 @@ class Engine:
         need = want.need if want else ""
         # "I live in the USA... can AU help me with this?": a situation to advise on, however the model labelled it
         use_agent = (
-            continuing or is_slot_fu or need in ("calculate", "advise") or bool(_SITUATION.search(question)) or (by_words and need not in ("fact", "howto"))
+            continuing
+            or (bool(note) and want is not None)
+            or is_slot_fu
+            or need in ("calculate", "advise")
+            or bool(_SITUATION.search(question))
+            or (by_words and need not in ("fact", "howto"))
         )
         agent_tried = False
 
@@ -852,6 +884,7 @@ class Engine:
                 customer_text=" . ".join([*said, question]),
                 sess=sess,
                 plan=plan if continuing else None,
+                note=note,
             )
             if got is None:
                 return None
@@ -906,6 +939,7 @@ class Engine:
                 tenure_rows=ev.rows,
                 tables=ev.payload,
                 compare=facets(question) or facets(search_query),
+                note=note,
             )
             trace.note("prompt", attempt=attempt, messages=msgs)
             try:
@@ -1099,10 +1133,11 @@ class Engine:
         customer_text: str,
         sess: dict[str, Any],
         plan: list[dict[str, Any]] | None = None,
+        note: str = "",
     ) -> Answer | None:
         """One bounded agent run with the tools that fit the question; None when it could not answer."""
         agent_cfg = cfg.get("agent") or {}
-        sources, sid_map, neighbours = self._sources(chunks)
+        sources, sid_map, neighbours = self._sources(chunks, asked=f"{question} {customer_text}")
         ledger = ag.EvidenceLedger(sources=sources, sid_map=sid_map, neighbours=neighbours)
         runner = ag.AgentRunner(
             self.rt.llm,
@@ -1128,6 +1163,7 @@ class Engine:
             customer=customer,
             customer_text=customer_text,
             plan=plan,
+            note=note,
             tool_names=tools,
             trusted_link=self.rt.rules.is_trusted_link,
             breaker_open=self.breaker.is_open,
@@ -1169,7 +1205,7 @@ class Engine:
         when = f" ({t.effective})" if t.effective else ""
         text = {
             "en": f"Here is AU's published table: {t.heading}{when}. {cite}",
-            "hi": f"AU की प्रकाशित तालिका: {t.heading}{when}। {cite}",
+            "hi": f"AU की तालिका: {t.heading}{when}। {cite}",
             "hinglish": f"AU ki published table: {t.heading}{when}. {cite}",
         }[lang.value]
         return {"answerable": True, "answer": text, "simple": None, "followups": [], "action_ids": [], "quoted_row": True}
@@ -1217,7 +1253,8 @@ class Engine:
         )
 
     # ------------------------------------------------------------------ composition
-    def _sources(self, chunks: list[RetrievedChunk]) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, list[str]]]:
+    def _sources(self, chunks: list[RetrievedChunk], asked: str | None = None) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, list[str]]]:
+        """The sentences the model may cite. With `asked`, rates for special deposits it didn't ask about are left out."""
         sources: list[dict[str, Any]] = []
         sid_map: dict[str, dict[str, Any]] = {}
         neighbours: dict[str, list[str]] = {}
@@ -1230,7 +1267,7 @@ class Engine:
             # in the content radar); answering from them would quote an expired rate as current.
             expired = {x["sentence_id"] for x in stale_dates(c, date.today())}
             for s in c.sentences:
-                if s.id in expired:
+                if s.id in expired or (asked is not None and special_row(c, s.text, asked)):
                     continue
                 n += 1
                 sid = f"S{n}"

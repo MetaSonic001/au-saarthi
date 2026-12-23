@@ -8,6 +8,7 @@ engine works out which rows contain the asked tenure and tells the model their i
 from __future__ import annotations
 
 import re
+from typing import Any
 
 _DAYS_PER_MONTH = 365 / 12
 _Y_UNIT = r"(?:years?|yrs?|y|saal|sal|varsh|वर्ष|साल)"
@@ -258,6 +259,13 @@ def special_slab(heading: str, question: str) -> bool:
     """A table for a special variant (non-callable, ≥ ₹1 crore, bulk, green, FCNR) the customer didn't ask about."""
     m = _SLAB.search(heading or "")
     return bool(m) and not re.search(r"crore|bulk|non[- ]?callable|green|fcnr|tax|nri", question or "", re.I)
+
+
+def special_row(chunk: Any, text: str, asked: str) -> bool:
+    """A rate row from such a table. The agent never sees one unasked: a 7.70% for ₹1 crore is not a customer's rate."""
+    if not special_slab(f"{chunk.title} {chunk.section}", asked) or not re.search(r"\d\s*%", text):
+        return False
+    return max((float(n.replace(",", "")) for n in re.findall(r"\d[\d,]{7,}", asked)), default=0) < 1e7
 
 
 def matching_rows(question: str, search_query: str, sentences: dict[str, str]) -> list[str]:

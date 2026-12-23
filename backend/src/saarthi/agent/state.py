@@ -384,7 +384,7 @@ def build_clarification(
             ]
         text = {
             "en": f"Sure — to calculate your **{prod_lbl}**" + (f" for **{amt_txt}**" if amt_txt else "") + ", what tenure do you have in mind?",
-            "hi": f"ज़रूर — **{prod_lbl}**" + (f" (**{amt_txt}**)" if amt_txt else "") + " की गणना के लिए आप कौन सी अवधि सोच रहे हैं?",
+            "hi": f"ज़रूर — **{prod_lbl}**" + (f" (**{amt_txt}**)" if amt_txt else "") + ": कितने समय के लिए सोच रहे हैं?",
             "hinglish": f"Bilkul — **{prod_lbl}**"
             + (f" (**{amt_txt}**)" if amt_txt else "")
             + " calculate karne ke liye kitne time ke liye rakhna chahte hain?",
@@ -398,7 +398,7 @@ def build_clarification(
         ]
         text = {
             "en": f"Sure — what annual interest rate should I use for the **{amt_txt or prod_lbl}** EMI calculation?",
-            "hi": f"ज़रूर — **{amt_txt or prod_lbl}** EMI गणना के लिए कौन सी सालाना ब्याज दर मानूँ?",
+            "hi": f"ज़रूर — **{amt_txt or prod_lbl}** की EMI किस सालाना ब्याज दर पर निकालें?",
             "hinglish": f"Bilkul — **{amt_txt or prod_lbl}** EMI calculation ke liye kaunsa annual interest rate use karun?",
         }[L]
     else:  # amount

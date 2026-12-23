@@ -148,7 +148,7 @@ def _render_tool_fallback(ledger: EvidenceLedger, lang: Lang, trusted_link: Any,
     sm = res.summary
     bullets: list[str] = []
     if res.calculator == "expression":
-        lbl = str(sm.get("label") or "").strip() or {"en": "Calculated result", "hi": "गणना परिणाम", "hinglish": "Calculated result"}[L]
+        lbl = str(sm.get("label") or "").strip() or {"en": "Calculated result", "hi": "हिसाब", "hinglish": "Calculated result"}[L]
         if isinstance(sm.get("result"), (int, float)):
             bullets.append(f"- **{lbl}:** **{_fmt_calc_value(float(sm['result']), lbl)}**")
     else:
@@ -265,7 +265,7 @@ def _render_tool_fallback(ledger: EvidenceLedger, lang: Lang, trusted_link: Any,
             if isinstance(esm.get("result"), (int, float)) and not isinstance(esm.get("result"), bool):
                 eval_num = float(esm["result"])
                 if not (res.calculator in ("real_return", "effective_yield") and abs(eval_num) < 1):
-                    elbl = str(esm.get("label") or "").strip() or {"en": "Calculated result", "hi": "गणना परिणाम", "hinglish": "Calculated result"}[L]
+                    elbl = str(esm.get("label") or "").strip() or {"en": "Calculated result", "hi": "हिसाब", "hinglish": "Calculated result"}[L]
                     bullets.append(f"- **{elbl}:** **{_fmt_calc_value(eval_num, elbl)}**")
     title = res.title
     if res.kpis:  # planning tools carry their own headline figures, labelled in each language
@@ -411,6 +411,7 @@ class AgentRunner:
         customer: dict[str, Any] | None = None,
         customer_text: str = "",
         plan: list[dict[str, Any]] | None = None,
+        note: str = "",
         tool_names: list[str] | None = None,
         trusted_link: Any = lambda _u: True,
         breaker_open: bool = False,
@@ -433,6 +434,7 @@ class AgentRunner:
             slots=slots_summary,
             customer=customer,
             plan=plan,
+            note=note,
         )
         ctx = ToolContext(
             reader=self.reader,

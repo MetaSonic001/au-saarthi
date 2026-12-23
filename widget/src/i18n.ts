@@ -179,7 +179,7 @@ const S = {
   reachGoal: { en: "Reach goal", hi: "लक्ष्य पूरा करें", hinglish: "Goal poora karein" },
   scheduleShow: { en: "Show schedule", hi: "शेड्यूल देखें", hinglish: "Schedule dekhein" },
   scheduleHide: { en: "Hide schedule", hi: "शेड्यूल छिपाएँ", hinglish: "Schedule chhupayein" },
-  assumptions: { en: "Assumptions", hi: "मान्यताएँ", hinglish: "Assumptions" },
+  assumptions: { en: "Assumptions", hi: "यह मानकर", hinglish: "Assumptions" },
   otherOptions: { en: "Other rates and tenures", hi: "दूसरी दरें और अवधि", hinglish: "Dusre rates aur tenure" },
   earnMore: { en: "Earn more", hi: "ज़्यादा कमाएँ", hinglish: "Zyada kamayein" },
   dicgcOk: { en: "Within ₹5L DICGC cover", hi: "₹5 लाख DICGC कवर के अंदर", hinglish: "₹5L DICGC cover ke andar" },

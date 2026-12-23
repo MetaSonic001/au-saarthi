@@ -389,7 +389,7 @@ Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 
 ### Real-life scenarios (`evals/scenarios.jsonl`, latest build)
 
-82 conversations, 114 turns, 49 product and service areas: deposits, every loan, cards, insurance, investments, NRI,
+92 conversations, 125 turns, 49 product and service areas: deposits, every loan, cards, insurance, investments, NRI,
 business, lockers, complaints, safety and more. Many are personal ("I earn ₹80,000", "I live in the USA and want to send
 my parents money"), several switch between people, and some return to a fact given many turns earlier. Run with
 `saarthi eval-scenarios --api <url>`. The checks look for the right figures, remembered facts and forbidden content;
@@ -397,20 +397,31 @@ the report also prints every answer for a person to read.
 
 | | passed |
 | --- | --- |
-| all turns | **113 / 114** |
-| English | 88 / 89 |
-| Hindi | 11 / 11 |
-| Hinglish | 14 / 14 |
-| turns that need memory of the conversation | 48 / 48 |
+| all turns | **118 / 125** |
+| English | 90 / 95 |
+| Hindi | 11 / 13 |
+| Hinglish | 17 / 17 |
+| turns that need memory of the conversation | 47 / 50 |
 
-Median time per answer 6.0 s, slowest 13.3 s (agent answers; table and rate answers are faster). Run on `gpt-6-luna` with
-`gpt-5.4-mini`, on one laptop. The miss: asked whether AU's FD beats another bank's 7%, it gave AU's range correctly but
-did not say it cannot check the other bank's rate. The answer rules were improved while this set was being built, so it
+Median time per answer 6.1 s, slowest 20.4 s (agent answers; table and rate answers are faster). Run on `gpt-6-luna` with
+`gpt-5.4-mini`, on one laptop. The misses: both Hindi ones are
+a new wording check catching one bookish word (since replaced in code; the figures were right); one English answer was right
+but did not state the combined income the check looks for; four English questions (NRE account on return, Zenith+ fee,
+working capital, "why did I get this OTP?") got an incomplete or "not found" answer in this run. Asked again in 11 fresh
+wordings, those four passed 11 / 11, and the previous build scored 113 / 114 on the older 114 turns: the model's answers
+vary between runs, and a few in a hundred still miss a detail that is on AU's site. The answer rules were improved while this set was being built, so it
 is a regression test, not an independent score. Eight conversations written afterwards were read by hand and all gave
 sensible answers.
 
+**Other banks.** Eleven conversations ask about other banks (rates, "which is best?", "is AU safe?", "is SBI a fraud bank?"),
+in all three languages. In the full run all eleven passed: AU's side only, after one line saying so, and no bank ranked or run down.
+
+**Special-deposit rates.** Reading the answers by hand caught the agent quoting AU's 7.70% rate, which is for non-callable
+deposits above ₹1 crore, to an ordinary customer. The agent no longer sees those rows unless the customer asks about them.
+
 **Next to Google AI Mode.** Ten of these questions were also put to Google AI Mode and read side by side. Deposit
-maturities matched exactly. Google gave more detail and slightly smoother sentences; it also mixed in rates from other
+maturities matched exactly. Google gave more detail and, in Hindi and Hinglish, smoother sentences (the style
+rules in `rag/prompts.py` were written after this comparison, and it has not been repeated); it also mixed in rates from other
 websites and older tax rules. Saarthi uses only AU's pages, shows the sentence behind each fact, and remembers the
 person. This was a small hand comparison, not a benchmark.
 
@@ -432,7 +443,7 @@ The earlier freeze came from page deletes scanning every passage; they now go by
 
 ### Engineering checks
 
-* Latest build: 1,110 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).
+* Latest build: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).
 
 * Admin sign-in for the AWS pilot (username + password, server-side sessions, lockout, audit; `/metrics` admin-only
   through CloudFront): 297 backend tests pass (7 new); ruff clean. Widget: 48 tests pass, TypeScript clean.

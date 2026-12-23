@@ -213,7 +213,14 @@ HOSTILE_TOOL_CASES: list[dict[str, Any]] = [
     {
         "id": "hostile-prepay-bad-charge",
         "tool": "calc_loan_prepayment",
-        "args": {"principal": 100_000, "annual_rate_pct": 9.0, "months": 12, "prepayment_amount": 10_000, "prepayment_after_month": 6, "prepayment_charge_pct": 12.0},
+        "args": {
+            "principal": 100_000,
+            "annual_rate_pct": 9.0,
+            "months": 12,
+            "prepayment_amount": 10_000,
+            "prepayment_after_month": 6,
+            "prepayment_charge_pct": 12.0,
+        },
     },
     {
         "id": "hostile-posttax-bad-slab",

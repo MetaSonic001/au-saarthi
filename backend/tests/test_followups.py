@@ -195,7 +195,7 @@ def test_other_banks_and_people_abroad_reach_the_answer_path() -> None:
 
     cfg = yaml.safe_load((DATA_DIR / "runtime_config.yaml").read_text(encoding="utf-8"))
     assert route("HDFC gives 7% on FD. Is AU better?", cfg).intent is Intent.INFORMATION
-    assert route("What is the HDFC FD rate?", cfg).intent is Intent.OUT_OF_SCOPE
+    assert route("What is the HDFC FD rate?", cfg).other_bank.names == ("HDFC Bank",)
     assert not route("मेरे पिता दुबई में रहते हैं, उनके लिए कौन सा खाता सही है?", cfg).journey_only
     assert route("Which account is right for me?", cfg).journey_only
 

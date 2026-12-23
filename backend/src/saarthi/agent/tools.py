@@ -19,6 +19,7 @@ from saarthi.domain import Card
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
 from saarthi.rag.retriever import Retriever
+from saarthi.rag.tenure import special_row
 from saarthi.rag.verify import _normalize_digits, calc_result_numbers, number_values
 
 # Deposit calculators whose rate arguments must match AU's published tables (via `lookup_rate`),
@@ -470,6 +471,8 @@ async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence
         # the sentences that carry the query's words, not whichever come first in the passage
         ranked = bank_tools.rank_sentences(bank_tools.current_sentences([c]), words)[:6]
         for _, s, _c in sorted(ranked, key=lambda x: x[1].id):
+            if special_row(c, s.text, f"{ctx.question} {ctx.customer_text}"):
+                continue
             sid = ctx.ledger.add_source(s, c)
             source_ids.append(sid)
             hits.append({"id": sid, "title": c.title, "url": c.url, "text": s.text[:320]})

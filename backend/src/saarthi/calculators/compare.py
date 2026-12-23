@@ -352,8 +352,7 @@ def compare_savings_vs_fd(
         raise ValueError("Balance cannot be negative.")
     if balance >= RETAIL_FD_MAX_EXCLUSIVE:
         raise ValueError(
-            "Retail FD comparison applies only to balances below ₹3 crore. "
-            "For ₹3 crore and above, please refer to AU's Bulk Fixed Deposit interest rates."
+            "Retail FD comparison applies only to balances below ₹3 crore. For ₹3 crore and above, please refer to AU's Bulk Fixed Deposit interest rates."
         )
     if months < 1 or months > 120:
         raise ValueError("Comparison horizon must be between 1 and 120 months.")
@@ -387,11 +386,7 @@ def compare_savings_vs_fd(
     alternatives: list[dict[str, Any]] = []
     seen_rates: set[float] = {fd_rate}
     # Sort by start day ascending so the closest step-up (e.g. "12 Months 1 Day") appears first.
-    longer = [
-        r
-        for r in norm_rows
-        if r["lo_days"] > want_days and r["lo_days"] <= want_days + 365 and r["rate"] > fd_rate + 1e-6
-    ]
+    longer = [r for r in norm_rows if r["lo_days"] > want_days and r["lo_days"] <= want_days + 365 and r["rate"] > fd_rate + 1e-6]
     longer.sort(key=lambda r: (r["lo_days"], -r["rate"]))
     for cand in longer:
         if cand["rate"] in seen_rates:

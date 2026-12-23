@@ -430,7 +430,7 @@ async def build_savings_vs_fd(
             "rows": tbl_rows,
             "caption": {
                 "en": "Pre-tax illustration from AU's published rates — not advice",
-                "hi": "AU की प्रकाशित दरों से कर-पूर्व उदाहरण — सलाह नहीं",
+                "hi": "AU की दरों से TDS से पहले का उदाहरण — सलाह नहीं",
                 "hinglish": "AU ki published rates se pre-tax illustration — advice nahi",
             }[L],
             "source": {
@@ -675,6 +675,8 @@ def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float
         ("msme", "business"),
         ("two wheeler", "two_wheeler"),
         ("bike", "two_wheeler"),
+        ("tractor", "car"),  # AU lists tractor loans under its vehicle loans
+        ("ट्रैक्टर", "car"),
     ):
         if kw in low:
             loan_type = lt
@@ -779,7 +781,7 @@ async def build_emi_from_index(
             "Adjust the slider below for your sanctioned rate."
         ),
         "hi": (
-            f"अनुमानित EMI: **~{ro.inr(sm['emi'])}/माह** — **{ro.inr(principal)}**, **{dur_lbl}**, AU की प्रकाशित दर **{rate:.2f}%** सालाना [{n}] "
+            f"अनुमानित EMI: **~{ro.inr(sm['emi'])}/माह** — **{ro.inr(principal)}**, **{dur_lbl}**, AU की दर **{rate:.2f}%** सालाना [{n}] "
             f"(ब्याज **~{ro.inr(sm['total_interest'])}**, कुल **~{ro.inr(sm['total_payable'])}**)। अपनी दर के लिए स्लाइडर बदलें।"
         ),
         "hinglish": (
@@ -801,7 +803,7 @@ async def build_emi_from_index(
         avg = found[3] == "average" or "average" in found[3]
         basis = {
             "en": "the average" if avg else "AU's published rate",
-            "hi": "औसत दर" if avg else "AU की प्रकाशित दर",
+            "hi": "औसत दर" if avg else "AU की दर",
             "hinglish": "Average rate" if avg else "AU ke published rate",
         }[L]
         period_hi, period_hing = period.replace(" to ", " से "), period.replace(" to ", " se ")
@@ -813,7 +815,7 @@ async def build_emi_from_index(
                 f"total {ro.inr(sm['total_payable'])}). Your rate is set when the loan is approved; move the slider to try yours."
             ),
             "hi": (
-                f"**{ro.inr(principal)}** के लोन पर **{dur_lbl}** के लिए आपकी EMI लगभग **{lo} से {hi} प्रति माह** होगी, जो आपको मिली दर पर निर्भर है: "
+                f"**{ro.inr(principal)}** के लोन पर **{dur_lbl}** के लिए आपकी EMI लगभग **{lo} से {hi} हर महीने** होगी, जो आपको मिली दर पर निर्भर है: "
                 f"AU ने {period_hi} के बीच {name} लोन पर **{row.low:.2f}% से {row.high:.2f}%** सालाना ब्याज लिया [{k}]।\n\n"
                 f"{basis} **{rate:.2f}%** [{n}] पर यह लगभग **{ro.inr(sm['emi'])}/माह** है (ब्याज {ro.inr(sm['total_interest'])}, "
                 f"कुल {ro.inr(sm['total_payable'])})। आपकी दर लोन मंज़ूर होने पर तय होती है; अपनी दर के लिए स्लाइडर बदलें।"
@@ -1142,7 +1144,7 @@ async def build_monthly_income(
     full_when = reg.effective or ""
     tenure = focus["row"].tenure
     rate_word = {"en": "published monthly payout rates" if published else "published FD rates (as monthly payout, RBI discounted method)",
-                 "hi": "प्रकाशित मासिक-भुगतान दरों" if published else "प्रकाशित FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
+                 "hi": "AU की मासिक-भुगतान दरों" if published else "AU की FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
                  "hinglish": "published monthly payout rates" if published else "published FD rates (monthly payout, RBI discounted method)"}[L]  # fmt: skip
     m_txt = f"{focus['m_rate']:g}%"
     sen_line = (
@@ -1267,12 +1269,12 @@ async def build_monthly_income(
         ],
         "hi": [
             (
-                f"मासिक राशि = {ro.inr(amount)} × उस अवधि की AU की प्रकाशित मासिक-भुगतान दर ÷ 12। TDS से पहले का अनुमान।"
+                f"मासिक राशि = {ro.inr(amount)} × उस अवधि की AU की मासिक-भुगतान दर ÷ 12। TDS से पहले का अनुमान।"
                 if published
                 else f"मासिक राशि = {ro.inr(amount)} × AU की तिमाही कार्ड दर के बराबर मासिक दर (RBI डिस्काउंटेड तरीका)। TDS से पहले का अनुमान।"
             ),
             "मासिक भुगतान 3 महीने से ज़्यादा की अवधि पर मिलता है; वरिष्ठ नागरिक कॉलम निवासी वरिष्ठ नागरिकों के लिए है।",
-            "यह AU की प्रकाशित दरों पर आधारित सामान्य जानकारी है, व्यक्तिगत वित्तीय सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
+            "यह AU की दरों पर आधारित सामान्य जानकारी है, निजी सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
         ],
         "hinglish": [
             (
@@ -1556,9 +1558,9 @@ async def build_income_target(
             f"Check: {ro.inr(dep)} × {rate:g}% ÷ 12 ≈ {ro.inr(pays)} a month."
         ),
         "hi": (
-            f"AU की **मासिक ब्याज (monthly payout) FD** से{who} {goal} ब्याज पाने के लिए लगभग **{_short_inr(dep, L)}** ({ro.inr(dep)}) जमा करने होंगे, "
-            f"**{tenure}** के लिए (सबसे कम राशि वाली अवधि), AU की प्रकाशित मासिक-भुगतान दर **{rate:g}%** पर।{ref(n_focus)} "
-            f"जाँच: {ro.inr(dep)} × {rate:g}% ÷ 12 ≈ {ro.inr(pays)} महीना।"
+            f"AU की **हर महीने ब्याज देने वाली FD** से{who} {goal} ब्याज चाहिए, तो लगभग **{_short_inr(dep, L)}** ({ro.inr(dep)}) जमा करने होंगे। "
+            f"यह **{tenure}** की FD पर है, जिसमें सबसे कम रकम लगती है; इस पर AU की दर **{rate:g}%** है।{ref(n_focus)} "
+            f"हिसाब: {ro.inr(dep)} × {rate:g}% ÷ 12 ≈ {ro.inr(pays)} महीना।"
         ),
         "hinglish": (
             f"AU ki **monthly payout FD** se{who} {goal} interest ke liye aapko lagbhag **{_short_inr(dep, L)}** ({ro.inr(dep)}) deposit karne honge, "
@@ -1583,7 +1585,7 @@ async def build_income_target(
         }[L]
     if terms:
         text += {"en": f"\n\nAU pays the interest out every month instead of at maturity.{ref(n_term)} The table shows the deposit needed for every tenure.",
-                 "hi": f"\n\nइसमें ब्याज मैच्योरिटी के बजाय हर महीने मिलता है।{ref(n_term)} हर अवधि के लिए ज़रूरी राशि तालिका में है।",
+                 "hi": f"\n\nइस FD में ब्याज आखिर में नहीं, हर महीने मिलता है।{ref(n_term)} बाकी अवधियों में कितनी रकम लगेगी, यह नीचे टेबल में है।",
                  "hinglish": f"\n\nIsme interest maturity ke bajaye har mahine milta hai.{ref(n_term)} Har tenure ke liye zaroori amount table mein hai."}[L]  # fmt: skip
 
     has_sen = any(x["sen"] for x in rows) and not all(x["reg"]["bulk"] and x["sen"] and x["sen"]["bulk"] for x in rows)
@@ -1615,10 +1617,10 @@ async def build_income_target(
             "General information from AU's published rates, not personalised financial advice; the rate that applies is the one on the day you book.",
         ],
         "hi": [
-            f"ज़रूरी राशि = {ro.inr(round(monthly))} × 12 ÷ उस अवधि की AU की प्रकाशित मासिक-भुगतान दर, अगले ₹1,000 तक। TDS से पहले।",
+            f"ज़रूरी राशि = {ro.inr(round(monthly))} × 12 ÷ उस अवधि की AU की मासिक-भुगतान दर, अगले ₹1,000 तक। TDS से पहले।",
             *(["₹3 करोड़ और ऊपर की राशि पर AU की बल्क मासिक-भुगतान दरें (उस स्लैब की) लागू हैं।"] if any_bulk else []),
             "मासिक भुगतान 3 महीने से ज़्यादा की अवधि पर मिलता है।",
-            "यह AU की प्रकाशित दरों पर आधारित सामान्य जानकारी है, व्यक्तिगत वित्तीय सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
+            "यह AU की दरों पर आधारित सामान्य जानकारी है, निजी सलाह नहीं; FD बुक करने के दिन की दर लागू होती है।",
         ],
         "hinglish": [
             f"Deposit needed = {ro.inr(round(monthly))} × 12 ÷ us tenure ki AU published monthly-payout rate, agle ₹1,000 tak. TDS se pehle.",

@@ -191,10 +191,7 @@ def calc_real_return(
 
     return CalcResult(
         calculator="real_return",
-        title=(
-            f"Real Return ({nominal_rate_pct:.2f}% vs {inflation_pct:.2f}% inflation"
-            + (f", {tax_slab_pct}% tax)" if tax_slab_pct is not None else ")")
-        ),
+        title=(f"Real Return ({nominal_rate_pct:.2f}% vs {inflation_pct:.2f}% inflation" + (f", {tax_slab_pct}% tax)" if tax_slab_pct is not None else ")")),
         inputs={
             "nominal_rate_pct": nominal_rate_pct,
             "inflation_pct": inflation_pct,
@@ -206,18 +203,12 @@ def calc_real_return(
             tenure_band="Annual",
             compounding=1,
             source=citation,
-            text=(
-                f"{summary['post_tax_real_rate_pct']:.2f}% post-tax real p.a."
-                if tax_slab_pct is not None
-                else f"{summary['real_rate_pct']:.2f}% real p.a."
-            ),
+            text=(f"{summary['post_tax_real_rate_pct']:.2f}% post-tax real p.a." if tax_slab_pct is not None else f"{summary['real_rate_pct']:.2f}% real p.a."),
         ),
         summary=summary,
         schedule=[],
         tax_and_safety=(
-            {"note": "TDS is not final tax; actual post-tax return depends on total taxable income and deductions."}
-            if tax_slab_pct is not None
-            else {}
+            {"note": "TDS is not final tax; actual post-tax return depends on total taxable income and deductions."} if tax_slab_pct is not None else {}
         ),
         alternatives=[],
         assumptions=assumptions,

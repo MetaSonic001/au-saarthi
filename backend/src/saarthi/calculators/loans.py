@@ -133,7 +133,9 @@ def calc_emi(
             "annual_rate_pct": round(annual_rate_pct, 4),
             "months": months,
         },
-        rate_used=_rate_used_obj(annual_rate_pct, tenure_band=f"{months} months", compounding=12, source=citation, text=f"{annual_rate_pct:.2f}% p.a. (reducing balance)"),
+        rate_used=_rate_used_obj(
+            annual_rate_pct, tenure_band=f"{months} months", compounding=12, source=citation, text=f"{annual_rate_pct:.2f}% p.a. (reducing balance)"
+        ),
         summary={
             "emi": _r2(emi),
             "principal": _r2(principal),
@@ -273,12 +275,7 @@ def calc_loan_prepayment(
         raise ValueError("Loan tenure must be a whole number of months between 2 and 360 for prepayment.")
     if prepayment_amount <= 0 or prepayment_amount > principal:
         raise ValueError("Prepayment amount must be greater than ₹0 and at most the loan principal.")
-    if (
-        type(prepayment_after_month) is bool
-        or not isinstance(prepayment_after_month, int)
-        or prepayment_after_month < 1
-        or prepayment_after_month >= months
-    ):
+    if type(prepayment_after_month) is bool or not isinstance(prepayment_after_month, int) or prepayment_after_month < 1 or prepayment_after_month >= months:
         raise ValueError(f"prepayment_after_month must be an integer between 1 and {months - 1}.")
     if mode not in ("reduce_tenure", "reduce_emi", "both"):
         raise ValueError("mode must be 'reduce_tenure', 'reduce_emi', or 'both'.")

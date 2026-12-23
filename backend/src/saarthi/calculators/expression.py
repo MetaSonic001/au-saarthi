@@ -185,8 +185,7 @@ def _eval_numeric_node(
         if not allow_seq:
             if _COMMA_NUMBER_RE.search(ast.unparse(node)) or isinstance(node, ast.Tuple):
                 raise ValueError(
-                    "Tuple/list literals are only allowed as arguments to min, max, or sum. "
-                    "Do not use commas in numbers (write 1100000 not 11,00,000)."
+                    "Tuple/list literals are only allowed as arguments to min, max, or sum. Do not use commas in numbers (write 1100000 not 11,00,000)."
                 )
             raise ValueError("List literals are only allowed as arguments to min, max, or sum.")
         return [_expect_scalar(_eval_numeric_node(elt, env, steps, step_dp)) for elt in node.elts]

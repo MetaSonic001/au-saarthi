@@ -213,17 +213,17 @@ T = {
     },
     "fd_disclaimer": {
         "en": "Illustration only, at the cited rate with quarterly compounding. Actual maturity, TDS and premature-withdrawal rules are as per AU's terms.",
-        "hi": "केवल उदाहरण: दी गई दर पर तिमाही चक्रवृद्धि। वास्तविक परिपक्वता राशि, TDS और समय से पहले निकासी के नियम AU की शर्तों के अनुसार।",
+        "hi": "सिर्फ़ उदाहरण: इस दर पर हर तिमाही ब्याज जुड़ता है। असल में मिलने वाली रकम, TDS और समय से पहले पैसा निकालने के नियम AU की शर्तों के अनुसार।",
         "hinglish": "Sirf illustration: di gayi rate par quarterly compounding. Asli maturity, TDS aur premature withdrawal rules AU ki terms ke hisaab se.",
     },
     "monthly_disclaimer": {
         "en": "Illustration only: monthly interest at the cited monthly-payout rate. Actual payouts and TDS are as per AU's terms.",
-        "hi": "केवल उदाहरण: दी गई मासिक-भुगतान दर पर मासिक ब्याज। वास्तविक भुगतान और TDS AU की शर्तों के अनुसार।",
+        "hi": "सिर्फ़ उदाहरण: इस दर पर हर महीने का ब्याज। असल में मिलने वाली रकम और TDS AU की शर्तों के अनुसार।",
         "hinglish": "Sirf illustration: di gayi monthly-payout rate par monthly interest. Asli payout aur TDS AU ki terms ke hisaab se.",
     },
     "rd_disclaimer": {
         "en": "Illustration only, at the cited rate compounded quarterly (as AU's RD terms state). Actual maturity and TDS are as per AU's terms.",
-        "hi": "केवल उदाहरण: दी गई दर पर तिमाही चक्रवृद्धि (AU की RD शर्तों के अनुसार)। वास्तविक परिपक्वता और TDS AU की शर्तों के अनुसार।",
+        "hi": "सिर्फ़ उदाहरण: इस दर पर हर तिमाही ब्याज जुड़ता है (AU की RD शर्तों के अनुसार)। असल में मिलने वाली रकम और TDS AU की शर्तों के अनुसार।",
         "hinglish": "Sirf illustration: di gayi rate par quarterly compounding (AU ki RD terms ke hisaab se). Asli maturity aur TDS AU ki terms ke hisaab se.",
     },
 }

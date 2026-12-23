@@ -176,7 +176,7 @@ T: dict[str, dict[str, str]] = {
     },
     "illustration": {
         "en": "An illustration from AU's published rates, not an offer. The bank's own figure at booking is final.",
-        "hi": "यह AU की प्रकाशित दरों से एक उदाहरण है, ऑफ़र नहीं। बुकिंग पर बैंक का आँकड़ा ही अंतिम है।",
+        "hi": "यह AU की दरों से एक उदाहरण है, ऑफ़र नहीं। बुकिंग पर बैंक का आँकड़ा ही अंतिम है।",
         "hinglish": "Yeh AU ki published rates se ek udaharan hai, offer nahi. Booking par bank ka figure hi final hai.",
     },
     "cmp_lead": {
@@ -261,7 +261,7 @@ _OTHER_SUBJECT = re.compile(
 STANCE_LEAD = {
     "future": {
         "en": "AU publishes only the rates in force today; it doesn't announce future rates, and rates can change at any time. Today's rates:",
-        "hi": "AU सिर्फ़ आज लागू दरें प्रकाशित करता है; आगे की दरें घोषित नहीं होतीं और दरें कभी भी बदल सकती हैं। आज की दरें:",
+        "hi": "AU सिर्फ़ आज लागू दरें ही बताता है; आगे की दरें घोषित नहीं होतीं और दरें कभी भी बदल सकती हैं। आज की दरें:",
         "hinglish": "AU sirf aaj ki lagu rates publish karta hai; future rates announce nahi hoti aur rates kabhi bhi badal sakti hain. Aaj ki rates:",
     },
     "guarantee": {
@@ -763,7 +763,7 @@ async def compare(
 T_BULK = {
     "lead": {
         "en": "**{amt}** is a bulk deposit (₹3 crore and above), so AU's retail FD rates don't apply; bulk deposits have their own published rates.",
-        "hi": "**{amt}** बल्क जमा है (₹3 करोड़ और अधिक), इसलिए AU की रिटेल FD दरें लागू नहीं होतीं; बल्क जमा की अपनी प्रकाशित दरें हैं।",
+        "hi": "**{amt}** बल्क जमा है (₹3 करोड़ और अधिक), इसलिए AU की रिटेल FD दरें लागू नहीं होतीं; बल्क जमा की अपनी अलग दरें हैं।",
         "hinglish": "**{amt}** bulk deposit hai (₹3 crore aur usse zyada), isliye AU ki retail FD rates lagu nahi hoti; bulk deposits ki apni published rates hain.",
     },
     "at": {
@@ -856,7 +856,7 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
 _CLAIM = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|percent\b|per cent\b|प्रतिशत|फ़?ीसदी)", re.I)
 _CLAIM_TEXT = {
     "en": "AU's published FD rates don't go up to {c}.",
-    "hi": "AU की प्रकाशित FD दरें {c} तक नहीं जातीं।",
+    "hi": "AU की FD दरें {c} तक नहीं जातीं।",
     "hinglish": "AU ki published FD rates {c} tak nahi jaati.",
 }
 

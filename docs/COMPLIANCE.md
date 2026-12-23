@@ -11,7 +11,8 @@ Intelligence in the Financial Sector, 2026** (RAAI, RBI/2026-27/327): voluntary 
 FREE-AI report and points to the Model Risk Management guidance, the IT outsourcing and IT governance directions and
 the DPDP Act. Section 5 maps it paragraph by paragraph. Other instruments identified during research (see `ARCHITECTURE.md`, compliance summary): RBI model-risk
 guidance (AI disclosure, human option, kill switch), RBI responsible-business-conduct directions for SFBs and CCPA
-2023 (no dark patterns), the DPDP Act 2023 and Rules 2025. Confirm the current versions with AU compliance.
+2023 (no dark patterns; the 2026 amendment for Small Finance Banks, RBI/2026-27/116, adds a dark-pattern list, mis-selling and
+explicit-consent rules, which the no-pressure buttons and the no-contact-details rule above are written for), the DPDP Act 2023 and Rules 2025. Confirm the current versions with AU compliance.
 
 ## 1. What Saarthi will and won't do
 | Rule | How it is enforced |
@@ -19,6 +20,8 @@ guidance (AI disclosure, human option, kill switch), RBI responsible-business-co
 | Answers only from AU's public website | Retrieval over crawled AU pages only; the prompt forbids outside knowledge; every number is checked against the cited sentence; links must be AU's own. |
 | Never invent rates or facts | Number check + citation check + claim-to-quote check (a claim that names a product must cite a source about that product; a sentence about a demat account or locker can't back a claim about the account; an English claim must share wording with its source) + one retry; otherwise "I couldn't find this reliably" and the closest official pages (only pages above a minimum relevance score). Broad FD/RD rate questions are answered by quoting AU's rate-table rows directly (retail table only, each figure cited), not by the model. |
 | Information, not advice | Personal questions ("I earn ₹80,000, what home loan can I afford?") get a worked estimate from what the customer said, with every assumption listed and "your rate and limit are decided by AU". It never says a loan will be approved, never picks an investment for the customer and never promises a return. |
+| Speaks only for AU | A question about another bank's rates, a comparison or "which bank is best?" is answered for AU after one line saying that only AU's information is available (`rag/other_banks.py` adds the line, the model does not decide). It never states another bank's figures, never ranks banks and never runs one down (ASCI code: comparisons must not denigrate). Fraud reports keep the emergency channels whichever bank is named. |
+| Interest is invited, never pushed | An answer may end with one question that helps work out the customer's figure, and one official AU button. No phone number, email or name is ever asked for, so there is no contact list to hold consent for; AU's own application page collects those. |
 | No transactions, no account access | No such tools exist in the system; secure-channel intents get official channels only. |
 | Nothing kept on the visitor's device | No cookies, no `localStorage`. Chats of the current visit are held in `sessionStorage` (already masked), so a refresh or a second tab does not lose them, and are gone when the last tab closes. The server keeps the follow-up context for four hours after the last message; history sent from a browser is never trusted. |
 | Never collect credentials | Browser and server masking of OTP, PIN, CVV, passwords, card, Aadhaar, PAN and account numbers, including codes written later in the sentence ("my OTP is as the following 123466"), in words ("four five two two") or in Devanagari digits. One shared case file tests both layers. A warning tells the user AU never asks for them; only masked text is stored. |

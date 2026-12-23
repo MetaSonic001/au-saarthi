@@ -92,8 +92,7 @@ def _validate_retail_fd_amount(principal: float) -> None:
         raise ValueError("Minimum FD amount is ₹1,000.")
     if principal >= RETAIL_FD_MAX_EXCLUSIVE:
         raise ValueError(
-            "Retail FD calculator applies only to deposits below ₹3 crore. "
-            "For ₹3 crore and above, please refer to AU's Bulk Fixed Deposit interest rates."
+            "Retail FD calculator applies only to deposits below ₹3 crore. For ₹3 crore and above, please refer to AU's Bulk Fixed Deposit interest rates."
         )
 
 
@@ -151,10 +150,7 @@ def _tax_safety_block(
         "form_15gh_eligible_note": tds_res.tax_and_safety["form_15gh_eligible_note"],
         "dicgc_covered": safety["dicgc_covered"],
         "dicgc_excess": safety["dicgc_excess"],
-        "note": (
-            f"TDS applies if aggregate FY interest across AU deposits exceeds {_inr_fmt(tds_res.summary['tds_threshold'])}. "
-            f"{safety['note']}"
-        ),
+        "note": (f"TDS applies if aggregate FY interest across AU deposits exceeds {_inr_fmt(tds_res.summary['tds_threshold'])}. {safety['note']}"),
     }
 
 
@@ -200,10 +196,7 @@ def calc_tds(
         )
         effective_form = False
     else:
-        form_note = (
-            f"Eligible depositors with nil total tax liability may submit {form_name} to avoid TDS "
-            "(subject to Income Tax Act conditions)."
-        )
+        form_note = f"Eligible depositors with nil total tax liability may submit {form_name} to avoid TDS (subject to Income Tax Act conditions)."
         effective_form = form_15gh_submitted
 
     above_threshold = annual_interest > threshold
@@ -827,10 +820,7 @@ def calc_savings_interest(
         i1 = p1 * (base_rate / 100.0)
         i2 = p2 * (flat_rate / 100.0)
         annual_interest = i1 + i2
-        tier_note = (
-            f"For ₹100 crore to < ₹750 crore, AU pays {base_rate:.2f}% on < ₹1 lakh and a flat "
-            f"{flat_rate:.2f}% on the remaining balance ≥ ₹1 lakh."
-        )
+        tier_note = f"For ₹100 crore to < ₹750 crore, AU pays {base_rate:.2f}% on < ₹1 lakh and a flat {flat_rate:.2f}% on the remaining balance ≥ ₹1 lakh."
         schedule = [
             ScheduleRow(
                 period="Slab 1",
@@ -896,9 +886,7 @@ def calc_savings_interest(
     daily_interest = annual_interest / 365.0
     monthly_interest = annual_interest * (days_in_month / 365.0)
     # Informational monthly-compounded annual growth (if interest stays untouched in the account)
-    annual_with_monthly_credit = (
-        balance * ((1.0 + (effective_rate / 100.0) / 12.0) ** 12 - 1.0) if balance > 0 else 0.0
-    )
+    annual_with_monthly_credit = balance * ((1.0 + (effective_rate / 100.0) / 12.0) ** 12 - 1.0) if balance > 0 else 0.0
 
     safety = dicgc_cover(balance + annual_interest)
     deduction_label = "Section 80TTB (₹50,000 for seniors, old regime)" if category == "senior" else "Section 80TTA (₹10,000, old regime)"
@@ -1207,7 +1195,13 @@ def calc_fd_ladder(
             "rung_rates_pct": [round(r, 4) for r in rung_rates_pct],
             "category": category,
         },
-        rate_used=_rate_used_obj(avg_rate, tenure_band=f"{min(rung_tenures_months)}–{max_tenure} months", compounding=compounding, source=citation, text=f"{avg_rate:.2f}% weighted avg p.a."),
+        rate_used=_rate_used_obj(
+            avg_rate,
+            tenure_band=f"{min(rung_tenures_months)}–{max_tenure} months",
+            compounding=compounding,
+            source=citation,
+            text=f"{avg_rate:.2f}% weighted avg p.a.",
+        ),
         summary={
             "total_principal": _r2(total_principal),
             "total_interest": _r2(total_interest),

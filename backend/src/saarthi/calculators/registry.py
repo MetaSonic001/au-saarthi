@@ -53,7 +53,6 @@ class _ToolInput(BaseModel):
         return data
 
 
-
 class CalcFdInput(_ToolInput):
     principal: float = Field(..., gt=0, le=1e10, description="Deposit amount in INR (₹1,000 to < ₹3 crore for retail FD).")
     rate_pct: float = Field(..., ge=0, le=25, description="Annual interest rate in percent (e.g. 7.25).")
@@ -189,8 +188,16 @@ class CompareSavingsVsFdInput(_ToolInput):
 
 
 class CalculateInput(_ToolInput):
-    expression: str = Field(..., min_length=1, max_length=300, description="Arithmetic expression using plain numbers (no commas), operators (+,-,*,/,**,%,//), variables, and safe functions (round, min, max, abs, sum, sqrt, pct, pct_of).")
-    variables: dict[str, float] = Field(default_factory=dict, description="Optional named numeric inputs from earlier tool outputs (max 20 keys, matching ^[a-z_][a-z0-9_]{0,30}$, finite, |value| <= 1e13).")
+    expression: str = Field(
+        ...,
+        min_length=1,
+        max_length=300,
+        description="Arithmetic expression using plain numbers (no commas), operators (+,-,*,/,**,%,//), variables, and safe functions (round, min, max, abs, sum, sqrt, pct, pct_of).",
+    )
+    variables: dict[str, float] = Field(
+        default_factory=dict,
+        description="Optional named numeric inputs from earlier tool outputs (max 20 keys, matching ^[a-z_][a-z0-9_]{0,30}$, finite, |value| <= 1e13).",
+    )
     label: str = Field(default="", max_length=80, description="Short description of what the number means (e.g. 'extra interest from 1 extra day').")
     round_to: int = Field(default=2, ge=0, le=6, description="Decimal places for ROUND_HALF_UP rounding (0..6).")
 
@@ -253,7 +260,9 @@ class CalcRealReturnInput(_ToolInput):
     nominal_rate_pct: float = Field(..., ge=0, le=40, description="Nominal annual return rate in percent.")
     inflation_pct: float = Field(..., ge=0, le=20, description="Annual inflation rate in percent (0..20).")
     tax_slab_pct: _TaxSlab | None = Field(default=None, description="Optional income-tax slab percentage (0, 5, 10, 15, 20, 25, or 30).")
-    surcharge_cess_pct: float = Field(default=4.0, ge=0, le=50, description="Surcharge/cess percentage applied on tax when tax_slab_pct is provided (default 4%).")
+    surcharge_cess_pct: float = Field(
+        default=4.0, ge=0, le=50, description="Surcharge/cess percentage applied on tax when tax_slab_pct is provided (default 4%)."
+    )
 
 
 class CalcSimpleCompoundInput(_ToolInput):

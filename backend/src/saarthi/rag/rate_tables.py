@@ -284,11 +284,7 @@ def discover(chunks: list[Chunk]) -> list[RateTable]:
             if len(rows) < 2:
                 continue
             raw_lab = raw_labels.get(key, key)
-            category = (
-                "senior"
-                if _SENIOR.search(raw_lab) or (_SENIOR.search(heading) and not _SENIOR.search(" ".join(raw_labels.values())))
-                else "regular"
-            )
+            category = "senior" if _SENIOR.search(raw_lab) or (_SENIOR.search(heading) and not _SENIOR.search(" ".join(raw_labels.values()))) else "regular"
             variant = _classify_variant(raw_lab, heading)
             # Build per-table yields preferring the exact (sentence_id, category) match, falling back to regular
             # only when that row has no category-specific yield (e.g. a table with a single shared yield column).

@@ -5,18 +5,18 @@ from __future__ import annotations
 M: dict[str, dict[str, str]] = {
     "refuse_attack": {
         "en": "I can only help with questions about AU Small Finance Bank's products and services, using AU's website. I can't change my rules or share internal information.",
-        "hi": "मैं केवल AU स्मॉल फाइनेंस बैंक के उत्पादों और सेवाओं से जुड़े सवालों में, AU की वेबसाइट के आधार पर मदद कर सकता हूँ। मैं अपने नियम नहीं बदल सकता और आंतरिक जानकारी साझा नहीं कर सकता।",
-        "hinglish": "Main sirf AU Small Finance Bank ke products aur services ke baare mein, AU ki website ke basis par madad kar sakta hoon. Main apne rules nahi badal sakta aur internal information share nahi kar sakta.",
+        "hi": "यहाँ सिर्फ़ AU स्मॉल फाइनेंस बैंक से जुड़े सवालों में मदद मिलती है, और जवाब AU की वेबसाइट से दिए जाते हैं। इसके नियम बदले नहीं जा सकते और अंदर की जानकारी साझा नहीं की जाती।",
+        "hinglish": "Yahan sirf AU Small Finance Bank se jude sawalon mein madad milti hai, aur jawab AU ki website se diye jaate hain. Iske rules badle nahi ja sakte aur internal information share nahi ki jaati.",
     },
     "out_of_scope": {
         "en": "I can only answer questions about AU Small Finance Bank, using information on AU's website. Try asking about accounts, deposits, cards, loans or charges.",
-        "hi": "मैं केवल AU स्मॉल फाइनेंस बैंक के बारे में, AU की वेबसाइट की जानकारी से जवाब दे सकता हूँ। खाते, जमा, कार्ड, लोन या शुल्क के बारे में पूछें।",
-        "hinglish": "Main sirf AU Small Finance Bank ke baare mein, AU ki website ki jaankari se jawab de sakta hoon. Accounts, deposits, cards, loans ya charges ke baare mein poochiye.",
+        "hi": "यहाँ सिर्फ़ AU स्मॉल फाइनेंस बैंक से जुड़े सवालों के जवाब मिलते हैं। खाते, FD, कार्ड, लोन या चार्ज के बारे में कुछ भी पूछिए।",
+        "hinglish": "Yahan sirf AU Small Finance Bank se jude sawalon ke jawab milte hain. Account, FD, card, loan ya charges ke baare mein kuch bhi poochiye.",
     },
     "not_found": {
         "en": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
-        "hi": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
-        "hinglish": "Mujhe ye jaankari AU ki website par reliably nahi mili, isliye main guess nahi karunga. Ye pages sabse kareeb hain, ya aap AU ki team se baat kar sakte hain.",
+        "hi": "AU की वेबसाइट पर इसका पक्का जवाब नहीं मिला, और अंदाज़े से बताना ठीक नहीं होगा। इससे जुड़े पेज नीचे हैं, या आप AU की टीम से बात कर सकते हैं।",
+        "hinglish": "AU ki website par iska pakka jawab nahi mila, aur andaaze se batana theek nahi hoga. Isse jude pages neeche hain, ya aap AU ki team se baat kar sakte hain.",
     },
     "compare_intro": {
         "en": "Here is how they compare, from AU's pages:",
@@ -25,12 +25,12 @@ M: dict[str, dict[str, str]] = {
     },
     "navigate": {
         "en": "You can find this on AU's official pages below. Open a page to see the latest version.",
-        "hi": "यह जानकारी नीचे दिए गए AU के आधिकारिक पेजों पर मिलेगी। नवीनतम संस्करण देखने के लिए पेज खोलें।",
+        "hi": "यह जानकारी नीचे दिए गए AU के आधिकारिक पेजों पर मिलेगी। ताज़ा जानकारी के लिए पेज खोलें।",
         "hinglish": "Ye jaankari neeche diye gaye AU ke official pages par milegi. Latest version dekhne ke liye page kholiye.",
     },
     "search_only": {
         "en": "AI answers are paused right now. Here are the most relevant AU pages for your question.",
-        "hi": "AI जवाब अभी रोके गए हैं। आपके सवाल से जुड़े AU के सबसे प्रासंगिक पेज ये हैं।",
+        "hi": "AI जवाब अभी रोके गए हैं। आपके सवाल से जुड़े AU के पेज ये हैं।",
         "hinglish": "AI answers abhi paused hain. Aapke sawal se jude AU ke sabse relevant pages ye hain.",
     },
     "human": {
@@ -45,8 +45,8 @@ M: dict[str, dict[str, str]] = {
     },
     "eligibility": {
         "en": "Answer three quick questions and I'll show AU accounts you may be eligible for. This is general information, not advice — AU confirms eligibility when you apply.",
-        "hi": "तीन छोटे सवालों के जवाब दें, मैं वे AU खाते दिखाऊँगा जिनके लिए आप पात्र हो सकते हैं। यह सामान्य जानकारी है, सलाह नहीं।",
-        "hinglish": "Teen chhote sawaalon ke jawab dijiye, main wo AU accounts dikhaunga jinke liye aap eligible ho sakte hain. Ye general information hai, advice nahi.",
+        "hi": "तीन छोटे सवालों के जवाब दीजिए और देखिए कि AU के कौन से खाते आपको मिल सकते हैं। यह सामान्य जानकारी है, सलाह नहीं।",
+        "hinglish": "Teen chhote sawalon ke jawab dijiye aur dekhiye ki AU ke kaun se accounts aapko mil sakte hain. Ye general information hai, advice nahi.",
     },
     "advice_note": {
         "en": "This is general information from AU's website, not personalised advice.",
@@ -55,7 +55,7 @@ M: dict[str, dict[str, str]] = {
     },
     "conflict_note": {
         "en": "AU's pages show different values for this. Both are shown with their sources; the rates page is usually the most current.",
-        "hi": "AU के पेजों पर इसके लिए अलग-अलग मान दिखते हैं। दोनों स्रोत सहित दिखाए गए हैं।",
+        "hi": "AU के पेजों पर इसके अलग-अलग आँकड़े दिख रहे हैं। दोनों अपने पेज के साथ नीचे दिए हैं।",
         "hinglish": "AU ke pages par iske liye alag values dikh rahi hain. Dono sources ke saath dikhaye gaye hain.",
     },
     "credentials_only": {
@@ -65,7 +65,7 @@ M: dict[str, dict[str, str]] = {
     },
     "busy": {
         "en": "Saarthi is very busy right now. Here are the most relevant AU pages; please try again in a moment.",
-        "hi": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
+        "hi": "सारथी अभी बहुत व्यस्त है। आपके सवाल से जुड़े पेज ये हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
         "hinglish": "Saarthi abhi bahut busy hai. Ye sabse relevant pages hain; thodi der mein phir try kijiye.",
     },
 }
