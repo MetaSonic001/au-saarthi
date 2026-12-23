@@ -606,7 +606,13 @@ export function revealSteps(text: string): number[] {
   const out: number[] = [];
   const re = /[.!?।](?:\s*\[\d+\])*(?=\s|$)|\n/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) out.push(m.index + m[0].length);
+  // A table appears whole: half a table is a line of raw "|" marks.
+  const inTable = (at: number) => text.slice(0, at).trimEnd().split("\n").pop()!.trim().startsWith("|") && text.slice(at).trimStart().startsWith("|");
+  while ((m = re.exec(text))) {
+    const at = m.index + m[0].length;
+    const line = text.slice(text.lastIndexOf("\n", at - 1) + 1, at).trim();
+    if (!inTable(at) && !(line.startsWith("|") && m[0] !== "\n")) out.push(at);
+  }
   if (!out.length || out[out.length - 1] < text.length) out.push(text.length);
   return out;
 }

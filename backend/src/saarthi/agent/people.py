@@ -13,7 +13,16 @@ from typing import Any
 from saarthi.rag.verify import number_values
 
 RELATIONS = ("self", "mother", "father", "parents", "spouse", "child", "sibling", "grandparent", "friend", "business", "other")
-_NUMBERS = {"age": (1, 120), "monthly_income": (1, 1e9), "existing_emis": (0, 1e9), "own_savings": (0, 1e11), "co_income": (1, 1e9), "amount": (1, 1e11), "turnover": (1, 1e12), "price": (1, 1e11)}
+_NUMBERS = {
+    "age": (1, 120),
+    "monthly_income": (1, 1e9),
+    "existing_emis": (0, 1e9),
+    "own_savings": (0, 1e11),
+    "co_income": (1, 1e9),
+    "amount": (1, 1e11),
+    "turnover": (1, 1e12),
+    "price": (1, 1e11),
+}
 _CHOICES = {
     "occupation": ("salaried", "self_employed", "business_owner", "farmer", "student", "retired", "homemaker", "professional", "teacher", "government"),
     "residency": ("resident", "nri"),

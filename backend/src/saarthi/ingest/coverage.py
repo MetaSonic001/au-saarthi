@@ -48,9 +48,7 @@ async def coverage(rt: Runtime) -> dict[str, Any]:
         if status in ("duplicate", "removed", "excluded"):
             quiet[status] = quiet.get(status, 0) + 1
             continue
-        state = (
-            "update" if url in changed else "ready" if status in ("ok", "near_duplicate") and chunks else "waiting" if status == "new" else "problem"
-        )
+        state = "update" if url in changed else "ready" if status in ("ok", "near_duplicate") and chunks else "waiting" if status == "new" else "problem"
         why = error if state == "problem" else None
         if state == "problem" and not why:
             why = "held back for review" if status == "quarantined" else "no readable text on the page"

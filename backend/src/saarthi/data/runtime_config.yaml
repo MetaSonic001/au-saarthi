@@ -94,6 +94,8 @@ secure_intents:
     message_hinglish: "Pareshani ke liye maafi. Main is chat se aapka account nahi dekh sakta aur ise theek nahi kar sakta. AU ka 24x7 customer care check kar sakta hai ki kya rukawat hai; OTP ke liye ye bhi dekhiye ki registered mobile number chalu hai aur network hai. OTP kabhi kisi ko mat batayiye, is chat ko bhi nahi."
   - id: account_specific
     patterns: ["my( (current|available|savings|bank|account|a/c))* balance", "(current|available|remaining) balance (in|of) my (account|savings|a/c)", "mera balance", "my statement", "change (my )?(registered )?(mobile|email|address|phone)", "update (my )?(registered )?(mobile|kyc|pan|phone)", "reset (my )?(pin|password|mpin)", "transfer (money|funds|rs|₹|\\d)", "transfer .{0,20} to (my|his|her|a) ", "send money to", "pay (my|the) (emi|bill)", "close my account", "account (freeze|frozen|blocked)"]
+    # asking what AU offers (sending money home from abroad, to a child overseas), not asking us to move the money
+    unless: ["\\b(send|transfer)\\b.*\\b(india|abroad|overseas|usa|us|uk|uae|dubai|canada|australia|germany|singapore|nre|nro)\\b", "\\b(usa|us|uk|uae|dubai|canada|australia|germany|singapore|abroad|overseas)\\b.*\\b(send|transfer)\\b", "\\b(can|does|do|will) (au|you|the bank)\\b.{0,20}\\b(help|offer|support|allow)\\b"]
     channels: [netbanking, helpline, branch]
     message: "That needs your login, so I can't do it here. You can do it securely through:"
     message_hi: "इसके लिए आपका लॉगिन चाहिए, इसलिए मैं यहाँ यह नहीं कर सकता। आप इसे सुरक्षित रूप से यहाँ कर सकते हैं:"
@@ -923,7 +925,11 @@ journeys:
 
 # Inline prompts per page (widget shows them on matching pages; never as a pop-up).
 page_prompts:
-  - pattern: "fixed-deposit|term-deposits"
+  - pattern: "\\bnr[eio]\\b|abroad|remittance|send-money"
+    prompts: ["Can I open an NRI account from abroad?", "What is the difference between NRE and NRO?", "What does it cost to send money abroad?"]
+    prompts_hi: ["क्या NRI खाता विदेश से खुल सकता है?", "NRE और NRO में क्या फ़र्क है?", "विदेश पैसे भेजने में कितना शुल्क लगता है?"]
+    prompts_hinglish: ["Kya NRI account abroad se khul sakta hai?", "NRE aur NRO mein kya farak hai?", "Paise abroad bhejne ka charge kitna hai?"]
+  - pattern: "fixed-deposit|term-deposits|\\bfds?\\b"
     prompts: ["How much extra do senior citizens get on FDs?", "Can I break my FD early?", "FD or RD, which suits a monthly saver?", "What is sweep-in?"]
     prompts_hi: ["वरिष्ठ नागरिकों को FD पर कितना ज़्यादा ब्याज मिलता है?", "क्या मैं FD समय से पहले तोड़ सकता हूँ?", "FD या RD, हर महीने बचत के लिए कौन सा?", "स्वीप-इन क्या है?"]
     prompts_hinglish: ["Senior citizens ko FD par kitna extra milta hai?", "Kya main FD time se pehle tod sakta hoon?", "FD ya RD, kaunsa better?", "Sweep-in kya hota hai?"]
@@ -936,9 +942,9 @@ page_prompts:
     prompts_hi: ["सालाना शुल्क कितना है?", "खोया हुआ कार्ड कैसे ब्लॉक करूँ?", "कार्ड का बिल कैसे भरूँ?"]
     prompts_hinglish: ["Annual fees kitni hai?", "Kho gaya card kaise block karun?", "Card ka bill kaise bharein?"]
   - pattern: "loan"
-    prompts: ["What documents do I need for a home loan?", "What are the processing charges?", "How is EMI calculated?"]
-    prompts_hi: ["होम लोन के लिए कौन से दस्तावेज़ चाहिए?", "प्रोसेसिंग शुल्क कितना है?", "EMI कैसे निकाली जाती है?"]
-    prompts_hinglish: ["Home loan ke liye kaunse documents chahiye?", "Processing charges kitne hain?", "EMI kaise calculate hoti hai?"]
+    prompts: ["What documents do I need for this loan?", "What are the processing charges?", "How is EMI calculated?"]
+    prompts_hi: ["इस लोन के लिए कौन से दस्तावेज़ चाहिए?", "प्रोसेसिंग शुल्क कितना है?", "EMI कैसे निकाली जाती है?"]
+    prompts_hinglish: ["Is loan ke liye kaunse documents chahiye?", "Processing charges kitne hain?", "EMI kaise calculate hoti hai?"]
   - pattern: ".*"
     prompts: ["What is the senior citizen FD rate?", "Documents to open an account?", "Where is the schedule of charges?", "I lost my card, what do I do?"]
     prompts_hi: ["वरिष्ठ नागरिकों के लिए FD दर क्या है?", "खाता खोलने के लिए दस्तावेज़?", "शुल्क सूची कहाँ मिलेगी?", "मेरा कार्ड खो गया, क्या करूँ?"]
@@ -952,6 +958,28 @@ page_prompts:
 # Conditions that live on another page than the main answer: a question matching `patterns` is also searched for
 # `search`, and the context takes the best lines of each search in turn, so the condition is there to cite.
 companion_searches:
+  - id: send_abroad_cost
+    patterns: ["\\b(send|transfer|remit\\w*)\\b.{0,60}\\b(cost|charges?|fees?)\\b", "\\b(cost|charges?|fees?)\\b.{0,60}\\b(send|transfer|remit\\w*|abroad|overseas)\\b"]
+    search: "Trade schedule of charges Outward remittance (Non Import) under liberalised remittance Scheme (LRS) SWIFT charges Rs."
+  - id: locker_rent
+    patterns: ["\\blockers?\\b.{0,80}\\b(cost|charges?|fees?|rent\\w*|price)\\b", "\\b(cost|charges?|fees?|rent\\w*|price)\\b.{0,80}\\blockers?\\b", "लॉकर.{0,40}(किराया|शुल्क|चार्ज)"]
+    search: "Safe Deposit Bank Lockers Annual Locker Rent in INR Small Medium Large Branch Category"
+  - id: nri_account
+    patterns: ["\\b(dubai|uae|usa|america|uk|canada|australia|singapore|gulf|abroad|overseas|nri)\\b.{0,80}\\baccounts?\\b", "\\b(which|kaunsa)\\b.{0,30}\\baccount\\b.{0,60}\\b(dubai|abroad|overseas|nri)\\b", "(दुबई|विदेश|अमेरिका|कनाडा|सऊदी|एनआरआई).{0,60}(खाता|अकाउंट)"]
+    search: "NRE account foreign earnings repatriable and NRO account income earned in India, which NRI account to open"
+  - id: nri_return
+    patterns: ["\\b(mov\\w+|return\\w*|com\\w+|shift\\w*|settl\\w+)\\b.{0,30}\\b(back|india|permanently)\\b.{0,80}\\b(nre|nro|fcnr|nri)\\b", "\\b(nre|nro|fcnr|nri)\\b.{0,80}\\b(mov\\w+|return\\w*|com\\w+)\\b.{0,20}\\b(back|india)\\b"]
+    search: "NRO accounts will be converted to relevant Resident Accounts when customer changes from NRI to Resident Indian, re-designated to Resident / RFC accounts"
+  - id: low_cost_insurance
+    patterns: ["\\b(cheap\\w*|lowest|low[- ]cost|affordable|sast[aei]|earn (very )?little|low income)\\b.{0,60}\\b(insurance|bima|cover)\\b", "\\b(insurance|bima|cover)\\b.{0,60}\\b(cheap\\w*|lowest|low[- ]cost|affordable|sast[aei]|earn (very )?little|low income)\\b", "सस्त[ाेी].{0,30}(बीमा|इंश्योरेंस)"]
+    search: "PMSBY PMJJBY government insurance scheme annual premium per year savings account"
+  # AU's card charges are in a PDF table ("15% of Total Amount Due"), far from the page that explains when they apply
+  - id: card_late_fee
+    patterns: ["\\bcard\\b.{0,60}\\b(late|miss(ed)?|overdue|after (the )?due)\\b", "\\b(late|miss(ed)?|overdue)\\b.{0,60}\\bcard\\b", "कार्ड.{0,40}(लेट|देर|चूक)"]
+    search: "credit card schedule of charges Late Payment Charges % of Total Amount Due Minimum Rs. Maximum Rs."
+  - id: card_late_grace
+    patterns: ["\\bcard\\b.{0,60}\\b(late|miss(ed)?|overdue|after (the )?due)\\b", "\\b(late|miss(ed)?|overdue)\\b.{0,60}\\bcard\\b", "कार्ड.{0,40}(लेट|देर|चूक)"]
+    search: "late payment charges only when a credit card account remains past due for more than three days"
   - id: premature_withdrawal
     patterns: ["\\bpre-?mature", "\\b(break|breaking|close|closing|withdraw|withdrawing|encash)\\b.{0,30}\\b(fd|fixed deposit|deposit|rd|recurring deposit)\\b.{0,30}\\b(early|before|penalt)", "\\b(fd|fixed deposit|rd)\\b.{0,30}\\b(break|tod|todna|todne|close|withdraw)", "\\b(fd|rd)\\b.{0,20}\\bpenalt", "समय से पहले", "(एफडी|FD).{0,20}(तोड़|बंद)"]
     search: "no interest is paid if the fixed deposit is withdrawn within 7 days of booking"

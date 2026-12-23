@@ -15,7 +15,7 @@ _BY_AREA: dict[str, tuple[str, ...]] = {
     "accounts": ("list_products", "lookup_rate", "calc_savings_interest"),
     "loans": ("loan_rate", "plan_loan_budget", "plan_purchase", "loan_emi_options", "list_products"),
     "cards": ("list_products",),
-    "investments": ("list_products", "sip_projection"),
+    "investments": ("list_products", "lookup_rate", "calc_fd", "calc_fd_payout", "sip_projection"),
     "nri": ("list_products", "lookup_rate"),
     "business": ("loan_rate", "loan_emi_options", "plan_loan_budget", "list_products"),
     "services": ("list_products",),

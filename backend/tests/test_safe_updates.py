@@ -61,6 +61,7 @@ async def test_waits_while_a_customer_is_being_answered(rt, calm) -> None:  # ty
 
 
 async def test_waits_for_a_busy_machine_and_resumes_only_when_clearly_calmer(rt, calm, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    rt.settings.crawl_max_cpu_pct, rt.settings.crawl_max_memory_pct, rt.settings.crawl_max_lag_ms = 75, 90, 250
     calm[:] = [Load(95, 40, 1), Load(70, 40, 1), Load(30, 40, 1)]
     naps: list[float] = []
     real = asyncio.sleep
@@ -223,3 +224,26 @@ async def test_rate_pages_are_re_read_daily_whatever_the_site_map_says(indexed, 
     async with indexed.db.session() as s:
         (await s.execute(select(Page).where(Page.url == FD))).scalar_one().last_crawled = datetime.now(UTC)
     assert not (await check(indexed)).rates
+
+
+async def test_removing_a_page_does_not_scan_the_whole_index(indexed, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The embedded store tests every passage in Python for a filter, on the thread that answers customers."""
+    from qdrant_client import models
+
+    from saarthi.ingest.pipeline import page_id
+
+    await indexed.vectors.warm()
+    before, mine = await indexed.vectors.count(), len(await indexed.vectors.scroll_page(page_id(FD)))
+    seen = []
+    real = indexed.vectors.client.delete
+
+    async def spy(col, points_selector, **kw):  # type: ignore[no-untyped-def]
+        seen.append(points_selector)
+        return await real(col, points_selector=points_selector, **kw)
+
+    monkeypatch.setattr(indexed.vectors.client, "delete", spy)
+    await indexed.vectors.delete_pages([page_id(FD)])
+    assert mine and isinstance(seen[0], models.PointIdsList) and len(seen[0].points) == mine
+    assert await indexed.vectors.count() == before - mine and not await indexed.vectors.scroll_page(page_id(FD))
+    await indexed.vectors.delete_pages([page_id(FD)])  # nothing left: nothing asked of the store
+    assert len(seen) == 1

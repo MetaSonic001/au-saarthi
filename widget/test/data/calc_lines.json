@@ -9,7 +9,6 @@
  "Assumes you pay 20% (₹2,00,000) yourself; tell me your own savings to change it.",
  "At 22.00% p.a.",
  "At 7.55% p.a.",
- "EMI for a ₹5,00,000 loan",
  "EMI ₹10,031/month",
  "EMI ₹13,809/month",
  "EMI ₹16,049/month",
@@ -24,6 +23,7 @@
  "Loan ₹39,60,000 for the same EMI",
  "Mutual fund investments are subject to market risks. This is arithmetic on your assumption, not a forecast or advice.",
  "Only the net gold weight counts: stones and other metals are excluded, and lower purity is valued lower.",
+ "Personal loan: EMI for ₹5,00,000",
  "Plan for a ₹10,00,000 purchase",
  "Price budget = loan + your savings of ₹5,00,000.",
  "Price budget assumes you pay 20% yourself.",
@@ -41,6 +41,7 @@
  "What ₹2,00,000 a month can support",
  "What ₹50,000 a month can support",
  "What ₹80,000 a month can support",
+ "Worked out for 5 years, the longest usual tenure for this loan, not the 7 years asked for.",
  "Your present EMIs already use the share of income planned for loans.",
  "₹5,000 a month for 10 years"
 ]

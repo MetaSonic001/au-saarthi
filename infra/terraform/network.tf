@@ -163,9 +163,19 @@ resource "aws_security_group" "api" {
     security_groups = [aws_security_group.alb.id]
   }
   egress {
+    description = "database, cache, index and file storage"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
+    cidr_blocks = [var.vpc_cidr]
+  }
+  # HTTPS only. The range stays open because AU's site (behind a CDN) and the model provider have no fixed addresses.
+  #trivy:ignore:AWS-0104
+  egress {
+    description = "AU's website, the model provider and AWS APIs"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 }

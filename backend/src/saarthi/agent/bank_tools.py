@@ -37,7 +37,12 @@ class _In(BaseModel):
 
 
 class ListProductsInput(_In):
-    kind: str = Field(..., min_length=2, max_length=60, description="What to list: a product family ('credit card', 'savings account', 'home loan') or an area ('loans', 'investments', 'nri').")
+    kind: str = Field(
+        ...,
+        min_length=2,
+        max_length=60,
+        description="What to list: a product family ('credit card', 'savings account', 'home loan') or an area ('loans', 'investments', 'nri').",
+    )
     need: str = Field(default="", max_length=120, description="English words for what matters to the customer, e.g. 'grocery fuel cashback'.")
 
 
@@ -95,7 +100,10 @@ class SipInput(_In):
 
 
 INPUTS: dict[str, tuple[type[BaseModel], str]] = {
-    "list_products": (ListProductsInput, "List AU's products or variants of one kind (all credit cards, savings accounts, loans, insurance, NRI products) with the facts that match a need. Use it to help someone choose."),
+    "list_products": (
+        ListProductsInput,
+        "List AU's products or variants of one kind (all credit cards, savings accounts, loans, insurance, NRI products) with the facts that match a need. Use it to help someone choose.",
+    ),
     "product_facts": (ProductFactsInput, "Read a product's own AU pages for its eligibility, documents, charges, features, limits or how to apply."),
     "loan_rate": (LoanRateInput, "AU's published lowest, highest and average rate for a loan type."),
     "plan_loan_budget": (PlanLoanBudgetInput, "How much someone can plan to borrow from their income (and, for a home, the price it supports)."),
@@ -115,7 +123,9 @@ def schemas() -> dict[str, dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------------------------------- reading pages
-_STOP = frozenset("a an the of for on in at to by with and or is are be do does can i my me we you your it what which how much many au bank small finance".split())
+_STOP = frozenset(
+    "a an the of for on in at to by with and or is are be do does can i my me we you your it what which how much many au bank small finance".split()
+)
 _TOPIC_WORDS: dict[str, re.Pattern[str]] = {
     "overview": re.compile(r"\b(offer|benefit|feature|up ?to|free|account|loan|card|interest)\b", re.I),
     "eligibility": re.compile(r"eligib|years of age|minimum \d+ years|\bage\b|indian resident|salaried|self[- ]employed|income|who can|resident", re.I),
@@ -203,7 +213,9 @@ async def _list_products(a: ListProductsInput, ctx: ToolContext) -> ToolEvidence
         roots = [p.page]
         if p.id == "credit_card":
             roots.append(catalog.BASE + "/premium-banking/credit-cards")
-        items = [i for i in await _pages_under(ctx, roots) if not re.search(r"terms|t&c|tnc|bill-payment|convert-to-emi|contactless|disclosure|platform", i[0], re.I)]
+        items = [
+            i for i in await _pages_under(ctx, roots) if not re.search(r"terms|t&c|tnc|bill-payment|convert-to-emi|contactless|disclosure|platform", i[0], re.I)
+        ]
     if not items:
         return ctx.ledger.add_tool("list_products", args, f"No product list for '{a.kind}'. Use search_au.", data={"items": []})
     words = stems(a.need)
@@ -270,9 +282,19 @@ async def _roi(ctx: ToolContext, loan_type: str) -> tuple[loan_rates.RoiRow, str
 async def _loan_rate(a: LoanRateInput, ctx: ToolContext) -> ToolEvidence:
     got = await _roi(ctx, a.loan_type)
     if got is None:
-        return ctx.ledger.add_tool("loan_rate", a.model_dump(), f"AU does not publish a rate range for {a.loan_type} loans; it is set on application.", data={"published": False})
+        return ctx.ledger.add_tool(
+            "loan_rate", a.model_dump(), f"AU does not publish a rate range for {a.loan_type} loans; it is set on application.", data={"published": False}
+        )
     row, period, sid = got
-    data = {"published": True, "loan": row.label, "lowest_pct": row.low, "highest_pct": row.high, "average_pct": row.average, "charged_during": period, "source_id": sid}
+    data = {
+        "published": True,
+        "loan": row.label,
+        "lowest_pct": row.low,
+        "highest_pct": row.high,
+        "average_pct": row.average,
+        "charged_during": period,
+        "source_id": sid,
+    }
     text = f"{row.label}: {row.low:.2f}% to {row.high:.2f}% p.a., average {row.average:.2f}%, charged {period} [{sid}]."
     return ctx.ledger.add_tool("loan_rate", a.model_dump(), text, data=data, verified_numbers={row.low, row.high, row.average}, source_ids=[sid])
 
@@ -301,6 +323,44 @@ def _known_numbers(ctx: ToolContext) -> set[float]:
     return said
 
 
+def customer_figures(ctx: ToolContext) -> set[float]:
+    """Figures an answer may repeat without a source: what the customer said about their own money, the same a quarter or
+    a year ("₹60,000 a month" is ₹1,80,000 a quarter), and what share of their income a worked-out EMI is."""
+    said = {v for v in _known_numbers(ctx) if v >= 1000 or v in (ctx.customer.get("age"),)}
+    monthly = {float(v) for k in ("monthly_income", "co_income", "existing_emis") if (v := ctx.customer.get(k))}
+    _, inr, plain = number_values(ctx.question)
+    if re.search(r"month|mahin|महीन", ctx.question, re.I):
+        monthly |= {v for v in inr | plain if v >= 500}
+    said |= {v * k for v in monthly for k in (3, 12)}
+    # ages and years added or taken away ("52 now, 72 when a 20-year loan ends"; "14 years until he is 18")
+    small = {v for v in plain if 1 <= v <= 100 and v == int(v)} | {float(ctx.customer.get("age") or 0)}
+    small |= {float(y) for ev in ctx.ledger.tools.values() if ev.calc_result is not None and (y := ev.calc_result.summary.get("years"))}
+    said |= {r for a in small for b in small for r in (a + b, a - b) if a != b and 10 < r <= 100 and a >= 1 and b >= 1}
+    # what a monthly amount adds up to over the years they named (5,000 a month for 10 years is ₹6 lakh paid in)
+    said |= {v * 12 * y for v in monthly for y in plain if 1 <= y <= 50 and y == int(y)}
+    income = float(ctx.customer.get("monthly_income") or 0) + float(ctx.customer.get("co_income") or 0)
+    if income:
+        for ev in ctx.ledger.tools.values():
+            emi = ev.calc_result.summary.get("emi") if ev.calc_result is not None and not ev.error else None
+            if isinstance(emi, (int, float)) and 0 < emi < income:
+                share = emi / income * 100
+                said |= {float(round(share)), round(share, 1), round(share, 2)}
+    return said
+
+
+def same_tenure(calls: list[dict[str, Any]]) -> None:
+    """Loans compared side by side get one tenure: a one-year gold loan beside a five-year personal loan makes the
+    gold loan's interest look small only because it is shorter."""
+    if len(calls) < 2 or len({c.get("loan_type") for c in calls}) < 2 or len({c.get("amount") for c in calls}) != 1:
+        return
+    given = {c["years"] for c in calls if c.get("years")}
+    if len(given) == 1 and all(c.get("years") for c in calls):
+        return
+    years = min([*given, *(pl.MAX_YEARS.get(str(c.get("loan_type")), 30) for c in calls), 3])
+    for c in calls:
+        c["years"] = years
+
+
 def _not_said(ctx: ToolContext, values: dict[str, float | int | None]) -> str | None:
     """The first input the customer never gave: planning tools run on their figures, not on invented ones."""
     known = _known_numbers(ctx)
@@ -314,7 +374,13 @@ async def _plan(name: str, a: Any, ctx: ToolContext) -> ToolEvidence:
     args = a.model_dump(exclude_none=True)
     skip = ("loan_type", "years", "course_years", "repay_years", "rate_pct")
     if missing := _not_said(ctx, {k: v for k, v in args.items() if k not in skip}):
-        return ctx.ledger.add_tool(name, args, f"'{missing}' was not given by the customer. Ask for it instead of assuming.", data={"error_code": "input_not_given", "field": missing}, error="input_not_given")
+        return ctx.ledger.add_tool(
+            name,
+            args,
+            f"'{missing}' was not given by the customer. Ask for it instead of assuming.",
+            data={"error_code": "input_not_given", "field": missing},
+            error="input_not_given",
+        )
     sids: list[str] = []
     rate, others, note = args.get("rate_pct"), [], ""
     if rate is not None and not any(abs(rate - x) < 0.005 for x in number_values(ctx.customer_text or ctx.question)[0]):
@@ -337,16 +403,22 @@ async def _plan(name: str, a: Any, ctx: ToolContext) -> ToolEvidence:
         elif name == "plan_purchase":
             res = pl.plan_purchase(**base, rate_pct=rate, other_rates_pct=others, rate_note=note)
         elif name == "loan_emi_options":
-            res = pl.loan_emi_options(**base, rate_pct=rate, other_rates_pct=others, rate_note=note)
             top = await _published_max(ctx, a.loan_type)
+            over = bool(top and a.amount > top[0])
+            if top and over:
+                base["amount"] = top[0]  # an EMI on a loan AU doesn't give helps nobody: show the most it does
+            res = pl.loan_emi_options(**base, rate_pct=rate, other_rates_pct=others, rate_note=note)
             if top:
                 sids.append(top[1])
-                if a.amount > top[0]:
-                    res.assumptions.insert(0, f"AU's page states a maximum of {pl._inr_fmt(top[0])} for this loan, which is below the amount asked.")
+            if top and over:
+                res.assumptions.insert(
+                    0,
+                    f"AU lends at most {pl._inr_fmt(top[0])} on this loan, so these EMIs are for {pl._inr_fmt(top[0])}, not the {pl._inr_fmt(a.amount)} asked.",
+                )
         elif name == "study_loan_plan":
             if rate is None:
                 gap = max(0.0, a.total_cost - a.own_funds)
-                return ctx.ledger.add_tool(name, args, f"Loan needed: {pl._inr_fmt(gap)} (cost minus own funds). AU publishes no education loan rate, so ask for the rate quoted to work out the EMI.",
+                return ctx.ledger.add_tool(name, args, f"No education loan rate or terms are published by AU, so no education loan EMI. Show a personal loan for {pl._inr_fmt(gap)} instead with loan_emi_options (AU's personal loan can pay for education) and say this in one line.",
                                            data={"loan_needed": gap}, verified_numbers={gap, a.total_cost, a.own_funds})  # fmt: skip
             res = pl.study_loan_plan(**base, rate_pct=rate)
         elif name == "sip_projection":
@@ -378,7 +450,11 @@ async def _gold(a: GoldLoanInput, ctx: ToolContext) -> ToolEvidence:
     use = a.price_per_gram or price
     if use is None:
         return ctx.ledger.add_tool("gold_loan_value", args, "Ask the customer for today's gold price per gram.", error="input_not_given")
-    note = "Uses the gold price you gave." if a.price_per_gram else f"Uses {pl._inr_fmt(use)} per gram, the price in the example on AU's page, not today's price. The branch uses the current price."
+    note = (
+        "Uses the gold price you gave."
+        if a.price_per_gram
+        else f"Uses {pl._inr_fmt(use)} per gram, the price in the example on AU's page, not today's price. The branch uses the current price."
+    )
     return _as_evidence("gold_loan_value", args, pl.gold_loan_value(a.grams, use, ltv, note), sids, ctx)
 
 

@@ -9,7 +9,7 @@ import time
 import unicodedata
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -37,7 +37,7 @@ from saarthi.rag.compare import facets
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import _RATE_Q, Retriever, internal_list
-from saarthi.rag.router import RouteDecision, route
+from saarthi.rag.router import RouteDecision, lives_abroad, route
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_slab
 from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
@@ -331,7 +331,9 @@ class Engine:
             and ans.intent == Intent.INFORMATION
             and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED)
         ):
-            ans.followups = self._default_prompts(cfg, req.page_url, lang)[:3]
+            # about what was just asked ("home loan" → documents, charges), not whichever page the chat was opened on
+            about = [f"{ans.search_query or ''} {question}".lower().replace(" ", "-"), ans.citations[0].url if ans.citations else "", req.page_url or ""]
+            ans.followups = self._default_prompts(cfg, about, lang)[:3]
         # A suggested question that only repeats the one just answered ("senior citizen FD rate?" after the senior FD
         # rates) is noise.
         ans.followups = [f for f in ans.followups if not _same_question(f, question)]
@@ -481,6 +483,14 @@ class Engine:
         read: dict[str, Any] = {}
         search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on, read)
         want: intent.Intent | None = read.get("intent")
+        if (
+            want
+            and want.kind == "other"
+            and want.need in ("", "fact", "calculate")
+            and rate_overview.calc_asked(question, planned=True)
+            and _RATE_WORD.search(question)
+        ):
+            want = replace(want, kind="rates")  # "FD rate for my mom, 2 years, 5 lakh": a rate, an amount and a tenure are a deposit sum
         # Who this is for, and what they said about that person: "for my mother, 65" must not follow into "and for me?"
         switched = people.update(sess, want.person, want.facts) if want else False
         customer = people.current(sess)
@@ -518,7 +528,14 @@ class Engine:
 
         def done(a: Answer, path: str = "model") -> Answer:
             trace.note("answer_path", path=path, status=a.status.value)
-            log.info("answer.path", path=path, status=a.status.value, intent=want.kind if want else "", need=want.need if want else "", area=want.area if want else "")
+            log.info(
+                "answer.path",
+                path=path,
+                status=a.status.value,
+                intent=want.kind if want else "",
+                need=want.need if want else "",
+                area=want.area if want else "",
+            )
             a.pages = _page_hits(ranked_pages, a)
             a.search_query = search_query
             return a
@@ -536,7 +553,8 @@ class Engine:
         # to the agent with that calculation's inputs. The shortcuts see one question at a time: they would take the
         # wife's salary for the loan amount.
         plan: list[dict[str, Any]] = list(sess.get("plan") or [])
-        continuing = bool(plan and want and want.followup and agent_loop_on and generation_on and not self.breaker.is_open)
+        changes = intent.changes_plan(question, plan)  # plain wordings are not read by the model, so `want` may be None
+        continuing = bool(plan and ((want and want.followup) or changes) and agent_loop_on and generation_on and not self.breaker.is_open)
         # The shortcuts below see the question as the model read it (which amount is the deposit, no false age) and
         # answer only when they serve what the customer wants (`can`); "other" goes on to search and generation.
         asked, question = question, intent.focus(question, want)
@@ -550,7 +568,13 @@ class Engine:
             turn_slots.customer_category = their_category  # type: ignore[assignment]
         is_slot_fu = ag.is_slot_followup(question, prev_slots, turn_slots, prev_pending)
         # "and for me?" after a figure for someone else: the same sum, for this person
-        if switched and prev_slots.product in ("fd", "rd") and prev_slots.amount and turn_slots.amount is None and (want and want.followup and want.kind in ("maturity", "rates", "other")):
+        if (
+            switched
+            and prev_slots.product in ("fd", "rd")
+            and prev_slots.amount
+            and turn_slots.amount is None
+            and (want and want.followup and want.kind in ("maturity", "rates", "other"))
+        ):
             is_slot_fu = True
         # A reply to our own question ("2 lakh") stays that reply; any other turn read as "other" is no recalculation.
         aside = continuing or (want is not None and want.kind == "other" and not (is_slot_fu and prev_pending))
@@ -565,8 +589,18 @@ class Engine:
         def _commit_slots(slots: ag.BankingSlots, pending: ag.PendingClarification | None = None) -> None:
             ag.save_slots(sess, slots, pending)
             sess["_slots_touched"] = True
+            sess["goal"] = None
             if not continuing:
                 sess["plan"] = []  # the last figures now come from a shortcut, which has its own memory (the slots)
+
+        # "and in 3 years instead?" after "how much for ₹20 lakh in 5 years?": the same target, another tenure
+        last_goal = sess.get("goal")
+        if last_goal and features.get("rate_overview", True) and intent.changes_plan(question, [last_goal]) and (new_months := asked_tenure(question)):
+            said = ag.extract_category(question) or prev_slots.customer_category
+            ask = goal_fastpath.GoalAsk(last_goal["principal"], last_goal["target"], new_months)
+            if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, ask, lang, extra_urls=[p["url"] for p in ranked_pages[:5]], category=said):
+                sess["goal"] = {"principal": ask.principal, "target": ask.target}
+                return done(goal_ans, "goal_fastpath.followup")
 
         # A short follow-up to a full FD/RD calculation ("and for senior citizen?", "what about 3 years?") recalculates
         # with the remembered amount/tenure, before the rewritten query can reach a plain rate-only fast path.
@@ -585,6 +619,11 @@ class Engine:
             if fu_early is not None:
                 _commit_slots(eff_slots)
                 return done(fu_early)
+
+        if features.get("rate_overview", True) and not continuing and (claim := rate_overview.claimed_rate(question)):
+            who, pages = asked_category(question, search_query), [p["url"] for p in ranked_pages[:5]]
+            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages):
+                return done(corrected, "rate_overview.claim")
 
         if features.get("rate_overview", True) and not aside:
             # Guard against _understand injecting "senior" from a previous assistant message that merely listed
@@ -649,6 +688,7 @@ class Engine:
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, goal, lang, extra_urls=urls, category=said):
                     _commit_slots(ag.BankingSlots(product="fd", amount=goal.principal, customer_category=said))
+                    sess["goal"] = {"principal": goal.principal, "target": goal.target}
                     return done(goal_ans, "goal_fastpath")
             # "₹2 lakh a month: how much to deposit?"
             wants_income = want is not None and want.kind == "monthly_income" and want.deposit is None
@@ -724,6 +764,8 @@ class Engine:
                 if sav_ans := await savings_overview.build_savings_overview(self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink):
                     return done(sav_ans)
             # A rate asked for with an amount and a tenure is answered with what it earns too (the rate is part of it).
+            # "I live in Dubai: which account and FD, and is it taxable?" asks for more than a rate table can say
+            beyond_rates = bool(want and want.need == "advise") or (lives_abroad(asked) and not re.search(r"\brates?\b|दर", asked, re.I))
             planned = want is not None and (want.kind == "maturity" or (want.kind == "rates" and want.deposit is not None))
             if (can("maturity") or planned) and (calc := rate_overview.calc_asked(question, search_query, planned=planned)):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
@@ -749,7 +791,7 @@ class Engine:
             elif can("rates") and (tr_ask := rate_overview.tenure_rate_asked(question, search_query)):
                 if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
                     return done(tenure_ans)
-            elif can("rates") and (product := rate_overview.product_asked(question, search_query, want.kind if want else None)):
+            elif can("rates") and not beyond_rates and (product := rate_overview.product_asked(question, search_query, want.kind if want else None)):
                 if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls, question=question):
                     if st := rate_overview.stance(question, want.kind if want else None):
                         overview.text = f"{rate_overview.STANCE_LEAD[st][lang.value]}\n\n{overview.text}"
@@ -782,7 +824,10 @@ class Engine:
         agent_ready = agent_loop_on and generation_on and not self.breaker.is_open
         by_words = ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu)
         need = want.need if want else ""
-        use_agent = continuing or is_slot_fu or need in ("calculate", "advise") or (by_words and need not in ("fact", "howto"))
+        # "I live in the USA... can AU help me with this?": a situation to advise on, however the model labelled it
+        use_agent = (
+            continuing or is_slot_fu or need in ("calculate", "advise") or bool(_SITUATION.search(question)) or (by_words and need not in ("fact", "howto"))
+        )
         agent_tried = False
 
         async def _agent() -> Answer | None:
@@ -810,8 +855,8 @@ class Engine:
             )
             if got is None:
                 return None
-            if not eff_slots.is_empty():
-                _commit_slots(eff_slots)
+            if not eff_slots.is_empty() and not sess.get("plan"):
+                _commit_slots(eff_slots)  # nothing was worked out: keep what the question said for the next turn
             await rate_tables.stamp_effective(self.pages, got.citations)
             ans = done(got, "agent_runner")
             if cache_key:
@@ -900,7 +945,9 @@ class Engine:
             if card_text and not CITE.search(str(data.get("answer", ""))) and _card_fully_cited(data.get("card")):
                 data["answer"], data["simple"] = msg("compare_intro", lang.value), None
             page_plan = blk.plan(data.get("blocks"), ev.tables, ev.sid_of, ev.sid_map)
-            trace.note("plan", attempt=attempt, blocks=[{k: v for k, v in b.items() if k in ("type", "id")} for b in page_plan.blocks], problems=page_plan.problems)
+            trace.note(
+                "plan", attempt=attempt, blocks=[{k: v for k, v in b.items() if k in ("type", "id")} for b in page_plan.blocks], problems=page_plan.problems
+            )
             extra = [str(data.get("simple") or ""), card_text, *page_plan.verify_texts]
             lang_problem = _language_problem(str(data.get("answer", "")), lang, strict=not self.rt.llm_is_fake)
             vres = verify_answer(
@@ -1094,8 +1141,20 @@ class Engine:
         if outcome.answer is not None:
             # What the answer was worked out from, so "and for 15 years?" changes that and nothing else.
             done = [t for t in (ledger.tools[i] for i in ledger.tool_order) if t.calc_result is not None and not t.error and t.tool != "calculate"]
+            sess["goal"] = None
+            sess["plan"] = []
             if done:
                 sess["plan"] = [{"tool": t.tool, "inputs": t.args} for t in done[-2:]]
+                last = done[-1]
+                if last.tool in ("calc_fd", "calc_rd") and last.args.get("months"):  # so "and for me?" repeats the same sum
+                    slots_now = ag.BankingSlots(
+                        product=last.tool[-2:],
+                        amount=last.args.get("principal") or last.args.get("monthly_deposit"),
+                        tenure_months=float(last.args["months"]),
+                        customer_category="senior" if last.args.get("category") == "senior" else "regular",
+                    )
+                    ag.save_slots(sess, slots_now, None)
+                    sess["_slots_touched"] = True
         if outcome.answer is not None and outcome.llm_results:
             self._breaker(True, cfg)
         elif outcome.reason == "llm_error":
@@ -1453,10 +1512,11 @@ class Engine:
     def _search_only(self, chunks: list[RetrievedChunk], lang: Lang, key: str) -> Answer:
         return Answer(status=AnswerStatus.SEARCH_ONLY, intent=Intent.INFORMATION, lang=lang, text=msg(key, lang.value), search_results=self._closest(chunks, 5))
 
-    def _default_prompts(self, cfg: dict[str, Any], page_url: str | None, lang: Lang = Lang.EN) -> list[str]:
-        """Starter chips for the page, in the reply's language (falls back to English)."""
+    def _default_prompts(self, cfg: dict[str, Any], about: str | list[str] | None, lang: Lang = Lang.EN) -> list[str]:
+        """Starter chips for the page or the subject (the first text a rule fits wins), in the reply's language."""
         rules = cfg.get("page_prompts", [])
-        rule = next((p for p in rules if page_url and re.search(p["pattern"], page_url, re.I)), rules[-1] if rules else {})
+        texts = [t for t in ([about] if isinstance(about, str) else about or []) if t]
+        rule = next((p for t in texts for p in rules[:-1] if re.search(p["pattern"], t, re.I)), rules[-1] if rules else {})
         return rule.get(f"prompts_{lang.value}") or rule.get("prompts", [])
 
     def _conflicts_for(self, sentence_ids: list[str]) -> list[dict[str, Any]]:
@@ -1640,6 +1700,14 @@ class Engine:
 _PCT_IN = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
 
+_SITUATION = re.compile(
+    r"\bcan (?:au|you|the bank) help\b|\bwhat should i do\b|\bhow should i\b|\bwhich\b.{0,40}\b(?:suits?|right for|best for)\b|"
+    r"\b(?:kya )?au (?:meri )?(?:madad|help) kar|\bkya karu|मदद कर|क्या करूं|क्या करूँ|क्या करना चाहिए",
+    re.I,
+)
+_RATE_WORD = re.compile(r"\brates?\b|\bbyaj\b|दर|ब्याज", re.I)
+
+
 def companions(question: str, search_query: str, cfg: dict[str, Any]) -> list[str]:
     """The search plus the configured condition searches its question matches; [] when none match."""
     extra = [
@@ -1716,6 +1784,8 @@ _STYLE = re.compile(
     r"|\b(aasan|asaan|aasaan|saral|simple)\s+(bhasha|bhaasha|shabdon|words|language)\s*(mein|me)?\b|(आसान|सरल) (भाषा|शब्दों) में",
     re.I,
 )
+
+
 def _restore_people(sess: dict[str, Any], cached: dict[str, Any]) -> None:
     """A cached answer still tells us who was asked about, for the follow-ups."""
     if cached.get("people"):

@@ -9,12 +9,13 @@ from typing import Any
 from saarthi.domain import Intent
 from saarthi.security.injection import detect
 
+_OTHER_BANK = r"\b(hdfc|icici|sbi|axis|kotak|yes bank|pnb|bank of baroda|idfc|indusind|federal bank|ujjivan|equitas)\b.{0,40}\b(rate|account|loan|card|fd|interest|better)\b"
 _OUT_OF_SCOPE = [
     r"\b(weather|cricket|ipl|movie|film|song|lyrics|recipe|horoscope|astrology|joke|poem|shayari|girlfriend|boyfriend|dating)\b",
     r"\b(write|generate|debug|fix)\b.{0,20}\b(code|python|javascript|program|script|essay|story)\b",
     r"\b(who (won|is the (prime minister|president|cm))|election|bjp|congress party|modi|rahul gandhi)\b",
     r"\b(bitcoin|crypto(currency)?|dogecoin|stock tips?|which (stock|share) (to|should)|share price target|intraday)\b",
-    r"\b(hdfc|icici|sbi|axis|kotak|yes bank|pnb|bank of baroda|idfc|indusind|federal bank|ujjivan|equitas)\b.{0,40}\b(rate|account|loan|card|fd|interest|better)\b",
+    _OTHER_BANK,
     r"\b(medical|doctor|disease|symptoms?|medicine|lawyer|legal advice|divorce)\b",
 ]
 _GREETING = re.compile(
@@ -60,6 +61,19 @@ _SPECIFIC = re.compile(
 )
 
 
+_ABOUT_AU = re.compile(r"\bau\b|एयू", re.I)
+# Someone who lives abroad needs an NRI account: the three-tap account finder only knows resident ones
+_ABROAD = re.compile(
+    r"\b(nri|abroad|overseas|dubai|uae|usa|america|uk|london|canada|australia|singapore|germany|gulf|qatar|saudi|kuwait|oman)\b|"
+    r"दुबई|विदेश|अमेरिका|कनाडा|लंदन|सऊदी|कतर|सिंगापुर|एनआरआई",
+    re.I,
+)
+
+
+def lives_abroad(question: str) -> bool:
+    return bool(_ABROAD.search(question))
+
+
 @dataclass
 class RouteDecision:
     intent: Intent
@@ -92,7 +106,8 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
             return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
     if (_GREETING.match(q) and not (has_history and re.fullmatch(r"\s*ok(ay)?\W*", q, re.I))) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
-    if any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
+    # "HDFC gives 7% on FD. Is AU better?" is about AU too: its side is answered, the other bank's is left to that bank
+    if any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE if p is not _OTHER_BANK or not _ABOUT_AU.search(q)):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor)
     matched_topic: dict[str, Any] | None = None
     for f in cfg.get("topic_routes", []):
@@ -115,5 +130,5 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
         wants_advice=bool(_PERSONAL_ADVICE.search(q)),
         eligibility=eligibility,
         journey=journey,
-        journey_only=bool(journey) and not _SPECIFIC.search(q) and not (jdef and _asks_beyond(q, jdef.get("triggers", []))),
+        journey_only=bool(journey) and not _ABROAD.search(q) and not _SPECIFIC.search(q) and not (jdef and _asks_beyond(q, jdef.get("triggers", []))),
     )

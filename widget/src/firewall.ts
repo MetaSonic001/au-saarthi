@@ -17,7 +17,7 @@ const PWD_EVENT = String.raw`(?:stolen|hacked|leaked|compromised|changed|reset|e
 const JOIN = String.raw`[\s:=\-–—,]*(?:is|was|hai|h|है)?[\s:=\-–—,]*`;
 
 const RULES: [string, RegExp, string][] = [
-  ["otp", new RegExp(String.raw`${SECRET_KW}(?![A-Za-z0-9])${JOIN}(?:number\s*)?(\d[\d\s]{2,8}\d)`, "giu"), "[OTP hidden]"],
+  ["otp", new RegExp(String.raw`${SECRET_KW}(?![A-Za-z0-9])${JOIN}(?:number\s*)?(\d[\d\s]{2,13}\d)`, "giu"), "[OTP hidden]"],
   ["otp", new RegExp(String.raw`\b(\d{4,8})\b\s*(?:is|hai|h|है)?\s*(?:my|mera|meri)?\s*${SECRET_KW}`, "giu"), "[OTP hidden]"],
   ["pin", new RegExp(String.raw`\b(\d{4,6})\b\s*(?:is|hai|h|है)?\s*(?:my|mera|meri)?\s*${PIN_KW}(?![A-Za-z0-9])`, "giu"), "[PIN hidden]"],
   ["cvv", new RegExp(String.raw`\b(?:cvv|cvc|cvv2)\b${JOIN}(\d{3,4})\b`, "giu"), "[CVV hidden]"],
@@ -25,7 +25,7 @@ const RULES: [string, RegExp, string][] = [
   ["password", new RegExp(String.raw`${PWD_KW}(?:\s*[:=\-–—]+\s*|\s+(?:is|was|hai|h|है)[\s:=\-–—,]+|[\s,]+(?=\S*\d))(?!${PWD_EVENT}\b|(?:\[\w+ )?hidden\])(\S{4,64})`, "giu"), "[password hidden]"],
   ["pan", /\b[A-Z]{5}\d{4}[A-Z]\b/gi, "[PAN hidden]"],
   ["card_number", /\b(?:\d[ -]?){12,18}\d\b/g, "[number hidden]"],
-  ["aadhaar", /\b\d{4}[ -]?\d{4}[ -]?\d{4}\b/g, "[number hidden]"],
+  ["aadhaar", /\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b/g, "[number hidden]"],
 ];
 
 // People put any words between the keyword and the code ("OTP is as the following 123466"), so after the exact rules
@@ -54,6 +54,8 @@ const DIGIT_WORD = "(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|doub
 const SPOKEN = new RegExp(String.raw`(^|[^A-Za-z\u0900-\u097F])${DIGIT_WORD}(?:[\s,.\-]+${DIGIT_WORD}){3,}(?![A-Za-z\u0900-\u097F])`, "giu");
 const ANY_KW = new RegExp(`${SECRET_KW}|${CVV_KW}|${PIN_KW}|${PWD_KW}`, "iu");
 const BARE_CODE = new RegExp(String.raw`(?:([A-Za-z]+)[\s\-]+|^|[^A-Za-z])(?:code|कोड)${JOIN}(\d{6})(?![\d%]|[,.]\d)`, "giu");
+// "I told him 556129 which was the otp": a bare six-digit number earlier in the same sentence as the keyword.
+const BEFORE_OTP = new RegExp(String.raw`(^|[^\d,.₹\-])(\d{6})(?![\d%]|[,.]\d)(?=([^\d\n.!?।\[]{1,60}?)${SECRET_KW}(?![A-Za-z0-9]))`, "giu");
 const NOT_SECRET_CODE = /^(?:pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr)$/i;
 const isYear = (d: string) => d.length === 4 && /^(?:19|20)/.test(d); // also the 1930 helpline
 
@@ -65,6 +67,11 @@ function maskNear(input: string, found: string[]): string {
     if (NOT_SECRET_CODE.test(word ?? "")) return m;
     add("otp");
     return m.slice(0, -num.length) + "[OTP hidden]";
+  });
+  text = text.replace(BEFORE_OTP, (m: string, pre: string, _num: string, between: string, at: number, all: string) => {
+    if (NEAR_OTHER.test(between) || NEAR_UNIT.test(between) || NEAR_OTHER.test(all.slice(Math.max(0, at - 30), at + pre.length))) return m;
+    add("otp");
+    return `${pre}[OTP hidden]`;
   });
   text = text.replace(REVERSED, (m: string, pre: string, num: string, link: string, otp?: string, pin?: string) => {
     if (isYear(num)) return m;

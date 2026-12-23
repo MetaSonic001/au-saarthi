@@ -100,7 +100,13 @@ async def check(rt: Runtime, *, live: bool = True) -> Plan:
             plan.retry.append(e)
         elif p.status in _INDEXED and e.lastmod and (p.sitemap_lastmod is None or _aware(e.lastmod) > _aware(p.sitemap_lastmod)):
             plan.changed.append(e)
-        elif live and p.status in _INDEXED and "interest_rate" in rt.rules.authority_for(e.url)[1] and p.last_crawled and datetime.now(UTC) - _aware(p.last_crawled) > RATES_EVERY:
+        elif (
+            live
+            and p.status in _INDEXED
+            and "interest_rate" in rt.rules.authority_for(e.url)[1]
+            and p.last_crawled
+            and datetime.now(UTC) - _aware(p.last_crawled) > RATES_EVERY
+        ):
             plan.rates.append(e)
     listed = {e.url for e in entries}
     plan.saved += [SitemapEntry(u, p.sitemap_lastmod, "saved") for u, p in have.items() if (p.status == "new" or u in fresh) and u not in listed]
@@ -139,6 +145,7 @@ class Updater:
         st.discovered, job.total = len(entries), min(len(entries), limit)
         ended, note = "done", "" if len(entries) <= limit else f"{len(entries) - limit} more pages wait for the next update (limit: {limit} a run)"
         try:
+            await rt.vectors.warm()  # page lookups and deletes go through the in-memory index
             disc = Discoverer(rt.rules, self.crawler.client, rt.settings.crawl_user_agent)
             if fetch:
                 await disc.load_robots()
@@ -221,7 +228,9 @@ class Updater:
             ok, why = False, "robots.txt"
         if not ok:
             st.excluded += 1
-            return await pipe._upsert_page(url, status="excluded", error=why, lastmod=e.lastmod)
+            await rt.vectors.delete_pages([pid])  # a page excluded after it was indexed must stop being used
+            await self._facts(run_id, url, [], False)
+            return await pipe._upsert_page(url, status="excluded", error=why, lastmod=e.lastmod, chunk_count=0)
         async with rt.db.session() as s:
             prev = (await s.execute(select(Page).where(Page.url == url))).scalar_one_or_none()
         indexed = prev is not None and prev.status in _INDEXED
@@ -284,7 +293,9 @@ class Updater:
         crawled = prev.last_crawled if res.last_copy and prev and prev.last_crawled else utcnow()
         if not dup:
             bp = await self._boilerplate()
-            chunks, labels = await asyncio.to_thread(pipe.page_chunks, url, ex.title, ex.blocks, bp, crawled, e.lastmod or (prev.sitemap_lastmod if prev else None))
+            chunks, labels = await asyncio.to_thread(
+                pipe.page_chunks, url, ex.title, ex.blocks, bp, crawled, e.lastmod or (prev.sitemap_lastmod if prev else None)
+            )
         have = {c.id: c.content_hash for c in await rt.vectors.scroll_page(pid)}
         if have != {c.id: c.content_hash for c in chunks}:
             dense, sparse = await self._embed([c.embed_text() for c in chunks])

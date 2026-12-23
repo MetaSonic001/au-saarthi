@@ -26,6 +26,10 @@ def make_settings(tmp: Path, **kw) -> Settings:  # type: ignore[no-untyped-def]
         rate_limit_ip_per_minute=100_000,
         rate_limit_ip_per_day=0,
         crawl_delay_s=0,
+        # updates pause on a busy machine; what the developer's laptop is doing must not decide whether a test passes
+        crawl_max_cpu_pct=1000,
+        crawl_max_memory_pct=1000,
+        crawl_max_lag_ms=60_000,
     )
     base.update(kw)
     return Settings(**base)

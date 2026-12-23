@@ -92,11 +92,17 @@ class VectorStore:
         if not page_ids:
             return
         col = self._col(collection)
-        await self.client.delete(
-            col,
-            points_selector=models.FilterSelector(filter=models.Filter(must=[models.FieldCondition(key="page_id", match=models.MatchAny(any=page_ids))])),
-            wait=True,
-        )
+        selector: models.PointIdsList | models.FilterSelector
+        if self._local and self._mirror is not None and self._mirror.collection == col:
+            # the embedded store would test every passage in Python, on the thread that answers customers (seconds per
+            # page on a small server); the mirror knows which passages these pages have
+            ids = [_point_id(c) for p in page_ids for c in self._mirror.passage_ids(p)]
+            if not ids:
+                return
+            selector = models.PointIdsList(points=ids)  # type: ignore[arg-type]
+        else:
+            selector = models.FilterSelector(filter=models.Filter(must=[models.FieldCondition(key="page_id", match=models.MatchAny(any=page_ids))]))
+        await self.client.delete(col, points_selector=selector, wait=True)
         if self._mirror is not None and self._mirror.collection == self._col(collection):
             await asyncio.to_thread(self._mirror.replace, set(page_ids), [], [], [])
 
@@ -251,6 +257,9 @@ class _Mirror:
 
     def page(self, page_id: str) -> list[Chunk]:
         return [self._chunk(i) for i in self.pages.get(page_id, [])[:200]]
+
+    def passage_ids(self, page_id: str) -> list[str]:
+        return [self.payloads[i]["id"] for i in self.pages.get(page_id, [])]
 
     def by_id(self, chunk_id: str) -> Chunk | None:
         i = self.ids.get(chunk_id)

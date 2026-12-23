@@ -61,7 +61,7 @@ def internal_list(url: str, title: str = "") -> bool:
 
 
 _NOT_TERMS = re.compile(
-    r"/disclosures?/|/investors?/|annual-report|yearly-compliance|/reports/|reports?-presentation|investor-presentation"
+    r"nsfireport|/disclosures?/|/investors?/|annual-report|yearly-compliance|/reports/|reports?-presentation|investor-presentation"
     r"|transcript|/press|/media/|payment-of-bonus",
     re.I,
 )
@@ -191,7 +191,8 @@ class Retriever:
         this_year = datetime.now(UTC).year
         ranked: list[RetrievedChunk] = []
         facet_of: dict[str, int] = {}
-        for (chunk, _fscore), rscore, fi in zip(candidates, scores, best_facet, strict=True):
+        score_for: dict[str, list[float]] = {}  # per search: how well the chunk answers that one, boosts included
+        for ci, ((chunk, _fscore), rscore, fi) in enumerate(zip(candidates, scores, best_facet, strict=True)):
             facet_of[chunk.id] = fi
             boost = 0.0
             _, topics = self.rt.rules.authority_for(chunk.url)
@@ -220,6 +221,8 @@ class Retriever:
                 # shareholders, not the terms a customer gets: "our rate should be 0.5% more than other banks" in an AGM
                 # transcript is not an offer. It answers only questions about the bank itself.
                 boost -= 3.0
+            if "/fincare/" in chunk.url.lower():
+                boost -= 1.0  # price lists of accounts no longer sold since the merger: today's accounts answer first
             if dated(chunk, this_year):
                 boost -= 0.5  # an old campaign / notice (newest year it mentions is 3+ years back): current pages win
             if len(scorers) > 1 and not companion and chunk.page_type != "blog" and _is_own_page(scorers[fi], chunk):
@@ -227,18 +230,23 @@ class Retriever:
             if chunk.url in pinned:
                 boost += pinned[chunk.url][0]
             ranked.append(RetrievedChunk(chunk=chunk, score=rscore + boost, rerank_score=rscore))
+            # a companion looks for one fact wherever it is written: the question's page boosts must not decide for it
+            score_for[chunk.id] = [per_scorer[0][ci] + boost, *(col[ci] + min(boost, 0.0) for col in per_scorer[1:])]
         ranked.sort(key=lambda r: -r.score)
         if pages_out is not None:
             pages_out.extend(self.rank_pages(ranked, set(pinned), rerank_query))
 
         if len(scorers) > 1:
-            queues = [[r for r in ranked if facet_of[r.chunk.id] == i] for i in range(len(scorers))]
             if companion:
-                # The question plus a companion search (a condition, a rate table): the question keeps most of the
-                # context, the companion's best chunks come in after every three of the question's.
-                main, extra = queues[0], [r for q in queues[1:] for r in q]
-                ranked = [r for i in range(0, max(len(main), 3 * len(extra)), 3) for r in [*main[i : i + 3], *extra[i // 3 : i // 3 + 1]]]
+                # The question plus companion searches (a condition, a rate table): the question keeps most of the
+                # context, and a companion's best chunk comes in after every two of the question's. Each search is ranked
+                # by itself and the companions take turns, so none is crowded out by another.
+                by = [sorted(ranked, key=lambda r, i=i: -score_for[r.chunk.id][i]) for i in range(len(scorers))]  # type: ignore[misc]
+                main, extra = by[0], [r for group in zip(*by[1:], strict=True) for r in group]
+                mixed = [r for i in range(0, len(main), 2) for r in [*main[i : i + 2], *extra[i // 2 : i // 2 + 1]]]
+                ranked = list({r.chunk.id: r for r in mixed}.values())
             else:
+                queues = [[r for r in ranked if facet_of[r.chunk.id] == i] for i in range(len(scorers))]
                 # Comparison: take the best chunk of each product in turn, so no product is crowded out of the context.
                 ranked = [r for group in zip_longest(*queues) for r in group if r is not None]
         out: list[RetrievedChunk] = []

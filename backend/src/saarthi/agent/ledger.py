@@ -124,11 +124,7 @@ class EvidenceLedger:
 
     def cards(self) -> list[Card]:
         """All verified cards emitted by tool calls in execution order (drops helper `expression` cards if a primary card exists)."""
-        all_cards: list[Card] = [
-            card
-            for tid in self.tool_order
-            if not self.tools[tid].error and (card := self.tools[tid].card) is not None
-        ]
+        all_cards: list[Card] = [card for tid in self.tool_order if not self.tools[tid].error and (card := self.tools[tid].card) is not None]
         has_primary = any(c.type == "calc_result" and c.data.get("calculator") != "expression" for c in all_cards)
         if has_primary:
             return [c for c in all_cards if not (c.type == "calc_result" and c.data.get("calculator") == "expression")]

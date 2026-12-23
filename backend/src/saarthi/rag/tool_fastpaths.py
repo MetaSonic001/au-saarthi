@@ -144,10 +144,22 @@ def fd_vs_rd_asked(question: str, search_query: str = "") -> tuple[float, int] |
     return total_outlay, months
 
 
+# "a ₹9 lakh car with ₹2 lakh down": what is borrowed is the difference, which the planning tool works out
+_OWN_SHARE = re.compile(
+    r"\bdown[- ]?payment\b|\bdown\b|\bown (?:money|savings|funds|contribution)\b|\b(?:have|saved|saving)\b|डाउन|बचत|apne paas|mere paas", re.I
+)
+
+
+def part_paid(question: str) -> bool:
+    from saarthi.rag.intent import amount_spans
+
+    return len(amount_spans(question)) >= 2 and bool(_OWN_SHARE.search(question))
+
+
 def emi_asked(question: str, search_query: str = "") -> tuple[float, float, int] | None:
     """Return `(principal_inr, annual_rate_pct, months)` for explicit EMI questions."""
     text = f"{question} {search_query}"
-    if not _EMI.search(text) or _PREPAY_EXCLUDE.search(text):
+    if not _EMI.search(text) or _PREPAY_EXCLUDE.search(text) or part_paid(question):
         return None
     principal = ro.amount_asked(question)
     pct_m = _PCT.search(question)
@@ -639,7 +651,7 @@ _LOAN_START_RATE = re.compile(r"\b(?:starting|starts?)\s+(?:from|at)\s+(\d{1,2}(
 def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float, int, str] | None:
     """Return `(principal_inr, months, loan_type)` when EMI is asked with principal & tenure but NO rate."""
     text = f"{question} {search_query}"
-    if not _EMI.search(text) or _PREPAY_EXCLUDE.search(text):
+    if not _EMI.search(text) or _PREPAY_EXCLUDE.search(text) or part_paid(question):
         return None
     if _PCT.search(question):
         return None
@@ -741,7 +753,7 @@ async def build_emi_from_index(
     # leads with the EMI at the lowest and the highest rate; the product page's rate, or the average, is the typical case.
     period, roi = await loan_rates.table(reader, cfg) if reader is not None else ("", [])
     row = loan_rates.row_for(roi, loan_type, cfg)
-    if not found and row:
+    if row:  # AU's dated table, not a product page's round figure ("an average rate of 18%"), so every answer uses one average
         found = (row.average, row.sentence, row.chunk, "average")
     if not found:
         return None

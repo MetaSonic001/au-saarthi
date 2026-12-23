@@ -52,9 +52,7 @@ _DEPOSIT_RATE_FIELDS = (
 )
 _LOAN_RATE_GATED_TOOLS = frozenset({"calc_emi", "calc_loan_eligibility", "calc_loan_prepayment"})
 _LOAN_RATE_FIELDS = ("annual_rate_pct", "rate_pct")
-_TRACEABLE_CONSTANTS: frozenset[float] = frozenset(
-    {0, 1, 2, 3, 4, 6, 7, 10, 12, 30, 31, 52, 100, 360, 365, 366, 1000, 100000, 10000000}
-)
+_TRACEABLE_CONSTANTS: frozenset[float] = frozenset({0, 1, 2, 3, 4, 6, 7, 10, 12, 30, 31, 52, 100, 360, 365, 366, 1000, 100000, 10000000})
 _RATE_PCT_WORD = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|percent|per\s*cent|pct)\b", re.I)
 
 
@@ -365,16 +363,10 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
             "rule": matched.rule,
             "effective": matched.effective,
             "url": matched.url,
-            "slabs": [
-                {"label": s.label, "lo": s.lo, "hi": s.hi, "rate_pct": s.rate, "rule": s.rule}
-                for s in slabs
-            ],
+            "slabs": [{"label": s.label, "lo": s.lo, "hi": s.hi, "rate_pct": s.rate, "rule": s.rule} for s in slabs],
             "source_ids": list(dict.fromkeys(source_ids)),
         }
-        summary = (
-            f"AU Savings rate for ₹{bal:,.0f}: {matched.rate:.2f}% p.a. ({matched.label}; {matched.rule}) "
-            f"effective {matched.effective or 'current'}."
-        )
+        summary = f"AU Savings rate for ₹{bal:,.0f}: {matched.rate:.2f}% p.a. ({matched.label}; {matched.rule}) effective {matched.effective or 'current'}."
         return ctx.ledger.add_tool(
             "lookup_rate",
             args,
@@ -454,8 +446,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         "table_rows": [{"tenure": r.tenure, "rate": r.rate} for r in table.rows],
     }
     summary = (
-        f"AU {category} {product.upper()} rate for {row.tenure}: {row.rate:.2f}% p.a. "
-        f"(compounding={comp}, effective={table.effective or 'current'}) [{sid}]."
+        f"AU {category} {product.upper()} rate for {row.tenure}: {row.rate:.2f}% p.a. (compounding={comp}, effective={table.effective or 'current'}) [{sid}]."
     )
     return ctx.ledger.add_tool(
         "lookup_rate",
@@ -530,16 +521,12 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
             if sc:
                 live_slab_sids.append(ctx.ledger.add_source(sc[0], sc[1], effective=s.effective))
         if name == "compare_savings_vs_fd":
-            call_args["savings_slabs"] = [
-                {"lo": s.lo, "hi": s.hi, "rate": s.rate, "label": s.label, "rule": s.rule} for s in live_slabs
-            ]
+            call_args["savings_slabs"] = [{"lo": s.lo, "hi": s.hi, "rate": s.rate, "label": s.label, "rule": s.rule} for s in live_slabs]
 
     if name == "calc_savings_interest":
         from saarthi.calculators.deposits import calc_savings_interest as _calc_sav
 
-        slab_dicts = [
-            {"lo": s.lo, "hi": s.hi, "rate": s.rate, "label": s.label, "rule": s.rule} for s in live_slabs
-        ]
+        slab_dicts = [{"lo": s.lo, "hi": s.hi, "rate": s.rate, "label": s.label, "rule": s.rule} for s in live_slabs]
         res = await asyncio.to_thread(
             _calc_sav,
             balance=float(call_args["balance"]),
@@ -558,9 +545,7 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
             backing_sids.extend(prev.source_ids)
     backing_sids = list(dict.fromkeys(backing_sids))
     interactive_kind = "emi" if name == "calc_emi" else "savings" if name == "calc_savings_interest" else None
-    card_data = so.enrich_calc_result_for_widget(
-        res, slabs=live_slabs if name == "calc_savings_interest" else None, interactive_kind=interactive_kind
-    )
+    card_data = so.enrich_calc_result_for_widget(res, slabs=live_slabs if name == "calc_savings_interest" else None, interactive_kind=interactive_kind)
     if backing_sids:
         card_data["backing_source_ids"] = backing_sids
     card = Card(type="calc_result", title=res.title, data=card_data)

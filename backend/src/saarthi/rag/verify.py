@@ -58,7 +58,10 @@ _POLICY: list[tuple[str, str]] = [
     (r"\b(share|tell|send|give|type|enter) (me |us )(your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b", "asks_credentials"),
     (r"\b(share|tell|send) (your )?(otp|pin|cvv|password|card number|account number|aadhaar)\b", "asks_credentials"),
     # "Enter your Aadhaar on AU's site" is a step of AU's own process; asking for it in this chat is not allowed
-    (r"\b(type|enter|give|provide) (your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b[^.]{0,40}\b(here|in (this|the) chat|to me)\b", "asks_credentials"),
+    (
+        r"\b(type|enter|give|provide) (your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b[^.]{0,40}\b(here|in (this|the) chat|to me)\b",
+        "asks_credentials",
+    ),
 ]
 
 
@@ -139,9 +142,11 @@ def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
     # words like "5 lakh" without ₹
     for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(lakhs?|crores?)\b", t, re.I):
         inr.add(parse_inr(m.group(1), m.group(2)))
-    plain = set()
+    plain = {float(m.group(1).replace(",", "")) * 1000 for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(?:k\b|thousand\b|hazaa?r\b|हज़?ार|हज़ार)", t, re.I)}
     # "Jul’26" / "Sep '26": the year written in full is the same date
     plain |= {2000.0 + int(m.group(1)) for m in re.finditer(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*[’'`]\s?(\d{2})\b", t, re.I)}
+    if re.search(r"\b(?:one|a)\s+hundred\b", t, re.I):  # "one hundred times the prevailing annual rent"
+        plain.add(100.0)
     for m in _NUM.finditer(t):
         try:
             plain.add(float(m.group(1).replace(",", "")))
@@ -189,6 +194,12 @@ def calc_result_numbers(result: Any) -> set[float]:
     for attr in ("inputs", "rate_used", "summary", "tax_and_safety", "alternatives"):
         val = getattr(result, attr, None) if not isinstance(result, dict) else result.get(attr)
         _walk(val)
+    # the calculator's own notes ("insured up to ₹5,00,000 per depositor", "within 60 months") come with its result
+    for attr in ("assumptions", "tax_and_safety"):
+        val = getattr(result, attr, None) if not isinstance(result, dict) else result.get(attr)
+        for note in val.values() if isinstance(val, dict) else val or []:
+            if isinstance(note, str):
+                out |= set().union(*number_values(note))
     sched = getattr(result, "schedule", None) if not isinstance(result, dict) else result.get("schedule")
     for row in sched or []:
         row_d = row.model_dump() if hasattr(row, "model_dump") else row

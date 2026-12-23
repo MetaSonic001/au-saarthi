@@ -33,6 +33,15 @@ describe("rate helpers (same maths as the backend)", () => {
     expect(steps[steps.length - 1]).toBe(text.length);
     expect(text.slice(0, steps[0])).toBe("Rate is **7.25%** p.a. [1][2]");
   });
+
+  it("reveals a table in one piece, never a line of raw pipes", () => {
+    const table = "| | Gold loan | Personal loan |\n|---|---|---|\n| EMI | ₹10,700 p.m. [1] | ₹11,087 p.m. [2] |\n| Pledge | Your gold. | None. |";
+    const text = `A gold loan costs less. [1]\n\n${table}\n\nTell me your age.`;
+    for (const at of revealSteps(text)) {
+      const shown = text.slice(0, at);
+      expect(shown.includes("|") ? shown.includes(table) : true).toBe(true);
+    }
+  });
 });
 
 describe("rate cards", () => {

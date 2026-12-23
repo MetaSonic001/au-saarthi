@@ -40,9 +40,9 @@ they are loose `dict`/`Any` types around third-party clients. Fix them file by f
 
 ## Widget size budget
 
-The widget bundle is ~38.5 KB gzip against a 40 KB budget checked in CI (the extension's content script is ~38.8 KB). The
-calculators, source card and arrival note added about 5 KB. Candidates to trim: lazy-load the calculator cards
-(only rate answers use them) and the admin-only strings.
+The widget bundle is ~58 KB gzip against a 60 KB budget checked in CI (it was 40 KB before the calculators, comparison
+cards and chat history). It loads after AU's page, on demand, so it does not slow the page itself. To get back under
+40 KB: load the calculator cards only when an answer has one, and load Hindi and Hinglish text only when used.
 
 ## Benchmark expectations after a rate change
 

@@ -21,11 +21,17 @@ async def _crawl(args: argparse.Namespace) -> int:
     rt = await build_runtime()
     try:
         if args.changed:
+            from saarthi.ingest.job import CrawlJob
             from saarthi.ingest.update import check
 
             plan = await check(rt, live=not args.no_fetch)
-            print(f"new {len(plan.new)} · changed {len(plan.changed)} · saved, waiting {len(plan.saved)} · retry {len(plan.retry)} · rate pages to re-read {len(plan.rates)}")
-            res = await IngestPipeline(rt).update(plan.entries()[: args.max_pages], trigger=args.trigger, scope="new and changed pages", fetch=not args.no_fetch)
+            print(
+                f"new {len(plan.new)} · changed {len(plan.changed)} · saved, waiting {len(plan.saved)} · retry {len(plan.retry)} · rate pages to re-read {len(plan.rates)}"
+            )
+            job = CrawlJob(rt.settings, started_by=args.trigger, guard=not args.no_wait)
+            res = await IngestPipeline(rt).update(
+                plan.entries()[: args.max_pages], trigger=args.trigger, scope="new and changed pages", fetch=not args.no_fetch, job=job
+            )
         else:
             res = await IngestPipeline(rt).run(
                 trigger=args.trigger, urls=args.url or None, prefix=args.prefix, rebuild=args.rebuild, fetch=not args.no_fetch, max_pages=args.max_pages
@@ -302,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("crawl", help="discover, fetch, index (the nightly job)")
     c.add_argument("--url", action="append", help="crawl only this URL (repeatable)")
     c.add_argument("--changed", action="store_true", help="only pages AU added or changed (by its site map), one page at a time")
+    c.add_argument(
+        "--no-wait", action="store_true", help="with --changed: don't pause for a busy machine or stop at the page limit (only where no customers are served)"
+    )
     c.add_argument("--prefix", help="crawl only paths starting with this, e.g. /personal-banking")
     c.add_argument("--rebuild", action="store_true", help="build a new index version and switch to it")
     c.add_argument("--no-fetch", action="store_true", help="re-process stored/captured pages without fetching")
@@ -375,6 +384,13 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--limit", type=int)
     ec.add_argument("--gap", type=float, default=0.0, help="seconds between questions in --api mode")
 
+    es = sub.add_parser("eval-scenarios", help="ask real-life scenarios across every department, with memory (evals/scenarios.jsonl)")
+    es.add_argument("--api", required=True, help="a running server, e.g. http://127.0.0.1:8000 (uses LLM calls)")
+    es.add_argument("--data", default=str(_repo_dir() / "evals" / "scenarios.jsonl"))
+    es.add_argument("--only", help="regex on id, area, language or tag, e.g. memory or 'Home Loan'")
+    es.add_argument("--parallel", type=int, default=3)
+    es.add_argument("--out", default=str(get_settings().data_dir / "reports"))
+
     ej = sub.add_parser("eval-journeys", help="run every path of every guided journey against the index and check the results")
     ej.add_argument("--lang", help="comma-separated: en,hi,hinglish")
 
@@ -401,6 +417,10 @@ def main(argv: list[str] | None = None) -> int:
         from saarthi.evals.conversion import run_conversion
 
         return asyncio.run(run_conversion(args))
+    if args.cmd == "eval-scenarios":
+        from saarthi.evals.scenarios import run_scenarios
+
+        return asyncio.run(run_scenarios(args))
     if args.cmd == "eval-journeys":
         from saarthi.evals.conversion import run_journeys
 

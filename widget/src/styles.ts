@@ -408,7 +408,7 @@ ol.steps li, ul.check li { margin: 4px 0; }
 .page-hit.top { border-color: #d7c5e5; }
 .page-hit .rk { font-weight: 700; color: var(--sa-primary); font-size: 11.5px; text-align: center; }
 .page-hit .txt { min-width: 0; display: flex; flex-direction: column; }
-.page-hit .ttl { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-hit .ttl { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
 .page-hit .ttl .badge { margin-left: 6px; }
 .page-hit .sec { font-size: 11px; color: var(--sa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-hit .go { color: var(--sa-primary); display: inline-flex; }

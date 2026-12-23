@@ -294,7 +294,14 @@ async def trigger_crawl(body: CrawlIn, request: Request, who: AdminPrincipal = D
                 urls = [e.url for e in plan.entries()]
                 if not urls:
                     return job.finish("done", "nothing new: every page on AU's site map is already up to date")
-                job.checked = {"new": len(plan.new), "changed": len(plan.changed), "saved": len(plan.saved), "retry": len(plan.retry), "rates": len(plan.rates), "live": plan.live}
+                job.checked = {
+                    "new": len(plan.new),
+                    "changed": len(plan.changed),
+                    "saved": len(plan.saved),
+                    "retry": len(plan.retry),
+                    "rates": len(plan.rates),
+                    "live": plan.live,
+                }
                 await IngestPipeline(rt).update(plan.entries(), trigger=job.started_by, scope="new and changed pages", fetch=body.fetch, job=job)
             else:
                 await IngestPipeline(rt).run(
@@ -363,7 +370,8 @@ async def coverage_check(request: Request, who: AdminPrincipal = Depends(admin))
         "new": len(plan.new),
         "changed": len(plan.changed),
         "saved": len(plan.saved),
-        "retry": len(plan.retry), "rates": len(plan.rates),
+        "retry": len(plan.retry),
+        "rates": len(plan.rates),
         "gone": len(plan.gone),
         "errors": plan.errors[:5],
     }

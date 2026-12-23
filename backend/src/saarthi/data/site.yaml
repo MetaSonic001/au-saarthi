@@ -23,6 +23,8 @@ exclude_patterns:
   - "^/au-downtime-notice"
   - "^/downtime-communication"
   - "/login"
+  - "list-of-direct-selling-agent|noc-signatories"   # personal details of individuals
+  - "^/dsa-list/.+"             # sales agents by state: hundreds of rows of people's names and phone numbers
   - "\\.(jpg|jpeg|png|gif|svg|webp|zip|mp4)$"
 
 # Query parameters dropped when normalising URLs.

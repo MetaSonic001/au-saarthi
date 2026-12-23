@@ -152,6 +152,11 @@ T: dict[str, dict[str, str]] = {
         "hi": "थोड़ी लंबी अवधि, {t}, पर **{r}** सालाना मिलता है।",
         "hinglish": "Thodi lambi tenure, {t}, par **{r}** p.a. milta hai.",
     },
+    "step_up": {
+        "en": "Worth knowing: from {d} the rate is **{r}** p.a., so {amt} would grow to about **{mat}**, about {gain} more.",
+        "hi": "ध्यान दें: {d} से दर **{r}** सालाना हो जाती है, यानी {amt} लगभग **{mat}** हो जाएँगे, करीब {gain} ज़्यादा।",
+        "hinglish": "Dhyan dein: {d} se rate **{r}** p.a. ho jaati hai, yaani {amt} lagbhag **{mat}** ho jaayenge, kareeb {gain} zyada.",
+    },
     "yield": {"en": "Annualized yield {y}", "hi": "सालाना यील्ड {y}", "hinglish": "Annualized yield {y}"},
     "at_senior": {
         "en": "AU's {p} rate for senior citizens for {dur} ({t}) is **{r}** p.a.{s}.",
@@ -160,9 +165,9 @@ T: dict[str, dict[str, str]] = {
     },
     "who_senior": {"en": " for senior citizens", "hi": " वरिष्ठ नागरिकों के लिए", "hinglish": " senior citizens ke liye"},
     "assumed_quarterly": {
-        "en": "This table publishes no annual yield, so this assumes quarterly compounding as in AU's regular FD table; check the exact amount when you book.",
-        "hi": "इस तालिका में सालाना यील्ड नहीं दी गई है, इसलिए AU की सामान्य FD तालिका की तरह तिमाही चक्रवृद्धि मानी गई है; बुक करते समय सही राशि जाँच लें।",
-        "hinglish": "Is table mein annual yield nahi di gayi, isliye AU ki regular FD table ki tarah quarterly compounding maani gayi hai; book karte waqt exact amount check karein.",
+        "en": "Worked out with interest added every quarter, as in AU's regular FD table; AU confirms the exact amount when you book.",
+        "hi": "हिसाब में ब्याज हर तिमाही जोड़ा गया है, जैसा AU की सामान्य FD तालिका में है; सही राशि AU बुकिंग के समय बताता है।",
+        "hinglish": "Hisaab mein byaj har quarter joda gaya hai, jaise AU ki regular FD table mein; exact amount AU booking ke waqt batata hai.",
     },
     "simple_interest": {
         "en": "AU publishes no annual yield for this tenure, so this uses simple interest; check the exact amount when you book.",
@@ -502,8 +507,8 @@ def calc_asked(question: str, search_query: str = "", *, planned: bool = False) 
     if not (planned or _CALC.search(question)) or _AGENT_ONLY_MATH.search(question):
         return None
     amount, months = amount_asked(question), asked_tenure(question, search_query)
-    if not amount or not months:
-        return None
+    if not amount or not months or re.search(r"\bsips?\b|\bmutual\b|\bequity\b|\bnps\b|म्यूचुअल|एसआईपी", question, re.I):
+        return None  # a market investment, not a deposit
     text = f"{question} {search_query}"
     instalment = bool(_INSTALMENT.search(question)) and not _PAYOUT.search(question)
     q_variant = _INSTALMENT.sub(" ", question) if instalment else question
@@ -848,6 +853,49 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)
 
 
+_CLAIM = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|percent\b|per cent\b|प्रतिशत|फ़?ीसदी)", re.I)
+_CLAIM_TEXT = {
+    "en": "AU's published FD rates don't go up to {c}.",
+    "hi": "AU की प्रकाशित FD दरें {c} तक नहीं जातीं।",
+    "hinglish": "AU ki published FD rates {c} tak nahi jaati.",
+}
+
+
+def claimed_rate(question: str) -> float | None:
+    """The FD rate a customer believes AU pays ("I heard AU gives 12% on FD"); not another bank's, nor a loan's."""
+    if not _FD.search(question) or re.search(r"\b(hdfc|icici|sbi|axis|kotak|other bank|tax|tds|penalty|inflation|loan)\b", question, re.I):
+        return None
+    rates = [float(m.group(1)) for m in _CLAIM.finditer(question)]
+    return max(rates) if rates else None
+
+
+async def correct_claim(
+    reader: jr.PageReader, cfg: dict[str, Any], claimed: float, lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
+) -> Answer | None:
+    """The table, opened by saying the claimed rate is not in it; None when AU does pay that much somewhere."""
+    tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
+    if not tables or claimed <= max(r.rate for t in tables for r in t.rows) + 0.005:
+        return None
+    ans = await build(reader, cfg, "fd", lang, category, extra_urls)
+    if ans:
+        ans.text = f"{_CLAIM_TEXT[lang.value].format(c=f'{claimed:g}%')} {ans.text}"
+    return ans
+
+
+def step_up(lead: rtab.RateTable, row: jr.RateRow, months: float, amount: float, L: str, cites: jr.Cites) -> str:
+    """AU's bands often start a day after a round tenure ("24 Months 1 Day") and pay more. A customer asking for the
+    round one should hear it, with what it is worth to them; nothing is said when the longer band pays the same or less."""
+    near = [r for r in lead.rows if 0 < r.band[0] - months <= 1.05 and r.rate > row.rate]
+    if not near or lead.compounding(near[0]) == 0:
+        return ""
+    r = min(near, key=lambda x: x.band[0])
+    start = re.split(r"\s+to\s+", r.tenure, flags=re.I)[0].strip().lower()
+    if L == "hi":
+        start = re.sub(r"\bdays?\b", "दिन", re.sub(r"\bmonths?\b", "महीने", start))
+    now, then = rtab.maturity(amount, row.rate, months, lead.compounding(row)), rtab.maturity(amount, r.rate, r.band[0], lead.compounding(r))
+    return " " + _t("step_up", L).format(d=start, r=r.rate_text, amt=inr(amount), mat=inr(then), gain=inr(then - now)) + f" [{cites.add(r.sentence, r.chunk)}]"
+
+
 async def calculate(
     reader: jr.PageReader, cfg: dict[str, Any], ask: tuple[str, float, float], lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
 ) -> Answer | None:
@@ -902,6 +950,7 @@ async def calculate(
                 text += " " + _t("simple_interest", L)
             elif not lead.yields:
                 text += " " + _t("assumed_quarterly", L)
+            text += step_up(lead, row, months, amount, L, cites)
             value, label = inr(mat), _duration(months, L)
             res_obj = calc_fd(
                 principal=amount,

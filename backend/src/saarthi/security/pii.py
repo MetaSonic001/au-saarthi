@@ -77,7 +77,7 @@ _PWD_EVENT = (
 _JOIN = rf"[\s:=\-–—,]*(?:{_ARRIVED}|is|was|hai|h|है)?[\s:=\-–—,]*"
 
 PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("otp", re.compile(rf"(?i)\b{_SECRET_KW}(?![A-Za-z0-9]){_JOIN}(?:number\s*)?(\d[\d\s]{{2,8}}\d)\b")),
+    ("otp", re.compile(rf"(?i)\b{_SECRET_KW}(?![A-Za-z0-9]){_JOIN}(?:number\s*)?(\d[\d\s]{{2,13}}\d)\b")),
     ("otp", re.compile(rf"(?i)\b(\d{{4,8}})\b\s*(?:is|hai|h|है)?\s*(?:my|mera|meri)?\s*{_SECRET_KW}(?![A-Za-z0-9])")),
     ("cvv", re.compile(rf"(?i)\b{_CVV_KW}\b{_JOIN}(\d{{3,4}})\b")),
     ("pin", re.compile(rf"(?i)\b{_PIN_KW}(?![A-Za-z0-9]){_JOIN}(\d{{4,6}})\b")),
@@ -87,7 +87,9 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     # so "one time password they sent me" does not lose the word "they"
     (
         "password",
-        re.compile(rf"(?i)\b{_PWD_KW}\b(?:\s*[:=\-–—]+\s*|\s+(?:{_ARRIVED}|is|was|hai|h|है)[\s:=\-–—,]+|[\s,]+(?=\S*\d))(?!{_PWD_EVENT}\b|(?:\[\w+ )?hidden\])(\S{{4,64}})"),
+        re.compile(
+            rf"(?i)\b{_PWD_KW}\b(?:\s*[:=\-–—]+\s*|\s+(?:{_ARRIVED}|is|was|hai|h|है)[\s:=\-–—,]+|[\s,]+(?=\S*\d))(?!{_PWD_EVENT}\b|(?:\[\w+ )?hidden\])(\S{{4,64}})"
+        ),
     ),
     ("pan", re.compile(r"\b([A-Z]{5}[0-9]{4}[A-Z])\b", re.I)),
     ("upi_id", re.compile(r"\b([\w.\-]{2,64}@(?:ok\w+|ybl|ibl|axl|paytm|upi|apl|aubank|au|sbi|hdfcbank|icici|kotak|yesbank)\b)", re.I)),
@@ -111,6 +113,8 @@ class MaskResult:
 
 def _classify_digits(digits: str, context: str) -> str | None:
     n = len(digits)
+    if 10 <= n <= 12 and digits.startswith(("1800", "1860")) and not _ACC_CTX.search(context):
+        return None  # a toll-free number, such as AU's own helpline
     if n == 12 and digits[0] in "23456789" and verhoeff_valid(digits):
         return "aadhaar"
     if 13 <= n <= 19 and luhn_valid(digits):
@@ -165,7 +169,18 @@ _BARE_CODE = re.compile(rf"(?i)(?:([A-Za-z]+)[\s\-]+)?(?<![A-Za-z])(?:code|क�
 _NOT_SECRET_CODE = frozenset("pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr".split("|"))
 
 
+# "I told him 556129 which was the otp": a bare six-digit number earlier in the same sentence as the keyword.
+_BEFORE_OTP = re.compile(rf"(?i)(?<![\d,.₹\-])(\d{{6}})(?![\d%]|[,.]\d)(?=([^\d\n.!?।\[]{{1,60}}?){_SECRET_KW}(?![A-Za-z0-9]))")
+
+
 def _mask_near(text: str, found: list[str]) -> str:
+    def before(m: re.Match[str]) -> str:
+        lead = text[max(0, m.start() - 30) : m.start()]
+        if _NEAR_OTHER.search(m.group(2)) or _NEAR_UNIT.match(m.group(2)) or _NEAR_OTHER.search(lead):
+            return m.group(0)
+        found.append("otp")
+        return "[OTP hidden]"
+
     def spoken(m: re.Match[str]) -> str:
         found.append("otp")
         return "[OTP hidden]"
@@ -179,6 +194,7 @@ def _mask_near(text: str, found: list[str]) -> str:
     if any(kw.search(text) for _, kw, _, _ in _NEAR_KW):
         text = _SPOKEN.sub(spoken, text)
     text = _BARE_CODE.sub(bare, text)
+    text = _BEFORE_OTP.sub(before, text)
 
     def rev(m: re.Match[str]) -> str:
         if len(m.group(1)) == 4 and m.group(1).startswith(("19", "20")):

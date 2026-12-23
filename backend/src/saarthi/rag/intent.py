@@ -46,6 +46,27 @@ class Intent:
     followup: bool = False  # it continues the answer before (a change to it, or a question about it)
 
 
+_CHANGES_IT = re.compile(
+    r"^\W*(?:and|or|what if|what about|how about|if|make it|over|for|with|but|aur|agar|toh?|और|अगर|तो)(?![\w\u0900-\u097f])|\binstead\b|\bke bajaye\b|के बजाय|"
+    r"^\W*[\d०-९]+\s*(?:years?|yrs?|months?|saal|mahine|साल|महीने)",
+    re.I,
+)
+_NEW_SUBJECT = re.compile(r"\b(?:fds?|rds?|deposits?|savings?|account|cards?|insurance|sip|locker|upi|forget)\b|एफडी|आरडी|खाता|कार्ड|बीमा|लॉकर", re.I)
+_LOAN_WORD = re.compile(r"\b(?:loan|emi)\b|लोन|ऋण|ईएमआई", re.I)
+
+
+def changes_plan(question: str, plan: list[dict[str, Any]]) -> bool:
+    """A short change to the calculation before ("and over 15 years instead of 20?"), told by its wording alone.
+
+    The model's own `followup` reading is sometimes missing, and then a shortcut would read the question without the
+    figures it changes. A question that names another product, or a loan with its own amount, starts afresh."""
+    # "What would the EMI be over 7 years?": a loan sum with a new tenure and no amount of its own changes the last one
+    retimed = bool(_LOAN_WORD.search(question) and re.search(r"\d\s*(?:years?|yrs?|months?|saal|mahine|साल|महीने)", question, re.I))
+    if not plan or len(question.split()) > 14 or not (_CHANGES_IT.search(question) or retimed) or _NEW_SUBJECT.search(question):
+        return False
+    return not (_LOAN_WORD.search(question) and amount_spans(question))
+
+
 NEEDS = frozenset({"fact", "howto", "calculate", "advise", "compare"})
 
 

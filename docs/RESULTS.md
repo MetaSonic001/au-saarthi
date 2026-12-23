@@ -8,12 +8,12 @@ Reports are in `backend/var/reports/` (`report-*.md` / `.json`, `load-*.json`); 
 | | |
 | --- | --- |
 | URLs discovered from AU's sitemaps + links | 3,922 |
-| Indexed (ok) | 3,721 pages: product/service pages, ~1,900 blog posts, 555+ PDFs (MITCs, schedules of charges, T&Cs, policies, forms) |
+| Ready to answer from | 3,728 of 3,816 pages: product/service pages, ~1,900 blog posts, 555+ PDFs (MITCs, schedules of charges, T&Cs, policies, forms) |
 | Duplicates resolved | 152 exact, 124 near-duplicates; re-issued PDF versions are superseded by the newest |
 | Failed | 49 (404s, non-PDF bodies, scanned PDFs still waiting for OCR) |
-| Passages (chunks) | 43,692 dense + BM25 vectors |
+| Passages (chunks) | 44,571 dense + BM25 vectors |
 | Facts tracked for change / conflict detection | 11,012 facts, 21 open conflicts, 1,086 stale items |
-| Coverage (radar) | 98.7% of known pages indexed |
+| Coverage | 97.7% of known pages; the other 88 could not be read, or are held back for review. The console lists every department and product with what is ready and what is missing |
 
 Scanned PDFs: 96 were read with OCR on the GPU (RapidOCR PP-OCRv5); about 80 more wait in the queue and are read
 300 pages per nightly run. Already-read PDFs are reused, not read again.
@@ -387,7 +387,52 @@ missed 6 → 1), hit@5 0.957 → 0.931, MRR 0.851 → 0.835. The hit@5 drop is 9
 "10 saal" rate questions noted in Test 2; their answers come from the rate tables and are right.
 Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 
+### Real-life scenarios (`evals/scenarios.jsonl`, latest build)
+
+82 conversations, 114 turns, 49 product and service areas: deposits, every loan, cards, insurance, investments, NRI,
+business, lockers, complaints, safety and more. Many are personal ("I earn ₹80,000", "I live in the USA and want to send
+my parents money"), several switch between people, and some return to a fact given many turns earlier. Run with
+`saarthi eval-scenarios --api <url>`. The checks look for the right figures, remembered facts and forbidden content;
+the report also prints every answer for a person to read.
+
+| | passed |
+| --- | --- |
+| all turns | **113 / 114** |
+| English | 88 / 89 |
+| Hindi | 11 / 11 |
+| Hinglish | 14 / 14 |
+| turns that need memory of the conversation | 48 / 48 |
+
+Median time per answer 6.0 s, slowest 13.3 s (agent answers; table and rate answers are faster). Run on `gpt-6-luna` with
+`gpt-5.4-mini`, on one laptop. The miss: asked whether AU's FD beats another bank's 7%, it gave AU's range correctly but
+did not say it cannot check the other bank's rate. The answer rules were improved while this set was being built, so it
+is a regression test, not an independent score. Eight conversations written afterwards were read by hand and all gave
+sensible answers.
+
+**Next to Google AI Mode.** Ten of these questions were also put to Google AI Mode and read side by side. Deposit
+maturities matched exactly. Google gave more detail and slightly smoother sentences; it also mixed in rates from other
+websites and older tax rules. Saarthi uses only AU's pages, shows the sentence behind each fact, and remembers the
+person. This was a small hand comparison, not a benchmark.
+
+### Retrieval after the full re-index (327 items, no LLM)
+
+| | n | status accuracy | hit@5 |
+| --- | --- | --- | --- |
+| all | 327 | 0.951 | 0.942 |
+| English | 183 | 0.940 | 0.916 |
+| Hindi | 61 | 0.951 | 0.946 |
+| Hinglish | 83 | 0.976 | 0.987 |
+| rate tables | 151 | 1.000 | 0.993 |
+
+### Site updates that never disturb customers
+
+An update replaces one page at a time and waits while customers are asking, or while CPU is above 75% or memory above
+90%. Checked in the console on a phone-sized screen: start, wait (memory was at 94%), pause, resume and stop all work.
+The earlier freeze came from page deletes scanning every passage; they now go by id.
+
 ### Engineering checks
+
+* Latest build: 1,110 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).
 
 * Admin sign-in for the AWS pilot (username + password, server-side sessions, lockout, audit; `/metrics` admin-only
   through CloudFront): 297 backend tests pass (7 new); ruff clean. Widget: 48 tests pass, TypeScript clean.
@@ -420,7 +465,7 @@ Live rate check: 10 / 10 (EN, HI, Hinglish; FD and RD; overview p50 0.20 s).
 | T4 Never collect credentials; PII handling | Done (masking, retention purge) |
 | T4 Information vs advice; never transact | Done (prompt rules, "accounts you may be eligible for" wording, no actions) |
 | T5 Accessible, mobile-responsive UI, suggestions, journeys | Done (checked on desktop and a 375 px phone) |
-| T5 Embeddable widget (script / npm), branding, small footprint | Done (~36 KB gzip, 0.6 KB loader) |
+| T5 Embeddable widget (script / npm), branding, small footprint | Done (~58 KB gzip, 0.6 KB loader) |
 | T5 Secure, versioned APIs; rollback; controlled config/content updates | Done (`/v1`, index versions with switch / rollback, audited config versions) |
 | T6 AWS architecture, scaling, queues, caching, limits, retries | Pilot **deployed** on AWS ap-south-1 (EC2 ARM + CloudFront, `docker-compose.pilot.yml`); the full dev/test/prod design is in Terraform |
 | T6 Monitoring, alerting, dashboards, cost per interaction | Built (metrics, CloudWatch in Terraform, cost per answer); AWS dashboards not live until deployed |

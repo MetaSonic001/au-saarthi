@@ -18,6 +18,16 @@ DOWN_PAYMENT = 20.0  # % of the price: planning assumption
 RETIRE_AGE = 65
 DEFAULT_YEARS = {"home": 20, "personal": 5, "car": 5, "two_wheeler": 3, "gold": 1, "business": 5, "education": 7, "lap": 10}
 MAX_YEARS = {"home": 30, "personal": 5, "car": 7, "two_wheeler": 5, "gold": 3, "business": 15, "education": 15, "lap": 20}
+LOAN_NAME = {
+    "home": "Home loan",
+    "personal": "Personal loan",
+    "car": "Vehicle loan",
+    "two_wheeler": "Two-wheeler loan",
+    "gold": "Gold loan",
+    "business": "Business loan",
+    "education": "Education loan",
+    "lap": "Loan against property",
+}
 _NOT_APPROVAL = "A planning estimate, not an approval. AU decides the amount and rate after checking your income, credit history and documents."
 
 
@@ -81,6 +91,8 @@ def loan_months(loan_type: str, years: float | None, age: int | None) -> tuple[i
     notes: list[str] = []
     if years:
         months = round(min(years, MAX_YEARS.get(loan_type, 30)) * 12)
+        if months < round(years * 12):
+            notes.append(f"Worked out for {months / 12:g} years, the longest usual tenure for this loan, not the {years:g} years asked for.")
     else:
         months = DEFAULT_YEARS.get(loan_type, 5) * 12
         notes.append(f"Assumes a {months // 12}-year loan; a longer tenure lowers the EMI and raises the total interest.")
@@ -210,7 +222,11 @@ def plan_purchase(
         rate_pct,
         summary,
         [_kpi(L_NEED, loan), _kpi(L_EMI, emi), _kpi(L_INCOME, need, "/mo")],
-        [_rate_note(rate_note, rate_pct), f"Income figure keeps EMIs within {COMFORT_SHARE:.0f}% of take-home pay (planning assumption, not AU's rule).", *notes],
+        [
+            _rate_note(rate_note, rate_pct),
+            f"Income figure keeps EMIs within {COMFORT_SHARE:.0f}% of take-home pay (planning assumption, not AU's rule).",
+            *notes,
+        ],
         alts,
         citation,
         {"kind": "emi", "amount": _r2(loan), "rate": round(rate_pct, 2), "months": months},
@@ -235,13 +251,15 @@ def loan_emi_options(
     for m in sorted({max(12, round(months / 24) * 12), min(top, round(months * 1.5 / 12) * 12)} - {months}):
         e = float(round(_emi_amount(amount, rate_pct, m)))
         paid = tidy(e * m - amount)
-        alts.append({"label": f"{m / 12:g} years", "detail": f"EMI {_inr_fmt(e)}/month · interest {_inr_fmt(paid)}", "emi": e, "total_interest": paid, "years": m / 12})
+        alts.append(
+            {"label": f"{m / 12:g} years", "detail": f"EMI {_inr_fmt(e)}/month · interest {_inr_fmt(paid)}", "emi": e, "total_interest": paid, "years": m / 12}
+        )
     for r in dict.fromkeys(other_rates_pct or []):
         e = float(round(_emi_amount(amount, r, months)))
         alts.append({"label": f"At {r:.2f}% p.a.", "detail": f"EMI {_inr_fmt(e)}/month", "emi": _r2(e), "rate_pct": r})
     return _result(
         "loan_options",
-        f"EMI for a {_inr_fmt(amount)} loan",
+        f"{LOAN_NAME.get(loan_type, 'Loan')}: EMI for {_inr_fmt(amount)}",
         {"loan_type": loan_type, "amount": amount, "months": months},
         rate_pct,
         {"emi": _r2(emi), "total_interest": interest, "total_payable": amount + interest, "months": months, "years": round(months / 12, 1),
@@ -269,7 +287,10 @@ def gold_loan_value(grams: float, price_per_gram: float, ltv_pct: float, price_n
             _kpi(_label("Gold value", "सोने का मूल्य", "Gold value"), value),
             {"label": _label("Loan-to-value", "लोन-टू-वैल्यू", "Loan-to-value"), "value": f"{ltv_pct:g}%"},
         ],
-        [price_note or "Uses the gold price you gave.", "Only the net gold weight counts: stones and other metals are excluded, and lower purity is valued lower."],
+        [
+            price_note or "Uses the gold price you gave.",
+            "Only the net gold weight counts: stones and other metals are excluded, and lower purity is valued lower.",
+        ],
         [],
         citation,
     )

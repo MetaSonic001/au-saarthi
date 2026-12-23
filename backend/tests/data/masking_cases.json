@@ -103,6 +103,18 @@
   [
    "PIN one double two four",
    "one double two four"
+  ],
+  [
+   "someone called and I told him 556129 which was the otp",
+   "556129"
+  ],
+  [
+   "I typed 339021 when it asked for the one time password",
+   "339021"
+  ],
+  [
+   "otp:9 9 1 2 0 4",
+   "2 0 4"
   ]
  ],
  "keep": [
@@ -129,6 +141,10 @@
   "Is one OTP enough for two or three FDs?",
   "coupon code 445566",
   "what is the rate for २ साल?",
-  "मुझे एक दो दिन में FD खोलनी है"
+  "मुझे एक दो दिन में FD खोलनी है",
+  "AU helpline 1800 1200 1200",
+  "I lost 500000 after sharing the OTP",
+  "pin code 302001, no OTP came",
+  "I paid 250000 and got no OTP"
  ]
 }

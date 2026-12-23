@@ -11,7 +11,7 @@ from typing import Any
 
 import structlog
 
-from saarthi.agent.bank_tools import stems
+from saarthi.agent.bank_tools import customer_figures, same_tenure, stems
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
 from saarthi.agent.tools import ToolContext, agent_tool_schemas, build_tool_guard, execute_agent_tool
 from saarthi.conversion import journeys as jr
@@ -34,6 +34,7 @@ _AGENT_TRIGGER = re.compile(
     r"|कितना|ब्याज|कैलकुलेटर|ईएमआई|तुलना|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब|kitna|byaj|biaz|agar",
     re.I,
 )
+_MARKS = re.compile(r"\[\d+\](?:\s*\[\d+\])+")
 _HAS_NUMBER = re.compile(r"[\d\u0966-\u096f]")
 # Words that also appear in plain information questions ("difference between cumulative and payout FDs", "compare
 # these accounts"): they start the (costly) tool loop only with a figure in the question or a calculation word.
@@ -73,8 +74,11 @@ class AgentOutcome:
 
 
 _PAISE = re.compile(r"₹\s?(\d[\d,]{3,})(\.\d{1,2})(?!\d|\s*(?:lakh|crore|लाख|करोड़))")  # paise on a rupee estimate
-_CITE_RUN = re.compile(r"(?:\[[ST]\d+\]\s*){4,}")
-_TRAILING_FOLLOWUPS = re.compile(r'\n\s*[*"]*follow-?ups[*"]*\s*:\s*(\[.*)$', re.I | re.S)
+_CITE_RUN = re.compile(r"\[[ST]\d+\](?:[ \t]*\[[ST]\d+\]){3,}")
+_TRAILING_FOLLOWUPS = re.compile(r'\s[*"]*follow-?ups[*"]*\s*:\s*[*"]*\s*(\[.*)$', re.I | re.S)
+
+
+_JSON_TAIL = re.compile(r'"\s*[}\]]*\s*,\s*[{\[]*\s*"follow-?ups"\s*:\s*(.*)$', re.I | re.S)
 
 
 def _normalize_agent_citations(text: str) -> str:
@@ -119,12 +123,17 @@ def _sanitize_markdown(text: str) -> str:
     return "\n".join(cleaned_lines).strip()
 
 
-def _render_tool_fallback(ledger: EvidenceLedger, lang: Lang, trusted_link: Any) -> Answer | None:
+def _render_tool_fallback(ledger: EvidenceLedger, lang: Lang, trusted_link: Any, own: set[float] | None = None) -> Answer | None:
     """Synthesize a deterministic verified answer when tools succeeded but the LLM failed mid-loop."""
     calc_evs = [ledger.tools[tid] for tid in ledger.tool_order if ledger.tools[tid].calc_result is not None and not ledger.tools[tid].error]
+    if own is not None:  # a sum on an amount the customer never gave ("₹1 lakh for a year", for a question about shares) answers nothing
+        sums = ("principal", "monthly_deposit", "amount", "monthly")
+        calc_evs = [e for e in calc_evs if all(_is_trusted_number(float(e.args[k]), own) for k in sums if e.args.get(k))]
     if not calc_evs:
         return None
-    if all(e.calc_result is not None and e.calc_result.calculator == "expression" for e in calc_evs) and any(ev.tool in _LOOKUPS for ev in ledger.tools.values()):
+    if all(e.calc_result is not None and e.calc_result.calculator == "expression" for e in calc_evs) and any(
+        ev.tool in _LOOKUPS for ev in ledger.tools.values()
+    ):
         return None  # a side sum in an answer about products says nothing on its own
     L = lang.value
     # Prefer the last non-'expression' calc result for the main card/bullets; include any 'calculate' result as a bullet.
@@ -154,13 +163,7 @@ def _render_tool_fallback(ledger: EvidenceLedger, lang: Lang, trusted_link: Any)
         if len(distinct_primary) > 1:
             for dr in reversed(distinct_primary[-3:]):
                 dsm = dr.summary
-                periodic_unit = (
-                    "/mo"
-                    if dsm.get("payout_frequency") == "monthly"
-                    else "/qtr"
-                    if dsm.get("payout_frequency") == "quarterly"
-                    else ""
-                )
+                periodic_unit = "/mo" if dsm.get("payout_frequency") == "monthly" else "/qtr" if dsm.get("payout_frequency") == "quarterly" else ""
                 for hk, unit in (
                     ("monthly_payout", "/mo"),
                     ("periodic_payout", periodic_unit),
@@ -271,6 +274,8 @@ def _render_tool_fallback(ledger: EvidenceLedger, lang: Lang, trusted_link: Any)
     headline = f"**{title}**" + (f" {cite_suffix}" if cite_suffix else "")
     fb_cards = ledger.cards()
     has_calc_card = any(c.type == "calc_result" for c in fb_cards)
+    if res.kpis:  # why a figure is not for what was asked ("AU's personal loans run up to 5 years") must not be lost
+        bullets += [f"- {n}" for n in res.assumptions if L == "en" and n.startswith(("AU's page", "Worked out for"))][:1]
     parts = [headline, *bullets]
     if not has_calc_card and res.disclaimer:
         parts.extend(["", res.disclaimer])
@@ -317,15 +322,27 @@ def _cite_sentences(text: str, ledger: EvidenceLedger) -> str:
     return "".join(out).strip()
 
 
-def _attribute(text: str, ledger: EvidenceLedger, question: str) -> str:
+def _page_stating(figures: set[float], sentence: str, ledger: EvidenceLedger) -> str | None:
+    """The sentence read in this run that states all these figures and is about the same thing, or None.
+
+    A model often cites the line above the one with the figure. Three shared words are asked for, so ₹50,000 of lounge
+    spend is never backed by a page that happens to mention ₹50,000 of something else."""
+    words = stems(sentence)
+    best, score = None, 2
+    for sid, v in ledger.sid_map.items():
+        src = str(v["text"])
+        if all(_is_trusted_number(f, set().union(*number_values(src))) for f in figures) and (n := len(words & stems(src))) > score:
+            best, score = sid, n
+    return best
+
+
+def _attribute(text: str, ledger: EvidenceLedger, question: str, own: set[float] | None = None) -> str:
     """Add the id of the tool that produced a figure to a sentence that states the figure without it.
 
     Models put "[T1]" on one bullet and forget it on the next. The figure is still the tool's, and which tool is a matter
     of record, so it is looked up here instead of being sent back for a rewrite. A figure no tool produced is left as it
     is: the number check then rejects it."""
     tools = ledger.tool_numbers_map()
-    if not tools:
-        return text
     asked = set().union(*number_values(question))
     out = text
     for seg in _split_provenance_segments(text):
@@ -335,13 +352,21 @@ def _attribute(text: str, ledger: EvidenceLedger, question: str) -> str:
         for t in CITE_T.findall(seg):
             have |= tools.get(t, set())
         open_ = {v for v in set().union(*number_values(body)) if not (v <= 10 and v == int(v)) and not _is_trusted_number(v, have)}
+        # a percentage in the sentence taken of the customer's own amount ("80% of your ₹5 lakh") is that sum, not a new fact
+        shares = {a * p / 100 for a in own or () if a >= 1000 for p in number_values(body)[0] if 0 < p <= 100}
+        open_ = {v for v in open_ if not _is_trusted_number(v, (own or set()) | shares)}
         add: list[str] = []
         for tid in reversed(ledger.tool_order):
             if open_ and tid in tools and (hit := {v for v in open_ if _is_trusted_number(v, tools[tid])}):
                 add.append(tid)
                 open_ -= hit
+        if open_ and (page := _page_stating(open_, body, ledger)):
+            add.insert(0, page)
+            open_ = set()
         if add and not open_:
-            out = out.replace(seg, seg.rstrip() + "".join(f"[{t}]" for t in reversed(add)) + seg[len(seg.rstrip()) :], 1)
+            ids, body = "".join(f"[{t}]" for t in reversed(add)), seg.rstrip()
+            cell = body.endswith("|") and body.startswith("|")  # in a table the id goes inside the last cell
+            out = out.replace(seg, (f"{body[:-1].rstrip()} {ids} |" if cell else body + ids) + seg[len(body) :], 1)
     return out
 
 
@@ -427,7 +452,7 @@ class AgentRunner:
         for step in range(self.max_steps):
             if time.monotonic() - t0 > self.total_timeout_s:
                 log.info("agent.timeout", step=step, elapsed_s=round(time.monotonic() - t0, 2))
-                fb = _render_tool_fallback(ledger, lang, trusted_link)
+                fb = _render_tool_fallback(ledger, lang, trusted_link, customer_figures(ctx))
                 if fb:
                     outcome.answer = fb
                     outcome.reason = "total_timeout_fallback"
@@ -444,7 +469,14 @@ class AgentRunner:
                 # The whole call, retries included, stays inside the budget: the customer is waiting.
                 res = await asyncio.wait_for(
                     self.llm.chat(
-                        messages, model=model, json_mode=False, tools=schemas, tool_choice="none" if last else "auto", max_tokens=900, timeout=min(12.0, left), max_wait=2.0
+                        messages,
+                        model=model,
+                        json_mode=False,
+                        tools=schemas,
+                        tool_choice="none" if last else "auto",
+                        max_tokens=900,
+                        timeout=min(12.0, left),
+                        max_wait=2.0,
                     ),
                     timeout=left,
                 )
@@ -458,7 +490,7 @@ class AgentRunner:
                     res = LLMResult(text=recovered, model=model)
                 else:
                     log.warning("agent.llm_failed", step=step, error=repr(exc), detail=detail[:400])
-                    fb = _render_tool_fallback(ledger, lang, trusted_link)
+                    fb = _render_tool_fallback(ledger, lang, trusted_link, customer_figures(ctx))
                     if fb:
                         outcome.answer = fb
                         outcome.reason = "llm_error_tool_fallback"
@@ -473,14 +505,17 @@ class AgentRunner:
                 if step == 0 and not ledger.tool_order:
                     # Answered from the pages already found: fine when it is cited and passes the checks. Otherwise
                     # hand back to the standard search-and-answer path.
-                    if CITE_S.search(res.text or "") and (direct := self._finalize(res.text, ledger, question, lang, trusted_link, search_query)) is not None:
+                    if (
+                        CITE_S.search(res.text or "")
+                        and (direct := self._finalize(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))) is not None
+                    ):
                         outcome.answer = direct
                         outcome.reason = "direct"
                         return outcome
                     outcome.fell_back = True
                     outcome.reason = "no_tool_calls"
                     return outcome
-                ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query)
+                ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))
                 if ans is not None:
                     outcome.answer = ans
                     return outcome
@@ -497,13 +532,14 @@ class AgentRunner:
                             "content": (
                                 f"Your previous answer failed verification: {prob_txt}. "
                                 "Fix this before answering: never compute arithmetic mentally (call `calculate` "
-                                "with variables from earlier tool outputs for any derived number), call `lookup_rate` "
-                                "for deposit rates, and cite every number with the [T#] or [S#] that produced it."
+                                "with variables from earlier tool outputs for any derived number; `loan_emi_options` again for another loan amount), call `lookup_rate` "
+                                "for deposit rates, and cite every number with the [T#] or [S#] that produced it. "
+                                'The customer never saw that answer: write the whole answer as new (no "remains", "earlier estimate", "correction").'
                             ),
                         }
                     )
                     continue
-                fb = _render_tool_fallback(ledger, lang, trusted_link)
+                fb = _render_tool_fallback(ledger, lang, trusted_link, customer_figures(ctx))
                 if fb:
                     outcome.answer = fb
                     outcome.reason = "verify_failed_tool_fallback"
@@ -530,6 +566,7 @@ class AgentRunner:
 
             if emit:
                 await emit({"type": "status", "stage": "calculating"})
+            same_tenure([tc.arguments for tc in res.tool_calls if tc.name == "loan_emi_options" and isinstance(tc.arguments, dict)])
             for tc in res.tool_calls:
                 ev = await execute_agent_tool(tc.name, tc.arguments, ctx, guard)
                 outcome.tool_trace.append(
@@ -587,7 +624,7 @@ class AgentRunner:
         except Exception as exc:
             log.warning("agent.final_synthesis_failed", error=repr(exc))
 
-        fb = _render_tool_fallback(ledger, lang, trusted_link)
+        fb = _render_tool_fallback(ledger, lang, trusted_link, customer_figures(ctx))
         if fb:
             outcome.answer = fb
             outcome.reason = "max_steps_tool_fallback"
@@ -604,8 +641,9 @@ class AgentRunner:
         lang: Lang,
         trusted_link: Any,
         about: str = "",
+        own: set[float] | None = None,
     ) -> Answer | None:
-        ans, _ = self._finalize_with_problems(raw_text, ledger, question, lang, trusted_link, about)
+        ans, _ = self._finalize_with_problems(raw_text, ledger, question, lang, trusted_link, about, own)
         return ans
 
     def _finalize_with_problems(
@@ -616,15 +654,20 @@ class AgentRunner:
         lang: Lang,
         trusted_link: Any,
         about: str = "",
+        own: set[float] | None = None,
     ) -> tuple[Answer | None, list[str]]:
         answer_text = raw_text.strip()
         followups: list[str] = []
         # Some models write the answer in prose and then again as JSON: the JSON is the one asked for.
         if (at := answer_text.find('{"answerable"')) > 0:
             answer_text = answer_text[at:]
-        elif m_fu := _TRAILING_FOLLOWUPS.search(answer_text):
+        elif not answer_text.startswith("{") and (m_fu := _TRAILING_FOLLOWUPS.search(answer_text)):
             followups = [x[:120] for x in re.findall(r'"([^"]{4,160})"', m_fu.group(1))][:3]
             answer_text = answer_text[: m_fu.start()].strip()
+        if m_json := _JSON_TAIL.search(answer_text) if not answer_text.startswith("{") else None:
+            # the end of a JSON answer that lost its head: `..."}],"followups":["..."]}`
+            followups = followups or [x[:120] for x in re.findall(r'"([^"]{4,160})"', m_json.group(1))][:3]
+            answer_text = answer_text[: m_json.start()].strip()
         if answer_text.startswith("{") or "```" in answer_text:
             try:
                 parsed = parse_json(answer_text)
@@ -638,7 +681,7 @@ class AgentRunner:
         if not answer_text:
             return None, ["empty answer text"]
 
-        answer_text = _attribute(_cite_sentences(_normalize_agent_citations(answer_text), ledger), ledger, question)
+        answer_text = _attribute(_cite_sentences(_normalize_agent_citations(answer_text), ledger), ledger, question, own)
         tool_nums = ledger.tool_numbers_map()
         # "AU publishes no rate for this [T1]", where T1 found nothing: a statement about what is missing needs no id.
         answer_text = CITE_T.sub(lambda m: m.group(0) if m.group(1) in tool_nums else "", answer_text)
@@ -653,6 +696,7 @@ class AgentRunner:
             lang=lang.value,
             about=about,
             tool_numbers=tool_nums,
+            trusted_numbers=(own or set()) | {a * p / 100 for a in own or () if a >= 1000 for p in number_values(answer_text)[0] if 0 < p <= 100},
             require_citation=True,
         )
         if not vres.ok:
@@ -683,7 +727,7 @@ class AgentRunner:
         clean_text = _sanitize_markdown(clean_text)
         clean_text = _PAISE.sub(lambda m: ro.inr(float(m.group(1).replace(",", "") + m.group(2))), clean_text)
         clean_text = re.sub(r"\s+([.,;:])", r"\1", clean_text)
-        clean_text = re.sub(r"(\[\d+\])(\s*\1)+", r"\1", clean_text)
+        clean_text = _MARKS.sub(lambda m: "".join(list(dict.fromkeys(re.findall(r"\[\d+\]", m.group(0))))[:3]), clean_text)
         clean_text = re.sub(r"[ \t]{2,}", " ", clean_text).strip()
 
         return (
