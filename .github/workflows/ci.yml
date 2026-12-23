@@ -29,7 +29,7 @@ jobs:
       - name: Agentic evals and calculator goldens (offline)
         run: uv run python -m saarthi.evals.agentic --offline
       - name: Dependency audit
-        run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev)
+        run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev --no-emit-project)
 
   widget:
     runs-on: ubuntu-latest

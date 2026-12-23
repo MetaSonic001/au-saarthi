@@ -63,3 +63,9 @@ Rate data up to a week old is acceptable; re-crawl the rate pages at least weekl
 "urls", or `saarthi crawl --url ...`). AU revises tables without notice: the bulk FD page (₹3 crore and above) changed
 its tenure bands and the ₹3–5 crore 12-month rate between two crawls a day apart. A scheduled weekly re-crawl of
 the interest-rate pages would keep this inside the window without anyone remembering to run it.
+
+## Pillow advisory (CVE-2026-137940)
+
+The CI dependency audit reports it and stays red until Pillow publishes a fixed version (13.0.0 is the newest and is affected).
+The flaw is a crash in Pillow's `ImageMath` division. Neither our code nor any installed dependency calls `ImageMath`. When a fix
+is out: `uv lock --upgrade-package pillow`.
