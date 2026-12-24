@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AU Saarthi · 02 · High-level and low-level design</title>
+<style>
+  :root {
+    --ink: #1f1630; --muted: #5d5470; --line: #e3dcef; --bg: #fbfaf7; --card: #ffffff;
+    --plum: #5b2a86; --plum-2: #7a3fb0; --orange: #e8701a; --green: #1f7a4d; --red: #b3261e; --amber: #9a6a00;
+    --tint: #f4eefb; --tint-o: #fdf1e7; --tint-g: #e9f6ef; --tint-r: #fbeceb;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+  nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; padding: 28px 18px; border-right: 1px solid var(--line); background: #fff; }
+  nav .brand { font-weight: 700; color: var(--plum); font-size: 18px; margin-bottom: 4px; }
+  nav .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  nav a { display: block; color: var(--ink); text-decoration: none; font-size: 14px; padding: 5px 8px; border-radius: 6px; }
+  nav a:hover { background: var(--tint); color: var(--plum); }
+  nav .grp { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 8px 4px; }
+  main { padding: 36px 48px 80px; min-width: 0; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; color: var(--plum); }
+  h2 { font-size: 26px; margin: 56px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--plum); }
+  h3 { font-size: 19px; margin: 30px 0 8px; }
+  h4 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 8px 0 12px; }
+  .lede { font-size: 18px; color: var(--muted); max-width: 900px; }
+  code, .mono { font-family: var(--mono); font-size: .88em; background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: var(--mono); font-size: 13px; background: #1e1830; color: #f1ecfa; padding: 14px 16px; border-radius: 10px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; background: var(--card); font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--tint); color: var(--plum); font-weight: 600; }
+  .tblwrap { overflow-x: auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 14px 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card b { color: var(--plum); }
+  .card .big { font-size: 26px; font-weight: 700; color: var(--plum); line-height: 1.1; }
+  .note { border-radius: 10px; padding: 12px 16px; margin: 14px 0; background: var(--tint); border: 1px solid var(--line); }
+  .note.warn { background: var(--tint-o); border-color: #f3d2b5; }
+  .note.ok { background: var(--tint-g); border-color: #bfe3cf; }
+  .note.bad { background: var(--tint-r); border-color: #f1c6c3; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-right: 4px; }
+  .t-done { background: var(--tint-g); color: var(--green); }
+  .t-todo { background: var(--tint-o); color: var(--amber); }
+  .t-plan { background: var(--tint); color: var(--plum); }
+  .t-block { background: var(--tint-r); color: var(--red); }
+  figure { margin: 16px 0 24px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; }
+  figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  details { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; margin: 8px 0; }
+  details summary { cursor: pointer; font-weight: 600; color: var(--plum); }
+  .tree { font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
+  .tree .d { color: var(--plum); font-weight: 700; }
+  .qa dt { font-weight: 600; margin-top: 12px; color: var(--plum); }
+  .qa dd { margin: 4px 0 0 0; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding: 8px 0 8px 44px; border-bottom: 1px dashed var(--line); }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--plum); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+  @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 24px 18px 60px; } }
+  @media print { nav { display: none; } .wrap { display: block; } main { padding: 0; } h2 { break-before: page; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents">
+  <div class="brand">AU Saarthi</div>
+  <div class="sub">02 · HLD and LLD · 22 Dec 2026</div>
+  <div class="grp">Part 1 · HLD</div><a href="#hld-scope">HLD 1. Scope and requirements</a><a href="#arch">HLD 2. Architecture</a><a href="#deploy">HLD 3. Deployment views</a><a href="#scale">HLD 4. Scalability</a><a href="#hld-tech">HLD 5. Technology choices</a><a href="#security">HLD 6. Security architecture</a><a href="#cpugpu">HLD 7. CPU vs GPU</a><div class="grp">Part 2 · LLD</div><a href="#lld-modules">LLD 1. Packages and modules</a><a href="#lld-pipeline">LLD 2. Answer pipeline</a><a href="#flow">LLD 2b. Sequence diagram</a><a href="#lld-data">LLD 3. Data model</a><a href="#api">LLD 4. API endpoints</a><a href="#config">LLD 4b. Configuration</a><a href="#lld-security">LLD 5. Security components</a><a href="#lld-ui">LLD 6. Widget and extension</a><a href="#lld-errors">LLD 7. Failure handling</a><a href="#files">LLD 8. Every folder and file</a>
+  <div class="grp">The other docs</div>
+  <a href="01_SYSTEM_DESIGN_AND_WORK_DONE.html">01 · System design + work done</a>
+  <a href="02_HLD_AND_LLD.html">02 · HLD and LLD</a>
+  <a href="03_HOW_IT_RUNS_AND_CRAWLS.html">03 · How it runs, crawler</a>
+</nav>
+<main>
+<h1>AU Saarthi: high-level design (HLD) and low-level design (LLD)</h1>
+<p class="lede">Part 1 (HLD) covers requirements, principles, architecture, deployment, scaling, technology choices, security and the compute plan. Part 2 (LLD) goes into the code: packages, the answer pipeline function by function with its parameters, the data model, API, configuration, security components, the widget and extension, failure handling, and every folder and file. Facts are taken from the code at commit f570c9f.</p>
+
+<h2 id="hld-scope">Part 1 · HLD 1. Purpose, scope and requirements</h2>
+<h3>Problem</h3>
+<p>AU's public website has close to 4,000 pages and PDFs. A customer asking "what FD rate will I get at 62 for 2 years?" must find the right page, table, column and row. The goal is an on-site assistant that answers in the customer's language, from AU's own content only, with proof, and hands off to an official next step.</p>
+<h3>In scope / out of scope</h3>
+<div class="tblwrap"><table><tr><th>In scope</th><th>Out of scope (by design)</th></tr><tr><td>Public product information: deposits, accounts, loans, cards, charges, documents, processes</td><td>Any customer account data, balances, transactions</td></tr><tr><td>Deterministic calculations: FD/RD maturity, payouts, goals, EMI, savings interest, TDS, premature withdrawal</td><td>Financial advice ("you should…"): comparisons only</td></tr><tr><td>English, Hindi (Devanagari), Hinglish (Roman Hindi), typos, voice input</td><td>Other banks' products or rates</td></tr><tr><td>Secure-channel redirects (lost card, fraud, OTP, account changes)</td><td>Booking, opening or changing anything</td></tr><tr><td>Admin console: data status, interactions (masked), content radar, kill switch, config versions</td><td>Training or fine-tuning any model</td></tr></table></div>
+<h3>Functional requirements</h3>
+<div class="tblwrap"><table><tr><th>ID</th><th>Requirement</th></tr><tr><td>F1</td><td>Answer only from AU's indexed pages; every sentence cites its source sentence(s)</td></tr><tr><td>F2</td><td>Rates and calculations are computed by code from AU's table row; the cited row and its effective date are shown</td></tr><tr><td>F3</td><td>Understand EN/HI/Hinglish, typos, follow-ups ("and for senior citizen?") and reverse questions (goal → deposit)</td></tr><tr><td>F4</td><td>Refuse prompt injection and out-of-scope questions; redirect secure intents without calling the model</td></tr><tr><td>F5</td><td>Mask OTP, PIN, CVV, card, Aadhaar, PAN, account numbers in the browser and on the server</td></tr><tr><td>F6</td><td>Say "not found" when retrieval or verification is not good enough</td></tr><tr><td>F7</td><td>Offer one official next step (open FD, see rates, talk to a person) without dark patterns</td></tr><tr><td>F8</td><td>Admin: crawl status, interactions, unanswered questions, conflicts and stale content, feature switches, kill switch, rollback</td></tr><tr><td>F9</td><td>Crawl politely (robots.txt, sitemap, 3 s delay, own user agent), refresh incrementally, keep index versions</td></tr></table></div>
+<h3>Non-functional requirements</h3>
+<div class="tblwrap"><table><tr><th>Quality</th><th>Target / design</th></tr><tr><td>Correctness</td><td>No unsupported number reaches the user: verifier checks numbers, citations, tenure rows, links, products</td></tr><tr><td>Latency</td><td>Rate/calculator answers &lt; 2 s; model answers 4–13 s on the live site (Groq benchmark p50 0.95 s, p95 2.8 s)</td></tr><tr><td>Availability</td><td>Stateless API, horizontally scalable; graceful degradation to search-only (kill switch, spend cap, breaker)</td></tr><tr><td>Security</td><td>No account access; PII masking; injection filter; CloudFront-only origin; admin auth + audit; 30-day log retention</td></tr><tr><td>Cost</td><td>AI ≈ $0.0005 per question; daily cap $3 default; a third to a half of questions need no model</td></tr><tr><td>Data residency (prod)</td><td>Bedrock in ap-south-1 (Mumbai)</td></tr><tr><td>Operability</td><td>Everything configurable at runtime with versioned config and one-click rollback; metrics endpoint; structured logs</td></tr><tr><td>Portability</td><td>LLM provider is a setting (Groq, OpenAI, Bedrock, fake); embedded or remote Qdrant; SQLite or PostgreSQL</td></tr></table></div>
+<h3>Key design principles</h3>
+<ol>
+<li><b>The model does language, code does numbers.</b> No figure is produced by the LLM; calculators take the rate from the cited table row.</li>
+<li><b>Evidence first.</b> Retrieval gate → evidence ledger → generation from evidence only → verification → compose with citations.</li>
+<li><b>Fail closed.</b> Weak retrieval or failed verification (after one repair) → "I couldn't find this reliably" with the closest pages.</li>
+<li><b>Deterministic before generative.</b> Router and fast paths run before any model call; the cheapest correct path wins.</li>
+<li><b>Bounded autonomy.</b> The agent has 22 read-only tools, 8 steps, 5 s per tool call, 30 s total.</li>
+<li><b>Everything reversible.</b> Index versions, config versions, widget versions and code are each rollbackable; kill switch.</li>
+</ol>
+<h2 id="arch">Part 1 · HLD 2. Context and component architecture</h2>
+
+<h3>2.1 The whole system at a glance</h3>
+<figure>
+<svg viewBox="0 0 1180 560" width="100%" role="img" aria-label="System overview: customer, widget, API, engine, stores, LLM, crawler and admin">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b2a86"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e8701a"/></marker>
+  </defs>
+  <!-- lanes -->
+  <rect x="10" y="10" width="250" height="540" rx="14" fill="#f4eefb"/>
+  <text x="135" y="36" text-anchor="middle" font-size="15" font-weight="700" fill="#5b2a86">Customer side</text>
+  <rect x="280" y="10" width="560" height="540" rx="14" fill="#fff" stroke="#e3dcef"/>
+  <text x="560" y="36" text-anchor="middle" font-size="15" font-weight="700" fill="#5b2a86">Saarthi backend (FastAPI, one image)</text>
+  <rect x="860" y="10" width="310" height="540" rx="14" fill="#fdf1e7"/>
+  <text x="1015" y="36" text-anchor="middle" font-size="15" font-weight="700" fill="#9a4a00">Data and outside services</text>
+
+  <!-- customer -->
+  <rect x="35" y="60" width="200" height="70" rx="10" fill="#fff" stroke="#5b2a86"/>
+  <text x="135" y="88" text-anchor="middle" font-size="14" font-weight="600">Customer on au.bank.in</text>
+  <text x="135" y="108" text-anchor="middle" font-size="12" fill="#5d5470">browser / phone</text>
+  <rect x="35" y="160" width="200" height="86" rx="10" fill="#fff" stroke="#5b2a86"/>
+  <text x="135" y="186" text-anchor="middle" font-size="14" font-weight="600">Chat widget</text>
+  <text x="135" y="205" text-anchor="middle" font-size="12" fill="#5d5470">Preact, Shadow DOM</text>
+  <text x="135" y="222" text-anchor="middle" font-size="12" fill="#5d5470">browser credential firewall</text>
+  <text x="135" y="238" text-anchor="middle" font-size="12" fill="#5d5470">(script tag or Chrome extension)</text>
+  <rect x="35" y="280" width="200" height="60" rx="10" fill="#fff" stroke="#5b2a86"/>
+  <text x="135" y="306" text-anchor="middle" font-size="14" font-weight="600">CloudFront (CDN)</text>
+  <text x="135" y="325" text-anchor="middle" font-size="12" fill="#5d5470">/static cached · /v1 passthrough</text>
+  <rect x="35" y="380" width="200" height="60" rx="10" fill="#fff" stroke="#5b2a86"/>
+  <text x="135" y="406" text-anchor="middle" font-size="14" font-weight="600">AU admin console</text>
+  <text x="135" y="425" text-anchor="middle" font-size="12" fill="#5d5470">SSO (prod) / password (pilot)</text>
+  <line x1="135" y1="130" x2="135" y2="158" stroke="#5b2a86" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="135" y1="246" x2="135" y2="278" stroke="#5b2a86" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- backend -->
+  <rect x="300" y="60" width="250" height="60" rx="10" fill="#f4eefb" stroke="#5b2a86"/>
+  <text x="425" y="86" text-anchor="middle" font-size="14" font-weight="600">Public API  /v1/chat(/stream)</text>
+  <text x="425" y="105" text-anchor="middle" font-size="12" fill="#5d5470">rate limits · CORS · security headers</text>
+  <rect x="300" y="140" width="520" height="250" rx="12" fill="#fff" stroke="#7a3fb0" stroke-dasharray="5 4"/>
+  <text x="560" y="162" text-anchor="middle" font-size="13" font-weight="700" fill="#7a3fb0">Answer engine (rag/engine.py)</text>
+  <g font-size="12.5">
+    <rect x="315" y="175" width="115" height="44" rx="8" fill="#fbeceb" stroke="#b3261e"/><text x="372" y="194" text-anchor="middle" font-weight="600">1 Guard</text><text x="372" y="210" text-anchor="middle" fill="#5d5470">mask, limits</text>
+    <rect x="440" y="175" width="115" height="44" rx="8" fill="#fbeceb" stroke="#b3261e"/><text x="497" y="194" text-anchor="middle" font-weight="600">2 Route</text><text x="497" y="210" text-anchor="middle" fill="#5d5470">rules, no LLM</text>
+    <rect x="565" y="175" width="115" height="44" rx="8" fill="#f4eefb" stroke="#5b2a86"/><text x="622" y="194" text-anchor="middle" font-weight="600">3 Understand</text><text x="622" y="210" text-anchor="middle" fill="#5d5470">rewrite, memory</text>
+    <rect x="690" y="175" width="115" height="44" rx="8" fill="#f4eefb" stroke="#5b2a86"/><text x="747" y="194" text-anchor="middle" font-weight="600">4 Retrieve</text><text x="747" y="210" text-anchor="middle" fill="#5d5470">hybrid + gate</text>
+    <rect x="315" y="240" width="240" height="56" rx="8" fill="#e9f6ef" stroke="#1f7a4d"/><text x="435" y="262" text-anchor="middle" font-weight="600">5a Deterministic fast paths</text><text x="435" y="280" text-anchor="middle" fill="#5d5470">rate tables · income · EMI · calculators</text>
+    <rect x="565" y="240" width="240" height="56" rx="8" fill="#f4eefb" stroke="#5b2a86"/><text x="685" y="262" text-anchor="middle" font-weight="600">5b Agent / LLM answer</text><text x="685" y="280" text-anchor="middle" fill="#5d5470">tools · JSON with [S#] cites</text>
+    <rect x="315" y="315" width="240" height="56" rx="8" fill="#fbeceb" stroke="#b3261e"/><text x="435" y="337" text-anchor="middle" font-weight="600">6 Verify</text><text x="435" y="355" text-anchor="middle" fill="#5d5470">cites · numbers · links · policy</text>
+    <rect x="565" y="315" width="240" height="56" rx="8" fill="#f4eefb" stroke="#5b2a86"/><text x="685" y="337" text-anchor="middle" font-weight="600">7 Compose + log</text><text x="685" y="355" text-anchor="middle" fill="#5d5470">cards · buttons · masked log</text>
+  </g>
+  <line x1="425" y1="120" x2="425" y2="140" stroke="#5b2a86" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="300" y="410" width="250" height="60" rx="10" fill="#f4eefb" stroke="#5b2a86"/>
+  <text x="425" y="436" text-anchor="middle" font-size="14" font-weight="600">Admin API  /v1/admin/*</text>
+  <text x="425" y="455" text-anchor="middle" font-size="12" fill="#5d5470">crawl, radar, config, kill switch, pins</text>
+  <rect x="570" y="410" width="250" height="60" rx="10" fill="#fdf1e7" stroke="#e8701a"/>
+  <text x="695" y="436" text-anchor="middle" font-size="14" font-weight="600">Ingestion pipeline (CLI / job)</text>
+  <text x="695" y="455" text-anchor="middle" font-size="12" fill="#5d5470">crawl → extract → chunk → embed</text>
+  <rect x="300" y="485" width="520" height="50" rx="10" fill="#fff" stroke="#e3dcef"/>
+  <text x="560" y="506" text-anchor="middle" font-size="13" font-weight="600">Embedder (e5-large + BM25, ONNX) · LLM client · cache · metrics</text>
+  <text x="560" y="524" text-anchor="middle" font-size="12" fill="#5d5470">providers/* : swapped by config, never hard-wired</text>
+
+  <!-- data -->
+  <g font-size="12.5">
+    <rect x="880" y="60" width="270" height="52" rx="10" fill="#fff" stroke="#e8701a"/><text x="1015" y="82" text-anchor="middle" font-weight="600">Qdrant (vectors)</text><text x="1015" y="99" text-anchor="middle" fill="#5d5470">embedded on disk / server on ECS+EFS</text>
+    <rect x="880" y="124" width="270" height="52" rx="10" fill="#fff" stroke="#e8701a"/><text x="1015" y="146" text-anchor="middle" font-weight="600">SQLite / PostgreSQL</text><text x="1015" y="163" text-anchor="middle" fill="#5d5470">pages, facts, config, masked logs</text>
+    <rect x="880" y="188" width="270" height="52" rx="10" fill="#fff" stroke="#e8701a"/><text x="1015" y="210" text-anchor="middle" font-weight="600">Valkey / in-process</text><text x="1015" y="227" text-anchor="middle" fill="#5d5470">sessions, cache, rate limits</text>
+    <rect x="880" y="252" width="270" height="52" rx="10" fill="#fff" stroke="#e8701a"/><text x="1015" y="274" text-anchor="middle" font-weight="600">Raw pages: folder / S3</text><text x="1015" y="291" text-anchor="middle" fill="#5d5470">HTML + PDF captures (audit, re-index)</text>
+    <rect x="880" y="330" width="270" height="52" rx="10" fill="#fff" stroke="#5b2a86"/><text x="1015" y="352" text-anchor="middle" font-weight="600">LLM provider</text><text x="1015" y="369" text-anchor="middle" fill="#5d5470">OpenAI · Groq · Bedrock (masked text only)</text>
+    <rect x="880" y="394" width="270" height="52" rx="10" fill="#fff" stroke="#5b2a86"/><text x="1015" y="416" text-anchor="middle" font-weight="600">Speech-to-text</text><text x="1015" y="433" text-anchor="middle" fill="#5d5470">Groq Whisper (voice input)</text>
+    <rect x="880" y="470" width="270" height="60" rx="10" fill="#fff" stroke="#e8701a" stroke-width="2"/><text x="1015" y="494" text-anchor="middle" font-weight="700">au.bank.in (behind CDN/WAF)</text><text x="1015" y="512" text-anchor="middle" fill="#5d5470">robots.txt, sitemaps, pages, PDFs</text>
+  </g>
+  <!-- arrows -->
+  <path d="M235,310 C270,310 270,90 298,90" fill="none" stroke="#5b2a86" stroke-width="2" marker-end="url(#ar)"/>
+  <path d="M235,410 C270,410 270,440 298,440" fill="none" stroke="#5b2a86" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="820" y1="200" x2="878" y2="90" stroke="#e8701a" stroke-width="1.6" marker-end="url(#ao)"/>
+  <line x1="820" y1="230" x2="878" y2="150" stroke="#e8701a" stroke-width="1.6" marker-end="url(#ao)"/>
+  <line x1="820" y1="260" x2="878" y2="214" stroke="#e8701a" stroke-width="1.6" marker-end="url(#ao)"/>
+  <line x1="805" y1="268" x2="878" y2="356" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="820" y1="440" x2="878" y2="500" stroke="#e8701a" stroke-width="2" marker-end="url(#ao)"/>
+  <line x1="820" y1="430" x2="878" y2="280" stroke="#e8701a" stroke-width="1.6" marker-end="url(#ao)"/>
+</svg>
+<figcaption>Purple arrows: a question's path. Orange arrows: data reads/writes. The same Docker image runs the API, the crawler and the nightly jobs; only the command differs.</figcaption>
+</figure>
+
+<h3>2.2 Production on AWS (ap-south-1), as written in <code>infra/terraform</code></h3>
+<figure>
+<svg viewBox="0 0 1180 470" width="100%" role="img" aria-label="Production AWS layout">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b2a86"/></marker></defs>
+  <rect x="10" y="10" width="1160" height="450" rx="16" fill="#fbfaf7" stroke="#e3dcef"/>
+  <text x="30" y="36" font-size="14" font-weight="700" fill="#5b2a86">AWS ap-south-1 (Mumbai) · VPC with private subnets · Terraform: network.tf, compute.tf, data.tf, cdn.tf, jobs.tf, auth.tf, observability.tf</text>
+  <g font-size="12.5">
+    <rect x="30" y="60" width="170" height="70" rx="10" fill="#fff" stroke="#5b2a86"/><text x="115" y="88" text-anchor="middle" font-weight="600">Customers</text><text x="115" y="106" text-anchor="middle" fill="#5d5470">widget on AU pages</text>
+    <rect x="230" y="60" width="180" height="70" rx="10" fill="#f4eefb" stroke="#5b2a86"/><text x="320" y="88" text-anchor="middle" font-weight="600">CloudFront</text><text x="320" y="106" text-anchor="middle" fill="#5d5470">widget assets + API edge</text>
+    <rect x="440" y="60" width="180" height="70" rx="10" fill="#fbeceb" stroke="#b3261e"/><text x="530" y="88" text-anchor="middle" font-weight="600">ALB + AWS WAF</text><text x="530" y="106" text-anchor="middle" fill="#5d5470">managed rules, 300 req/5 min/IP</text>
+    <rect x="650" y="50" width="300" height="160" rx="12" fill="#fff" stroke="#7a3fb0" stroke-dasharray="5 4"/><text x="800" y="72" text-anchor="middle" font-weight="700" fill="#7a3fb0">ECS Fargate (ARM / Graviton, CPU)</text>
+    <rect x="665" y="84" width="130" height="50" rx="8" fill="#f4eefb" stroke="#5b2a86"/><text x="730" y="105" text-anchor="middle" font-weight="600">API task ×N</text><text x="730" y="122" text-anchor="middle" fill="#5d5470">autoscaled on CPU</text>
+    <rect x="805" y="84" width="130" height="50" rx="8" fill="#f4eefb" stroke="#5b2a86"/><text x="870" y="105" text-anchor="middle" font-weight="600">Qdrant task</text><text x="870" y="122" text-anchor="middle" fill="#5d5470">1 vCPU / 2 GB + EFS</text>
+    <rect x="665" y="146" width="130" height="50" rx="8" fill="#fdf1e7" stroke="#e8701a"/><text x="730" y="167" text-anchor="middle" font-weight="600">Crawl task</text><text x="730" y="184" text-anchor="middle" fill="#5d5470">4 vCPU / 8 GB, nightly</text>
+    <rect x="805" y="146" width="130" height="50" rx="8" fill="#fdf1e7" stroke="#e8701a"/><text x="870" y="167" text-anchor="middle" font-weight="600">Judge task</text><text x="870" y="184" text-anchor="middle" fill="#5d5470">0.5 vCPU, 04:30 UTC</text>
+    <rect x="980" y="60" width="170" height="70" rx="10" fill="#fff" stroke="#5b2a86"/><text x="1065" y="88" text-anchor="middle" font-weight="600">LLM</text><text x="1065" y="106" text-anchor="middle" fill="#5d5470">OpenAI API / Bedrock</text>
+    <rect x="650" y="240" width="140" height="60" rx="10" fill="#fff" stroke="#e8701a"/><text x="720" y="266" text-anchor="middle" font-weight="600">RDS PostgreSQL</text><text x="720" y="284" text-anchor="middle" fill="#5d5470">Multi-AZ, KMS</text>
+    <rect x="800" y="240" width="150" height="60" rx="10" fill="#fff" stroke="#e8701a"/><text x="875" y="266" text-anchor="middle" font-weight="600">ElastiCache Valkey</text><text x="875" y="284" text-anchor="middle" fill="#5d5470">sessions, cache, limits</text>
+    <rect x="960" y="240" width="190" height="60" rx="10" fill="#fff" stroke="#e8701a"/><text x="1055" y="266" text-anchor="middle" font-weight="600">S3 (versioned)</text><text x="1055" y="284" text-anchor="middle" fill="#5d5470">raw pages, snapshots, ALB logs</text>
+    <rect x="440" y="240" width="180" height="60" rx="10" fill="#fff" stroke="#5b2a86"/><text x="530" y="266" text-anchor="middle" font-weight="600">EventBridge Scheduler</text><text x="530" y="284" text-anchor="middle" fill="#5d5470">crawl + judge, IST cron</text>
+    <rect x="230" y="240" width="180" height="60" rx="10" fill="#fff" stroke="#5b2a86"/><text x="320" y="266" text-anchor="middle" font-weight="600">Cognito / AU SSO</text><text x="320" y="284" text-anchor="middle" fill="#5d5470">admin OIDC + MFA</text>
+    <rect x="30" y="240" width="170" height="60" rx="10" fill="#fff" stroke="#5b2a86"/><text x="115" y="266" text-anchor="middle" font-weight="600">Secrets Manager</text><text x="115" y="284" text-anchor="middle" fill="#5d5470">keys (KMS)</text>
+    <rect x="30" y="330" width="380" height="60" rx="10" fill="#fff" stroke="#e3dcef"/><text x="220" y="356" text-anchor="middle" font-weight="600">CloudWatch logs + alarms · Budgets · Prometheus /metrics (internal)</text><text x="220" y="374" text-anchor="middle" fill="#5d5470">observability.tf</text>
+    <rect x="440" y="330" width="710" height="110" rx="12" fill="#fdf1e7" stroke="#e8701a"/>
+    <text x="795" y="354" text-anchor="middle" font-weight="700" fill="#9a4a00">Crawler egress → au.bank.in</text>
+    <text x="795" y="376" text-anchor="middle" fill="#5d5470">needs a FIXED egress IP (NAT gateway / Elastic IP) that AU allow-lists at their CloudFront/WAF</text>
+    <text x="795" y="396" text-anchor="middle" fill="#5d5470">user agent AU-Saarthi-Indexer/1.0 · 1 request every 2–3 s · nightly window · robots.txt obeyed</text>
+    <text x="795" y="420" text-anchor="middle" fill="#9a4a00" font-weight="600">Without the allow-list: browser capture on a team machine, then snapshot import</text>
+  </g>
+  <line x1="200" y1="95" x2="228" y2="95" stroke="#5b2a86" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="410" y1="95" x2="438" y2="95" stroke="#5b2a86" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="620" y1="105" x2="663" y2="108" stroke="#5b2a86" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="950" y1="100" x2="978" y2="96" stroke="#5b2a86" stroke-width="2" marker-end="url(#a2)"/>
+  <line x1="730" y1="210" x2="720" y2="238" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#a2)"/>
+  <line x1="800" y1="210" x2="870" y2="238" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#a2)"/>
+  <line x1="900" y1="210" x2="1040" y2="238" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#a2)"/>
+  <line x1="620" y1="262" x2="663" y2="190" stroke="#5b2a86" stroke-width="1.6" marker-end="url(#a2)"/>
+  <line x1="730" y1="196" x2="730" y2="328" stroke="#e8701a" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#a2)"/>
+</svg>
+<figcaption>No GPUs anywhere in production. Models are ONNX, baked into the image, and run on Graviton CPUs. The hackathon pilot is a smaller version of this (one EC2 instance, see §8).</figcaption>
+</figure>
+
+<h2 id="deploy">Part 1 · HLD 3. Deployment views: pilot and production</h2>
+
+<h3>8.1 Pilot: AWS hackathon sandbox (<code>DEPLOYMENT_PLAN_UPDATED.md</code>)</h3>
+<pre><code>Browser / Chrome extension ──HTTPS──► CloudFront (*.cloudfront.net)
+   /static/*  GET/HEAD, cached, compressed
+   /v1/*      all methods, caching off, all headers except Host, no compression, 60 s origin timeout
+                          │  origin = Elastic IP, port 80, only from CloudFront's managed prefix list
+                          ▼
+EC2 t4g.large (finale: t4g.xlarge), Amazon Linux 2023 ARM, IMDSv2 hop limit 2
+docker compose -f docker-compose.pilot.yml:  api (SQLite + embedded Qdrant in /data) + valkey
+   ├─ LLM: OpenAI API key (or Bedrock via the instance role)
+   ├─ secrets: SSM Parameter Store
+   └─ data: snapshot imported from private S3 (read-only; no crawl on the instance)</code></pre>
+<ul>
+  <li><b>One process.</b> Embedded Qdrant locks its folder, so the pilot runs one API process (as in every test).</li>
+  <li><b>Data:</b> import the newest snapshot; never re-embed on the instance. <code>SAARTHI_SCHEDULER_ENABLED=false</code>.</li>
+  <li><b>Origin lock:</b> CloudFront adds <code>x-origin-verify</code>; requests that skip CloudFront get 403.</li>
+  <li><b>Cost:</b> about $16–20 in total for set-up, testing and the finale.</li>
+</ul>
+
+<h3>8.2 Production: what changes</h3>
+<div class="tblwrap"><table>
+<tr><th>Piece</th><th>Pilot</th><th>Production</th></tr>
+<tr><td>Compute</td><td>1 EC2 instance, docker compose</td><td>ECS Fargate ARM: API service (autoscaled), Qdrant service, crawl and judge tasks</td></tr>
+<tr><td>Entry</td><td>CloudFront → instance</td><td>CloudFront → ALB + AWS WAF → API tasks</td></tr>
+<tr><td>Relational</td><td>SQLite file</td><td>RDS PostgreSQL Multi-AZ (same SQLAlchemy code)</td></tr>
+<tr><td>Vectors</td><td>Embedded Qdrant</td><td>Qdrant server + EFS, nightly snapshot to S3</td></tr>
+<tr><td>Cache / sessions</td><td>Valkey container</td><td>ElastiCache Serverless (Valkey)</td></tr>
+<tr><td>Raw pages</td><td>Local folder</td><td>S3 versioned bucket</td></tr>
+<tr><td>Crawl</td><td>Off; snapshot import</td><td>Nightly scheduled task from an allow-listed egress IP</td></tr>
+<tr><td>Admin sign-in</td><td>Username + scrypt-hashed password, server sessions</td><td>AU SSO via OIDC (Entra ID / Okta / ADFS / Cognito) with MFA and an admin group</td></tr>
+<tr><td>Secrets</td><td>Parameter Store</td><td>Secrets Manager (KMS)</td></tr>
+<tr><td>Delivery</td><td>Manual compose up</td><td>GitHub Actions: lint, tests, image build + smoke test, Trivy scan, terraform validate; deploy via OIDC role</td></tr>
+</table></div>
+
+<h3>8.3 How AU embeds it on their site</h3>
+<pre><code>&lt;script src="https://&lt;cdn&gt;/saarthi/loader.js" data-api="https://&lt;api-domain&gt;" defer&gt;&lt;/script&gt;</code></pre>
+<p>The loader is under 1 KB and lazy-loads the widget into a Shadow DOM, so AU's CSS can't leak in and the widget can't break AU's page. AU adds the API domain to their CSP <code>connect-src</code>. Until then, the Chrome extension demonstrates the same widget on the live site (<code>extension/</code>).</p>
+
+<h2 id="scale">Part 1 · HLD 4. Scalability: ECS (built) and EKS (option)</h2>
+
+<h3>9.1 What makes it scalable</h3>
+<ul>
+  <li><b>Stateless API.</b> Sessions, cache and rate limits live in Valkey; content in PostgreSQL and Qdrant. Any API task can answer any request.</li>
+  <li><b>Cheap requests first.</b> Rules router, fast paths and the answer cache answer many questions with no LLM call; the gate skips generation when nothing relevant is found.</li>
+  <li><b>Backpressure.</b> Per-session and per-IP limits, WAF rate rule, LLM timeouts, fallback model, circuit breaker → search-only, daily budget cap.</li>
+  <li><b>Measured:</b> one laptop process handled a 50-user spike (811 requests/min) with 0 failures, p50 2.0 s, p95 6.2 s.</li>
+</ul>
+
+<h3>9.2 ECS Fargate (in <code>infra/terraform/compute.tf</code>)</h3>
+<p>The API service has an Application Auto Scaling target between <code>api_min_tasks</code> and <code>api_max_tasks</code>, with a CPU target-tracking policy. Qdrant is one task with EFS (the index is rebuildable from S3 + PostgreSQL, see <code>RUNBOOK.md</code>). Crawl (4 vCPU / 8 GB) and judge (0.5 vCPU) run as scheduled one-off tasks. This is the recommended production shape: no cluster to manage.</p>
+
+<h3>9.3 EKS layout <span class="tag t-plan">proposed, not built</span></h3>
+<figure>
+<svg viewBox="0 0 1180 300" width="100%" role="img" aria-label="EKS option">
+  <rect x="10" y="10" width="1160" height="280" rx="16" fill="#fbfaf7" stroke="#e3dcef"/>
+  <text x="30" y="36" font-size="14" font-weight="700" fill="#5b2a86">EKS cluster (ap-south-1) · same Docker image</text>
+  <g font-size="12.5">
+    <rect x="30" y="55" width="260" height="105" rx="12" fill="#fff" stroke="#5b2a86"/><text x="160" y="78" text-anchor="middle" font-weight="700">API Deployment</text><text x="160" y="98" text-anchor="middle" fill="#5d5470">CPU node group (Graviton)</text><text x="160" y="116" text-anchor="middle" fill="#5d5470">HPA: CPU + requests/s</text><text x="160" y="134" text-anchor="middle" fill="#5d5470">PodDisruptionBudget, 2+ AZs</text>
+    <rect x="310" y="55" width="260" height="105" rx="12" fill="#fff" stroke="#e8701a"/><text x="440" y="78" text-anchor="middle" font-weight="700">Qdrant StatefulSet</text><text x="440" y="98" text-anchor="middle" fill="#5d5470">EBS gp3 PVC (or Qdrant Cloud)</text><text x="440" y="116" text-anchor="middle" fill="#5d5470">replicas for read scale</text><text x="440" y="134" text-anchor="middle" fill="#5d5470">snapshots to S3</text>
+    <rect x="590" y="55" width="270" height="105" rx="12" fill="#fff" stroke="#e8701a"/><text x="725" y="78" text-anchor="middle" font-weight="700">CronJobs: crawl, judge</text><text x="725" y="98" text-anchor="middle" fill="#5d5470">CPU nodes, nightly IST</text><text x="725" y="116" text-anchor="middle" fill="#5d5470">egress via NAT with fixed EIP</text><text x="725" y="134" text-anchor="middle" fill="#5d5470">(the IP AU allow-lists)</text>
+    <rect x="880" y="55" width="270" height="105" rx="12" fill="#fff" stroke="#1f7a4d"/><text x="1015" y="78" text-anchor="middle" font-weight="700">Re-index Job (GPU)</text><text x="1015" y="98" text-anchor="middle" fill="#5d5470">Karpenter GPU NodePool, Spot</text><text x="1015" y="116" text-anchor="middle" fill="#5d5470">scales 0 → 1 → 0 on demand</text><text x="1015" y="134" text-anchor="middle" fill="#5d5470">NVIDIA device plugin</text>
+    <rect x="30" y="185" width="380" height="85" rx="12" fill="#fff" stroke="#e3dcef"/><text x="220" y="210" text-anchor="middle" font-weight="700">Ingress</text><text x="220" y="230" text-anchor="middle" fill="#5d5470">AWS Load Balancer Controller → ALB + WAF</text><text x="220" y="248" text-anchor="middle" fill="#5d5470">CloudFront in front, origin secret header</text>
+    <rect x="430" y="185" width="340" height="85" rx="12" fill="#fff" stroke="#e3dcef"/><text x="600" y="210" text-anchor="middle" font-weight="700">Managed services (unchanged)</text><text x="600" y="230" text-anchor="middle" fill="#5d5470">RDS PostgreSQL · ElastiCache Valkey · S3</text><text x="600" y="248" text-anchor="middle" fill="#5d5470">Secrets via External Secrets / IRSA</text>
+    <rect x="790" y="185" width="360" height="85" rx="12" fill="#fff" stroke="#e3dcef"/><text x="970" y="210" text-anchor="middle" font-weight="700">Ops</text><text x="970" y="230" text-anchor="middle" fill="#5d5470">Prometheus scrape of /metrics (in-cluster only)</text><text x="970" y="248" text-anchor="middle" fill="#5d5470">CloudWatch Container Insights · Budgets</text>
+  </g>
+</svg>
+<figcaption>EKS makes sense if AU already runs Kubernetes. It adds the GPU node pool for automated full rebuilds; otherwise ECS is less to operate for the same result.</figcaption>
+</figure>
+<div class="tblwrap"><table>
+<tr><th></th><th>ECS Fargate (built)</th><th>EKS (option)</th></tr>
+<tr><td>Ops effort</td><td>Low: no nodes, no control plane upgrades</td><td>Higher: cluster, node groups, add-ons, upgrades</td></tr>
+<tr><td>Autoscaling</td><td>Service auto scaling on CPU</td><td>HPA (CPU / custom metrics), Karpenter for nodes</td></tr>
+<tr><td>GPU jobs</td><td>Not on Fargate; use AWS Batch / ECS on EC2</td><td>GPU NodePool, scale from zero</td></tr>
+<tr><td>Fit</td><td>Best if AU has no Kubernetes platform</td><td>Best if AU's platform team standardises on EKS</td></tr>
+</table></div>
+<p><b>Scaling limits to keep in mind:</b> the LLM provider's tokens-per-minute quota (request increases early; fast paths reduce LLM calls), Qdrant memory (43.7k × 1024-d fits comfortably in a few GB), and the one-process rule only for embedded Qdrant (pilot), not for the Qdrant server (prod).</p>
+
+
+<h2 id="hld-tech">Part 1 · HLD 5. Technology choices and why</h2>
+<div class="tblwrap"><table><tr><th>Area</th><th>Choice</th><th>Why</th><th>Alternatives considered</th></tr><tr><td>API</td><td>Python 3.12, FastAPI, uvicorn, async throughout</td><td>Async I/O for LLM and vector calls; Pydantic models for the answer contract</td><td>Flask (sync), Node</td></tr><tr><td>Dense embeddings</td><td>intfloat/multilingual-e5-large (1024-d) on ONNX via fastembed</td><td>Hindi + English in one space; runs on CPU; GPU for bulk</td><td>BGE-M3 (not benchmarked head-to-head), OpenAI embeddings (data leaves, cost)</td></tr><tr><td>Sparse</td><td>Qdrant/bm25</td><td>Exact terms (product names, tenures, numbers)</td><td>SPLADE</td></tr><tr><td>Fusion and rerank</td><td>RRF + own fast re-scorer; cross-encoder optional</td><td>Fast MRR 0.744 in 100 s vs bge-reranker-v2-m3 0.713 in 1,998 s</td><td>Cross-encoder default</td></tr><tr><td>Vector DB</td><td>Qdrant (embedded locally; separate service in prod)</td><td>Hybrid dense + sparse, payload filters, snapshots</td><td>pgvector, OpenSearch</td></tr><tr><td>Relational DB</td><td>SQLite (pilot) / RDS PostgreSQL (prod), SQLAlchemy async</td><td>Pages, runs, facts, conflicts, config versions, audit, interactions</td><td>—</td></tr><tr><td>Cache</td><td>In-process (dev) / Valkey (pilot) / ElastiCache (prod)</td><td>Sessions (30 min), answer cache (6 h), rate limits</td><td>—</td></tr><tr><td>LLM</td><td>OpenAI-compatible client: Groq gpt-oss-120b/20b, OpenAI gpt-6-luna/gpt-5.4-mini, Bedrock</td><td>Provider is a setting; JSON mode; fallback model</td><td>Single vendor lock-in</td></tr><tr><td>Extraction</td><td>selectolax (lexbor) HTML parser; PDF text + RapidOCR (PP-OCRv5); Textract option</td><td>Tables kept as rows; scanned PDFs readable</td><td>BeautifulSoup (slower)</td></tr><tr><td>Dedupe</td><td>MinHash (64 permutations, 5-word shingles, threshold 0.92)</td><td>Near-duplicate pages collapse</td><td>Exact hash only</td></tr><tr><td>Widget</td><td>Preact + TypeScript, single script tag, shadow DOM</td><td>Small bundle, no CSS clashes with AU's site</td><td>React (heavier)</td></tr><tr><td>Extension</td><td>Chrome MV3, injects the same widget on au.bank.in</td><td>Demo on AU's real site without AU deploying anything</td><td>Bookmarklet</td></tr><tr><td>Infra</td><td>Docker; Terraform for AWS (CloudFront, ECS Fargate, RDS, ElastiCache, WAF, EventBridge)</td><td>Repeatable environments</td><td>Manual console</td></tr></table></div>
+<h2 id="security">Part 1 · HLD 6. Security architecture</h2>
+<div class="cards">
+  <div class="card"><b>Credential firewall</b><br>OTP, PIN, CVV, card, Aadhaar, PAN, account numbers masked in the browser (<code>firewall.ts</code>), again on the server (<code>security/pii.py</code>), on voice transcripts and before logs. The widget never asks for details and says so.</div>
+  <div class="card"><b>Prompt-injection defence</b><br>Layered detector (<code>security/injection.py</code>) on several normalised variants, in EN/HI/Hinglish → refusal without calling the model. Crawled pages with planted instructions are quarantined; retrieved text is fenced as data in prompts.</div>
+  <div class="card"><b>Grounding + verifier</b><br>Numbers must be in cited AU sentences; claims must match quotes; links only to approved AU hosts; no advice / urgency / transaction claims. Fail → safe "not found".</div>
+  <div class="card"><b>Secure-channel routing</b><br>Card loss, balance, fraud, OTP problems go to fixed, reviewed replies with AU's official channels. No LLM involved.</div>
+  <div class="card"><b>Abuse and spend</b><br>WAF (300 req / 5 min / IP), app limits per session and IP, 1,000-char questions, 6 MB body cap, LLM timeouts, circuit breaker, daily LLM budget → search-only, kill switch.</div>
+  <div class="card"><b>Admin plane</b><br>Prod: OIDC (RS256, issuer + audience, admin group, MFA). Pilot: scrypt-hashed password, server-side 8 h sessions, HttpOnly/Secure/SameSite=Strict cookie, 5 tries/min, 15-min lockout, CSRF header, audit log. <code>/metrics</code> admin/internal only.</div>
+  <div class="card"><b>Privacy (DPDP)</b><br>No tracking cookies; nothing of the chat stored in the browser (only a per-tab session id); masked logs, 30-day purge; no customer data collected.</div>
+  <div class="card"><b>Config and index integrity</b><br>Runtime config is versioned, validated and audit-logged with rollback; index versions with instant rollback; admin "pins" audited.</div>
+  <div class="card"><b>Infrastructure</b><br>Private subnets, KMS at rest, least-privilege IAM roles (no access keys), origin-secret header, security group limited to CloudFront, non-root read-only container, Trivy scans, pinned dependencies.</div>
+</div>
+<p>Full STRIDE analysis: <code>THREAT_MODEL.md</code>. Attack results: <code>REDTEAM_REPORT.md</code>. Regulatory mapping (RBI MRM guidance, SFB conduct rules, CCPA dark patterns, DPDP): <code>COMPLIANCE.md</code>.</p>
+
+<h2 id="cpugpu">Part 1 · HLD 7. Compute plan: CPU vs GPU</h2>
+<div class="tblwrap"><table>
+<tr><th>Work</th><th>How heavy</th><th>Where it runs</th><th>GPU needed?</th></tr>
+<tr><td>Embedding one customer question (query time)</td><td>One short text through e5-large</td><td>API container, CPU (Graviton)</td><td><b>No.</b> Measured p50 1.0 s for a full answer on CPU</td></tr>
+<tr><td>Nightly incremental update</td><td>Only changed pages; typically tens to a few hundred chunks</td><td>Crawl task, 4 vCPU / 8 GB Fargate</td><td><b>No</b></td></tr>
+<tr><td>Full re-index (all 43.7k passages)</td><td>Heavy: hours on 2 burstable vCPUs</td><td>Team GPU machine today; in prod a scheduled batch job</td><td>Recommended (minutes on a GPU)</td></tr>
+<tr><td>OCR of scanned PDFs</td><td>Only pages failing the text check; capped per run</td><td>Laptop GPU today; prod: CPU RapidOCR, or Textract</td><td>Optional</td></tr>
+<tr><td>LLM answers</td><td>Remote API</td><td>OpenAI / Bedrock</td><td>Not ours to run</td></tr>
+</table></div>
+
+<h4>Recommended production plan for full rebuilds</h4>
+<div class="cards">
+  <div class="card"><b>Option A (simplest, works today)</b><br>Full rebuild on a team GPU machine → <code>saarthi snapshot export</code> → upload to S3 → servers import. Servers stay CPU-only and read-only.</div>
+  <div class="card"><b>Option B (automated)</b> <span class="tag t-plan">proposed</span><br>A GPU batch job (EC2 Spot g4dn/g5 via AWS Batch or ECS on EC2, or a Kubernetes Job on a GPU node pool) runs <code>saarthi crawl --no-fetch --rebuild</code> from S3 raw pages, writes a new index version, then shuts down. Pay only for the minutes used.</div>
+  <div class="card"><b>Option C (no GPU at all)</b><br>Run the rebuild on a large CPU task (e.g. 16 vCPU) overnight. Slower but needs nothing new. The image is the same; only <code>SAARTHI_EMBED_DEVICE=cpu</code>.</div>
+</div>
+<div class="note"><b>Why the API never needs a GPU:</b> at query time we embed one short question and search an index that was already built. A full re-index happens rarely (a model change or a schema change); normal content updates are incremental and small.</div>
+
+
+<h2 id="lld-modules">Part 2 · LLD 1. Package and module design</h2>
+<p>Backend code: <code>backend/src/saarthi</code>, about 25,500 lines of Python in 12 packages. Largest modules: <code>rag/tool_fastpaths.py</code> (1,813 lines), <code>rag/engine.py</code> (1,714), <code>calculators/deposits.py</code> (1,229), <code>rag/rate_overview.py</code> (1,005), <code>api/admin.py</code> (952), <code>ingest/pipeline.py</code> (823).</p>
+<div class="tblwrap"><table><tr><th>Package</th><th>Modules</th><th>Responsibility</th></tr><tr><td><code>api</code></td><td>app.py, public.py, admin.py, security.py</td><td>FastAPI app and lifespan (build runtime, warm search), public routes (chat, stream, voice, feedback, journeys, widget config), admin routes, auth (API key / password session / OIDC), origin-secret check, rate limits</td></tr><tr><td><code>rag</code></td><td>engine.py, router.py, intent.py, retriever.py, evidence.py, prompts.py, verify.py, claims.py, blocks.py, calc.py, rate_overview.py, rate_tables.py, tool_fastpaths.py, goal_fastpath.py, loan_rates.py, savings_overview.py, compare.py, tenure.py, links.py, pins.py, messages.py, trace.py</td><td>The answer pipeline: route → understand → retrieve → fast paths → agent/generate → verify → compose</td></tr><tr><td><code>agent</code></td><td>loop.py, tools.py, guard.py, ledger.py, state.py</td><td>Bounded tool-calling loop (AgentRunner), tool schemas and dispatch, tool guardrails, evidence ledger, banking slots and follow-up memory</td></tr><tr><td><code>calculators</code></td><td>deposits.py, loans.py, interest.py, tax.py, compare.py, expression.py, registry.py, schemas.py</td><td>Deterministic maths: FD/RD maturity (exact AU compounding), payouts, ladders, goals, EMI, eligibility, savings slabs, TDS, premature withdrawal, safe expression evaluator; tool registry</td></tr><tr><td><code>ingest</code></td><td>discover.py, pipeline.py, browser_crawl.py, extract.py, pdf.py, ocr.py, chunker.py, dedupe.py, facts.py, recheck.py, site.py</td><td>Crawler and indexer: robots/sitemaps, fetch, browser capture import, HTML/PDF extraction, OCR, chunking, dedupe, fact extraction, conflicts and stale detection</td></tr><tr><td><code>providers</code></td><td>llm.py, embeddings.py, cache.py, stt.py, presets.py</td><td>LLM client (OpenAI-compatible + Bedrock + fake), embedder (fastembed or hashing), cache (memory/Redis), speech-to-text, provider presets</td></tr><tr><td><code>storage</code></td><td>db.py, vectors.py, blobs.py</td><td>SQLAlchemy models and session; Qdrant wrapper (local mirror for fast scoring); blob store (local/S3) for raw captures and PDF blocks</td></tr><tr><td><code>security</code></td><td>pii.py, injection.py</td><td>PII masking (Luhn for cards, Verhoeff for Aadhaar, keyword-scoped OTP/PIN/CVV/password/account), injection detection (rules, leetspeak and zero-width normalisation), document scan for planted instructions, implausible-rate check</td></tr><tr><td><code>conversion</code></td><td>products.py, journeys.py, cards.py</td><td>Next-step buttons, guided journeys (account finder etc.), product cards; minors and false-sell guards</td></tr><tr><td><code>ops</code></td><td>config_store.py, snapshot.py, spend.py, metrics.py, logging.py, maintenance.py</td><td>Versioned runtime config, data snapshots (export/publish/pull/import), LLM spend guard, Prometheus metrics, structlog, retention purge</td></tr><tr><td><code>evals</code></td><td>runner.py, dataset.py, judge.py, agentic.py, conversion.py, load.py</td><td>Benchmark runner, dataset builder, LLM judge, agentic evals, conversion evals, load test</td></tr><tr><td>root</td><td>config.py, domain.py, runtime.py, lang.py, cli.py</td><td>Settings (env SAARTHI_*), domain models (Chunk, Answer, Citation…), runtime container, language detection, CLI (<code>saarthi serve|crawl|snapshot|eval|loadtest|ask|index|purge|judge</code>)</td></tr></table></div>
+
+<h2 id="lld-pipeline">Part 2 · LLD 2. The answer pipeline, function by function</h2>
+<p>Entry: <code>POST /v1/chat</code> (or <code>/v1/chat/stream</code>) → <code>Engine.ask(AskRequest)</code> in <code>rag/engine.py</code>.</p>
+<ol class="steps">
+<li><b>Input guard.</b> Length cap (<code>max_question_chars</code> = 1000). <code>security.pii.mask()</code> replaces credentials (cards pass Luhn, Aadhaar passes Verhoeff, OTP/PIN/CVV/password/account only next to their keywords, in English and Hindi). Found credentials add a notice.</li>
+<li><b>Rate limit and spend.</b> 10/min per session, 40/min and 600/day per IP; <code>ops.spend</code> daily budget (<code>llm_daily_budget_usd</code> = 3.0) → over budget means search-only.</li>
+<li><b>Router</b> (<code>rag/router.py: route()</code>). Rules from <code>runtime_config.yaml</code>: injection (<code>security.injection.detect</code>) → refused; secure intents (lost card, fraud, OTP, account change) → redirected with the channels card; out of scope / other banks → refused; troubleshoot choosers ("debit card isn't working") → chooser card. None of these call the model.</li>
+<li><b>Answer cache.</b> Verified answers keyed by normalised question + language + config/index versions, TTL 6 h.</li>
+<li><b>Understand</b> (<code>Engine._understand</code>). Fast model, JSON mode, max 400 tokens, 6 s timeout: language, standalone English <code>search_query</code>, sub-questions, follow-up flag, topic, and (f570c9f) <code>intent</code>, <code>deposit_amount</code>, <code>goal_amount</code>, <code>age</code>. Skipped for <code>intent.plain_ask()</code> questions (only rate/amount/tenure words). <code>intent.parse()</code> keeps an amount/age only if it appears in the question.</li>
+<li><b>Retrieve</b> (<code>rag/retriever.py: Retriever.search</code>). For each query variant (question, search_query, sub-questions, companion searches): dense top-k and BM25 top-k (<code>retrieve_k</code> = 40), fused with RRF; fused again across variants with RRF; fast re-score (cosine + lexical + authority + own-page and investor-page adjustments); at most 3 chunks per page; <code>rerank_k</code> = 24; gate <code>min_fast_score</code> = 1.0 (calibrated: answerable ≥ 1.21, off-site ≤ 0.85). Below the gate → not found.</li>
+<li><b>Slot follow-up</b> (<code>agent/state.py: is_slot_followup</code>). "and for senior citizen?" after a calculation reuses the remembered amount/tenure via <code>_run_slot_followup</code>, unless the intent is "other".</li>
+<li><b>Deterministic fast paths</b>, in order, each gated by <code>intent.allows(want, shortcut)</code>: savings vs FD → FD vs RD → EMI → loan table → RD goal → FD goal → income target → monthly income → loan ROI overview → EMI without rate (range) → fixed-tenure variant → savings calculator → savings rate → FD/RD calculator (incl. "planned" maturity) → compare tenures → tenure rate → product rate overview (with stance lead for future/guarantee/conflict). They read the rate table from the retrieved AU page (<code>rate_tables</code>), compute with <code>calculators</code>, build table/calculator cards, cite rows and the effective date.</li>
+<li><b>Agent loop</b> (<code>agent/loop.py: AgentRunner</code>) when <code>should_run_agent()</code>: up to 8 steps, 5 s per tool call, 30 s total; tools are read-only (lookup_rate, search_au and calculator tools such as calc_fd, calc_fd_payout, calc_rd, rd_monthly_for_goal, calc_savings_interest, calc_premature_withdrawal, calc_tds, calc_maturity_date, calc_fd_ladder, calc_emi, calc_loan_eligibility, compare_fd_vs_rd, plan_goal, compare_savings_vs_fd, calculate). Results go into an <code>EvidenceLedger</code>; on timeout/exhaustion it synthesises from the ledger or falls back.</li>
+<li><b>Generate</b> (<code>Engine._generate</code>). Answer model with sources numbered S1…Sk and tables T1…; prompt rules: cite every sentence, no outside facts, comparisons not advice. Fallback model on error; circuit breaker (<code>breaker_error_rate</code> 0.5 over 20, cooldown 120 s).</li>
+<li><b>Verify</b> (<code>rag/verify.py: verify_answer</code>). Problems: unknown citation ids; no citations; a sentence citing too many sources; numbers not in cited sources (Indian formats normalised; calculator results trusted); derived numbers not computed by a tool; cited tenure rows not containing the asked tenure; product mismatch (question about X, sources about Y); unapproved links (non-AU domains); policy labels. One repair attempt; still failing → not found.</li>
+<li><b>Compose</b> (<code>Engine._compose</code>). Answer text + blocks + cards (tables, calculators, comparisons, checklists), citations with highlight URLs (<code>#:~:text=</code>, PDF <code>#page=N</code>), effective dates, conflicts, follow-up chips, next-step actions (<code>_next_steps</code>), journeys.</li>
+<li><b>Remember and log</b> (<code>_remember</code>, <code>_log</code>). Session slots in cache (TTL 30 min); interaction row with masked question, status, citations, timings, tokens, cost, versions (config, prompt hash, index, models).</li>
+</ol>
+<h3>Answer statuses</h3>
+<div class="tblwrap"><table><tr><th>Status</th><th>When</th><th>Model called?</th></tr><tr><td>answered</td><td>Verified answer or deterministic fast path</td><td>Fast path: no (understand may be); generated: yes</td></tr><tr><td>not_found</td><td>Below retrieval gate, or verification failed after repair</td><td>Maybe</td></tr><tr><td>redirected</td><td>Secure intent: lost card, fraud, OTP, account change</td><td>No</td></tr><tr><td>refused</td><td>Injection, out of scope, other banks</td><td>No</td></tr><tr><td>search_only</td><td>Kill switch, spend cap, breaker open</td><td>No</td></tr></table></div>
+<h2 id="flow">Part 2 · LLD 2b. Sequence of one question (diagram)</h2>
+<p>Example: a customer types <i>"I have ₹15 lakh and want monthly income"</i> in the widget.</p>
+
+<figure>
+<svg viewBox="0 0 1180 300" width="100%" role="img" aria-label="Request pipeline">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b2a86"/></marker></defs>
+  <g font-size="12.5">
+    <rect x="10" y="40" width="120" height="80" rx="10" fill="#f4eefb" stroke="#5b2a86"/><text x="70" y="66" text-anchor="middle" font-weight="700">Widget</text><text x="70" y="84" text-anchor="middle" fill="#5d5470">mask OTP/card</text><text x="70" y="100" text-anchor="middle" fill="#5d5470">POST /v1/chat/stream</text>
+    <rect x="150" y="40" width="120" height="80" rx="10" fill="#fbeceb" stroke="#b3261e"/><text x="210" y="66" text-anchor="middle" font-weight="700">Guard</text><text x="210" y="84" text-anchor="middle" fill="#5d5470">size, rate limit</text><text x="210" y="100" text-anchor="middle" fill="#5d5470">kill switch, PII</text>
+    <rect x="290" y="40" width="120" height="80" rx="10" fill="#fbeceb" stroke="#b3261e"/><text x="350" y="66" text-anchor="middle" font-weight="700">Route</text><text x="350" y="84" text-anchor="middle" fill="#5d5470">attack? secure?</text><text x="350" y="100" text-anchor="middle" fill="#5d5470">human? journey?</text>
+    <rect x="430" y="40" width="120" height="80" rx="10" fill="#f4eefb" stroke="#5b2a86"/><text x="490" y="66" text-anchor="middle" font-weight="700">Understand</text><text x="490" y="84" text-anchor="middle" fill="#5d5470">fast LLM: lang,</text><text x="490" y="100" text-anchor="middle" fill="#5d5470">search query, subs</text>
+    <rect x="570" y="40" width="120" height="80" rx="10" fill="#f4eefb" stroke="#5b2a86"/><text x="630" y="66" text-anchor="middle" font-weight="700">Retrieve</text><text x="630" y="84" text-anchor="middle" fill="#5d5470">dense+BM25 (RRF)</text><text x="630" y="100" text-anchor="middle" fill="#5d5470">re-score, gate</text>
+    <rect x="710" y="40" width="140" height="80" rx="10" fill="#e9f6ef" stroke="#1f7a4d"/><text x="780" y="66" text-anchor="middle" font-weight="700">Fast path?</text><text x="780" y="84" text-anchor="middle" fill="#5d5470">income / rates /</text><text x="780" y="100" text-anchor="middle" fill="#5d5470">EMI / deposit calc</text>
+    <rect x="870" y="40" width="140" height="80" rx="10" fill="#f4eefb" stroke="#5b2a86"/><text x="940" y="66" text-anchor="middle" font-weight="700">Generate</text><text x="940" y="84" text-anchor="middle" fill="#5d5470">agent tools or</text><text x="940" y="100" text-anchor="middle" fill="#5d5470">answer LLM (JSON)</text>
+    <rect x="1030" y="40" width="140" height="80" rx="10" fill="#fbeceb" stroke="#b3261e"/><text x="1100" y="66" text-anchor="middle" font-weight="700">Verify</text><text x="1100" y="84" text-anchor="middle" fill="#5d5470">numbers in cites,</text><text x="1100" y="100" text-anchor="middle" fill="#5d5470">links, policy</text>
+  </g>
+  <g stroke="#5b2a86" stroke-width="2" marker-end="url(#a3)"><line x1="130" y1="80" x2="148" y2="80"/><line x1="270" y1="80" x2="288" y2="80"/><line x1="410" y1="80" x2="428" y2="80"/><line x1="550" y1="80" x2="568" y2="80"/><line x1="690" y1="80" x2="708" y2="80"/><line x1="850" y1="80" x2="868" y2="80"/><line x1="1010" y1="80" x2="1028" y2="80"/></g>
+  <path d="M780,120 C780,170 1100,170 1100,122" fill="none" stroke="#1f7a4d" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a3)"/>
+  <text x="940" y="180" text-anchor="middle" font-size="12" fill="#1f7a4d">yes: built from AU's tables, no LLM call, still verified</text>
+  <g font-size="12.5">
+    <rect x="290" y="210" width="260" height="70" rx="10" fill="#fff" stroke="#b3261e"/><text x="420" y="236" text-anchor="middle" font-weight="700" fill="#b3261e">Short-circuit replies (no LLM)</text><text x="420" y="256" text-anchor="middle" fill="#5d5470">refused · secure channel · human · journey</text>
+    <rect x="570" y="210" width="260" height="70" rx="10" fill="#fff" stroke="#9a6a00"/><text x="700" y="236" text-anchor="middle" font-weight="700" fill="#9a6a00">Not found</text><text x="700" y="256" text-anchor="middle" fill="#5d5470">gate failed or verify failed twice</text>
+    <rect x="850" y="210" width="320" height="70" rx="10" fill="#e9f6ef" stroke="#1f7a4d"/><text x="1010" y="236" text-anchor="middle" font-weight="700" fill="#1f7a4d">Compose → stream to widget → log</text><text x="1010" y="256" text-anchor="middle" fill="#5d5470">text + [n] cites + cards + one button + chips</text>
+  </g>
+  <line x1="350" y1="120" x2="390" y2="208" stroke="#b3261e" stroke-width="1.6" marker-end="url(#a3)"/>
+  <line x1="630" y1="120" x2="680" y2="208" stroke="#9a6a00" stroke-width="1.6" marker-end="url(#a3)"/>
+  <line x1="1100" y1="120" x2="1050" y2="208" stroke="#1f7a4d" stroke-width="1.6" marker-end="url(#a3)"/>
+</svg>
+<figcaption>While this runs, the stream sends progress states ("understanding → searching → checking"). No unverified text reaches the customer.</figcaption>
+</figure>
+
+<ol class="steps">
+  <li><b>Widget</b> (<code>widget/src/ui/App.tsx</code>, <code>api.ts</code>). The browser credential firewall (<code>firewall.ts</code>) masks OTPs, PINs, card, Aadhaar and PAN numbers <i>before</i> sending. It posts <code>{question, session_id, lang, page_url}</code> to <code>/v1/chat/stream</code> (Server-Sent Events). On the Chrome extension the call goes through the extension's background worker because AU's CSP blocks other hosts.</li>
+  <li><b>API layer</b> (<code>api/public.py</code>, <code>api/security.py</code>). CORS allow-list, origin-secret check behind CloudFront, per-session and per-IP rate limits (10/min per session, 40/min and 600/day per IP), 1,000-character cap, daily LLM budget check. The server masks credentials again (<code>security/pii.py</code>).</li>
+  <li><b>Route</b> (<code>rag/router.py</code>, rules only). Prompt injection/jailbreak → polite refusal. "Block my card / my balance / fraud" → secure-channel reply with AU's official numbers. "Talk to a person" → human channels. Greetings, out-of-scope, minors, guided journeys and troubleshooting are recognised here too. <b>None of these call the LLM.</b></li>
+  <li><b>Understand</b> (fast model, <code>rag/engine.py</code> + <code>rag/prompts.py</code>). Detects language, writes an English search query, splits multi-part questions, resolves follow-ups from session memory (<code>agent/state.py</code> keeps "slots": product, amount, tenure, category, payout mode).</li>
+  <li><b>Retrieve</b> (<code>rag/retriever.py</code>, <code>storage/vectors.py</code>). Embeds the query with e5-large (ONNX, CPU, tens of ms) plus BM25 sparse; Qdrant hybrid search with Reciprocal Rank Fusion per query variant; re-scoring (e5 cosine + query-term coverage + authority rules + admin pins); per-page diversity; <b>confidence gate</b> (<code>min_fast_score=1.0</code>, calibrated: answerable ≥ 1.21, off-site ≤ 0.85).</li>
+  <li><b>Fast paths</b> (<code>rag/tool_fastpaths.py</code>, <code>rag/rate_overview.py</code>, <code>rag/savings_overview.py</code>). For rates, FD/RD maturity, monthly income, deposit-for-target-income, savings vs FD, FD vs RD and loan EMI tables, the answer is built straight from AU's parsed rate tables (<code>rag/rate_tables.py</code>) and the calculators (<code>calculators/*</code>). Our example lands here: it reads AU's monthly-payout table and returns ₹9,438/month (regular) and ₹10,063 (senior) with every tenure in a table.</li>
+  <li><b>Generate</b> (other questions). Either the bounded agent (<code>agent/loop.py</code>: tool calls to <code>lookup_rate</code>, <code>search_au</code>, 14 calculators, with a guard and an evidence ledger) or a single answer call. The model gets retrieved AU sentences as JSON data and must cite them as <code>[S#]</code>.</li>
+  <li><b>Verify</b> (<code>rag/verify.py</code>, <code>rag/claims.py</code>). Every citation exists; every number appears in a cited sentence (or is a trusted calculator output); claims match their quotes; product named in the question appears in the source; links are on AU's approved hosts; no advice, urgency or transaction claims. Fail → regenerate once → still fail → "not found".</li>
+  <li><b>Compose and log</b> (<code>conversion/*</code>, <code>rag/engine.py</code>). Citations with highlight links, cards (table, calculator, comparison, checklist), one approved next-step button, follow-up chips. The interaction is logged masked (30-day retention), with cost and latency metrics.</li>
+</ol>
+
+
+<h2 id="lld-data">Part 2 · LLD 3. Data model</h2>
+<h3>Relational tables (<code>storage/db.py</code>)</h3>
+<div class="tblwrap"><table><tr><th>Table</th><th>Key columns</th><th>Purpose</th></tr><tr><td>pages</td><td>id (sha of URL), url (unique), final_url, canonical_url, duplicate_of, near_duplicate_of, status (ok / duplicate / error / quarantined / new), http_status, title, page_type, sitemap_lastmod, etag, last_modified_header, content_hash, first_seen, last_crawled, last_changed, missing_count, chunk_count, flags, raw_key</td><td>One row per URL; drives incremental crawls (ETag/Last-Modified/hash)</td></tr><tr><td>crawl_runs</td><td>id, started_at, finished_at, trigger (manual/cli/schedule), scope, status (ok/degraded/failed), stats JSON (discovered, fetched, unchanged, changed, new, failed, blocked, duplicates, chunks_embedded, facts, conflicts, stale, seconds…), errors</td><td>Run history shown in admin</td></tr><tr><td>crawl_events</td><td>run_id, url, kind, detail, at</td><td>Per-URL events for the live run view</td></tr><tr><td>facts</td><td>key, attribute, value, number, unit, url, sentence_id, sentence, seen_at</td><td>Numbers extracted from chunks (rates, amounts, tenures) for conflict and change detection</td></tr><tr><td>conflicts</td><td>id, key, values JSON, severity, status (open/ack), first_seen, last_seen</td><td>Content radar: two pages disagree</td></tr><tr><td>stale_items</td><td>url, sentence_id, sentence, reason, detail, status, seen_at</td><td>Expired dates and outdated statements</td></tr><tr><td>config_versions</td><td>id, created_at, author, note, data JSON, active</td><td>Versioned runtime config (features, thresholds, secure intents, rate tables, prompts); rollback</td></tr><tr><td>audit_log</td><td>at, actor, action, detail</td><td>Every admin action</td></tr><tr><td>interactions</td><td>id, session_hash, at, lang, intent, status, question_masked, answer_text, citations, actions, flags, latency_ms, cost_usd, tokens, verified, page_url, feedback, search_query, pages, evidence, judged, versions</td><td>Masked conversation log (30-day retention), insights, judging</td></tr><tr><td>nudge_log, index_versions, page_feedback, ranking_pins</td><td>—</td><td>Next-step suppression; index versions (name, created, points, pages, active); per-page feedback; admin pins of preferred pages</td></tr></table></div>
+<h3>Vector index (Qdrant collection <code>saarthi_v5</code>)</h3>
+<p>One point per chunk: dense vector (1024-d, e5-large, cosine) + sparse BM25 vector + payload = the <code>Chunk</code> model: id, page_id, url, title, section (heading path), text, sentences (id, text, anchor, page), lang, page_type, authority, last_modified, crawled_at, content_hash, position. 43,648 points in the 21 Dec snapshot (3,715 indexed pages). Sentence ids (<code>chunkid:i</code>) are what citations point to.</p>
+<h3>Chunking (<code>ingest/chunker.py</code>)</h3>
+<p>Blocks (heading / text / list / table row) are grouped under their heading path; a chunk closes at <b>180 words</b> (min 25); table rows stay whole and keep their first cell as the highlight anchor; boilerplate blocks (shared by many pages) are dropped first.</p>
+<h3>Domain models (<code>domain.py</code>)</h3>
+<p><code>Block</code>, <code>Sentence</code>, <code>Chunk</code>, <code>RetrievedChunk</code> (score, rerank_score), <code>Citation</code> (n, sentence_id, url, title, section, quote, highlight_url, kind page/pdf/blog, pdf_page, published, <b>effective</b>), <code>Action</code>, <code>Card</code>, <code>Answer</code> (status, intent, lang, text, simple, citations, cards, actions, followups, journeys, notices, search_results, pages, conflicts, verified, timings_ms).</p>
+<h3>Files on disk (<code>SAARTHI_DATA_DIR</code>, default <code>./var</code> relative to where the server starts)</h3>
+<pre>backend/var/
+  saarthi.db                 SQLite (pilot)
+  qdrant/collection/saarthi_v5/storage.sqlite   embedded Qdrant (~600 MB)
+  raw/blocks/                cached PDF text and OCR output (~21 MB)
+  raw/pages, raw/capture     raw HTML captures (full snapshots only)
+  snapshots/                 exported and downloaded snapshots
+  backup-YYYYMMDD-HHMMSS/    previous data after an import</pre>
+<h2 id="api">Part 2 · LLD 4. API endpoints</h2>
+<div class="tblwrap"><table>
+<tr><th>Endpoint</th><th>Who</th><th>Purpose</th></tr>
+<tr><td><code>POST /v1/chat</code>, <code>POST /v1/chat/stream</code></td><td>Widget</td><td>Ask a question (JSON or SSE with progress states)</td></tr>
+<tr><td><code>GET /v1/journeys</code>, <code>POST /v1/journey</code></td><td>Widget</td><td>Guided journeys (deterministic, no model)</td></tr>
+<tr><td><code>POST /v1/voice/transcribe</code></td><td>Widget</td><td>Speech to text</td></tr>
+<tr><td><code>POST /v1/feedback</code>, <code>/v1/feedback/page</code>, <code>/v1/events</code></td><td>Widget</td><td>Thumbs, wrong-page reports, click analytics (rate-limited)</td></tr>
+<tr><td><code>GET /v1/sources</code>, <code>/v1/pages/view</code></td><td>Widget</td><td>Source previews; reader view of indexed AU pages only</td></tr>
+<tr><td><code>/v1/admin/*</code></td><td>AU admins</td><td>Crawl, radar, config, kill switch, pins, capture, judge, spend, index versions</td></tr>
+<tr><td><code>/healthz</code>, <code>/readyz</code>, <code>/metrics</code></td><td>Ops</td><td>Liveness, readiness, Prometheus (internal/admin only)</td></tr>
+</table></div>
+
+<h2 id="config">Part 2 · LLD 4b. Configuration and switches</h2>
+<div class="tblwrap"><table>
+<tr><th>Setting</th><th>Effect</th></tr>
+<tr><td><code>SAARTHI_OPENAI_API_KEY</code> / <code>SAARTHI_GROQ_API_KEY</code> / <code>SAARTHI_LLM_PROVIDER=bedrock</code></td><td>Picks the LLM provider; URL, models and reasoning follow (<code>providers/presets.py</code>). Today: OpenAI <code>gpt-6-luna</code> + <code>gpt-5.4-mini</code>, reasoning <code>low</code>.</td></tr>
+<tr><td><code>SAARTHI_STT_BASE_URL</code> + <code>SAARTHI_STT_API_KEY</code></td><td>Voice input endpoint (kept on Groq Whisper)</td></tr>
+<tr><td><code>SAARTHI_DATA_DIR</code>, <code>SAARTHI_DATABASE_URL</code>, <code>SAARTHI_QDRANT_URL</code>, <code>SAARTHI_REDIS_URL</code></td><td>Where data lives (local folder vs RDS / Qdrant server / Valkey)</td></tr>
+<tr><td><code>SAARTHI_EMBED_DEVICE</code></td><td><code>auto</code> (CUDA if available) / <code>cpu</code> / <code>cuda</code></td></tr>
+<tr><td><code>SAARTHI_OCR_BACKEND</code></td><td><code>auto</code> / <code>rapidocr</code> / <code>vlm</code> / <code>textract</code> / <code>none</code></td></tr>
+<tr><td><code>SAARTHI_SCHEDULER_ENABLED</code>, <code>SAARTHI_INDEX_FROZEN</code></td><td>Nightly crawl on/off; block crawl and re-index entirely</td></tr>
+<tr><td><code>SAARTHI_LLM_DAILY_BUDGET_USD</code></td><td>Daily model budget; after it, search-only until midnight IST</td></tr>
+<tr><td><code>SAARTHI_ORIGIN_SECRET</code>, <code>SAARTHI_ALLOWED_ORIGINS</code></td><td>Only CloudFront may reach the origin; only AU pages may call from browsers</td></tr>
+<tr><td>Kill switch (admin or <code>kill_switch</code>)</td><td>Generation off → search-only answers from AU's pages</td></tr>
+<tr><td><code>runtime_config.yaml → rate_tables</code></td><td>Which AU pages hold the rate tables, the bulk table and the FD terms (admin-editable, versioned)</td></tr>
+</table></div>
+
+
+<h2 id="lld-security">Part 2 · LLD 5. Security components in detail</h2>
+<div class="tblwrap"><table><tr><th>Component</th><th>Where</th><th>Logic</th></tr><tr><td>PII masking (client)</td><td><code>widget/src/privacy.ts</code>, <code>firewall.ts</code></td><td>Masks OTP/card/Aadhaar/PAN patterns before the request leaves the browser</td></tr><tr><td>PII masking (server)</td><td><code>security/pii.py: mask()</code></td><td>Zero-width chars removed; digit runs classified by context: card (13–19 digits, Luhn), Aadhaar (12 digits, Verhoeff), account (near 'account/a-c/khata/CIF'); OTP/PIN/CVV/password/UPI PIN by keyword + 'is/was/hai/aaya' joiners, EN and HI; credential notice per language</td></tr><tr><td>Injection filter</td><td><code>security/injection.py: detect()</code></td><td>Weighted regex rules over variants (lower-case, leetspeak map, zero-width stripped); model-addressing cues; credential solicitation; negation handling</td></tr><tr><td>Planted-page scan</td><td><code>scan_document_text()</code> at crawl time</td><td>Pages with hidden instructions are quarantined (13 in the 21 Dec snapshot); implausible deposit rate (&gt; 9.5% p.a.) flagged</td></tr><tr><td>Output verifier</td><td><code>rag/verify.py</code></td><td>Numbers, citations, tenure rows, product match, AU-only links, policy labels</td></tr><tr><td>Origin lock</td><td><code>api/security.py</code></td><td>Pilot server accepts only requests carrying CloudFront's secret header (<code>origin_secret</code>); trusted proxy count for client IP</td></tr><tr><td>Admin auth</td><td><code>api/security.py</code>, <code>api/admin.py</code></td><td>API key (local), username + hashed password, session 8 h, lockout after 10 failures; OIDC (AU SSO + MFA) in production; every action in audit_log</td></tr><tr><td>CORS</td><td>settings</td><td>Allowed origins list + <code>chrome-extension://</code> regex for the MV3 extension</td></tr><tr><td>Retention</td><td><code>ops/maintenance.py</code></td><td>Interactions purged after 30 days (<code>/admin/retention/purge</code>)</td></tr></table></div>
+<h2 id="lld-ui">Part 2 · LLD 6. Widget and extension</h2>
+<p><b>Widget</b> (<code>widget/src</code>, Preact + TypeScript): <code>loader.ts</code> (one script tag mounts a shadow-DOM root), <code>main.tsx</code> and <code>ui/</code> (chat window, cards: comparison table, calculator with sliders, checklist, channels, chooser, rate highlight), <code>api.ts</code> (chat/stream, feedback, events), <code>highlight.ts</code> (opens a citation and highlights the sentence on AU's page via text fragments), <code>i18n.ts</code> (EN/HI/Hinglish UI strings), <code>voice.ts</code> (mic → <code>/v1/voice/transcribe</code>, read-aloud), <code>privacy.ts</code>/<code>firewall.ts</code> (client masking). Accessibility: axe WCAG 2.2 AA, 0 violations desktop and phone.</p>
+<p><b>Extension</b> (<code>extension/</code>, Chrome MV3): injects the widget on au.bank.in pages ("Ask AU Saarthi (demo)" button), popup with <b>Service Endpoint</b> (default <code>https://d2qj2mhcqwtupj.cloudfront.net</code>; local <code>http://127.0.0.1:8000</code>), optional "Learn pages as I browse" (keep off). Build: <code>cd widget; npm run build:extension</code> → load <code>extension/dist</code>; release zip via <code>npm run release:extension</code>.</p>
+<h2 id="lld-errors">Part 2 · LLD 7. Failure handling</h2>
+<div class="tblwrap"><table><tr><th>Failure</th><th>Behaviour</th></tr><tr><td>LLM timeout / 5xx</td><td>Fallback model; breaker opens at 50% errors over 20 calls for 120 s → search-only</td></tr><tr><td>LLM rejects request (e.g. OpenAI 400 for tools + reasoning_effort)</td><td>Agent step fails → normal generation path (known open item)</td></tr><tr><td>Spend cap reached</td><td>Search-only answers until the next day</td></tr><tr><td>Retrieval below gate</td><td>not_found with the closest AU pages</td></tr><tr><td>Verification fails twice</td><td>not_found ("I couldn't find this reliably")</td></tr><tr><td>Calculator rejects input (e.g. monthly payout ≤ 3 months)</td><td>Must be caught by the fast path; uncaught → HTTP 500 (open bug on deployed '50,000 a month')</td></tr><tr><td>Crawl blocked (Cloudflare)</td><td>After 3 consecutive blocked responses the run stops fetching and uses saved copies; run marked degraded</td></tr><tr><td>Qdrant folder locked</td><td>Server refuses to start ("already accessed by another instance"): only one process may open embedded Qdrant</td></tr></table></div>
+<h2 id="files">Part 2 · LLD 8. Every folder and file</h2>
+
+<h3>13.1 Repository root</h3>
+<div class="tree">
+<div><span class="d">backend/</span> Python API, engine, crawler, calculators, tests (uv-managed). <code>.env</code> (git-ignored) holds keys.</div>
+<div><span class="d">widget/</span> The chat widget (Preact + TypeScript + Vite) and the admin console bundle.</div>
+<div><span class="d">extension/</span> Chrome/Edge MV3 extension that mounts the real widget on <code>au.bank.in</code> for demos.</div>
+<div><span class="d">infra/terraform/</span> AWS infrastructure as code (dev/test/prod tfvars).</div>
+<div><span class="d">evals/</span> Benchmarks: 327-question set, conversion, parity, answer-quality runner and results.</div>
+<div><span class="d">redteam/</span> Attack suites (promptfoo, garak, planted pages, multi-turn) and graders.</div>
+<div><span class="d">docs/</span> All documentation, the deck, diagrams, screenshots (this file too).</div>
+<div><span class="d">release/</span> <code>au-saarthi-extension.zip</code> for judges (built by <code>npm run release:extension</code>).</div>
+<div><span class="d">scripts/</span> Accessibility audit, git hooks, snapshot share helpers.</div>
+<div><span class="d">notes/</span>, <span class="d">var/</span> Working notes; local data (git-ignored).</div>
+<div><code>Dockerfile</code> Multi-stage image: Python 3.12 slim, non-root, tini, ONNX models baked in. Runs API and jobs.</div>
+<div><code>docker-compose.yml</code> Full local stack (API + Postgres + Qdrant + Valkey). <code>docker-compose.pilot.yml</code>: pilot (API with SQLite + embedded Qdrant, Valkey).</div>
+</div>
+
+<h3>13.2 <code>backend/src/saarthi/</code> (the core)</h3>
+<details open><summary>Top-level modules</summary><div class="tblwrap"><table>
+<tr><th>File</th><th>What it does</th></tr>
+<tr><td><code>config.py</code></td><td>All settings (<code>SAARTHI_*</code> env vars). Every external dependency is chosen here.</td></tr>
+<tr><td><code>runtime.py</code></td><td>Composition root: builds DB, vectors, embedder, LLM, cache from settings. API, CLI and tests start here.</td></tr>
+<tr><td><code>cli.py</code></td><td><code>saarthi serve | crawl | browser-crawl | snapshot | eval | judge | loadtest | index …</code></td></tr>
+<tr><td><code>domain.py</code></td><td>Shared data shapes: Block, Chunk, Sentence, Citation, Card, Answer, AnswerStatus, Intent.</td></tr>
+<tr><td><code>lang.py</code></td><td>Language detection, Hinglish normalisation, English + Hindi sentence splitting.</td></tr>
+</table></div></details>
+
+<details open><summary><code>api/</code>: HTTP layer</summary><div class="tblwrap"><table>
+<tr><td><code>app.py</code></td><td>FastAPI factory: routers, middleware, static widget files, health checks.</td></tr>
+<tr><td><code>public.py</code></td><td>Public API used by the widget: chat, chat/stream, journeys, voice, feedback, events, sources, page view.</td></tr>
+<tr><td><code>admin.py</code></td><td>Admin API: crawl control, radar, quality and funnel, kill switch, config, index versions, pins, capture, judge, spend.</td></tr>
+<tr><td><code>security.py</code></td><td>Admin auth (OIDC / password / key), client identity behind proxies, rate limiting, security headers.</td></tr>
+</table></div></details>
+
+<details open><summary><code>rag/</code>: the answer engine</summary><div class="tblwrap"><table>
+<tr><td><code>engine.py</code></td><td>The pipeline: guard → route → understand → retrieve → fast paths / generate → verify → compose → log.</td></tr>
+<tr><td><code>router.py</code></td><td>Rules-only first pass (attack, secure channel, human, greeting, out of scope, topic, journey, troubleshoot).</td></tr>
+<tr><td><code>retriever.py</code></td><td>Hybrid dense + BM25 per query variant, re-scoring, authority, page diversity.</td></tr>
+<tr><td><code>prompts.py</code></td><td>Short, strict prompts; retrieved text passed as JSON data.</td></tr>
+<tr><td><code>verify.py</code>, <code>claims.py</code></td><td>Citations exist, numbers in sources, claims match quotes, link allow-list, policy.</td></tr>
+<tr><td><code>rate_tables.py</code></td><td>Reads AU's deposit rate tables from the index by structure (retail, monthly, quarterly, bulk; regular/senior; w.e.f.).</td></tr>
+<tr><td><code>rate_overview.py</code></td><td>Rate answers straight from the tables, no model call.</td></tr>
+<tr><td><code>tool_fastpaths.py</code></td><td>Deterministic fast paths: savings vs FD, FD vs RD, EMI, loan tenure table, monthly income, deposit for a target income.</td></tr>
+<tr><td><code>savings_overview.py</code></td><td>Savings-account slab rates and interest calculation.</td></tr>
+<tr><td><code>tenure.py</code></td><td>Matches an asked tenure to the right table row; senior / not-senior detection.</td></tr>
+<tr><td><code>evidence.py</code>, <code>blocks.py</code>, <code>calc.py</code></td><td>Complete source tables for the model, the structured answer plan (table / calculation / conditions blocks), deterministic deposit maths.</td></tr>
+<tr><td><code>compare.py</code></td><td>Detects compared products and searches each separately.</td></tr>
+<tr><td><code>messages.py</code></td><td>Fixed, reviewed wording for non-generated replies in 3 languages.</td></tr>
+<tr><td><code>pins.py</code>, <code>links.py</code>, <code>trace.py</code></td><td>Admin ranking fixes; deep links to a cited sentence; per-request debug trace.</td></tr>
+</table></div></details>
+
+<details><summary><code>agent/</code>: bounded tool-calling</summary><div class="tblwrap"><table>
+<tr><td><code>loop.py</code></td><td>AgentRunner: a few tool-call rounds with timeouts and graceful fallback; recovers a final answer sent as a fake tool.</td></tr>
+<tr><td><code>tools.py</code></td><td><code>lookup_rate</code>, <code>search_au</code> and the 14 calculator tools.</td></tr>
+<tr><td><code>guard.py</code></td><td>Tool-call allow-list, schema validation, PII screening, injection rejection, dedupe.</td></tr>
+<tr><td><code>ledger.py</code></td><td>Evidence ledger: source sentences [S#] and tool outputs [T#].</td></tr>
+<tr><td><code>state.py</code></td><td>Multi-turn slot memory (product, amount, tenure, category, payout), follow-ups, clarification chips.</td></tr>
+</table></div></details>
+
+<details><summary><code>calculators/</code>: deterministic maths (no LLM)</summary><div class="tblwrap"><table>
+<tr><td><code>deposits.py</code></td><td>FD maturity, payout (monthly at AU's published discounted rate), RD, savings, TDS, DICGC, premature, ladders.</td></tr>
+<tr><td><code>loans.py</code></td><td>EMI with amortisation and rate sensitivity, prepayment, FOIR eligibility.</td></tr>
+<tr><td><code>compare.py</code>, <code>interest.py</code>, <code>tax.py</code></td><td>FD vs RD, goal planner, savings vs FD; effective yield, simple/compound; post-tax and real return.</td></tr>
+<tr><td><code>expression.py</code></td><td>Safe exact-decimal arithmetic (AST whitelist, no eval).</td></tr>
+<tr><td><code>registry.py</code>, <code>schemas.py</code></td><td>Tool metadata + JSON schemas for function calling; shared result models for the widget.</td></tr>
+</table></div></details>
+
+<details><summary><code>ingest/</code>: crawler and indexing</summary><div class="tblwrap"><table>
+<tr><td><code>pipeline.py</code></td><td>Crawl → extract → dedupe → scan → chunk → facts → index; rate-table health check; events.</td></tr>
+<tr><td><code>discover.py</code>, <code>site.py</code></td><td>robots.txt and sitemaps; host allow-list, URL normalisation, authoritative pages.</td></tr>
+<tr><td><code>browser_crawl.py</code></td><td>Polite Playwright capture with installed Chrome.</td></tr>
+<tr><td><code>extract.py</code>, <code>pdf.py</code>, <code>ocr.py</code></td><td>HTML to blocks; PDF selection and reading; OCR fallback (RapidOCR / VLM / Textract).</td></tr>
+<tr><td><code>dedupe.py</code>, <code>chunker.py</code></td><td>Canonical/hash/MinHash duplicates; heading-aware chunks with sentence ids.</td></tr>
+<tr><td><code>facts.py</code>, <code>recheck.py</code></td><td>Facts table and the conflict/stale radar; re-checking flags against current rules.</td></tr>
+</table></div></details>
+
+<details><summary><code>providers/</code>, <code>storage/</code>, <code>security/</code>, <code>conversion/</code>, <code>ops/</code>, <code>evals/</code></summary><div class="tblwrap"><table>
+<tr><td><code>providers/llm.py</code>, <code>presets.py</code></td><td>One LLM interface (OpenAI-compatible, Bedrock, fake); provider picked from the key; key pool; drops unsupported params.</td></tr>
+<tr><td><code>providers/embeddings.py</code></td><td>e5 + BM25 + optional cross-encoder on ONNX; CUDA if available, else CPU.</td></tr>
+<tr><td><code>providers/cache.py</code>, <code>stt.py</code></td><td>Cache, sessions, rate limits (in-process or Valkey); speech-to-text.</td></tr>
+<tr><td><code>storage/db.py</code>, <code>vectors.py</code>, <code>blobs.py</code></td><td>Relational store; Qdrant hybrid search with RRF; raw pages (folder or S3).</td></tr>
+<tr><td><code>security/injection.py</code>, <code>pii.py</code></td><td>Prompt-injection detection; credential masking.</td></tr>
+<tr><td><code>conversion/cards.py</code>, <code>products.py</code>, <code>journeys.py</code></td><td>Approved buttons and cited calculators; which product a reply is about; guided journeys.</td></tr>
+<tr><td><code>ops/config_store.py</code></td><td>Versioned runtime config with publish, rollback, audit; refreshes untouched sections on upgrade.</td></tr>
+<tr><td><code>ops/snapshot.py</code></td><td>Export / import / pull data snapshots.</td></tr>
+<tr><td><code>ops/metrics.py</code>, <code>spend.py</code>, <code>logging.py</code>, <code>maintenance.py</code></td><td>Prometheus, cost, circuit breaker; daily budget; masked JSON logs; retention and local scheduler.</td></tr>
+<tr><td><code>evals/*</code></td><td>Benchmark runner, dataset, judge, load test, conversion and agentic suites.</td></tr>
+<tr><td><code>data/runtime_config.yaml</code></td><td>Default runtime config: actions, products, journeys, secure intents, rate-table pages (<code>fd</code>, <code>fd_bulk</code>, terms pages), nudges.</td></tr>
+</table></div></details>
+
+<h3>13.3 <code>widget/src/</code></h3>
+<div class="tblwrap"><table>
+<tr><td><code>loader.ts</code></td><td>The &lt;1 KB embed script AU adds to its pages.</td></tr>
+<tr><td><code>main.tsx</code></td><td>Mounts the widget into a Shadow DOM.</td></tr>
+<tr><td><code>api.ts</code></td><td>Calls <code>/v1/chat/stream</code> (SSE), journeys, feedback, voice.</td></tr>
+<tr><td><code>ui/App.tsx</code>, <code>Message.tsx</code>, <code>Cards.tsx</code>, <code>Pages.tsx</code></td><td>Chat shell; one answer with citations and source panel; tables, calculators, comparisons; "Pages about this".</td></tr>
+<tr><td><code>ui/logic.ts</code>, <code>markdown.tsx</code></td><td>Pure helpers (answer layout, calculator maths); safe Markdown subset (never HTML).</td></tr>
+<tr><td><code>firewall.ts</code>, <code>privacy.ts</code></td><td>Browser credential masking; nothing about the chat stored in the browser.</td></tr>
+<tr><td><code>highlight.ts</code>, <code>voice.ts</code>, <code>i18n.ts</code>, <code>styles.ts</code>, <code>types.ts</code></td><td>On-page sentence highlight; speech output; strings in 3 languages; scoped CSS; shared types.</td></tr>
+</table></div>
+<p><code>extension/src/content.tsx</code> mounts the same widget on <code>au.bank.in</code>; the background worker makes API calls because AU's CSP blocks other hosts.</p>
+
+
+<p style="color:var(--muted);font-size:13px;margin-top:40px">AU Saarthi · Team Enigma Trio (Susan, Shaun, Sharian) · written 22 Dec 2026 from the repository at commit f570c9f, the team's docs (RESULTS.md, REDTEAM_REPORT.md, ANSWER_QUALITY_REPORT.md, DEPLOYMENT_PLAN_UPDATED.md) and the two attached demo PDFs (<a href="attachments/DEMO_SCRIPT-au.pdf">demo script</a>, <a href="attachments/DEMO_QA-au.pdf">likely Q&amp;A</a>).</p>
+</main>
+</div>
+</body>
+</html>

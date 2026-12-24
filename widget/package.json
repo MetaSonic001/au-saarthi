@@ -30,11 +30,11 @@
     "preact": "^10.27.2"
   },
   "devDependencies": {
-    "@preact/preset-vite": "^2.10.2",
+    "@preact/preset-vite": "^2.9.4",
     "axe-core": "^4.14.1",
-    "happy-dom": "^20.0.0",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.9.3",
     "vite": "^7.1.0",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }
