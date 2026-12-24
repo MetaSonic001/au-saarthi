@@ -55,9 +55,6 @@ def savings_rate_asked(question: str, search_query: str = "") -> bool:
         return False
     if _EXCLUDE_SAVINGS.search(question) or ro.SPECIFIC_ASK.search(question):
         return False
-    # "What interest does it earn?" after a tax-saving FD: only the rewritten question names the product, and it is a deposit
-    if not _SAVINGS.search(question) and re.search(r"\bfds?\b|\brds?\b|deposit|\btax\b", search_query, re.I):
-        return False
     # If user explicitly gave an amount, handle via savings_calc_asked instead (which still shows full slabs).
     if ro.amount_asked(question) is not None:
         return False

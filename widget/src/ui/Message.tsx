@@ -27,6 +27,8 @@ interface Props {
   onJourney?: (id: string) => void;
   /** A finished journey's result, shown as a new reply. */
   onJourneyResult?: (a: Answer) => void;
+  /** A one-off note for this reply only (e.g. a masked OTP). */
+  note?: string;
   /** "Opens on AU's official site" is said once per chat, under the first start button. */
   opensNote?: boolean;
   /** Subtle reveal for the (already verified) prose; structured cards/CTAs/sources stay visible immediately. */
@@ -189,6 +191,7 @@ export function Message({
   autoSpeak = false,
   onJourney = () => undefined,
   onJourneyResult = () => undefined,
+  note,
   opensNote = true,
   reveal = false,
 }: Props) {
@@ -346,6 +349,11 @@ export function Message({
     <div class="msg bot">
       <span class="au-mark sm" aria-hidden="true">AU</span>
       <div class="bot-body">
+      {note ? (
+        <div class="notice" role="note">
+          {renderInline(stripSourceIds(note))}
+        </div>
+      ) : null}
       {a.notices.map((n, i) => (
         <div key={i} class="notice" role="note">
           {renderInline(stripSourceIds(n))}

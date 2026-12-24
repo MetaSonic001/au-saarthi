@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060-\u2064\ufeff]")
 
 # Types that are credentials or account identifiers: the user is warned, and they are never stored.
-CREDENTIAL_TYPES = {"card_number", "cvv", "otp", "pin", "password", "account_number", "aadhaar", "pan", "upi_pin", "id_number"}
+CREDENTIAL_TYPES = {"card_number", "cvv", "otp", "pin", "password", "account_number", "aadhaar", "pan", "upi_pin"}
 
 _VERHOEFF_D = [
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -60,9 +60,9 @@ def luhn_valid(num: str) -> bool:
 
 
 # Keywords (English, Hinglish, Hindi) that make a short number a secret.
-_SECRET_KW = r"(?:[o0][\s.]{0,2}t[\s.]{0,2}p(?:s|p)?|one[\s\-]?time[\s\-]?(?:password|code|pin)|verification\s+code|ओ[\s.]{0,2}टी[\s.]{0,2}पी)"
-_PIN_KW = r"(?:[mt]-?pin|m\s+pin|upi\s*pin|atm\s*pin|pin(?!\s*-?code)|पिन)"
-_CVV_KW = r"(?:cvv2?|cvc|card\s+verification|सी\s?वी\s?वी)"
+_SECRET_KW = r"(?:otp|o\.t\.p|one[\s-]?time[\s-]?(?:password|code)|verification\s+code|ओटीपी)"
+_PIN_KW = r"(?:m-?pin|upi\s*pin|atm\s*pin|pin(?!\s*-?code)|पिन)"
+_CVV_KW = r"(?:cvv2?|cvc|card\s+verification)"
 _PWD_KW = r"(?:password|passcode|passwd|pwd|पासवर्ड)"
 _ACC_KW = r"(?:account|a/c|acc(?:ount)?\.?\s*no|khata|खाता|customer\s*id|cif)"
 
@@ -72,8 +72,7 @@ _ARRIVED = r"(?:(?:aaya|aya|aayi|ayi|aa\s*gaya|mila|mili|received|came|arrived|�
 _PWD_EVENT = (
     r"(?:stolen|hacked|leaked|compromised|changed|reset|expired|forgotten|forgot|lost|blocked|locked|wrong|incorrect|"
     r"not|kya|kaise|chori|bhool|galat|reset|change|kab|for|and|nahi|nahin|"
-    r"help|issue|problem|error|link|policy|rule|rules|limit|please|batao|bata|"
-    r"here|yahan|yaha|yeh|ye|this|as|the|below|following|यह|यहाँ|यहां)"
+    r"help|issue|problem|error|link|policy|rule|rules|limit|please|batao|bata)"
 )
 _JOIN = rf"[\s:=\-–—,]*(?:{_ARRIVED}|is|was|hai|h|है)?[\s:=\-–—,]*"
 
@@ -97,24 +96,9 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("email", re.compile(r"\b([\w.+\-]+@[\w\-]+\.[\w.\-]+)\b")),
 ]
 
-_DIGIT_RUN = re.compile(r"(?<![\d,.])(\+?\d[\d\s\-]{7,26}\d)(?!\d|[,.]\d)")
+_DIGIT_RUN = re.compile(r"(?<![\d,.])(\+?\d[\d\s\-]{7,26}\d)(?![\d,]|\.\d)")
 _ACC_CTX = re.compile(rf"(?i){_ACC_KW}")
 _CARD_CTX = re.compile(r"(?i)(card|debit|credit|कार्ड)")
-
-
-# A secret already hidden, usually by the browser before sending.
-HIDDEN = re.compile(r"\[(?:OTP|(?:UPI )?PIN|CVV|password|CARD NUMBER|ACCOUNT NUMBER|AADHAAR|PAN|ID NUMBER) hidden\]", re.I)
-
-_FILLER = re.compile(
-    r"(?i)(?<![A-Za-z\u0900-\u0963\u0966-\u097F])(?:otps?|m?pin|cvv|password|code|number|no|card|atm|upi|aadhaa?r|pan|account|my|the|this|that|is|are|was|it|its|here|"
-    r"and|write|take|note|use|enter|down|please|pls|sir|madam|hi|hello|ok|bank|got|received|i|have|you|go|mera|meri|mere|hai|h|yeh?|lo|le|yahan?|raha|rahi|"
-    r"aaya|aayi|likho|likh|karo|मेरा|मेरी|ओटीपी|पिन|पासवर्ड|कोड|नंबर|यह|ये|यहाँ|यहां|है|रहा|लो|आया|लिखिए|लिखो|कृपया)(?![A-Za-z\u0900-\u0963\u0966-\u097F])|[\W_]+"
-)
-
-
-def only_secret(masked: str) -> bool:
-    """Nothing is asked: the message holds a hidden secret and at most words around it ("write my OTP is here: [OTP hidden]")."""
-    return bool(HIDDEN.search(masked)) and len(_FILLER.sub("", re.sub(r"\[[A-Za-z ]+ hidden\]", " ", masked))) < 4
 
 
 @dataclass
@@ -179,92 +163,14 @@ _NEAR_PWD = re.compile(rf"(?i)(?<![A-Za-z0-9\[]){_PWD_KW}(?![A-Za-z0-9])[^\d\[\n
 # A code read out in words ("OTP is four five two two one one", "ek do teen chaar"): four or more digit words in a row,
 # in a message that names a secret.
 _DIGIT_WORD = r"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|shunya|ek|do|teen|tin|char|chaar|paanch|panch|chhe|chhah|che|saat|aath|nau|शून्य|ज़ीरो|जीरो|एक|दो|तीन|चार|पांच|पाँच|छह|छः|छे|सात|आठ|नौ)"
-_SPOKEN = re.compile(rf"(?i)(?<![A-Za-z\u0900-\u0963\u0966-\u097F]){_DIGIT_WORD}(?:[\s,.\-]+{_DIGIT_WORD}){{3,}}(?![A-Za-z\u0900-\u0963\u0966-\u097F])")
+_SPOKEN = re.compile(rf"(?i)(?<![A-Za-z\u0900-\u097F]){_DIGIT_WORD}(?:[\s,.\-]+{_DIGIT_WORD}){{3,}}(?![A-Za-z\u0900-\u097F])")
 # "the code is 123466", with no word saying what it is for: a six-digit code is an OTP unless it is a PIN code, a branch…
 _BARE_CODE = re.compile(rf"(?i)(?:([A-Za-z]+)[\s\-]+)?(?<![A-Za-z])(?:code|कोड){_JOIN}(\d{{6}})(?![\d%]|[,.]\d)")
-_NOT_SECRET_CODE = frozenset("pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|hsn|sac|mcc|bsr|purpose|state|gst|category".split("|"))
+_NOT_SECRET_CODE = frozenset("pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr".split("|"))
 
 
 # "I told him 556129 which was the otp": a bare six-digit number earlier in the same sentence as the keyword.
-_BEFORE_OTP = re.compile(rf"(?i)(?<![\d,.₹\-])(\d{{6}})(?![\d%]|[,.]\d)(?=([^\d\[]{{1,60}}?){_SECRET_KW}(?![A-Za-z0-9]))")
-
-
-# Ways people write a secret that the rules above miss: a glued or spelt-out keyword, digits split by dots, "the code I got
-# by SMS is …", identity document numbers. Group 1 is kept and group 2 hidden. Mirrored line by line in widget/src/firewall.ts
-# (so no lookbehind); tests/data/masking_cases.json runs against both. The last item says which words nearby veto it.
-_EXTRA: list[tuple[str, re.Pattern[str], str]] = [
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[])otps?)(\d{4,8})(?!\d)""", re.I), ""),
-    ("otp", re.compile(rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_SECRET_KW}(?![A-Za-z0-9])[^\d\n\[]{{0,40}}?)(\d(?:\s?[.,_\/\-]\s?\d|\s\d){{3,7}})(?!\d)""", re.I), ""),
-    ("otp", re.compile(rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_SECRET_KW}(?![A-Za-z0-9])[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{{3}}[,.]\d{{3}})(?!\d)""", re.I), ""),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my|mera|meri|the|मेरा)\s+opt(?:\s+(?:no|number|code))?[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{4,8})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my|mera|meri|login|security|access|auth|authentication|मेरा|मेरी)\s+(?:code|कोड)[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{4,8})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), "other"),
-    ("otp", re.compile(r"""(^|[^\dA-Za-z,.₹\/+\-])(0\d{5})(?![\d%\/]|[,.\-]\d)""", re.I), "code"),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:codes?|कोड)[^\d\n.!?।\[]{1,45}?)(\d{6})(?![\d%]|[,.]\d)""", re.I), "all"),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:sms|texted|a\s+text|text\s+message|msg|messaged?|verify|verification|log\s?in|एसएमएस|मैसेज|लॉगिन)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])[^\d\n\[]{1,45}?)(\d{6})(?![\d%]|[,.]\d)""", re.I), "all"),
-    ("otp", re.compile(r"""(^|[^\d,.₹A-Za-z\-])(\d{6})(?![\d%]|[,.]\d)(?=[^\d\n\[]{1,45}?[^A-Za-z0-9\u0900-\u0963\u0966-\u097F](?:sms|texted|a\s+text|text\s+message|msg|messaged?|verify|log\s?in|एसएमएस|मैसेज|लॉगिन)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))""", re.I), "all"),
-    ("cvv", re.compile(r"""((?:digits?|number|code)[^\d\n]{0,12}(?:on|at|behind)\s+(?:the\s+)?back[^\d\n\[]{0,20}?)(\d{3,4})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("cvv", re.compile(r"""((?:card|कार्ड)\s+(?:ke|के)\s+(?:peeche|piche|पीछे)[^\d\n\[]{0,20}?)(\d{3})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("password", re.compile(rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_PWD_KW}\s+(?:(?:is|hai|है)\s+)?(?:here|yahan?(?:\s+hai)?|ye?h?\s+(?:raha|rahi|hai)|as\s+follows|below|यहाँ(?:\s+है)?|यह\s+रहा)\s*[:=\-]+\s*)([^\s\[]\S{{3,63}})""", re.I), ""),
-    ("password", re.compile(rf"""(user\s*(?:name|id)\s*(?:is|hai|:)?\s*(?!(?:and|or|aur|ya|password)(?![A-Za-z]))[^\s\[]+\s+(?:and\s+|aur\s+)?{_PWD_KW}\s+)(?!{_PWD_EVENT}(?![A-Za-z]))([^\s\[]\S{{3,63}})""", re.I), ""),
-    ("pan", re.compile(r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{5}[ \-]\d{4}[ \-]?[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])"""), ""),
-    ("pan", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[])pan(?:\s*(?:card|no|number|is|hai|:))*\s*)([A-Z]{5}[ \-]?\d{4}[ \-]?[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("account_number", re.compile(r"""((?:(?:customer|cust|client|user|login|net\s?banking)\s*id|cif)(?:\s*(?:no|number))?\.?[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{6,12})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("id_number", re.compile(r"""((?:passport|पासपोर्ट)[^\d\n\[]{0,25}?)([A-Z]\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("id_number", re.compile(r"""((?:voter|epic)[^\d\n\[]{0,25}?)([A-Z]{3}\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("id_number", re.compile(r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{2}[ \-]?\d{2}[ \-]?(?:19|20)\d{2}[ \-]?\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-]
-_CODE_OTHER = re.compile(
-    r"(?i)\b(?:pin\s?code|pincode|area|post(?:al)?|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|"
-    r"hsn|sac|mcc|bsr|purpose|state|gst|category|merchant|application|reference|ref|complaint|ticket|request|account|a/c)\b|पिन\s*कोड"
-)
-_MONEY_NEAR = re.compile(r"(?i)\b(?:debit(?!\s+card)|credited|sent|bheja|bheje|refund|cashback|price|cost|worth)\b")
-_LOSS_AFTER = re.compile(
-    r"(?i)^\s*(?:(?:is|are|was|were|got|has|have|been|bhi|से|se)\s+){0,3}(?:gone|lost|stolen|debit\w*|deduct\w*|withdraw\w*|taken|kat|kate|kata|nikal\w*|chal[ae]|ud|कट|निकल|गायब|चले)"
-)
-# "my OTP for the loan is 023442": a topic word in between, but "is" ties the number to the keyword
-_LINKED = re.compile(r"(?i)(?:\b(?:is|was|are|hai)|है|[:=])\s*$|^\s*for\s+(?!an?\s)(?:[a-z]+\s+){1,4}$")
-_CLAUSE = re.compile(r"(?i)\b(?:and|but|aur|lekin|so|then|limit|amount|maximum|minimum|fees?|charges?)\b|[,;.!?।\n]|और|लेकिन")
-# another question after the number says nothing about the number: "log in with 731904 and what is the FD rate?"
-_NEXT_ASK = re.compile(r"(?i)(?:\b(?:and|aur|but)\b|[,;.!?।\n])\s*(?=(?:what|how|which|show|tell|please|check|is|kya|batao)\b)")
-_ONLY_CODE = re.compile(r"\W*\d(?:[\s\-]?\d){3,7}\W*")
-
-
-def _extra(text: str, found: list[str]) -> str:
-    for kind, pat, guard in _EXTRA:
-
-        def sub(m: re.Match[str], kind: str = kind, guard: str = guard, text: str = text) -> str:
-            at = m.start(2)
-            around = text[max(0, m.start() - 25) : at]
-            after = _NEXT_ASK.split(text[m.end(2) : m.end(2) + 25])[0]
-            if guard and _CODE_OTHER.search(around):
-                return m.group(0)
-            if guard in ("all", "other") and (_NEAR_OTHER.search(around) or _MONEY_NEAR.search(around) or _NEAR_UNIT.match(after)):
-                return m.group(0)
-            if guard == "all" and (m.group(2).endswith("000") or _NEAR_OTHER.search(after) or _MONEY_NEAR.search(after) or _LOSS_AFTER.match(after)):
-                return m.group(0)
-            found.append(kind)
-            return f"{m.group(1)}[{kind.replace('_', ' ').upper()} hidden]"
-
-        text = pat.sub(sub, text)
-    return text
-
-
-# "my OTPs are 023442 and 556677": the second code, once the first is hidden.
-_SECOND = re.compile(r"(?i)(\[OTP hidden\]\s*(?:and|or|aur|ya|&|/|,|और|या)\s*)(\d{4,8})(?![A-Za-z0-9%\u0900-\u0963\u0966-\u097F]|[,.]\d)")
-
-
-def _second(text: str) -> str:
-    def sub(m: re.Match[str]) -> str:
-        after = _NEXT_ASK.split(text[m.end() : m.end() + 40])[0]
-        if m.group(2).endswith("000") or _NEAR_UNIT.match(after) or _LOSS_AFTER.match(after) or _NEAR_OTHER.search(after) or _MONEY_NEAR.search(after):
-            return m.group(0)
-        return f"{m.group(1)}[OTP hidden]"
-
-    return _SECOND.sub(sub, text)
-
-
-def mentions_secret(text: str) -> bool:
-    return any(kw.search(text) or f"[{kind.upper()} hidden]" in text for kind, kw, _, _ in _NEAR_KW)
+_BEFORE_OTP = re.compile(rf"(?i)(?<![\d,.₹\-])(\d{{6}})(?![\d%]|[,.]\d)(?=([^\d\n.!?।\[]{{1,60}}?){_SECRET_KW}(?![A-Za-z0-9]))")
 
 
 def _mask_near(text: str, found: list[str]) -> str:
@@ -317,8 +223,7 @@ def _mask_near(text: str, found: list[str]) -> str:
                 if (
                     not lo <= len(digits) <= hi
                     or (len(digits) == 4 and digits.startswith(("19", "20")))  # a year, or the 1930 helpline
-                    or (_NEAR_OTHER.search(between) and not (_LINKED.search(between) and not _CLAUSE.search(between)))
-                    or _LOSS_AFTER.match(text[end : end + 40])
+                    or _NEAR_OTHER.search(between)
                     or _NEAR_PREV.search(between)
                     or text[start - 1] in ",.₹"
                     or re.match(r"[A-Za-z\d]|[,.]\d", after)
@@ -332,15 +237,10 @@ def _mask_near(text: str, found: list[str]) -> str:
     return text
 
 
-def mask(text: str, before: str = "") -> MaskResult:
-    """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden].
-    `before` is the customer's previous message: after "my OTP is", a message that is only a number is that OTP."""
+def mask(text: str) -> MaskResult:
+    """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden]."""
     found: list[str] = []
     out = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
-
-    if before and _ONLY_CODE.fullmatch(out) and not re.search(r"000\W*$", out) and mentions_secret(before):
-        return MaskResult(text="[OTP hidden]", found=["otp"])
-    out = _extra(out, found)
 
     for kind, pat in PATTERNS:
 
@@ -353,7 +253,7 @@ def mask(text: str, before: str = "") -> MaskResult:
 
         out = pat.sub(_sub, out)
 
-    out = _second(_mask_near(out, found))
+    out = _mask_near(out, found)
 
     def _digits(m: re.Match[str]) -> str:
         raw = m.group(1)

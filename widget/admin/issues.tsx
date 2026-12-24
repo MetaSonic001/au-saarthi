@@ -6,15 +6,15 @@ type T = "conflicts" | "expired" | "held" | "unread" | "tidy";
 const LEAD: Record<T, string> = {
   conflicts: "Two official AU pages give different figures for the same thing. Saarthi answers from the page AU treats as the source and shows both.",
   expired: "Offers still online after their published end date. Saarthi never answers from them.",
-  held: "These pages are in use, except for a passage that looks like planted instructions, a request for secrets, or a rate no bank would offer. That passage stays out of answers until someone checks it.",
-  unread: "Pages Saarthi has no text from: scanned forms, files not downloaded yet, or pages AU's site refused. Empty pages and addresses that no longer exist are not listed.",
+  held: "Pages with text that looks like planted instructions, a request for secrets, or a rate no bank would offer. Those passages are kept out of answers until someone checks them.",
+  unread: "Pages that could not be read at the last update.",
   tidy: "Small things on AU's website that confuse search engines and customers alike.",
 };
 
 /** Problems found on AU's own website: each one can be handed to the content team. */
-export function Issues({ call, tab, onTab }: { call: Call; tab?: string; onTab: (t: string) => void }) {
-  const { data: r, error, reload } = useData(() => call("/radar"), [], ["site"]);
-  const [t, setT] = useState<T>(tab && tab in LEAD ? (tab as T) : "conflicts");
+export function Issues({ call, tab }: { call: Call; tab?: string }) {
+  const { data: r, error, reload } = useData(() => call("/radar"));
+  const [t, setT] = useState<T>((tab as T) || "conflicts");
   if (!r) return <Wait error={error} retry={reload} />;
   const decide = (path: string, status: string, said: string) => act(call(path, { method: "POST", body: JSON.stringify({ status }) }), said).then(reload);
   const Acts = ({ path, status }: { path: string; status: string }) => (
@@ -51,13 +51,13 @@ export function Issues({ call, tab, onTab }: { call: Call; tab?: string; onTab: 
       <Tabs
         label="Website issues"
         value={t}
-        onChange={(v) => (setT(v), onTab(v))}
+        onChange={setT}
         items={[
           ["conflicts", "Different figures", r.conflicts.length],
           ["expired", "Expired offers", r.stale.length],
-          ["held", "Passages withheld", r.quarantined.length],
-          ["unread", "Not readable", r.failing.length],
-          ["tidy", "Titles, thin pages", tidy.length],
+          ["held", "Held back", r.quarantined.length],
+          ["unread", "Could not be read", r.failing.length],
+          ["tidy", "Titles and thin pages", tidy.length],
         ]}
       />
       <p class="lead">{LEAD[t]}</p>
@@ -117,7 +117,7 @@ export function Issues({ call, tab, onTab }: { call: Call; tab?: string; onTab: 
             <More
               items={r.failing.map((x: any) => (
                 <li key={x.url}>
-                  <h3>{x.why || x.error || `HTTP ${x.http || x.status}`}</h3>
+                  <h3>{x.error || `HTTP ${x.http || x.status}`}</h3>
                   <PageLink url={x.url} />
                 </li>
               ))}

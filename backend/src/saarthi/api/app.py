@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,7 +13,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -32,26 +31,6 @@ log = structlog.get_logger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 WIDGET_DIST = Path(os.environ.get("SAARTHI_WIDGET_DIR") or REPO_ROOT / "widget" / "dist")
-
-
-class FreshStatic(StaticFiles):
-    """Pages and scripts are checked with the server on each load (a 304 when unchanged). Otherwise a browser pairs the
-    new admin page with the script it kept from before an update, and the console opens broken. Pages also name their
-    scripts with a version, so a copy a browser saved long ago (with older masking rules, say) is never used again."""
-
-    def file_response(self, *args: Any, **kwargs: Any) -> Response:
-        path = Path(args[0] if args else kwargs["full_path"])
-        r = super().file_response(*args, **kwargs)
-        if path.suffix == ".html":
-
-            def stamp(m: re.Match[str]) -> str:
-                script = path.parent / m.group(1)
-                return f'src="{m.group(1)}?v={script.stat().st_mtime_ns:x}"' if script.is_file() else m.group(0)
-
-            r = HTMLResponse(re.sub(r'src="([\w.-]+\.js)"', stamp, path.read_text(encoding="utf-8")))
-        if path.name != "admin.html":  # the console page is never stored (security.py)
-            r.headers["cache-control"] = "no-cache"
-        return r
 
 
 def create_app(settings: Settings | None = None, *, runtime: Runtime | None = None, llm: LLM | None = None) -> FastAPI:
@@ -153,11 +132,11 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
             return PlainTextResponse(generate_latest().decode(), media_type=CONTENT_TYPE_LATEST)
 
     if WIDGET_DIST.exists():
-        app.mount("/static", FreshStatic(directory=WIDGET_DIST), name="static")
+        app.mount("/static", StaticFiles(directory=WIDGET_DIST), name="static")
 
         @app.get("/", include_in_schema=False)
         async def root() -> RedirectResponse:
-            return RedirectResponse(f"/static/demo.html?v={(WIDGET_DIST / 'saarthi.js').stat().st_mtime_ns:x}" if (WIDGET_DIST / "saarthi.js").exists() else "/static/demo.html")
+            return RedirectResponse("/static/demo.html")
 
         @app.get("/admin", include_in_schema=False)
         async def admin_ui() -> RedirectResponse:

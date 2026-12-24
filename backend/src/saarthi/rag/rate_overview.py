@@ -234,8 +234,7 @@ def _tenure(r: jr.RateRow) -> str:
 SPECIFIC_ASK = re.compile(
     r"how\s+(?:often|frequent)|frequen|credited|paid\s+out|quarterly|monthly\s+or|"
     r"\b\d+(?:\.\d+)?\s*%|"
-    r"other\s+bank|another\s+bank|\bmatch\b|"
-    r"\b(?:these|those|the)\s+two\b|\bboth\b|\bdono\b|दोनों",
+    r"other\s+bank|another\s+bank|\bmatch\b",
     re.I,
 )
 # Questions that need the bank's stance before the figures: a future rate, a guaranteed return, or two published
@@ -334,16 +333,6 @@ def amount_asked(question: str) -> float | None:
     return None
 
 
-def bulk_rate_asked(question: str, search_query: str = "") -> float | None:
-    """The amount, for "I have ₹4 crore, what FD rate?": a deposit above the retail limit and no tenure named."""
-    amount = amount_asked(question)
-    if amount is None or amount < rtab.RETAIL_FD_MAX_EXCLUSIVE or not _FD.search(f"{question} {search_query}") or _RD.search(question):
-        return None
-    if re.search(r"non[- ]?callable|monthly|quarterly|payout|\bnr[eio]\b|fcnr|loan|premature|penalt|tds", question, re.I) or _ON_DEPOSIT.search(question):
-        return None
-    return amount if _RATE.search(question) or _CALC.search(question) else None
-
-
 def tenure_rate_asked(question: str, search_query: str = "") -> tuple[str, float] | None:
     """(product, months) for "FD rate for 1 year" / "2 saal ki RD rate": one tenure, no amount, no special variant."""
     text = f"{question} {search_query}"
@@ -427,12 +416,11 @@ async def fixed_tenure_variant(
     """'Tax saver FD rate?' (or with an amount) → the page's note says tax saver FDs are 60 months only → that row, with the note cited."""
     text = f"{question} {search_query}"
     amt = amount_asked(question)
-    if not (_FD.search(question) or (_FD.search(search_query) and not _RD.search(question))) or _ON_DEPOSIT.search(question):
+    if not _FD.search(question) or _ON_DEPOSIT.search(question):
         return None
     if not (_RATE.search(text) or _CALC.search(question) or amt):
         return None  # only a question about a deposit ("tax saver FD"), never "how is savings interest taxed"
-    named = question if _FD.search(question) else search_query  # a follow-up ("what does it pay?") is named by its rewrite
-    q_words = {w for w in re.findall(r"[a-z]+", named.lower()) if w not in _STOP}
+    q_words = {w for w in re.findall(r"[a-z]+", question.lower()) if w not in _STOP}
     tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
     reg = rtab.pick(tables, "fd", "regular")
     if not reg:
@@ -863,47 +851,6 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
         )
     ]
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=" ".join(lines), citations=cites.items, cards=cards, verified=True)
-
-
-_NON_CALLABLE = re.compile(
-    r"\bnon[- ]?callable\b|\b(?:cannot|can'?t|can ?not|won'?t|not)\b.{0,14}\b(?:withdraw|break|close)\b.{0,14}\b(?:early|before|premature\w*|in between|midway)\b|"
-    r"\bbeech (?:mein|me) (?:nahi|na) (?:tod|todu|nikal)\w*",
-    re.I,
-)
-_NC_ROW = re.compile(r"^(?P<t>[^|]*?(?:month|day|year)[^|]*)\|[^|]*?:\s*(?P<r>\d{1,2}(?:\.\d+)?)\s*%", re.I)
-
-
-def non_callable_asked(question: str) -> bool:
-    """An FD that cannot be closed early, asked for its rate."""
-    return bool(_NON_CALLABLE.search(question) and _FD.search(question) and _RATE.search(question) and not _RD.search(question))
-
-
-async def non_callable_answer(reader: jr.PageReader, cfg: dict[str, Any], lang: Lang) -> Answer | None:
-    url = ((cfg.get("rate_tables") or {}).get("fd_non_callable") or {}).get("url")
-    if not url:
-        return None
-    try:
-        chunks = await reader.chunks(url)
-    except Exception:
-        return None
-    found = [(m.group("t").strip(), float(m.group("r")), s, c) for c in chunks for s in c.sentences if (m := _NC_ROW.match(s.text))]
-    since = next((m.group(1) for c in chunks for s in c.sentences if (m := re.search(r"effective\s+(\d{1,2}\s+\w+\s+20\d\d)", s.text, re.I))), None)
-    if len(found) < 3:
-        return None
-    L, cites = lang.value, jr.Cites()
-    top = max(found, key=lambda r: r[1])
-    n = cites.add(top[2], top[3])
-    dated = {"en": f" The sheet is dated {since}.", "hi": f" यह दर सूची {since} की है।", "hinglish": f" Yeh rate sheet {since} ki hai."}[L] if since else ""
-    text = {
-        "en": f"Yes. AU has non-callable FDs, which cannot be closed before maturity. They pay up to **{top[1]:.2f}%** p.a., for {top[0]} [{n}], and are for deposits above ₹1 crore and below ₹3 crore. Senior citizens get the same rates.{dated} For smaller amounts, only the regular FD rates apply.",
-        "hi": f"हाँ। AU में नॉन-कॉलेबल FD है, जिसे मैच्योरिटी से पहले बंद नहीं किया जा सकता। इस पर {top[0]} के लिए सालाना **{top[1]:.2f}%** तक ब्याज मिलता है [{n}]। यह ₹1 करोड़ से ऊपर और ₹3 करोड़ से कम की जमा के लिए है। वरिष्ठ नागरिकों को भी यही दर मिलती है।{dated} इससे कम रकम पर सामान्य FD दरें लागू होती हैं।",
-        "hinglish": f"Haan. AU mein non-callable FD hai, jise maturity se pehle band nahi kar sakte. Ispar {top[0]} ke liye **{top[1]:.2f}%** p.a. tak byaj milta hai [{n}]. Yeh ₹1 crore se upar aur ₹3 crore se kam ki deposit ke liye hai. Senior citizens ko bhi yahi rate milta hai.{dated} Isse kam amount par regular FD rates lagte hain.",
-    }[L]
-    rows = [{"label": t, "cells": [{"text": f"{r:.2f}%", "cite": cites.add(s, c)}], "highlight": s is top[2]} for t, r, s, c in found]
-    title = {"en": "Non-callable FD rates (above ₹1 crore)", "hi": "नॉन-कॉलेबल FD दरें (₹1 करोड़ से ऊपर)", "hinglish": "Non-callable FD rates (₹1 crore se upar)"}[L]
-    src = {"title": chunks[0].title, "url": url, "effective": since}
-    card = Card(type="comparison", title=title, data={"columns": [_t("col_rate", L)], "rows": rows, "source": src, "first_column": _t("tenure_col", L)})
-    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=cites.items, cards=[card], verified=True)
 
 
 _CLAIM = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|percent\b|per cent\b|प्रतिशत|फ़?ीसदी)", re.I)

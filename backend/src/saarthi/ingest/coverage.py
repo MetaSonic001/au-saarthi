@@ -2,14 +2,12 @@
 
 Two sources are joined: AU's own site map (what exists) and the index (what is answerable). A page is
   ready    indexed and up to date          update   AU changed it after our copy
-  waiting  on the site, not indexed yet    problem  could not be read, blocked, or has no text
-A page with one suspicious passage is ready: only that passage is withheld, and `why` says so. Duplicates, excluded
-pages, pages AU left empty and addresses AU answers with "not found" need no action and are only counted.
+  waiting  on the site, not indexed yet    problem  could not be read, blocked, or held back for review
+Duplicates and removed or excluded pages need no action and are only counted.
 """
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -25,7 +23,6 @@ if TYPE_CHECKING:
 
 STATES = ("ready", "update", "waiting", "problem")
 _OTHER = "other"
-_GONE = re.compile(r"HTTP (?:404|410)\b")
 
 
 def _section(url: str) -> tuple[str, str]:
@@ -37,33 +34,6 @@ def _section(url: str) -> tuple[str, str]:
     if top.startswith("blog"):
         return "blogs", "Articles and guides"
     return (f"section-{top}", top.replace("-", " ").capitalize()) if "/" in path else ("single", "Single pages")
-
-
-def nothing_there(url: str, error: str | None) -> str:
-    """Why an unread address needs no action: AU answers "not found", or the page has only its menu and footer
-    (it is still tried again at every update); "" when somebody should look."""
-    if _GONE.match(error or ""):
-        return "not_found"
-    return "empty" if error == "empty or 404 page" and not urlsplit(url).path.lower().endswith(".pdf") else ""
-
-
-def page_state(url: str, status: str, error: str | None, chunks: int, changed: bool) -> tuple[str, str | None]:
-    """(state, what a person should know about it) for one page."""
-    if changed:
-        return "update", None
-    if chunks and status in ("ok", "near_duplicate"):
-        return "ready", None
-    if chunks and status == "quarantined":
-        return "ready", "in use; one or more passages withheld for review (Website issues)"
-    if status == "new" or (status == "error" and error == "fetch disabled"):
-        return "waiting", None if status == "new" else "linked from an AU page, not downloaded yet"
-    if status == "quarantined":
-        return "problem", "held back for review"
-    if status in ("ok", "near_duplicate"):
-        return "problem", "only links or headings, no text to answer from"
-    if error == "empty or 404 page":
-        return "problem", "a scanned form or image: no text could be read"
-    return "problem", error or "no readable text on the page"
 
 
 async def coverage(rt: Runtime) -> dict[str, Any]:
@@ -78,10 +48,10 @@ async def coverage(rt: Runtime) -> dict[str, Any]:
         if status in ("duplicate", "removed", "excluded"):
             quiet[status] = quiet.get(status, 0) + 1
             continue
-        if status == "error" and (nothing := nothing_there(url, error)):
-            quiet[nothing] = quiet.get(nothing, 0) + 1
-            continue
-        state, why = page_state(url, status, error, chunks or 0, url in changed)
+        state = "update" if url in changed else "ready" if status in ("ok", "near_duplicate") and chunks else "waiting" if status == "new" else "problem"
+        why = error if state == "problem" else None
+        if state == "problem" and not why:
+            why = "held back for review" if status == "quarantined" else "no readable text on the page"
         pages[url] = {"url": url, "title": title or "", "state": state, "why": why, "read_at": crawled, "au_changed": lastmod, "passages": chunks or 0}
     for e in plan.new:
         pages.setdefault(e.url, {"url": e.url, "title": "", "state": "waiting", "why": None, "read_at": None, "au_changed": e.lastmod, "passages": 0})

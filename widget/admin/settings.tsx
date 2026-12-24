@@ -15,7 +15,7 @@ const FEATURE: Record<string, [string, string]> = {
 const usd = (v?: number | null, dp = 2) => (v == null ? "–" : `$${v.toFixed(dp)}`);
 
 function Switches({ call }: { call: Call }) {
-  const { data: c, error, reload } = useData(() => call("/config"), [], ["site"]);
+  const { data: c, error, reload } = useData(() => call("/config"));
   if (!c) return <Wait error={error} retry={reload} />;
   async function set(name: string, value: boolean) {
     const title = FEATURE[name]?.[0] ?? name.replace(/_/g, " ");
@@ -41,7 +41,7 @@ function Switches({ call }: { call: Call }) {
 }
 
 function Spend({ call }: { call: Call }) {
-  const { data: d, error, reload } = useData(() => call("/spend?days=14"), [], ["questions"]);
+  const { data: d, error, reload } = useData(() => call("/spend?days=14"));
   if (!d) return <Wait error={error} retry={reload} />;
   const max = Math.max(0.0001, ...d.series.map((r: any) => r.cost_usd));
   return (
@@ -99,7 +99,7 @@ function Spend({ call }: { call: Call }) {
 }
 
 function Versions({ call }: { call: Call }) {
-  const { data: d, error, reload } = useData(async () => ({ cfg: await call("/config"), idx: await call("/index") }), [], ["site"]);
+  const { data: d, error, reload } = useData(async () => ({ cfg: await call("/config"), idx: await call("/index") }));
   if (!d) return <Wait error={error} retry={reload} />;
   const back = async (what: string, path: string) => {
     if ((await confirmWith({ title: `Go back to ${what}?`, body: "Customers see the change within a minute. You can switch again at any time.", action: "Go back" })) !== null) await act(call(path, { method: "POST" }), "Switched").then(reload);
@@ -145,7 +145,7 @@ function Versions({ call }: { call: Call }) {
 }
 
 function Audit({ call }: { call: Call }) {
-  const { data, error, reload } = useData<any[]>(() => call("/audit?limit=100"), [], ["site"]);
+  const { data, error, reload } = useData<any[]>(() => call("/audit?limit=100"));
   if (!data) return <Wait error={error} retry={reload} />;
   return (
     <table>
@@ -181,12 +181,12 @@ function Audit({ call }: { call: Call }) {
 }
 
 type T = "switches" | "spend" | "versions" | "audit";
-export function Settings({ call, tab, onTab }: { call: Call; tab?: string; onTab: (t: string) => void }) {
+export function Settings({ call, tab }: { call: Call; tab?: string }) {
   const [t, setT] = useState<T>((tab as T) || "switches");
   return (
     <>
       <Head title="Settings" lead="Every change here is written to the audit log with your name." />
-      <Tabs label="Settings" value={t} onChange={(v) => (setT(v), onTab(v))} items={[["switches", "Features"], ["spend", "Cost"], ["versions", "Undo a change"], ["audit", "Audit log"]]} />
+      <Tabs label="Settings" value={t} onChange={setT} items={[["switches", "Features"], ["spend", "Cost"], ["versions", "Undo a change"], ["audit", "Audit log"]]} />
       {t === "switches" ? <Switches call={call} /> : t === "spend" ? <Spend call={call} /> : t === "versions" ? <Versions call={call} /> : <Audit call={call} />}
     </>
   );

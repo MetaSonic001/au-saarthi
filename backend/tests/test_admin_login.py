@@ -99,17 +99,3 @@ async def test_password_login_off_without_hash(tmp_path: Path) -> None:
             assert (await c.post("/v1/admin/login", json={"username": "au-admin", "password": PW})).status_code == 404
             assert (await c.get("/v1/admin/session")).json()["password_login"] is False
     await rt.aclose()
-
-
-async def test_pulse_moves_only_when_something_happened(client: httpx.AsyncClient) -> None:
-    assert (await client.get("/v1/admin/pulse")).status_code == 401
-    await login(client)
-    first = (await client.get("/v1/admin/pulse")).json()
-    assert (await client.get("/v1/admin/pulse")).json() == first  # asking does not itself count as news
-    await client.post("/v1/chat", json={"question": "What is the FD rate?", "session_id": "s" * 32})
-    asked = (await client.get("/v1/admin/pulse")).json()
-    assert asked["questions"] != first["questions"] and asked["site"] == first["site"]
-    r = await client.post("/v1/admin/features", json={"name": "voice", "value": False, "note": "test"}, headers={"x-saarthi-admin": "1"})
-    assert r.status_code == 200
-    changed = (await client.get("/v1/admin/pulse")).json()
-    assert changed["site"] != asked["site"] and changed["questions"] == asked["questions"]

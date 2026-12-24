@@ -32,8 +32,7 @@ def make_settings(tmp: Path, **kw) -> Settings:  # type: ignore[no-untyped-def]
         crawl_max_lag_ms=60_000,
     )
     base.update(kw)
-    # a developer's own backend/.env (keys, an admin password) must not change what a test sees
-    return Settings(_env_file=None, **base)
+    return Settings(**base)
 
 
 @pytest.fixture

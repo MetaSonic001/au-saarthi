@@ -1,16 +1,13 @@
-import { type Part, useLive } from "./live";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 /** Small pieces shared by the console's pages. */
 
-/** The server stores UTC and may leave the zone out; without it a browser would read the time as local. */
-const at = (d: string) => new Date(/T.*(Z|[+-]\d\d:?\d\d)$/.test(d) || !d.includes("T") ? d : `${d}Z`);
-export const when = (d?: string | null) => (d ? at(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "never");
+export const when = (d?: string | null) => (d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "never");
 
 export function ago(d?: string | null): string {
   if (!d) return "never";
-  const min = Math.max(0, (Date.now() - at(d).getTime()) / 60000);
+  const min = Math.max(0, (Date.now() - new Date(d).getTime()) / 60000);
   if (min < 1) return "just now";
   if (min < 60) return `${Math.round(min)} min ago`;
   if (min < 48 * 60) return `${Math.round(min / 60)} h ago`;
@@ -40,19 +37,14 @@ export function PageLink({ url, title }: { url: string; title?: string }) {
 }
 
 /** Loads data for a page: shows what is happening, and an error a person can act on. */
-/** Loads a screen's data, and again whenever one of the `live` parts changes on the server. */
-export function useData<T = any>(load: () => Promise<T>, deps: any[] = [], live: Part[] = []): { data: T | null; error: string; reload: () => Promise<void> } {
+export function useData<T = any>(load: () => Promise<T>, deps: any[] = []): { data: T | null; error: string; reload: () => Promise<void> } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const alive = useRef(true);
-  const turn = useRef(0);
-  const reload = () => {
-    const mine = ++turn.current; // a slow answer to an older request must not replace a newer one
-    const current = () => alive.current && mine === turn.current;
-    return load()
-      .then((d) => void (current() && (setData(d), setError(""))))
-      .catch((e) => void (current() && setError(String(e.message || e))));
-  };
+  const reload = () =>
+    load()
+      .then((d) => void (alive.current && (setData(d), setError(""))))
+      .catch((e) => void (alive.current && setError(String(e.message || e))));
   useEffect(() => {
     alive.current = true;
     reload();
@@ -60,7 +52,6 @@ export function useData<T = any>(load: () => Promise<T>, deps: any[] = [], live:
       alive.current = false;
     };
   }, deps);
-  useLive(live, reload);
   return { data, error, reload };
 }
 
@@ -119,124 +110,6 @@ export function Bars({ rows, unit, empty }: { rows: { name: string; value: numbe
       ))}
     </ul>
   );
-}
-
-const ENDS = [
-  ["answered", "Answered"],
-  ["team", "Sent to AU's team"],
-  ["missed", "Not answered"],
-] as const;
-export type Day = { day: string; answered: number; team: number; missed: number };
-const dayName = (d: string, long = false) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short" });
-const topOf = (n: number) => {
-  const step = 10 ** Math.floor(Math.log10(Math.max(n, 4)));
-  return [1, 1.2, 1.6, 2, 3, 4, 6, 8, 10].map((k) => k * step).find((x) => x >= n && x % 2 === 0) ?? n;
-};
-
-/** Questions a day, split by how they ended. Hover or focus a day for its numbers; the table has them all. */
-export function DayChart({ days }: { days: Day[] }) {
-  const [table, setTable] = useState(false);
-  const total = (d: Day) => d.answered + d.team + d.missed;
-  const peak = Math.max(...days.map(total), 0);
-  if (!peak) return <p class="quiet">No customer questions in this period.</p>;
-  const top = topOf(peak);
-  const every = Math.ceil(days.length / 10);
-  return (
-    <>
-      <div class="chart-top">
-        <ul class="key">
-          {ENDS.map(([k, name]) => (
-            <li key={k}>
-              <i class={`end-${k}`} aria-hidden="true" /> {name}
-            </li>
-          ))}
-        </ul>
-        <button class="text" onClick={() => setTable(!table)}>
-          {table ? "Show as a chart" : "Show as a table"}
-        </button>
-      </div>
-      {table ? (
-        <table>
-          <thead>
-            <tr>
-              <th>Day</th>
-              {ENDS.map(([k, name]) => (
-                <th key={k} class="r">
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {[...days].reverse().map((d) => (
-              <tr key={d.day}>
-                <td>{dayName(d.day, true)}</td>
-                {ENDS.map(([k]) => (
-                  <td key={k} class="r">
-                    {num(d[k])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <div class="days">
-          <div class="scale" aria-hidden="true">
-            {[top, top / 2, 0].map((v) => (
-              <span key={v}>{num(v)}</span>
-            ))}
-          </div>
-          <div class="plot">
-            {days.map((d, i) => {
-              const said = `${dayName(d.day, true)}: ${ENDS.map(([k, name]) => `${name} ${num(d[k])}`).join(", ")}`;
-              return (
-                <div key={d.day} class="day" tabIndex={0} role="img" aria-label={said}>
-                  <div class="stack">
-                    {[...ENDS].reverse().map(([k]) => (d[k] ? <i key={k} class={`end-${k}`} style={{ height: `${(100 * d[k]) / top}%` }} /> : null))}
-                  </div>
-                  <span class="day-name">{(days.length - 1 - i) % every ? "" : dayName(d.day)}</span>
-                  <div class={i > days.length / 2 ? "tip left" : "tip"} aria-hidden="true">
-                    <b>{dayName(d.day, true)}</b>
-                    {ENDS.map(([k, name]) => (
-                      <span key={k}>
-                        <i class={`end-${k}`} /> {name} <b>{num(d[k])}</b>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Last 7 or 30 days. Conversations are deleted after 30 days, so there is nothing older to show. */
-export function Period({ days, onChange }: { days: number; onChange: (d: number) => void }) {
-  return (
-    <div class="period" role="group" aria-label="Period">
-      {[7, 30].map((d) => (
-        <button key={d} aria-pressed={days === d} onClick={() => onChange(d)}>
-          Last {d} days
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Save rows as a CSV file that opens in Excel, Hindi included. */
-export function saveCsv(name: string, head: string[], rows: (string | number | null | undefined)[][]) {
-  const cell = (v: string | number | null | undefined) => {
-    const s = String(v ?? "");
-    return `"${(typeof v !== "number" && /^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; // a leading = would run as a formula
-  };
-  const url = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${name}-${new Date().toISOString().slice(0, 10)}.csv` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function More({ children, start = 10, items }: { children?: ComponentChildren; start?: number; items: ComponentChildren[] }) {

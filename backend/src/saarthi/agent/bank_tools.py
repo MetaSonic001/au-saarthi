@@ -19,8 +19,7 @@ from saarthi.agent import catalog
 from saarthi.calculators import planning as pl
 from saarthi.calculators.schemas import CalcResult
 from saarthi.domain import Card, Chunk, Sentence, source_kind
-from saarthi.rag import loan_rates, named_pages
-from saarthi.rag.named_pages import CATEGORY, stems
+from saarthi.rag import loan_rates
 from saarthi.rag.verify import calc_result_numbers, number_values
 
 if TYPE_CHECKING:
@@ -124,6 +123,9 @@ def schemas() -> dict[str, dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------------------------------- reading pages
+_STOP = frozenset(
+    "a an the of for on in at to by with and or is are be do does can i my me we you your it what which how much many au bank small finance".split()
+)
 _TOPIC_WORDS: dict[str, re.Pattern[str]] = {
     "overview": re.compile(r"\b(offer|benefit|feature|up ?to|free|account|loan|card|interest)\b", re.I),
     "eligibility": re.compile(r"eligib|years of age|minimum \d+ years|\bage\b|indian resident|salaried|self[- ]employed|income|who can|resident", re.I),
@@ -133,6 +135,10 @@ _TOPIC_WORDS: dict[str, re.Pattern[str]] = {
     "limits": re.compile(r"maximum|minimum|up ?to|limit|per day|tenure|duration|amount|\bltv\b", re.I),
     "how_to_apply": re.compile(r"apply|visit|download|click|steps?|online|branch|upload|video kyc|complete", re.I),
 }
+
+
+def stems(text: str) -> set[str]:
+    return {w[:6] if len(w) > 6 else w.rstrip("s") for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP and len(w) > 1}
 
 
 def rank_sentences(pairs: list[tuple[Sentence, Chunk]], words: set[str], pattern: re.Pattern[str] | None = None) -> list[tuple[float, Sentence, Chunk]]:
@@ -252,10 +258,6 @@ async def _product_facts(a: ProductFactsInput, ctx: ToolContext) -> ToolEvidence
         found = own or found
         if p.page:
             found = [*await _chunks(ctx, p.page), *found]
-    variant = words - CATEGORY
-    pages = await named_pages.find(getattr(ctx.reader, "rt", None), variant)
-    if pages:  # the variant's own pages answer for it; the category page describes its neighbours too
-        found = [c for u in pages for c in await _chunks(ctx, u)] + [c for c in found if variant & stems(f"{c.title} {c.section} {c.text[:200]}")]
     found = [c for c in dict((c.id, c) for c in found).values() if source_kind(c.url) != "blog"] or found
     ranked = [x for x in rank_sentences(current_sentences(found), words, pattern) if x[0] >= 1.5][:16]
     if not ranked:

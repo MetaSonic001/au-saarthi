@@ -1,5 +1,5 @@
 import type { Call } from "./api";
-import { act, ago, Bars, confirmWith, DayChart, Head, num, plural, useData, Wait } from "./ui";
+import { act, ago, Bars, confirmWith, Head, num, plural, useData, Wait } from "./ui";
 
 export type Go = (page: string, tab?: string) => void;
 
@@ -21,18 +21,12 @@ export async function setAnswers(call: Call, on: boolean): Promise<boolean> {
 
 /** The first page: is it working, what needs a person, and what customers wanted this week. */
 export function Today({ call, go }: { call: Call; go: Go }) {
-  const { data: d, error, reload } = useData(
-    async () => {
-      const [o, ins, radar, fixes] = await Promise.all([call("/overview"), call("/insights"), call("/radar"), call("/fixes?status=open")]);
-      return { o, ins, radar, fixes };
-    },
-    [],
-    ["questions", "site"],
-  );
-  const pages = useData(() => call("/coverage"), [], ["site"]);
-  const cov = pages.data;
-  if (!d || !cov) return <Wait error={error || pages.error} retry={() => (reload(), pages.reload())} />;
-  const { o, ins, radar, fixes } = d;
+  const { data: d, error, reload } = useData(async () => {
+    const [o, ins, radar, fixes, cov] = await Promise.all([call("/overview"), call("/insights"), call("/radar"), call("/fixes?status=open"), call("/coverage")]);
+    return { o, ins, radar, fixes, cov };
+  });
+  if (!d) return <Wait error={error} retry={reload} />;
+  const { o, ins, radar, fixes, cov } = d;
   const f = ins.funnel;
   const on = o.generation_enabled && !o.breaker_open;
   const behind = cov.counts.update + cov.counts.waiting;
@@ -45,7 +39,7 @@ export function Today({ call, go }: { call: Call; go: Go }) {
     { n: radar.conflicts?.length ?? 0, what: `${plural(radar.conflicts?.length ?? 0, "figure")} that differ between AU pages`, why: "Two official pages show different values", act: "Compare them", to: () => go("issues", "conflicts") },
     { n: radar.stale?.length ?? 0, what: `${plural(radar.stale?.length ?? 0, "offer")} past the end date still online`, why: "Never used in answers", act: "See the pages", to: () => go("issues", "expired") },
     { n: fixes.suggestions?.length ?? 0, what: `${plural(fixes.suggestions?.length ?? 0, "answer")} from the wrong page`, why: "Reported by customers or the nightly check", act: "Correct them", to: () => go("customers", "fixes") },
-    { n: radar.quarantined?.length ?? 0, what: `${plural(radar.quarantined?.length ?? 0, "page")} with a passage withheld`, why: "Text that looks like planted instructions, a request for secrets or an unlikely rate", act: "Check them", to: () => go("issues", "held") },
+    { n: radar.quarantined?.length ?? 0, what: `${plural(radar.quarantined?.length ?? 0, "page")} held back for safety`, why: "Text that looks like planted instructions or an unlikely rate", act: "Check them", to: () => go("issues", "held") },
   ].filter((x) => x.n > 0);
 
   return (
@@ -112,15 +106,6 @@ export function Today({ call, go }: { call: Call; go: Go }) {
           </dl>
         </section>
       </div>
-      <section>
-        <div class="dept-h">
-          <h2>Questions a day</h2>
-          <button class="text" onClick={() => go("customers", "recent")}>
-            Read the conversations
-          </button>
-        </div>
-        <DayChart days={ins.by_day} />
-      </section>
       <section>
         <div class="dept-h">
           <h2>What customers wanted</h2>

@@ -89,7 +89,6 @@ async function main() {
     open: false, // arriving from a citation: the widget shows a small note, the page stays visible
     launcherLabel: "Ask AU Saarthi",
     surface: "white",
-    greet: "page", // the welcome pop-up shows on every page load
   });
 }
 

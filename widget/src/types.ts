@@ -239,8 +239,6 @@ export interface Answer {
   /** Guided journeys offered as a next step. "goals" opens the list of all journeys. */
   journeys?: { id: string; title: string }[];
   notices: string[];
-  /** Set only when the server hid something: the question as it was kept. */
-  question_masked?: string | null;
   search_results: SearchResult[];
   pages?: PageHit[];
   conflicts: { id: string; key: string; values: { value: string; url: string; sentence: string }[] }[];
@@ -282,4 +280,6 @@ export interface Turn {
   /** Original question that failed so Retry can re-ask it. */
   retryQuestion?: string;
   retryOpts?: { simple?: boolean; voice?: boolean };
+  /** A one-off note shown on this reply only (e.g. "we removed your OTP before sending"). */
+  notice?: string;
 }

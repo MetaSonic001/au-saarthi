@@ -1,8 +1,7 @@
-import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, newSessionId, SaarthiApi, useSession } from "../api";
 import { type Chat, ChatHistory } from "../history";
-import { type HiddenKind, hiddenKinds, maskCredentials } from "../firewall";
+import { maskCredentials } from "../firewall";
 import { clearPage, highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, t } from "../i18n";
 import { purgeLegacyHistory } from "../privacy";
@@ -26,8 +25,6 @@ export interface AppProps {
   /** Shown under the header, e.g. "Local demo overlay, not part of AU's website". */
   notice?: string;
   surface?: "cream" | "white";
-  /** When the hint above the launcher shows: once per visit (AU's own site), or on every page load (the extension). */
-  greet?: "visit" | "page";
 }
 
 const DEFAULT_PROMPTS: Record<Lang, string[]> = {
@@ -47,23 +44,7 @@ function localizedError(err: unknown, lang: Lang): string {
   return t("errGeneric", lang);
 }
 
-const hiddenNames = (kinds: HiddenKind[], lang: Lang) => kinds.map((k) => t(`hid_${k}` as any, lang)).join(", ");
-
-/** Under the customer's own message: what was hidden in it, and why. */
-function HiddenNote({ text, lang }: { text: string; lang: Lang }) {
-  const kinds = hiddenKinds(text);
-  if (!kinds.length) return null;
-  const secret = kinds.some((k) => k !== "contact" && k !== "identity");
-  const numeric = kinds.some((k) => k === "otp" || k === "pin" || k === "cvv");
-  return (
-    <div class="hidden-note" role="note">
-      <b>{t("hiddenHead", lang).replace("{what}", hiddenNames(kinds, lang))}</b> {t(secret ? "whySecret" : "whyPersonal", lang)}
-      {numeric ? <span class="hidden-tip">{t("wasAmount", lang)}</span> : null}
-    </div>
-  );
-}
-
-export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice, surface = "cream", greet = "visit" }: AppProps) {
+export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice, surface = "cream" }: AppProps) {
   const [open, setOpen] = useState(startOpen || mode === "inline");
   const [wide, setWide] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
@@ -89,7 +70,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   now.current = { sid, turns, busy };
-  const [credWarn, setCredWarn] = useState<HiddenKind[]>([]);
+  const [credWarn, setCredWarn] = useState(false);
   const [recording, setRecording] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
@@ -109,18 +90,16 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
     if (open || mode === "inline") return;
-    if (greet === "visit") {
-      let seen = false;
-      try {
-        seen = sessionStorage.getItem("sa-nudge") === "1";
-        sessionStorage.setItem("sa-nudge", "1");
-      } catch {
-        seen = true;
-      }
-      if (seen) return;
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("sa-nudge") === "1";
+      sessionStorage.setItem("sa-nudge", "1");
+    } catch {
+      seen = true;
     }
-    const show = setTimeout(() => setNudge(true), greet === "page" ? 800 : 1500);
-    const hide = setTimeout(() => setNudge(false), greet === "page" ? 12800 : 9500);
+    if (seen) return;
+    const show = setTimeout(() => setNudge(true), 1500);
+    const hide = setTimeout(() => setNudge(false), 9500);
     return () => (clearTimeout(show), clearTimeout(hide));
   }, []);
 
@@ -287,7 +266,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     seenSuggestions.current = new Set();
     setSpacer(0);
     setTurns(shown);
-    setCredWarn([]);
+    setCredWarn(false);
     setAnnouncement("");
     setSid(nextSid);
     setShowChats(false);
@@ -319,24 +298,24 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     setBusy(false);
   }
 
-  const lastAsked = () => [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
-
   async function ask(raw: string, opts: { simple?: boolean; voice?: boolean } = {}) {
     stopSpeaking();
     let q = raw.trim();
     if (!q && opts.simple) q = [...turns].reverse().find((x) => x.role === "user")?.text || "";
     if (!q || busy) return;
     setShowChats(false);
-    q = maskCredentials(q, lastAsked()).text;
-    setCredWarn([]);
+    const fw = maskCredentials(q);
+    setCredWarn(false);
     clearPage();
+    const note = fw.found.length ? "credNotice" : undefined;
+    q = fw.text;
     const id = Math.random().toString(36).slice(2);
     anchorRef.current = id + "u";
     scrollPending.current = true;
     setTurns((ts) => [
       ...ts,
       { id: id + "u", role: "user", text: opts.simple ? `${q} · ${t("simpler", lang)}` : q },
-      { id, role: "assistant", text: "", pending: "understanding" },
+      { id, role: "assistant", text: "", pending: "understanding", notice: note },
     ]);
     setInput("");
     setBusy(true);
@@ -360,13 +339,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       if (!langPinned && a.lang !== lang) setLang(a.lang);
       const speakIt = voiceOut && (readAloud || !!opts.voice);
       const shown = dedupeSuggestion(a, seenSuggestions.current);
-      // The server masks again: if it hid something this browser missed, the customer's own message shows it hidden too.
-      const hid = a.question_masked;
-      setTurns((ts) =>
-        ts.map((x) =>
-          x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt, fresh: true } : hid && x.id === id + "u" ? { ...x, text: hid } : x,
-        ),
-      );
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt, fresh: true } : x)));
       setAnnouncement(stripMarkdown(a.text).slice(0, 180));
     } catch (err) {
       if ((err as Error)?.name === "AbortError" || ctrl.signal.aborted) {
@@ -506,7 +479,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   if (!open) {
     return (
       <>
-      {nudge && !arrived ? (
+      {nudge ? (
         <div class="nudge" role="status">
           {prompts[0] ? (
             <button type="button" class="nudge-q" onClick={() => (setNudge(false), setOpen(true), ask(prompts[0]))}>
@@ -782,15 +755,12 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         ) : null}
         {turns.map((tr) =>
           tr.role === "user" ? (
-            <Fragment key={tr.id}>
-              <div class="msg-row user-row" data-turn={tr.id}>
-                <div class="msg user">{tr.text}</div>
-                <span class="avatar user-av" aria-hidden="true">
-                  <IUser />
-                </span>
-              </div>
-              <HiddenNote text={tr.text} lang={lang} />
-            </Fragment>
+            <div key={tr.id} class="msg-row user-row" data-turn={tr.id}>
+              <div class="msg user">{tr.text}</div>
+              <span class="avatar user-av" aria-hidden="true">
+                <IUser />
+              </span>
+            </div>
           ) : tr.pending ? (
             <div key={tr.id} class="msg bot status" role="status">
               <div class="status-line">
@@ -847,6 +817,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               sessionId={sid}
               onAsk={ask}
               pageUrl={pageUrl}
+              note={tr.notice ? t("credNotice", tr.answer.lang ?? lang) : undefined}
               readerBase={readerBase}
               voiceOut={voiceOut}
               autoSpeak={tr.speak}
@@ -861,9 +832,9 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       </div>
 
       <footer class="composer">
-        {credWarn.length ? (
+        {credWarn ? (
           <div class="warn-inline" role="alert">
-            {t("credWarn", lang).replace("{what}", hiddenNames(credWarn, lang))}
+            {t("credWarn", lang)}
           </div>
         ) : null}
         <form
@@ -886,7 +857,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             onInput={(e) => {
               const v = (e.target as HTMLTextAreaElement).value;
               setInput(v);
-              setCredWarn(hiddenKinds(maskCredentials(v, lastAsked()).text));
+              setCredWarn(maskCredentials(v).found.length > 0);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
