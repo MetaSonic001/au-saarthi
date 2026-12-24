@@ -81,6 +81,10 @@ _TRAILING_FOLLOWUPS = re.compile(r'\s[*"]*follow-?ups[*"]*\s*:\s*[*"]*\s*(\[.*)$
 _JSON_TAIL = re.compile(r'"\s*[}\]]*\s*,\s*[{\[]*\s*"follow-?ups"\s*:\s*(.*)$', re.I | re.S)
 
 
+# ... or a whole object after the prose: `... narrow the estimate. {"followups":["..."]}`
+_JSON_OBJ_TAIL = re.compile(r'\s*\{\s*"follow-?ups"\s*:\s*(.*)$', re.I | re.S)
+
+
 def _normalize_agent_citations(text: str) -> str:
     """Normalize `[ S1 ]`, `[S1, T1]`, `【T1】` to `[S1][T1]`."""
     text = re.sub(r"[【〔]\s*([ST]\d+)\s*[】〕]", r"[\1]", text)
@@ -375,6 +379,13 @@ def _backing(ev: ToolEvidence) -> list[str]:
     return ev.source_ids if ev.calc_result is not None else ev.source_ids[:2]
 
 
+def _asks_for_detail(answer: str, ledger: EvidenceLedger) -> bool:
+    """A short question back ("AU publishes no rate for this loan. What rate were you quoted?") after a tool found that very
+    detail missing: there is no page to cite. Its figures are still checked, so only the customer's own can appear."""
+    asked = any(t.error in ("rate_not_published", "input_not_given") for t in ledger.tools.values())
+    return asked and len(answer) <= 350 and "%" not in answer and bool(re.search(r"\?|please (?:share|tell)|बताइए|बताएँ|bata(?:iye|ein|o)", answer, re.I))
+
+
 class AgentRunner:
     """Bounded multi-step tool-calling agent runner."""
 
@@ -666,7 +677,7 @@ class AgentRunner:
         elif not answer_text.startswith("{") and (m_fu := _TRAILING_FOLLOWUPS.search(answer_text)):
             followups = [x[:120] for x in re.findall(r'"([^"]{4,160})"', m_fu.group(1))][:3]
             answer_text = answer_text[: m_fu.start()].strip()
-        if m_json := _JSON_TAIL.search(answer_text) if not answer_text.startswith("{") else None:
+        if m_json := (_JSON_OBJ_TAIL.search(answer_text) or _JSON_TAIL.search(answer_text)) if not answer_text.startswith("{") else None:
             # the end of a JSON answer that lost its head: `..."}],"followups":["..."]}`
             followups = followups or [x[:120] for x in re.findall(r'"([^"]{4,160})"', m_json.group(1))][:3]
             answer_text = answer_text[: m_json.start()].strip()
@@ -679,7 +690,7 @@ class AgentRunner:
                 followups = [str(f)[:120] for f in (parsed.get("followups") or [])][:3]
             except Exception:
                 pass
-        answer_text = re.sub(r'"\s*\}\s*$', "", answer_text)  # the tail of a JSON answer that lost its head
+        answer_text = re.sub(r'"\s*[}\]][}\]\s]*$', "", answer_text)  # the tail of a JSON answer that lost its head
         if not answer_text:
             return None, ["empty answer text"]
 
@@ -699,7 +710,7 @@ class AgentRunner:
             about=about,
             tool_numbers=tool_nums,
             trusted_numbers=(own or set()) | {a * p / 100 for a in own or () if a >= 1000 for p in number_values(answer_text)[0] if 0 < p <= 100},
-            require_citation=True,
+            require_citation=not _asks_for_detail(answer_text, ledger),
         )
         if not vres.ok:
             log.info("agent.verify_failed", problems=vres.problems[:5], answer=answer_text[:250])

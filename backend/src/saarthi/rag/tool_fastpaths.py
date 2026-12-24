@@ -648,6 +648,26 @@ _LOAN_RANGE_RATE = re.compile(r"(\d{1,2}(?:\.\d{1,2})?)\s*%\s*(?:to|[-–])\s*(\
 _LOAN_START_RATE = re.compile(r"\b(?:starting|starts?)\s+(?:from|at)\s+(\d{1,2}(?:\.\d{1,2})?)\s*%", re.I)
 
 
+# What each loan is called, most specific first: a loan against a house is not a home loan.
+_LOAN_TYPES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (kind, re.compile(pat, re.I))
+    for kind, pat in (
+        ("lap", r"\bagainst (?:my |a |the |our )?(?:property|house|home|shop|flat)\b|\bproperty loan\b|\blap\b|\bmortgage loan\b|प्रॉपर्टी (?:पर|के बदले)"),
+        ("gold", r"\bgold\b|\bson[ae] (?:par|pe|ke)\b|गोल्ड|सोन[ाे]"),
+        ("education", r"\b(?:education|student|study) loan\b|एजुकेशन लोन|शिक्षा (?:लोन|ऋण)"),
+        ("two_wheeler", r"\b(?:two|2)[- ]?wheeler\b|\b(?:bike|scooter|scooty|motorcycle)\b|बाइक|स्कूटर|दोपहिया"),
+        ("personal", r"\bpersonal\b|पर्सनल|व्यक्तिगत"),
+        ("home", r"\b(?:home|housing|house|flat)\b|\bghar\b|होम|गृह|घर"),
+        ("car", r"\b(?:cars?|auto|vehicle|tractor|truck)\b|\bgaadi\b|कार(?![\u0900-\u097f])|गाड़ी|वाहन|ट्रैक्टर"),  # AU lists tractor loans under its vehicle loans
+        ("business", r"\b(?:business|msme|shop)\b|\b(?:dukaan|dukan|vyapar)\b|बिज़?नेस|व्यवसाय|व्यापार|दुकान"),
+    )
+)
+
+
+def loan_type_of(text: str) -> str | None:
+    return next((kind for kind, pat in _LOAN_TYPES if pat.search(text or "")), None)
+
+
 def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float, int, str] | None:
     """Return `(principal_inr, months, loan_type)` when EMI is asked with principal & tenure but NO rate."""
     text = f"{question} {search_query}"
@@ -662,26 +682,9 @@ def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float
     months = round(months_f)
     if months < 1 or months > 360:
         return None
-    low = text.lower()
-    loan_type = "loan"
-    for kw, lt in (
-        ("personal", "personal"),
-        ("home", "home"),
-        ("housing", "home"),
-        ("car", "car"),
-        ("auto", "car"),
-        ("vehicle", "car"),
-        ("business", "business"),
-        ("msme", "business"),
-        ("two wheeler", "two_wheeler"),
-        ("bike", "two_wheeler"),
-        ("tractor", "car"),  # AU lists tractor loans under its vehicle loans
-        ("ट्रैक्टर", "car"),
-    ):
-        if kw in low:
-            loan_type = lt
-            break
-    return principal, months, loan_type
+    if len({t for t, pat in _LOAN_TYPES if pat.search(question)}) > 1:
+        return None  # "gold loan vs personal loan": a comparison, not one EMI
+    return principal, months, loan_type_of(question) or loan_type_of(search_query) or "loan"
 
 
 def _extract_loan_rate_from_chunks(chunks: list[Any], loan_type: str) -> tuple[float, Any, Any, str] | None:
@@ -692,7 +695,12 @@ def _extract_loan_rate_from_chunks(chunks: list[Any], loan_type: str) -> tuple[f
         "car": ("car", "auto", "vehicle"),
         "business": ("business", "msme"),
         "two_wheeler": ("two", "wheeler", "bike"),
+        "gold": ("gold",),
+        "lap": ("property", "mortgage"),
+        "education": ("education",),
     }.get(loan_type, ())
+    if not type_kw:
+        return None  # which loan is not known: another loan's rate would only look like an answer
 
     for rc in chunks:
         c = rc.chunk if hasattr(rc, "chunk") else rc
@@ -1084,6 +1092,8 @@ async def build_monthly_income(
 ) -> Answer | None:
     """`category`: "regular" or "senior" when the customer said which they are (the answer leads with that column)."""
     amount, months = ask
+    if months is not None and months <= 3:
+        months = None  # "a month" is how often it pays; AU pays monthly interest only on deposits of more than 3 months
     L = lang.value
     tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
     reg = rtab.pick(tables, "fd", "regular")
@@ -1358,6 +1368,7 @@ _TARGET_DEPOSIT = re.compile(
     r"|\bhow\s+(?:much|big)\s+(?:an?\s+)?(?:fd|deposit|investment|corpus|capital|principal)\b"
     r"|\bwhat\s+(?:amount|principal|corpus|sum|deposit)\b"
     r"|\b(?:fd|deposit|investment|principal|corpus)\s+(?:amount|size|rakam)\b[^?.]{0,30}\bkitn[aie]\b"
+    r"|\bkitn[aie]\s+(?:ki\s+)?(?:fd|deposit|rakam)\b[^?.]{0,20}\b(?:kar\w*|bana\w*|khol\w*|chahiye|lagegi|padeg[ia])\b"
     r"|\bkitn[aie]\s+(?:paisa|paise|amount|rupa?ye?|rakam|fd)?\s*(?:fd\s+(?:mein|me)\s+)?(?:rakh|jama|invest|daal|dal|laga|deposit)\w*"
     r"|\b(?:rakh|jama|invest|daal|laga|deposit)\w*\b[^?.]{0,20}\bkitn[aie]\b"
     r"|\bamount\b[^?.]{0,25}\bkitn[aie]\b|\bkitn[aie]\b[^?.]{0,25}\bamount\b"

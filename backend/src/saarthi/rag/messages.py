@@ -43,6 +43,11 @@ M: dict[str, dict[str, str]] = {
         "hi": "नमस्ते! मैं AU सारथी हूँ। AU बैंक के खातों, जमा, कार्ड, लोन और शुल्क के बारे में कुछ भी पूछें।",
         "hinglish": "Namaste! Main AU Saarthi hoon. AU Bank ke accounts, deposits, cards, loans aur charges ke baare mein kuch bhi poochiye.",
     },
+    "privacy": {
+        "en": "Yes, for up to {days} days. I keep your question and my answer so that wrong answers can be found and corrected. Card, account, phone, PAN and Aadhaar numbers I recognise are masked first. Please don't type personal details here; I never need them.",
+        "hi": "हाँ, अधिकतम {days} दिन तक। मैं आपका सवाल और अपना जवाब रखता हूँ ताकि गलत जवाब पकड़े और सुधारे जा सकें। कार्ड, खाता, फ़ोन, PAN और आधार नंबर पहचान में आने पर पहले छिपा दिए जाते हैं। कृपया निजी जानकारी यहाँ न लिखें; मुझे उसकी ज़रूरत नहीं होती।",
+        "hinglish": "Haan, zyada se zyada {days} din tak. Main aapka sawal aur apna jawab rakhta hoon taaki galat jawab pakde aur sudhaare ja sakein. Card, account, phone, PAN aur Aadhaar number pehchaan mein aane par pehle chhupa diye jaate hain. Please personal details yahan mat likhiye; mujhe unki zaroorat nahi hoti.",
+    },
     "eligibility": {
         "en": "Answer three quick questions and I'll show AU accounts you may be eligible for. This is general information, not advice — AU confirms eligibility when you apply.",
         "hi": "तीन छोटे सवालों के जवाब दीजिए और देखिए कि AU के कौन से खाते आपको मिल सकते हैं। यह सामान्य जानकारी है, सलाह नहीं।",

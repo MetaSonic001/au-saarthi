@@ -75,7 +75,9 @@ _NOT_A_TYPE = set(
     "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own "
     "lakh lakhs lac lacs crore crores cr thousand rs inr rupee rupees "
     # words that ask about loans in general, never name a loan type: "types of loans", "need a loan", "all loans"
-    "types type kinds kind different various all other need want looking some".split()
+    "types type kinds kind different various all other need want looking some "
+    # joining words, English and Hinglish: "home or personal loan", "FD pe loan"
+    "there here any available published kitna kitni kitne kaun kaunsa konsa kaise chahiye milta milega leni itna yeh ye bada or and vs versus against aur ya pe par mein me se lena leke".split()
 )
 _SYNONYMS = {
     "home": ("home", "housing"),
@@ -88,6 +90,7 @@ _SYNONYMS = {
     "business": ("business", "msme", "sme", "enterprise"),
     "education": ("education", "student", "study"),
     "property": ("property", "lap", "mortgage"),
+    "fd": ("fixed deposit", "fd", "overdraft"),
 }
 
 
@@ -122,7 +125,7 @@ def _normalize_digits(text: str) -> str:
     t = re.sub(r"लाख", " lakh", t)
     t = re.sub(r"करोड़|करोड", " crore", t)
     t = re.sub(r"\blacs?\b", "lakh", t, flags=re.I)
-    return t
+    return re.sub(r"(?<=\d,\d\d)O\b|(?<=\d,\d\dO)O\b", "0", t)  # AU's page types "INR 75,00O" with a letter O
 
 
 def number_values(text: str) -> tuple[set[float], set[float], set[float]]:

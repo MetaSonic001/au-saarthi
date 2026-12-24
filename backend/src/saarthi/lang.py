@@ -33,6 +33,48 @@ def _banking_vocab() -> tuple[str, ...]:
     return tuple(str(w).lower() for w in data["banking_vocab"])
 
 
+# ---------- Hindi copied from a PDF ----------
+# PDF text often breaks after a vowel sign: "20 ला ख चा हि ए" for "20 लाख चाहिए". Nothing downstream can read an
+# amount or a tenure from that, so the words are put back together first. Text without such breaks is never touched.
+_DEVA_RUN = re.compile(r"[\u0900-\u0963\u0970-\u097F]+(?: +[\u0900-\u0963\u0970-\u097F]+)+")
+_DEPENDENT = re.compile(r"[\u0900-\u0903\u093A-\u094F\u0955-\u0957\u0962\u0963]")  # signs that cannot start a word
+_ONE_LETTER_WORDS = frozenset("न व".split())
+_COMMON_HINDI = frozenset(
+    """मुझे मुझको मेरा मेरी मेरे मैं हम हमें आप आपका आपकी अपना अपनी अपने यह वह इस उस ये वे है हैं हूँ हूं था थी थे हो होगा होगी होंगे
+    का की के को से में पर तक और या अगर तो भी ही नहीं मत बाद पहले आज कल अब अभी हर रोज़ कितना कितनी कितने क्या क्यों कैसे कब कहाँ कौन कौनसा
+    कौनसी चाहिए चाहता चाहती सकता सकती सकते करूँ करूं करना करने कर करें किया जमा निवेश डालूँ डालूं रखूँ रखूं रखना मिलेगा मिलेगी मिलेंगे
+    मिल मिलता मिलती बताओ बताइए बताएं लेना लेने लूँ देना देने दे लाख करोड़ हज़ार हजार सौ रुपये रुपए रुपया पैसा पैसे साल सालों महीने महीना
+    महीनों दिन दिनों घर गाड़ी दुकान व्यापार खेती ट्रैक्टर शादी पढ़ाई बेटी बेटा पत्नी पति पिता माता माँ लिए वाला वाली वाले सैलरी वेतन आय उम्र
+    बैंक खाता खाते खोलना लोन किस्त ब्याज दर कार्ड क्रेडिट डेबिट बीमा शुल्क सीमा भेजना भेजूँ विदेश भारत एफडी आरडी ईएमआई""".split()
+)
+
+
+def join_broken_hindi(text: str) -> str:
+    """Rejoin Devanagari words split by stray spaces; returns the text unchanged unless it is clearly broken."""
+
+    def fragment(w: str) -> bool:
+        return bool(_DEPENDENT.match(w)) or (len(w) == 1 and w not in _ONE_LETTER_WORDS)
+
+    if sum(fragment(w) for w in text.split() if _DEVANAGARI.match(w)) < 2:
+        return text
+    known = _COMMON_HINDI | {w for w in _lexicon() if _DEVANAGARI.match(w)}
+
+    def join(m: re.Match[str]) -> str:
+        out: list[str] = []
+        parts, i = m.group(0).split(), 0
+        while i < len(parts):
+            n = next((n for n in range(min(6, len(parts) - i), 1, -1) if "".join(parts[i : i + n]) in known), 1)
+            word = "".join(parts[i : i + n])
+            if n == 1 and out and fragment(word):
+                out[-1] += word  # not a known word, but this piece cannot stand alone
+            else:
+                out.append(word)
+            i += n
+        return " ".join(out)
+
+    return _DEVA_RUN.sub(join, text)
+
+
 def detect_lang(text: str) -> Lang:
     letters = [c for c in text if c.isalpha()]
     if not letters:
