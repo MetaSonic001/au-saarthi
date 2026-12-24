@@ -27,7 +27,7 @@ _AU_NAME = re.compile(r"\bAU\s+((?:[A-Z0-9][\w&+-]*\s*){1,4})")
 _GENERIC = {
     "savings", "saving", "account", "accounts", "bank", "small", "finance", "fixed", "recurring", "deposit", "deposits",
     "fd", "fds", "rd", "credit", "debit", "card", "cards", "current", "salary", "home", "loan", "loans", "the", "and",
-    "program", "programme", "scheme", "plan", "bank's", "smart", "app", "for", "of",
+    "monthly", "quarterly", "cumulative", "payout", "regular", "senior", "citizen", "program", "programme", "scheme", "plan", "bank's", "smart", "app", "for", "of",
 }  # fmt: skip
 # What a sentence can be about. Checked at the start of the cited sentence, where its subject sits.
 _SUBJECTS: list[tuple[str, re.Pattern[str]]] = [
@@ -35,7 +35,7 @@ _SUBJECTS: list[tuple[str, re.Pattern[str]]] = [
     for label, pat in [
         ("demat account", r"\bdemat\b"),
         ("locker", r"\blockers?\b|लॉकर"),
-        ("debit card", r"\bdebit cards?\b|डेबिट कार्ड"),
+        ("debit card", r"\bdebit cards?\b(?! (?:atm |details|number|pin))|\batm cards?\b|डेबिट कार्ड|एटीएम कार्ड"),
         ("credit card", r"\bcredit cards?\b|क्रेडिट कार्ड"),
         ("forex card", r"\bforex\b"),
         ("insurance", r"\binsurance\b|बीमा"),
@@ -91,6 +91,22 @@ _FILLER = {
     "your",
     "customer",
 }
+
+
+# "AU's pages do not give AU Lite's fee": saying a product's detail is missing claims nothing about that product
+_NOT_STATED = re.compile(
+    r"(?:^|(?<=[;,:.])|\b(?:while|but|whereas|and|however)\b)[^;:.]*\b(?:(?:could|can)(?:n['’]?t|not| not)|(?:do|does|did|is|are)(?:n['’]?t| not))\s+"
+    r"(?:\w+\s+)?(?:verify|confirm|find|state|stated|give|given|list|listed|specify|specified|mention|mentioned|publish|published|show|shown|available|clear|established|provided|disclosed|covered|known)\b[^;:.]*",
+    re.I,
+)
+
+
+_MISSING_HI = re.compile(r"\b(?:nahi|nahin)\s+(?:bata\w*|di\w*|likh\w*|mil\w*)\b|नहीं\s+(?:बता|दि|दी|लिख|मिल)", re.I)
+
+
+def _plus(text: str) -> str:
+    """"Zenith+", "Zenith⁺" and "zenith-plus" are one name."""
+    return re.sub(r"[+⁺]", " plus ", text)
 
 
 def product_names(text: str) -> set[str]:
@@ -167,7 +183,8 @@ def check_claims(
 ) -> list[str]:
     """`about` is the English search query: what the question is about, whatever language it was asked in."""
     problems: list[str] = []
-    for claim, ids, extra in _claims(answer, card):
+    claims = _claims(answer, card)
+    for claim, ids, extra in claims:
         if not claim or _DISCLAIMER.search(claim):
             continue
         ids = [i for i in ids if i in sources]
@@ -175,13 +192,18 @@ def check_claims(
             continue
         quote = " ".join(sources[i] for i in ids)
         place = " ".join(context.get(i, "") for i in ids)
-        hay = f"{quote} {place} {place.replace('-', ' ').replace('/', ' ')}".lower()
+        hay = re.sub(r"\s+", " ", _plus(f"{quote} {place} {place.replace('-', ' ').replace('/', ' ')}")).lower()
         short = claim[:70]
 
         # 1. product named in the claim (or its comparison column) → the cited source mentions it
         col = extra.split("|", 1)[1] if "|" in extra else ""
-        names = product_names(claim) | (_column_names(col) if col.strip() else set())
-        missing = sorted(n for n in names if n not in hay)
+        names = product_names(_NOT_STATED.sub(" ", claim)) | (_column_names(col) if col.strip() else set())
+        missing = sorted(n for n in names if re.sub(r"\s+", " ", _plus(n)).strip() not in hay)
+        if missing and not extra and len(names) > 1:
+            # the line that sums up a comparison: each product's own source may be cited in the rows below it
+            cited = {i for _, more, _ in claims for i in more if i in sources}
+            whole = _plus(" ".join(f"{sources[i]} {context.get(i, '')}" for i in cited)).replace("-", " ").lower()
+            missing = [n for n in missing if _plus(n).strip() not in re.sub(r"\s+", " ", whole)]
         if missing:
             problems.append(f"'{short}' is about {', '.join(missing)} but {ids} never mentions it: cite that product's own source or leave the claim out")
             continue
@@ -205,6 +227,8 @@ def check_claims(
             terms = {t for t in terms if len(t) >= 3}
         need = {"en": 2, "hi": 2}.get(lang, 3)
         near = " ".join(t for i in ids for t in neighbours.get(i, []))
+        if _MISSING_HI.search(claim) and not re.search(r"\d", claim):
+            continue  # "AU ki website par yeh nahi bataya gaya": says something is missing, claims nothing about the source
         if len(terms) >= need and not terms & content_terms(f"{quote} {near} {_URL.sub(' ', place)}"):
             problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")
     return problems

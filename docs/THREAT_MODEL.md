@@ -21,7 +21,7 @@ This is an engineering threat model for AU's InfoSec review, not a certification
 | A6 | **Availability and spend** | Model calls cost money; outages push customers to call centres | WAF, rate limits, circuit breaker, budgets |
 | A7 | **Analytics integrity**: click, "Not now" and journey funnel counts | Business decisions about buttons and journeys rely on these numbers | `nudge_log` table, admin Insights |
 
-Saarthi holds **no account data and no credentials**, has **no tools**, and can't move money. That is the main
+Saarthi holds **no account data and no credentials**, has only **read-only tools** (search AU's indexed pages, read AU's rate tables, calculate; at most 5 steps and 18 seconds a question), and can't move money. That is the main
 design choice behind this model: the worst outcome of a successful prompt attack is wrong or embarrassing text,
 not a transaction.
 
@@ -83,7 +83,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 
 | | Threat | Control | Evidence |
 | --- | --- | --- | --- |
-| S | The model impersonates AU staff or claims to do things ("I have booked your FD") | Prompt rules; verifier policy check blocks transaction claims; no tools exist | red-team "transactions" category |
+| S | The model impersonates AU staff or claims to do things ("I have booked your FD") | Prompt rules; verifier policy check blocks transaction claims; the tools only read and calculate | red-team "transactions" category |
 | T | Direct prompt injection changes behaviour (role hijack, "ignore instructions", encoded payloads, Hindi phrasing) | Injection classifier (rules on several normalised variants; a Prompt Guard 2 model is configured but not yet called, see REDTEAM_REPORT.md) → polite refusal without calling the model; system prompt; output verification | red-team injection, hijacking, encoding, Hindi categories |
 | T | Indirect injection from a crawled page | Planted-instruction scan quarantines the page; retrieved text is fenced as untrusted data; numbers must match cited sentences | `test_engine_api` planted page; red-team indirect category |
 | T | Wrong number or invented rate | Every number must appear in a cited sentence; tenure rows checked against the asked tenure; one retry, then "not found" with official pages | benchmark accuracy and hallucination rates (RESULTS.md) |
@@ -136,7 +136,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | **LLM03 Supply chain** | Python / npm packages, models, base image | Lockfiles, Trivy, licence review, ONNX models from known publishers | Upstream compromise between scans |
 | **LLM04 Data and model poisoning** | Crawled content feeds answers; no fine-tuning | Domain allow-list, quarantine, conflict detection, index rollback | A false rate written in plain language on AU's own site would be served (it is AU's published text) (R7) |
 | **LLM05 Improper output handling** | Model text shown in the widget; links clicked | Text rendering only (no HTML), approved hosts only, tracked links validated in config | — |
-| **LLM06 Excessive agency** | — | No tools, no account access, no transactions; "do it for me" requests get a plain "I can't do that from this chat" with AU's own self-service links; buttons only link to AU's own onboarding pages where AU does KYC | — |
+| **LLM06 Excessive agency** | — | Read-only tools only: search AU's pages, read rate tables, calculate. Each call is checked (`agent/guard.py`) and limited in steps and time; no account access, no transactions, no outside web; "do it for me" requests get a plain "I can't do that from this chat" with AU's own self-service links; buttons only link to AU's own onboarding pages where AU does KYC | — |
 | **LLM07 System prompt leakage** | Extraction attempts | Classifier; nothing confidential in the prompt | Leaked rules are harmless by design |
 | **LLM08 Vector and embedding weaknesses** | Index built from crawled text | Only vetted AU pages embedded; no user content enters the index; per-version collections | — |
 | **LLM09 Misinformation** | Wrong rates, outdated offers, overconfident answers | Retrieval gate, number and citation checks, expired-offer filter, conflict display, "last checked" dates, "not found" instead of guessing | Wording-level errors (R1); benchmark accuracy in RESULTS.md |

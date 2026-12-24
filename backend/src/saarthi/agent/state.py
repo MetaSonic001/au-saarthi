@@ -24,7 +24,7 @@ class BankingSlots(BaseModel):
     payout_mode: Literal["cumulative", "monthly", "quarterly"] | None = None
     tax_saver: bool | None = None
     loan_rate_pct: float | None = None
-    loan_type: str | None = None  # personal | home | car | business | two_wheeler
+    loan_type: str | None = None  # personal | home | car | business | two_wheeler | gold | lap | education
 
     def is_empty(self) -> bool:
         return not any(
@@ -129,7 +129,8 @@ def extract_loan_type(text: str) -> str | None:
         return "business"
     if _TWO_WHEELER.search(text):
         return "two_wheeler"
-    return None
+    kind = tf.loan_type_of(text) if re.search(r"\bloans?\b|\bemi\b|लोन|ऋण|ईएमआई", text, re.I) else None
+    return kind if kind in ("gold", "lap", "education", "two_wheeler", "car") else None
 
 
 _BARE_AMOUNT = re.compile(
