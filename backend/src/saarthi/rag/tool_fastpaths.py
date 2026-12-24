@@ -23,7 +23,7 @@ from saarthi.rag import loan_rates
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
-from saarthi.rag.tenure import asked_category, asked_tenure
+from saarthi.rag.tenure import asked_category, asked_tenure, tenure_spans
 from saarthi.rag.verify import calc_result_numbers, verify_answer
 
 _SAVINGS = re.compile(r"\b(savings?(?:\s+account)?|saving\s+account|bachat(?:\s+khata)?)\b|बचत\s*खात|सेविंग्स?|बचत", re.I)
@@ -997,8 +997,14 @@ def monthly_income_followup(question: str, search_query: str, prev_amount: float
         return None
     if ro.amount_asked(question) or _EMI.search(question) or _LOAN.search(question) or _RD.search(question) or _SAVINGS.search(question):
         return None
-    if not _INCOME_FOLLOWUP.search(question) or payout_mechanics_asked(question, prev_payout):
+    if payout_mechanics_asked(question, prev_payout):
         return None
+    if not _INCOME_FOLLOWUP.search(question):
+        from saarthi.agent.state import extract_category
+
+        # "What if I am 65?", "my mother is 68": the same income at the rate for that age
+        if not extract_category(question) or len(question.split()) > 12 or ro._OTHER_SUBJECT.search(question):
+            return None
     return prev_amount, parse_tenure_months(question, search_query, default=None)
 
 
@@ -1718,11 +1724,15 @@ def loan_table_asked(question: str, search_query: str = "") -> tuple[float, floa
     return principal, rate, months, bool(_SHORT_LOAN.search(f"{question} {search_query}"))
 
 
-def loan_tenure_table(principal: float, rate: float, months: float | None, short: bool, lang: Lang) -> tuple[Card, list[dict[str, float]]]:
+def loan_tenure_table(
+    principal: float, rate: float, months: float | None, short: bool, lang: Lang, only: list[int] | None = None
+) -> tuple[Card, list[dict[str, float]]]:
     from saarthi.calculators.loans import _emi_amount
 
     L = lang.value
     terms = [y * 12 for y in (_SHORT_YEARS if short else _LONG_YEARS)]
+    if only:
+        terms = only  # "for 5 years and 10 years": the tenures the customer named, not the usual ones
     if months and round(months) not in terms:
         terms = sorted({*terms, round(months)})
     data: list[dict[str, float]] = []
@@ -1771,7 +1781,8 @@ async def build_loan_table(
 ) -> Answer:
     principal, rate, months, short = ask
     L = lang.value
-    card, data = loan_tenure_table(principal, rate, months, short, lang)
+    named = sorted({round(m) for _, _, m in tenure_spans(question) if 1 <= m <= 360})
+    card, data = loan_tenure_table(principal, rate, months, short, lang, named if len(named) > 1 else None)
     first, last = data[0], data[-1]
 
     def yrs(d: dict[str, float]) -> str:

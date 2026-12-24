@@ -476,6 +476,8 @@ def test_monthly_income_follow_up_uses_remembered_amount_and_category() -> None:
     assert tf.monthly_income_followup("Can you calculate the income for a 2-year FD?", "", 1_500_000.0, "monthly") == (1_500_000.0, 24.0)
     assert tf.monthly_income_followup(q2, "", 1_500_000.0, None) is None  # not after a monthly-income answer
     assert tf.monthly_income_followup("What about ₹20 lakh?", "", 1_500_000.0, "monthly") is None  # a new amount starts afresh
+    assert tf.monthly_income_followup("What if I am 65?", "", 1_500_000.0, "monthly") == (1_500_000.0, None)  # the senior rate
+    assert tf.monthly_income_followup("I am 65, what documents are needed?", "", 1_500_000.0, "monthly") is None
     ans = asyncio.run(
         tf.build_monthly_income(_FdReader(), default_config(), (1_500_000.0, None), q2, "", Lang.EN, extra_urls=[_FD_URL], category="regular", followup=True)  # type: ignore[arg-type]
     )

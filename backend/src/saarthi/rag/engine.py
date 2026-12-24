@@ -33,6 +33,7 @@ from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import (
     account_list,
+    deposit_sums,
     evidence,
     goal_fastpath,
     intent,
@@ -71,6 +72,7 @@ _PROMPT_REV = hashlib.sha256(
     + Path(savings_overview.__file__).read_bytes()
     + Path(tool_fastpaths.__file__).read_bytes()
     + Path(goal_fastpath.__file__).read_bytes()
+    + Path(deposit_sums.__file__).read_bytes()
     + Path(other_banks.__file__).read_bytes()
     + Path(bank_tools.__file__).read_bytes()
     + Path(planning.__file__).read_bytes()
@@ -601,7 +603,8 @@ class Engine:
         continuing = bool(plan and ((want and want.followup) or changes) and agent_loop_on and generation_on and not self.breaker.is_open)
         # The shortcuts below see the question as the model read it (which amount is the deposit, no false age) and
         # answer only when they serve what the customer wants (`can`); "other" goes on to search and generation.
-        asked, question = question, intent.focus(question, want)
+        # Written out first ("three years" → "3 years", "fd of 245355" → "₹245355"), so every shortcut can read them.
+        asked, question = question, intent.focus(deposit_sums.plain(question), want)
         can = lambda shortcut: intent.allows(want, shortcut)  # noqa: E731
         turn_slots = ag.extract_slots_from_text(question, search_query)
         # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
@@ -640,7 +643,7 @@ class Engine:
         def _commit_slots(slots: ag.BankingSlots, pending: ag.PendingClarification | None = None) -> None:
             ag.save_slots(sess, slots, pending)
             sess["_slots_touched"] = True
-            sess["goal"] = None
+            sess["goal"] = sess["deposits"] = None
             if not continuing:
                 sess["plan"] = []  # the last figures now come from a shortcut, which has its own memory (the slots)
 
@@ -709,6 +712,18 @@ class Engine:
                 cat = their_category
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
+            # Two or more deposits in one question ("₹2 lakh for 3 months and 3 years"), or the same ones for a senior citizen
+            again = deposit_sums.again(asked, sess.get("deposits"), user_cat or cat)
+            if (many := deposit_sums.asked(asked) or again) and (many_ans := await deposit_sums.build(self.pages, cfg, many, lang, cat, urls)):
+                _commit_slots(
+                    ag.BankingSlots(
+                        product=many[0],  # type: ignore[arg-type]
+                        amount=many[1][0][0] if len({p for p, _ in many[1]}) == 1 else None,
+                        customer_category="senior" if cat == "senior" else "regular",
+                    )
+                )
+                sess["deposits"] = {"product": many[0], "pairs": many[1]}
+                return done(many_ans, "deposit_sums")
             if can("compare_products") and (svf_ask := tool_fastpaths.savings_vs_fd_asked(question, search_query)):
                 if svf_ans := await tool_fastpaths.build_savings_vs_fd(
                     self.pages, cfg, svf_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink
@@ -787,7 +802,7 @@ class Engine:
                     lang,
                     extra_urls=urls,
                     trusted_link=tlink,
-                    category=said or (prev_slots.customer_category if inc_how else None),
+                    category=said or (prev_slots.customer_category if inc_how or inc_follow else None),
                     followup=inc_follow,
                     mechanics=inc_how,
                 ):
@@ -844,6 +859,7 @@ class Engine:
             # "I live in Dubai: which account and FD, and is it taxable?" asks for more than a rate table can say
             beyond_rates = bool(want and want.need == "advise") or (lives_abroad(asked) and not re.search(r"\brates?\b|दर", asked, re.I))
             planned = want is not None and (want.kind == "maturity" or (want.kind == "rates" and want.deposit is not None))
+            planned = planned or deposit_sums.just_a_deposit(asked)
             if (can("maturity") or planned) and (calc := rate_overview.calc_asked(question, search_query, planned=planned)):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
                     _commit_slots(
