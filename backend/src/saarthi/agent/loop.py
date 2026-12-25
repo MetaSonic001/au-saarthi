@@ -25,13 +25,14 @@ from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, _is_trusted_number, _sp
 log = structlog.get_logger(__name__)
 
 _AGENT_TRIGGER = re.compile(
-    r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|premature|"
+    r"\b(?:calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|premature|"
     r"break|tds|payout|monthly\s+payout|monthly\s+income|quarterly\s+payout|what\s+if|compare|comparison|vs\.?|versus|"
     r"difference|afford|eligib\w*\s+loan|foir|maturity\s+date|tax[- ]?saver|80c|"
     r"post[- ]?tax|after[- ]?tax|tax\s+slab|real\s+return|effective\s+(?:annual\s+)?yield|"
     r"annuali[sz]ed\s+yield|pre[- ]?pay|prepayment|part[- ]?payment|foreclos\w*|"
-    r"simple\s+(?:vs|versus|and)\s+compound)\b"
-    r"|कितना|ब्याज|कैलकुलेटर|ईएमआई|तुलना|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब|kitna|byaj|biaz|agar",
+    r"simple\s+(?:vs|versus|and)\s+compound|"
+    r"kitna|kitne|kitni|milega|milegi|banega|kist|byaj|biaz|hisaab|jama\s+karn\w*|jama\s+karein|agar)\b"
+    r"|(?<![\w\u0900-\u097f])(?:कितना|कितने|कितनी|मिलेगा|मिलेगी|बनेगा|किस्त|ब्याज|कैलकुलेटर|ईएमआई|तुलना|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब|हिसाब)(?![\w\u0900-\u097f])",
     re.I,
 )
 _MARKS = re.compile(r"\[\d+\](?:\s*\[\d+\])+")
@@ -42,7 +43,11 @@ _SOFT_TRIGGER = re.compile(
     r"compare|comparison|vs\.?|versus|difference|payout|monthly\s+payout|monthly\s+income|quarterly\s+payout|break|premature|what\s+if|tax[- ]?saver|80c",
     re.I,
 )
-_HARD_TRIGGER = re.compile(r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|afford)\b", re.I)
+_HARD_TRIGGER = re.compile(
+    r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|afford|kitna|kitne|kitni|milega|banega|hisaab)\b"
+    r"|कितना|कितने|कितनी|मिलेगा|मिलेगी|बनेगा|कैलकुलेटर|ईएमआई|हिसाब",
+    re.I,
+)
 _DERIVED_TRIGGER = re.compile(
     r"\b(total|difference|more|less|save|saving|after[- ]?tax|post[- ]?tax|tax\s+slab|inflation|real\s+return|"
     r"pre[- ]?pay|prepayment|part[- ]?pay|foreclose|yield|effective|double|how\s+long|"

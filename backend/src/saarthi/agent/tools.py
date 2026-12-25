@@ -63,8 +63,18 @@ class LookupRateInput(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     product: Literal["fd", "rd", "savings"] = Field(..., description="Deposit product: fd, rd, or savings.")
-    tenure_months: float | None = Field(default=None, gt=0, le=120, description="Tenure in months (for FD/RD).")
-    tenure_days: int | None = Field(default=None, ge=1, le=3650, description="Exact tenure in days (for FD/RD).")
+    tenure_months: float | None = Field(
+        default=None,
+        gt=0,
+        le=120,
+        description="Tenure in months (for FD/RD). ALWAYS use this for years/months (e.g. 1 year=12, 2 years=24, 3 years=36, 5 years=60) so band edges match AU's tables.",
+    )
+    tenure_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=3650,
+        description="Exact tenure in days ONLY when the customer explicitly gives a day count (e.g. 45 days, 180 days). Never multiply years by 365.25.",
+    )
     category: Literal["regular", "senior"] = Field(default="regular", description="Customer category (senior = resident 60+).")
     amount: float | None = Field(default=None, ge=0, le=1e11, description="Deposit/balance amount in INR.")
     payout: Literal["cumulative", "monthly", "quarterly"] = Field(default="cumulative", description="Payout mode for FD.")

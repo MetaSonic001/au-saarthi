@@ -54,11 +54,34 @@ def read(data: dict[str, Any], question: str) -> tuple[str | None, dict[str, Any
     given = data.get("facts")
     raw: dict[str, Any] = given if isinstance(given, dict) else {}
     _pct, inr, plain = number_values(question)
-    said = inr | plain | {x * 1000 for x in plain if re.search(rf"\b{int(x)}\s*(k|thousand|hazaa?r)\b|{int(x)}\s*हज़?ार", question, re.I)}
+    said = (
+        inr
+        | plain
+        | {x * 1000 for x in plain if re.search(rf"(?<!\d){re.escape(f'{x:g}')}\s*(?:k|thousand|hazaa?r)\b|{re.escape(f'{x:g}')}\s*हज़?ार", question, re.I)}
+        | {x * 100_000 for x in plain if re.search(rf"(?<!\d){re.escape(f'{x:g}')}\s*(?:l|lac|lakh)s?\b", question, re.I)}
+    )
     facts: dict[str, Any] = {}
     for k in _NUMBERS:
         if (v := _stated(raw.get(k), said, question, k)) is not None:
             facts[k] = int(v) if k == "age" else v
+    # Deterministic salary/EMI fallback so multi-clause intros never drop income if the LLM omits it.
+    if "monthly_income" not in facts and "co_income" not in facts:
+        m_inc = re.search(
+            r"(?i)(?<!wife\s)(?<!husband\s)(?<!spouse\s)(?<!partner\s)(?<!patni\s)(?<!pati\s)\b(?:i\s+earn|earning|my\s+salary(?:\s+is)?|salary(?:\s+is)?|take[- ]?home(?:\s+is)?|my\s+income(?:\s+is)?|income(?:\s+is)?|kamata\s+h[ou]+n|kamati\s+h[ou]+n)\s*(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d+)?)\s*(k|thousand|l|lac|lakh)?(?:\s*(?:a|per)\s*month|/m(?:o|onth)?|pm)?",
+            question,
+        )
+        if m_inc:
+            try:
+                val = float(m_inc.group(1).replace(",", ""))
+                unit = (m_inc.group(2) or "").lower()
+                if unit in ("k", "thousand"):
+                    val *= 1000
+                elif unit in ("l", "lac", "lakh"):
+                    val *= 100_000
+                if 1000 <= val <= 1e9:
+                    facts["monthly_income"] = val
+            except ValueError:
+                pass
     for k, allowed in _CHOICES.items():
         if (c := str(raw.get(k) or "").strip().lower()) in allowed:
             facts[k] = c

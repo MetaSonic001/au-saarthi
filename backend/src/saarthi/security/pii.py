@@ -240,7 +240,10 @@ def _mask_near(text: str, found: list[str]) -> str:
 def mask(text: str) -> MaskResult:
     """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden]."""
     found: list[str] = []
-    out = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
+    # Translate Devanagari digits (०–९) to ASCII (0–9) for matching so Hindi phone/Aadhaar/OTP rules never miss them,
+    # while keeping original Devanagari digits untouched when no secret/PII is found.
+    cleaned = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
+    out = cleaned.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
 
     for kind, pat in PATTERNS:
 
@@ -281,6 +284,8 @@ def mask(text: str) -> MaskResult:
         return f"[{kind.replace('_', ' ').upper()} hidden]"
 
     out = _DIGIT_RUN.sub(_digits, out)
+    if not found:
+        return MaskResult(text=cleaned, found=[])
     return MaskResult(text=out, found=sorted(set(found)))
 
 

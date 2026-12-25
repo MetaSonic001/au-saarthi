@@ -71,7 +71,7 @@ _WORD_NUMBERS = {
     "बीस": 20,
 }
 _WORD_TENURE = re.compile(
-    r"\b(" + "|".join(_WORD_NUMBERS.keys()) + r")\s+(years?|yrs?|saal|months?|mos?|mahine|mahina|साल|वर्ष|महीने|महीना)\b",
+    r"(?<![\w\u0900-\u097f])(" + "|".join(_WORD_NUMBERS.keys()) + r")\s+(years?|yrs?|saal|months?|mos?|mahine|mahina|साल|वर्ष|महीने|महीना)(?![\w\u0900-\u097f])",
     re.I,
 )
 _HALF_YEAR = re.compile(r"\b(half\s+a?\s*year|six\s+months|6\s+months|dedh\s+saal|1\.5\s+years?)\b", re.I)
@@ -1144,7 +1144,7 @@ async def build_monthly_income(
     full_when = reg.effective or ""
     tenure = focus["row"].tenure
     rate_word = {"en": "published monthly payout rates" if published else "published FD rates (as monthly payout, RBI discounted method)",
-                 "hi": "AU की मासिक-भुगतान दरों" if published else "AU की FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
+                 "hi": "मासिक-भुगतान दरों" if published else "FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
                  "hinglish": "published monthly payout rates" if published else "published FD rates (monthly payout, RBI discounted method)"}[L]  # fmt: skip
     m_txt = f"{focus['m_rate']:g}%"
     sen_line = (

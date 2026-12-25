@@ -251,7 +251,9 @@ _MONTHLY_SAVE = re.compile(
 _HOW_MUCH = re.compile(
     r"\bhow\s+much\b[^?.]{0,30}\b(save|deposit|invest|put|keep|pay)\b|\bwhat\s+(?:monthly\s+)?(?:amount|instal?ments?)\b"
     r"|\b(kitna|kitne|kitni)\b[^?.]{0,20}\b(jama|save|invest|daalu\w*|dalu\w*|bachau\w*)\b"
-    r"|\b(jama|save|invest)\b[^?.]{0,20}\b(kitna|kitne|kitni)\b|कितना[^?।]{0,20}(जमा|बचत|निवेश)|(जमा|बचत|निवेश)[^?।]{0,20}कितना",
+    r"|\b(jama|save|invest)\b[^?.]{0,20}\b(kitna|kitne|kitni)\b"
+    r"|(?<![\w\u0900-\u097f])(?:कितना|कितने|कितनी)[^?।]{0,24}(?:जमा|बचत|निवेश|डालना|डालने|लगाना|लगाने|भरना|भरने|चाहिए)"
+    r"|(?:जमा|बचत|निवेश)[^?।]{0,24}(?:कितना|कितने|कितनी)",
     re.I,
 )
 

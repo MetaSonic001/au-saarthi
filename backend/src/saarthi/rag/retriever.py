@@ -299,8 +299,17 @@ class Retriever:
             )
         return out
 
-    @staticmethod
-    def _fast_score(qv: list[float], dv: list[float] | None, query: str, chunk: Chunk) -> float:
+    _HI_STOP = frozenset(
+        "है हैं था थी थे का की के को से में पर और या लिए नहीं क्या कैसे कब कहाँ कितना कितनी कितने यह वह इस उस आप हम मैं मेरा मेरी मेरे".split()
+    )
+
+    @classmethod
+    def _lexical_terms(cls, text: str) -> set[str]:
+        """Latin stemmed content terms + Devanagari content tokens (stopwords removed)."""
+        return content_terms(text) | {w for w in re.findall(r"[\u0900-\u097f]{2,}", text or "") if w not in cls._HI_STOP}
+
+    @classmethod
+    def _fast_score(cls, qv: list[float], dv: list[float] | None, query: str, chunk: Chunk) -> float:
         """Calibrated cheap relevance: e5 cosine (stored vectors, no re-embedding) + share of query terms covered."""
         cos = 0.0
         if dv:
@@ -308,6 +317,6 @@ class Retriever:
             na = math.sqrt(sum(a * a for a in qv)) or 1.0
             nb = math.sqrt(sum(b * b for b in dv)) or 1.0
             cos = dot / (na * nb)
-        q = content_terms(query)
-        cov = len(q & content_terms(f"{chunk.title} {chunk.section} {chunk.text}")) / (len(q) or 1)
+        q = cls._lexical_terms(query)
+        cov = len(q & cls._lexical_terms(f"{chunk.title} {chunk.section} {chunk.text}")) / (len(q) or 1)
         return 8.0 * (cos - 0.78) + 2.5 * cov - 1.0

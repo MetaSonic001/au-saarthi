@@ -357,13 +357,21 @@ class IngestPipeline:
             page_type=rules.page_type(url),
             authority=rules.authority_for(url)[0],
         )
-        rate_page = "interest-rates" in url
+        low_url = url.lower()
+        rate_page = "interest-rates" in low_url
+        lending_or_card_page = bool(
+            re.search(
+                r"credit[-_]?cards?|cc[-_]?mitc|mitc|smartloan|xpress[-_]?loan|personal[-_]?loan|home[-_]?loan|"
+                r"vehicle[-_]?loan|gold[-_]?loan|business[-_]?loan|micro[-_]?loan|loan[-_]?against|/loans?/|/interest-rate/",
+                low_url,
+            )
+        )
         keep: list[Chunk] = []
         labels: set[str] = set()
         for c in chunks:
             c.crawled_at, c.last_modified = crawled, modified
             scan = scan_document_text(c.text)
-            odd_rate = not rate_page and implausible_deposit_rate(c.text) is not None
+            odd_rate = not rate_page and not lending_or_card_page and implausible_deposit_rate(c.text) is not None
             if scan.is_attack or odd_rate:
                 labels |= {*scan.labels, *(["implausible_deposit_rate"] if odd_rate else [])}
             else:
