@@ -108,7 +108,7 @@ T: dict[str, dict[str, str]] = {
     },
     "estimate": {
         "en": "This is an estimate at today's published rates, before TDS, not a guarantee: the rate is fixed when you book, and AU's figure at booking is final.",
-        "hi": "यह आज की दरों पर, TDS कटने से पहले का हिसाब है, गारंटी नहीं। असली दर FD खुलवाने के दिन तय होती है और AU की बताई रकम ही मान्य होगी।",
+        "hi": "यह आज की दरों पर, TDS कटने से पहले का हिसाब है, गारंटी नहीं। असली दर जमा शुरू करने के दिन तय होती है और AU की बताई रकम ही मान्य होगी।",
         "hinglish": "Yeh aaj ki published rates par TDS se pehle ka estimate hai, guarantee nahi: rate booking ke time fix hoti hai aur AU ka figure hi final hai.",
     },
     "table": {"en": "What {p} grows to, by tenure", "hi": "{p} अवधि के अनुसार कितना होगा", "hinglish": "{p} tenure ke hisaab se kitna banega"},

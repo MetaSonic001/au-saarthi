@@ -59,9 +59,12 @@ _MONTHS = {
 }
 _DATE_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(_MONTHS) + r")\.?,?\s+(\d{4})\b", re.I)
 _DATE_MDY_RE = re.compile(r"\b(" + "|".join(_MONTHS) + r")\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b", re.I)
+_DATE_SHORT_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(_MONTHS) + r")\.?\s*[’'`]\s*(\d{2})\b", re.I)
 
 
 def hindi_units(text: str) -> str:
     text = _DATE_RE.sub(lambda m: f"{m[1]} {_MONTHS[m[2].lower()]} {m[3]}", text)
     text = _DATE_MDY_RE.sub(lambda m: f"{m[2]} {_MONTHS[m[1].lower()]} {m[3]}", text)
+    text = _DATE_SHORT_RE.sub(lambda m: f"{m[1]} {_MONTHS[m[2].lower()]} 20{m[3]}", text)
+    text = re.sub(r"\bcrores?\b", "करोड़", text, flags=re.I)
     return re.sub(r"\bp\.a\.", "सालाना", _TENURE.sub(_hindi, text))

@@ -260,3 +260,35 @@ def test_prior_verified_inr_and_pii_gap_regressions() -> None:
     assert "sunshine" not in pii.mask("my password for login is sunshine").text
     assert "500000" in pii.mask("I lost 500000 after sharing the OTP").text
     assert "250000" in pii.mask("I paid 250000 and got no OTP").text
+
+
+def test_audit_polish_fixes() -> None:
+    from saarthi.agent.loop import _sanitize_markdown
+    from saarthi.rag import goal_fastpath
+    from saarthi.rag.hindi_units import hindi_units
+
+    # RD Hindi disclaimer must not say "FD खुलवाने"
+    assert "FD" not in goal_fastpath.T["estimate"]["hi"]
+    # Short apostrophe dates & crore in Hindi
+    assert hindi_units("1 Jul’26 से 30 Sep’26 तक ₹3 crore") == "1 जुलाई 2026 से 30 सितंबर 2026 तक ₹3 करोड़"
+    # Short markdown table row padded cleanly to header column count
+    tbl = "| | AU Vetta | AU Altura Plus |\n|---|---|---|\n| Approval | May approve [7][8] |"
+    fixed = _sanitize_markdown(tbl)
+    assert fixed.splitlines()[-1].count("|") == 4 and fixed.splitlines()[-1].endswith("| — |")
+
+
+async def test_deterministic_otp_help_reply_zero_llm_variance(indexed) -> None:  # type: ignore[no-untyped-def]
+    """OTP 'what should I do' queries must return deterministic safety wording (never reversed)."""
+    from saarthi.rag.engine import AskRequest, Engine
+
+    eng = Engine(indexed)
+    for q, must in [
+        ("मेरा OTP ४५२२११ आया है, क्या करूँ?", "बिना OTP बताए कोई अनजान लेनदेन पूरा नहीं हो सकता"),
+        ("I got an OTP 452211, what should I do?", "cannot complete without the OTP"),
+        ("Mera OTP 452211 aaya hai, kya karu?", "bina OTP bataye koi anjaan transaction poora nahi ho sakta"),
+    ]:
+        ans = await eng.ask(AskRequest(question=q, session_id="otp-test"))
+        assert ans.status.value == "redirected"
+        assert "452211" not in ans.text and "४५२२११" not in ans.text
+        assert "डालकर कोई transaction पूरा नहीं होगा" not in ans.text
+        assert must in ans.text

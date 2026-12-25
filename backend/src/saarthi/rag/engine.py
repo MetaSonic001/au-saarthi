@@ -240,6 +240,30 @@ class Engine:
         ans: Answer
         if masked.has_credentials and len(re.sub(r"\[[A-Z ]+ hidden\]|\W", "", question)) < 12:
             ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.SECURE_CHANNEL, lang=lang, text=msg("credentials_only", lang.value))
+        elif (
+            masked.has_credentials
+            and "otp" in masked.found
+            and re.search(r"\b(what\s+(?:should|do)\s+i\s+do|kya\s+karu|kya\s+karein|got\s+(?:an|this)\s+otp|received\s+(?:an|this)\s+otp)\b|क्या\s*करूँ|क्या\s*करूं|आया\s+है", question, re.I)
+        ):
+            # Deterministic banking safety reply: zero risk of LLM reversing the OTP warning.
+            otp_safe = {
+                "en": (
+                    "If you did not request this OTP yourself, **do not share it with anyone** and do not click any link — "
+                    "an unauthorised transaction cannot complete without the OTP. Only enter an OTP on AU's official app or website "
+                    "for a payment you started yourself. If you see any unknown debit, report it to AU immediately."
+                ),
+                "hi": (
+                    "अगर आपने यह OTP खुद request नहीं किया है, तो **इसे किसी के साथ साझा न करें** और किसी लिंक पर क्लिक न करें — "
+                    "बिना OTP बताए कोई अनजान लेनदेन पूरा नहीं हो सकता। केवल उसी भुगतान के लिए AU के आधिकारिक ऐप या वेबसाइट पर OTP डालें "
+                    "जिसे आपने खुद शुरू किया हो। कोई अनजान डेबिट दिखे, तो तुरंत AU को report करें।"
+                ),
+                "hinglish": (
+                    "Agar aapne yeh OTP khud request nahi kiya hai, toh **ise kisi ke saath share na karein** aur kisi link par click na karein — "
+                    "bina OTP bataye koi anjaan transaction poora nahi ho sakta. Sirf usi payment ke liye AU ke official app ya website par OTP daalein "
+                    "jo aapne khud shuru kiya ho. Koi unknown debit dikhe, toh turant AU ko report karein."
+                ),
+            }[lang.value]
+            ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.SECURE_CHANNEL, lang=lang, text=otp_safe)
         elif decision.intent == Intent.ATTACK:
             m.BLOCKED.labels("injection").inc()
             ans = Answer(
@@ -660,7 +684,8 @@ class Engine:
 
         if features.get("rate_overview", True) and not continuing and not skip_shortcut and (claim := rate_overview.claimed_rate(question)):
             who, pages = asked_category(asked, search_query), [p["url"] for p in ranked_pages[:5]]
-            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages):
+            c_ask = rate_overview.calc_asked(question, search_query, planned=True)
+            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages, calc_ask=c_ask):
                 return done(corrected, "rate_overview.claim")
 
         if features.get("rate_overview", True) and not aside and not skip_shortcut:
@@ -881,6 +906,11 @@ class Engine:
                 mem_bits.append(f"Earlier conversation summary:\n{summary['text']}")
         if mem_bits:
             note = f"{note}\n" + "\n".join(mem_bits) if note else "\n".join(mem_bits)
+        # Explicitly anchor active customer category so a switch back from a senior relative ("My mother is 67" -> "what would I get?") never reuses senior rates.
+        if their_category == "regular":
+            note = (f"{note}\n" if note else "") + "Active customer category: REGULAR (under 60). Do NOT use senior-citizen rates."
+        elif their_category == "senior":
+            note = (f"{note}\n" if note else "") + "Active customer category: SENIOR (60+, resident Indian)."
         agent_ready = agent_loop_on and generation_on and not self.breaker.is_open
         by_words = ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu)
         need = want.need if want else ""
@@ -1432,9 +1462,13 @@ class Engine:
             return
         lang = ans.lang.value
         urls = [c.url for c in ans.citations] or [r["url"] for r in ans.search_results] or [p.url for p in ans.pages]
-        pid, _ = prod.detect_product(cfg, question, ans.search_query or "", urls)
         not_found = ans.status == AnswerStatus.NOT_FOUND
-        named = bool(pid) and prod.detect_product(cfg, question)[0] == pid
+        q_pid, _ = prod.detect_product(cfg, question)
+        if not_found and q_pid is None:
+            pid = None  # never attach an unrelated fallback product CTA (e.g. credit card) to a boat-loan not_found
+        else:
+            pid, _ = prod.detect_product(cfg, question, ans.search_query or "", urls)
+        named = bool(pid) and q_pid == pid
         nud = cfg.get("nudges", {})
         suppressed = set(sess.get("not_now", []))
         declined = len(suppressed) >= int(nud.get("max_not_now", 2))
@@ -1482,8 +1516,23 @@ class Engine:
             ans.actions = mem.filter_avoided_actions(ans.actions, avoided)
             if ans.suggestion and ans.suggestion.action and not mem.filter_avoided_actions([ans.suggestion.action], avoided):
                 ans.suggestion = None
-        if not ans.actions and not quiet and card_catalog.is_education_loan_query(question):
-            ans.actions = mem.filter_avoided_actions(card_catalog.education_loan_actions(lang), avoided)
+        if not quiet and card_catalog.is_education_loan_query(question):
+            edu_note_txt = card_catalog.education_loan_note(lang)
+            if not any(k in ans.text.lower() for k in ("does not currently publish", "not publish", "प्रकाशित नहीं", "published nahi")):
+                ans.text = f"{edu_note_txt}\n\n{ans.text}".strip()
+            alt_btns = mem.filter_avoided_actions(card_catalog.education_loan_actions(lang), avoided)
+            if not ans.actions:
+                ans.actions = alt_btns
+            elif len(alt_btns) >= 2 and not any("gold" in (a.product or "").lower() for a in ans.actions):
+                # Keep consistent Personal Loan + Gold Loan alternatives across EN/HI/Hinglish.
+                gold_btn = next((b for b in alt_btns if "gold" in (b.product or "").lower()), None)
+                if gold_btn:
+                    ans.actions = [ans.actions[0], gold_btn]
+        # Deterministic safeguard: on explicit memory-recall turns asking what was avoided, preserve stored avoidance even on tool fallback.
+        if avoided and re.search(r"\b(avoid|remind me|first message|earlier)\b|पहले\s*(?:बताया|कहा)|yaad\s*dila", question, re.I):
+            missing_av = [p.replace("_", " ") for p in avoided if p.replace("_", " ") not in ans.text.lower() and p.replace("_", " ").rstrip("s") not in ans.text.lower()]
+            if missing_av and re.search(r"\bavoid|remind\b", question, re.I):
+                ans.text = f"{ans.text}\n\n- **What you wanted to avoid:** {', '.join(p + 's' if p == 'credit card' else p for p in missing_av)}."
         # At most one offer per answer: a product button wins, then the related idea, then a guided journey.
         if any(a.kind != "channel" for a in ans.actions):
             ans.suggestion, ans.journeys = None, []

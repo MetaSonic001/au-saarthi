@@ -1134,7 +1134,33 @@ async def build_monthly_income(
             item.effective = reg.effective
     kinds = await _payout_terms_by_kind(reader, [reg.url, m_reg.url if m_reg else "", *_terms_urls(cfg), *extra_urls[:5]])
     n_note = cites.add(*kinds[0]) if 0 in kinds else n_rate
-    shown = [(cites.add(*kinds[k]), _clean_term(kinds[k][0].text)) for k in _TERMS_SHOWN if k in kinds]
+    _TERM_LOCAL = {
+        2: {
+            "hi": "मासिक ब्याज (Monthly Payout) FD केवल 3 महीने से अधिक की अवधि के लिए उपलब्ध है।",
+            "hinglish": "Monthly payout FD sirf 3 months se zyada tenure ke liye available hai.",
+        },
+        3: {
+            "hi": "मासिक ब्याज FD की दरें संचयी (cumulative) FD की तुलना में थोड़ी कम (discounted) होती हैं।",
+            "hinglish": "Monthly payout FD rates cumulative FD ke muqable thodi discounted hoti hain.",
+        },
+        4: {
+            "hi": "रिटेल FD (sweep-in और आंशिक निकासी सहित) को समय से पहले बंद करने पर 1% पेनल्टी लागू होती है।",
+            "hinglish": "Retail FD (sweep-in aur partial closure samet) ko premature close karne par 1% penalty lagti hai.",
+        },
+        5: {
+            "hi": "वरिष्ठ नागरिक दरें केवल 60 साल और उससे ऊपर के निवासी भारतीय नागरिकों के लिए लागू हैं।",
+            "hinglish": "Senior citizen rates sirf 60 saal ya usse upar ke resident Indian citizens ke liye applicable hain.",
+        },
+        6: {
+            "hi": "यदि वित्तीय वर्ष में ब्याज ₹50,000 (वरिष्ठ नागरिकों के लिए प्रकाशित सीमा के अनुसार) से अधिक है, तो TDS लागू होता है।",
+            "hinglish": "Agar financial year mein interest published threshold (₹50,000 regular) se zyada ho, toh TDS lagu hota hai.",
+        },
+    }
+    shown = [
+        (cites.add(*kinds[k]), (_TERM_LOCAL.get(k, {}).get(L) if L in ("hi", "hinglish") else None) or _clean_term(kinds[k][0].text))
+        for k in _TERMS_SHOWN
+        if k in kinds
+    ]
     how_lines = "\n".join(f"- {t} [{n}]" for n, t in shown)
     how_head = {"en": "**Important things to know** (AU's terms):", "hi": "**ध्यान रखने वाली बातें** (AU की शर्तें):",
                 "hinglish": "**Dhyan rakhne wali baatein** (AU ki terms):"}[L]  # fmt: skip
@@ -1149,24 +1175,24 @@ async def build_monthly_income(
     m_txt = f"{focus['m_rate']:g}%"
     sen_line = (
         {
-            "en": f" Eligible senior citizens could receive about **~{ro.inr(focus['sen'])}/month** for the same tenure. [{n_sen}]",
-            "hi": f" पात्र वरिष्ठ नागरिकों को इसी अवधि पर लगभग **~{ro.inr(focus['sen'])}/माह** मिल सकते हैं। [{n_sen}]",
-            "hinglish": f" Eligible senior citizens ko isi tenure par lagbhag **~{ro.inr(focus['sen'])}/month** mil sakta hai. [{n_sen}]",
+            "en": f" Eligible senior citizens could receive about **{ro.inr(focus['sen'])}/month** for the same tenure. [{n_sen}]",
+            "hi": f" पात्र वरिष्ठ नागरिकों को इसी अवधि पर लगभग **{ro.inr(focus['sen'])}/माह** मिल सकते हैं। [{n_sen}]",
+            "hinglish": f" Eligible senior citizens ko isi tenure par lagbhag **{ro.inr(focus['sen'])}/month** mil sakta hai. [{n_sen}]",
         }[L]
         if focus["sen"]
         else ""
     )
     if asked_i is not None:
         fig = {
-            "en": f"for **{tenure}** you could receive about **~{ro.inr(focus['reg'])}/month** (monthly payout rate **{m_txt}**). [{n_rate}]",
-            "hi": f"**{tenure}** के लिए लगभग **~{ro.inr(focus['reg'])}/माह** मिल सकते हैं (मासिक-भुगतान दर **{m_txt}**)। [{n_rate}]",
-            "hinglish": f"**{tenure}** ke liye lagbhag **~{ro.inr(focus['reg'])}/month** mil sakta hai (monthly payout rate **{m_txt}**). [{n_rate}]",
+            "en": f"for **{tenure}** you could receive about **{ro.inr(focus['reg'])}/month** (monthly payout rate **{m_txt}**). [{n_rate}]",
+            "hi": f"**{tenure}** के लिए लगभग **{ro.inr(focus['reg'])}/माह** मिल सकते हैं (मासिक-भुगतान दर **{m_txt}**)। [{n_rate}]",
+            "hinglish": f"**{tenure}** ke liye lagbhag **{ro.inr(focus['reg'])}/month** mil sakta hai (monthly payout rate **{m_txt}**). [{n_rate}]",
         }[L]
     else:
         fig = {
-            "en": f"the highest estimated payout for a regular customer is about **~{ro.inr(focus['reg'])}/month**, for **{tenure}** (monthly payout rate **{m_txt}**). [{n_rate}]",
-            "hi": f"सामान्य ग्राहक के लिए सबसे ज़्यादा अनुमानित भुगतान लगभग **~{ro.inr(focus['reg'])}/माह** है, **{tenure}** के लिए (मासिक-भुगतान दर **{m_txt}**)। [{n_rate}]",
-            "hinglish": f"regular customer ke liye sabse zyada estimated payout lagbhag **~{ro.inr(focus['reg'])}/month** hai, **{tenure}** ke liye (monthly payout rate **{m_txt}**). [{n_rate}]",
+            "en": f"the highest estimated payout for a regular customer is about **{ro.inr(focus['reg'])}/month**, for **{tenure}** (monthly payout rate **{m_txt}**). [{n_rate}]",
+            "hi": f"सामान्य ग्राहक के लिए सबसे ज़्यादा अनुमानित भुगतान लगभग **{ro.inr(focus['reg'])}/माह** है, **{tenure}** के लिए (मासिक-भुगतान दर **{m_txt}**)। [{n_rate}]",
+            "hinglish": f"regular customer ke liye sabse zyada estimated payout lagbhag **{ro.inr(focus['reg'])}/month** hai, **{tenure}** ke liye (monthly payout rate **{m_txt}**). [{n_rate}]",
         }[L]
     when_txt = {"en": f" effective **{full_when}**" if full_when else "", "hi": f" ({full_when} से लागू)" if full_when else "",
                 "hinglish": f" (effective **{full_when}**)" if full_when else ""}[L]  # fmt: skip

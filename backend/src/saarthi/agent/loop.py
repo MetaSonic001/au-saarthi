@@ -114,16 +114,28 @@ def _fmt_calc_value(val: float, label: str = "") -> str:
 
 
 def _sanitize_markdown(text: str) -> str:
-    """Clean stray markdown headings, empty code fences, and unbalanced ** so raw tokens never leak."""
+    """Clean stray markdown headings, empty code fences, unbalanced **, and short markdown table rows."""
     t = re.sub(r"(?im)^#{1,6}\s+(?:result(?:\s+card)?|परिणाम|answer|summary)\s*\n+", "", text)
     t = re.sub(r"(?m)^#{1,6}\s+(.+)$", r"**\1**", t)
     t = re.sub(r"```\s*```", "", t)
+    lines = t.split("\n")
     cleaned_lines: list[str] = []
-    for line in t.split("\n"):
+    tbl_cols: int | None = None
+    for line in lines:
         if line.count("**") % 2 == 1:
             line = re.sub(r"\*\*\s*$", "", line)
             if line.count("**") % 2 == 1:
                 line = line.replace("**", "")
+        s = line.strip()
+        if s.startswith("|") and s.endswith("|") and s.count("|") >= 3:
+            cells = [c.strip() for c in s.split("|")[1:-1]]
+            if tbl_cols is None:
+                tbl_cols = len(cells)
+            elif len(cells) < tbl_cols and not all(re.fullmatch(r":?-+:?", c) for c in cells):
+                cells.extend(["—"] * (tbl_cols - len(cells)))
+                line = "| " + " | ".join(cells) + " |"
+        else:
+            tbl_cols = None
         cleaned_lines.append(line)
     return "\n".join(cleaned_lines).strip()
 
