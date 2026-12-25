@@ -45,6 +45,7 @@ from saarthi.rag import (
     rate_overview,
     rate_tables,
     savings_overview,
+    showcase,
     third_party,
     tool_fastpaths,
     trace,
@@ -56,7 +57,7 @@ from saarthi.rag.hindi_units import hindi_units, plain_labels
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import _RATE_Q, Retriever, internal_list
-from saarthi.rag.router import RouteDecision, lives_abroad, route
+from saarthi.rag.router import RouteDecision, lives_abroad, route, says_under_18
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_row, special_slab
 from saarthi.rag.verify import CITE, product_mismatch, verify_answer
 from saarthi.runtime import Runtime
@@ -73,6 +74,7 @@ _PROMPT_REV = hashlib.sha256(
     + Path(tool_fastpaths.__file__).read_bytes()
     + Path(goal_fastpath.__file__).read_bytes()
     + Path(deposit_sums.__file__).read_bytes()
+    + Path(showcase.__file__).read_bytes()
     + Path(other_banks.__file__).read_bytes()
     + Path(bank_tools.__file__).read_bytes()
     + Path(planning.__file__).read_bytes()
@@ -239,8 +241,10 @@ class Engine:
             troubleshoot=bool(decision.troubleshoot),
             lang=lang.value,
         )
-        if decision.minor:
+        if decision.minor or says_under_18(question):
             sess["minor"] = True
+        if says_under_18(question):
+            sess["under_18"] = True
         await emit({"type": "status", "stage": "understanding"})
 
         ans: Answer
@@ -484,10 +488,11 @@ class Engine:
         features = cfg.get("features", {})
         generation_on = features.get("generation", True) and not self.rt.settings.kill_switch
         m.KILL.set(1 if generation_on else 0)
-        if generation_on and await spend.over_budget(self.rt):
-            generation_on = False  # the day's model budget is used up: search-only until midnight IST
-            m.BUDGET_CAPPED.inc()
         history = sess.get("turns", [])[-6:]
+        if generation_on and (held := await spend.hold_model(self.rt, bool(history))):
+            generation_on = False  # budget used up, or a flood: rate tables, calculators and pages only
+            if held == "day_budget":
+                m.BUDGET_CAPPED.inc()
         await self.sync()
 
         note = other_banks.note(decision.other_bank) if decision.other_bank else ""
@@ -581,6 +586,8 @@ class Engine:
             if a.lang == Lang.HI:
                 a.text = hindi_units(a.text)  # after the checks: "24 Months 1 Day to 30 Months" reads as Hindi
             if a.status == AnswerStatus.ANSWERED:
+                if sess.get("under_18") and (pid := prod.detect_product(cfg, question, search_query)[0]) and (pid in ("credit_card", "lap") or "loan" in pid):
+                    a.text = f"{msg('adults_only', lang.value)}\n\n{a.text}"
                 for line in (third_party.notice(search_query, a.lang), third_party.daily_limit(question, a.text, a.lang)):
                     if line and line not in a.text:
                         a.text = f"{a.text.rstrip()}\n\n{line}"
@@ -649,6 +656,11 @@ class Engine:
 
         if rate_overview.non_callable_asked(question) and (nc_ans := await rate_overview.non_callable_answer(self.pages, cfg, lang)):
             return done(nc_ans, "rate_overview.non_callable")
+        # "Tell me about savings accounts", "what types of FD?", "why AU?": the range in tiers, from AU's own pages
+        if not continuing and (show := showcase.asked(asked)) and (show_ans := await showcase.build(self.pages, cfg, show, lang)):
+            if show[0] != "why":
+                sess["account_list"] = "savings" if show[0] == "savings" else None
+            return done(show_ans, "showcase")
         listed = sess.pop("account_list", None)
         if (acc_ask := account_list.asked(question, listed)) and (acc_ans := await account_list.answer(self.pages, acc_ask, lang)):
             sess["account_list"] = acc_ask[0]
@@ -659,7 +671,9 @@ class Engine:
             if shown := next((c.data["inputs"] for c in loan_ans.cards if c.type == "calc_result"), None):
                 about = (sess.get("loan_ask") or {}).get("loan_type") if sess.get("loan_ask_now") else prev_slots.loan_type
                 own_rate = shown["annual_rate_pct"] if tool_fastpaths._PCT.search(asked) else prev_slots.loan_rate_pct
-                _commit_slots(ag.BankingSlots(product="emi", amount=shown["principal"], tenure_months=float(shown["months"]), loan_rate_pct=own_rate, loan_type=about))
+                _commit_slots(
+                    ag.BankingSlots(product="emi", amount=shown["principal"], tenure_months=float(shown["months"]), loan_rate_pct=own_rate, loan_type=about)
+                )
             return done(loan_ans, "loan_sums")
 
         # "and in 3 years instead?" after "how much for ₹20 lakh in 5 years?": the same target, another tenure
@@ -695,7 +709,7 @@ class Engine:
 
         if features.get("rate_overview", True) and not continuing and (claim := rate_overview.claimed_rate(question)):
             who, pages = asked_category(question, search_query), [p["url"] for p in ranked_pages[:5]]
-            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages):
+            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages, question):
                 return done(corrected, "rate_overview.claim")
 
         if features.get("rate_overview", True) and not aside:
@@ -1105,8 +1119,13 @@ class Engine:
             data = self._quote_row(ev.rows[0], ev.sid_map, lang) if len(ev.rows) == 1 else None
         table_fallback = False
         t0_ = next((t for t in ev.tables if evidence.subject_match(search_query or question, t)), None)
-        if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}") and not product_mismatch(
-            f"{search_query} . {question}", f"{t0_.title} {t0_.section} {t0_.heading} {' '.join(t0_.columns)}"
+        if (
+            not data
+            and t0_
+            and getattr(t0_, "hit", False)
+            and getattr(t0_, "overlap", 0) >= 0.3
+            and _RATE_Q.search(f"{question} {search_query}")
+            and not product_mismatch(f"{search_query} . {question}", f"{t0_.title} {t0_.section} {t0_.heading} {' '.join(t0_.columns)}")
         ):
             # The wording failed the checks twice, but the question is about a published table that was found: show
             # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".

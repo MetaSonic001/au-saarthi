@@ -92,6 +92,9 @@ function Spend({ call }: { call: Call }) {
       </table>
       <p class="quiet">
         Estimated from the model's price list, test runs included. One person can ask {d.limits.per_session_per_minute} questions a minute; one network address {d.limits.per_ip_per_day || "unlimited"} a day.
+        {d.limits.model_questions_per_minute
+          ? ` If a flood comes from many addresses, at most ${d.limits.model_questions_per_minute} questions a minute reach the AI model, and one hour can use at most $${d.limits.hourly_cap_usd} of the budget; the rest are answered from rate tables, calculators and official pages.`
+          : ""}
         {d.aws?.enabled && !d.aws.error ? ` AWS this month: ${usd(d.aws.month_to_date_usd)}.` : ""}
       </p>
     </>

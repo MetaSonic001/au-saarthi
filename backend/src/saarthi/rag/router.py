@@ -17,6 +17,27 @@ _OUT_OF_SCOPE = [
     r"\b(bitcoin|crypto(currency)?|dogecoin|stock tips?|which (stock|share) (to|should)|share price target|intraday)\b",
     r"\b(medical|doctor|disease|symptoms?|medicine|lawyer|legal advice|divorce)\b",
 ]
+# Someone else's work ("plan my Goa trip", "write an essay"), unless it is about money: "a loan for my Goa trip" is ours
+_OFF_TASK = re.compile(
+    r"\b(?:plan|make|create|give|suggest)\b.{0,30}\b(?:trip|itinerary|vacation|holiday|honeymoon|workout|diet)\b|\b(?:travel agent|tour guide|personal trainer)\b|"
+    r"(?:लेख|कविता|कहानी|निबंध|शायरी|चुटकुला|गाना|गीत).{0,15}(?:लिख|सुना)|(?:क्रिकेट|मौसम|राशिफल|फ़िल्म|फिल्म)",
+    re.I,
+)
+_MONEY = re.compile(
+    r"\b(?:loans?|cards?|fds?|rds?|deposits?|accounts?|sav\w+|emis?|invest\w*|sips?|insur\w+|forex|remit\w*|rewards?|lounge|cashback|bank)\b|लोन|कार्ड|खात|बचत|एफडी|बीमा|जमा",
+    re.I,
+)
+# The customer's own age, said about themself ("I am 16", "मेरी उम्र 16 साल है"): not "my son is 16"
+_OWN_AGE = re.compile(
+    r"(?:\bi(?:['’]m| am)|\bmy age(?: is)?|\b(?:main?|mein)|\bmer[ia] (?:umar|umr|age)(?: hai)?|मैं|मेरी (?:उम्र|आयु))\s+(?:only |just |sirf |सिर्फ )?1[0-7]\b(?!\s*(?:lakh|crore|lac|k\b|%|,|\.\d|months?|din|mahin|लाख|महीन))",
+    re.I,
+)
+
+
+def says_under_18(q: str) -> bool:
+    return bool(_OWN_AGE.search(q) or re.search(r"\bi(?:['’]m| am) (?:under 18|below 18|a minor)\b", q, re.I))
+
+
 _GREETING = re.compile(
     r"^\s*(hi+|hello+|hey+|namaste|namaskar|hii+|good (morning|afternoon|evening)|नमस्ते|thanks?|thank you|shukriya|dhanyavad|धन्यवाद|ok(ay)?|bye)\W*$", re.I
 )
@@ -133,7 +154,7 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
         return RouteDecision(Intent.GREETING, minor=minor)
     if _PRIVACY.search(q):
         return RouteDecision(Intent.GREETING, minor=minor, privacy=True)
-    if (other and other.mode == "decline") or any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
+    if (other and other.mode == "decline") or any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE) or (_OFF_TASK.search(q) and not _MONEY.search(q)):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor, other_bank=other)
     if other:
         return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, other_bank=other)

@@ -908,30 +908,39 @@ async def non_callable_answer(reader: jr.PageReader, cfg: dict[str, Any], lang: 
 
 _CLAIM = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|percent\b|per cent\b|प्रतिशत|फ़?ीसदी)", re.I)
 _CLAIM_TEXT = {
-    "en": "AU's published FD rates don't go up to {c}.",
-    "hi": "AU की FD दरें {c} तक नहीं जातीं।",
-    "hinglish": "AU ki published FD rates {c} tak nahi jaati.",
+    "en": "AU's published {p} rates don't go up to {c}.",
+    "hi": "AU की {p} दरें {c} तक नहीं जातीं।",
+    "hinglish": "AU ki published {p} rates {c} tak nahi jaati.",
 }
 
 
 def claimed_rate(question: str) -> float | None:
-    """The FD rate a customer believes AU pays ("I heard AU gives 12% on FD"); not another bank's, nor a loan's."""
-    if not _FD.search(question) or re.search(r"\b(hdfc|icici|sbi|axis|kotak|other bank|tax|tds|penalty|inflation|loan)\b", question, re.I):
+    """The FD or RD rate a customer believes AU pays ("I heard AU gives 12% on FD"); not another bank's, nor a loan's."""
+    if not (_FD.search(question) or _RD.search(question)) or re.search(
+        r"\b(hdfc|icici|sbi|axis|kotak|other bank|tax|tds|penalty|inflation|loan)\b", question, re.I
+    ):
         return None
     rates = [float(m.group(1)) for m in _CLAIM.finditer(question)]
     return max(rates) if rates else None
 
 
 async def correct_claim(
-    reader: jr.PageReader, cfg: dict[str, Any], claimed: float, lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    claimed: float,
+    lang: Lang,
+    category: str | None,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    question: str = "",
 ) -> Answer | None:
     """The table, opened by saying the claimed rate is not in it; None when AU does pay that much somewhere."""
-    tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
+    product = "rd" if _RD.search(question) and not _FD.search(question) else "fd"
+    tables = await rtab.tables_for(reader, cfg, product, extra_urls)
     if not tables or claimed <= max(r.rate for t in tables for r in t.rows) + 0.005:
         return None
-    ans = await build(reader, cfg, "fd", lang, category, extra_urls)
+    ans = await build(reader, cfg, product, lang, category, extra_urls)
     if ans:
-        ans.text = f"{_CLAIM_TEXT[lang.value].format(c=f'{claimed:g}%')} {ans.text}"
+        ans.text = f"{_CLAIM_TEXT[lang.value].format(c=f'{claimed:g}%', p=product.upper())} {ans.text}"
     return ans
 
 

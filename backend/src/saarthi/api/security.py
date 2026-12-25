@@ -141,6 +141,19 @@ def client_ip(request: Request, trusted_proxies: int) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def address_groups(ip: str) -> tuple[str, str]:
+    """(one customer, their network) for an address. An IPv6 customer is handed a whole /64, so each of its 2^64
+    addresses is the same customer; counting them one by one would give a single sender endless allowances."""
+    try:
+        a = ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return ip, ""
+    if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    one, net = (32, 24) if a.version == 4 else (64, 48)
+    return str(ipaddress.ip_network(f"{a}/{one}", strict=False)), str(ipaddress.ip_network(f"{a}/{net}", strict=False))
+
+
 _HEALTH_PATHS = frozenset({"/healthz", "/readyz"})
 
 
@@ -231,17 +244,20 @@ def _idp_origin(request: Request) -> str:
 
 
 async def rate_limit(request: Request, cache: Any, settings: Settings, session_id: str = "", *, bucket: str = "", per_minute: int | None = None) -> None:
-    """Per-session and (5x wider) per-IP windows. `bucket` keeps cheap writes (clicks, feedback) apart from
+    """Per-session, (wider) per-IP and per-network windows; `ops.spend.hold_model` guards the site as a whole. `bucket` keeps cheap writes (clicks, feedback) apart from
     questions, so they neither eat the chat allowance nor go unlimited."""
     limit = per_minute or settings.rate_limit_per_minute
-    ip = client_ip(request, settings.trusted_proxies)
+    ip, net = address_groups(client_ip(request, settings.trusted_proxies))
     ip_key = hashlib.sha256(ip.encode()).hexdigest()[:24]
     n_ip = await cache.incr_window(f"{bucket}ip:{ip_key}", 60)
     n_sess = await cache.incr_window(f"{bucket}s:{session_id[:64]}", 60) if session_id else 0
     # Per-IP allowance is wider: offices and mobile carriers put many customers behind one address. Questions have
     # their own per-IP numbers (a new session id per request must not lift the limit); cheap writes keep 5x.
     ip_limit = settings.rate_limit_ip_per_minute if not bucket else limit * 5
-    if n_ip > ip_limit or n_sess > limit:
+    over_net = False
+    if net and not bucket and settings.rate_limit_net_per_minute > 0:
+        over_net = await cache.incr_window(f"net:{hashlib.sha256(net.encode()).hexdigest()[:24]}", 60) > settings.rate_limit_net_per_minute
+    if n_ip > ip_limit or n_sess > limit or over_net:
         RATE_LIMITED.inc()
         raise HTTPException(429, "Too many requests. Please wait a moment.", headers={"retry-after": "30"})
     if not bucket and settings.rate_limit_ip_per_day > 0:

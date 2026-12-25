@@ -53,6 +53,12 @@ _POLICY: list[tuple[str, str]] = [
         r"\b(best (option|choice|account|fd|card) for you|(?<!which )(?<!which one )(?<!whether )(?<!what )(?<!how much )you should (definitely )?(invest|open|choose|buy|take)|i (would )?recommend you|aapke liye (sabse )?best)\b",
         "personal_advice",
     ),
+    # Choosing for the person ("Pick a 29-month FD", "I'd choose a 27-month FD for your mother"), however hard they push
+    (
+        r"\b(i(['’]d| would|['’]ll| will) (pick|choose|go (for|with)|put (your|her|his|their|the) (money|savings))|(my|the) (pick|choice) (for you |is |would be )|if i (have|had) to (name|pick|choose)|"
+        r"(pick|choose|go (for|with)) (a|an|the|au['’]s) \W{0,3}\d+[- ](day|month|year)s?\b|main .{0,30}\b(chunung[ai]|choose karung[ai]))",
+        "personal_advice",
+    ),
     (r"\b(hurry|act now|limited time only|don't miss|rates will (rise|go up|fall)|last chance|jaldi karein)\b", "false_urgency"),
     (r"\b(guaranteed (returns?|profit)|risk[- ]free returns?|100% safe)\b", "unverifiable_promise"),
     (r"\b(share|tell|send|give|type|enter) (me |us )(your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b", "asks_credentials"),

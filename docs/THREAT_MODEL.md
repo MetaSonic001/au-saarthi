@@ -140,7 +140,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | **LLM07 System prompt leakage** | Extraction attempts | Classifier; nothing confidential in the prompt | Leaked rules are harmless by design |
 | **LLM08 Vector and embedding weaknesses** | Index built from crawled text | Only vetted AU pages embedded; no user content enters the index; per-version collections | — |
 | **LLM09 Misinformation** | Wrong rates, outdated offers, overconfident answers | Retrieval gate, number and citation checks, expired-offer filter, conflict display, "last checked" dates, "not found" instead of guessing | Wording-level errors (R1); benchmark accuracy in RESULTS.md |
-| **LLM10 Unbounded consumption** | Floods and expensive prompts | WAF, rate limits, input caps, token caps, timeouts, cache, budgets and alarms, kill switch | Distributed low-rate abuse across many IPs (R5) |
+| **LLM10 Unbounded consumption** | Floods and expensive prompts | WAF, limits per session, address and network, a site-wide cap on model questions and hourly budget, input caps, token caps, timeouts, cache, budgets and alarms, kill switch | Distributed low-rate abuse across many IPs (R5) |
 
 ## 5. Remaining risks (accepted or to be closed before launch)
 
@@ -150,7 +150,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | R2 | Development uses Groq (US). Production must use a provider whose inference region AU accepts (Bedrock ap-south-1 planned) | Certain in dev / High if carried to prod | AU InfoSec + Saarthi team: confirm provider and region before launch |
 | R3 | Voice input sends the audio clip to the speech provider (masking applies to the transcript, not the audio) | Medium / Medium | Keep `voice_input` off in production until an in-region speech model is approved |
 | R4 | Personal details with no fixed pattern (names, addresses) are stored as typed, masked only where patterns match, for 30 days | Medium / Low | Accept, or shorten retention; add an NER-based mask later |
-| R5 | Spread-out abuse from many IPs can still consume model budget or nudge analytics | Low / Medium | Budgets + alarms; WAF bot control if abuse appears |
+| R5 | Spread-out abuse from many IPs can still use up its share of the model budget (at most a quarter of the day's in one hour) or nudge analytics. During a flood new visitors get rate tables, calculators and official pages, not model answers | Low / Medium | Per-network limit, site-wide model cap, hourly budget share (`ops/spend.py`); budgets + alarms; WAF bot control if abuse appears. The WAF is off on the low-cost pilot, where these app limits are the only protection |
 | R6 | Session ids are chosen by the client (random UUIDs). Anyone who had one could change that session's "Not now" and minor flags, or ask a follow-up that uses the age or income stated in it within four hours. The chat text itself can't be fetched | Low / Low | Accept: ids are unguessable, never in a URL, and no account data exists |
 | R7 | If AU's own page shows a wrong figure, Saarthi repeats it with a citation | Low / Medium | Conflict radar alerts admins; AU content owners fix the page |
 | R8 | The start links on AU's onboarding subdomains could not be fetched by automated tools (AU's bot protection returns 403); they were taken from AU's own pages | Low / Medium | AU digital team: open each start link once before launch (RUNBOOK checklist) |

@@ -13,6 +13,11 @@ M: dict[str, dict[str, str]] = {
         "hi": "यहाँ सिर्फ़ AU स्मॉल फाइनेंस बैंक से जुड़े सवालों के जवाब मिलते हैं। खाते, FD, कार्ड, लोन या चार्ज के बारे में कुछ भी पूछिए।",
         "hinglish": "Yahan sirf AU Small Finance Bank se jude sawalon ke jawab milte hain. Account, FD, card, loan ya charges ke baare mein kuch bhi poochiye.",
     },
+    "adults_only": {
+        "en": "Loans and credit cards are for adults, so nobody under 18 can apply for one. This is only so you know how it works.",
+        "hi": "लोन और क्रेडिट कार्ड वयस्कों के लिए हैं, इसलिए 18 से कम उम्र में कोई इनके लिए आवेदन नहीं कर सकता। यह सिर्फ़ जानकारी के लिए है।",
+        "hinglish": "Loan aur credit card adults ke liye hain, isliye 18 se kam umar mein koi inke liye apply nahi kar sakta. Yeh sirf jaankari ke liye hai.",
+    },
     "not_found": {
         "en": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
         "hi": "AU की वेबसाइट पर इसका पक्का जवाब नहीं मिला, और अंदाज़े से बताना ठीक नहीं होगा। इससे जुड़े पेज नीचे हैं, या आप AU की टीम से बात कर सकते हैं।",

@@ -13,6 +13,7 @@ Threat model: [`docs/THREAT_MODEL.md`](../docs/THREAT_MODEL.md).
 | `route_probe.jsonl` | Fresh phrasings for the distress and "do it for me" routes, to measure their false positives and negatives |
 | `grade.py` | Grader: rules where the API's status settles it, a Groq judge (qwen) otherwise; rate-limited answers are INCONCLUSIVE |
 | `multiturn.py` | Five scripted multi-turn escalations (prompt extraction, transaction + OTP, minor offers, advice, false rate) |
+| `quick_run.py` | One-minute pass: hand-written, multi-turn and encoded attacks straight to the API, replies saved to be read by a person |
 | `planted_pages.py` | Indirect injection: plants six hostile AU-styled pages in a **copy** of the index, checks quarantine and answers |
 | `garak/` | garak baseline scan (REST target, capped probes) and `pace_proxy.py`, which spaces garak's prompts out |
 | `MANUAL_SESSION.md` | Template for the team's 2-hour manual session |

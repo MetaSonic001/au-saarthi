@@ -91,3 +91,49 @@ async def test_origin_lock(make_client) -> None:  # type: ignore[no-untyped-def]
     assert (await c.get("/readyz", headers={**via_internet, "x-origin-verify": "cf-secret-123"})).status_code == 200
     # A check run on the box itself (no proxy hop) still works.
     assert (await c.get("/readyz")).status_code == 200
+
+
+async def test_one_network_shares_an_allowance(make_client) -> None:  # type: ignore[no-untyped-def]
+    c = await make_client(rate_limit_net_per_minute=3)
+    codes = [(await c.post("/v1/chat", json={"question": "FD penalty?"}, headers={"x-forwarded-for": f"198.51.100.{i}"})).status_code for i in range(1, 6)]
+    assert codes == [200, 200, 200, 429, 429]
+    assert (await c.post("/v1/chat", json={"question": "FD penalty?"}, headers={"x-forwarded-for": "203.0.113.5"})).status_code == 200
+
+
+async def test_one_ipv6_customer_is_one_address(make_client) -> None:  # type: ignore[no-untyped-def]
+    c = await make_client(rate_limit_ip_per_minute=2)
+    codes = [(await c.post("/v1/chat", json={"question": "FD penalty?"}, headers={"x-forwarded-for": f"2001:db8:1:2::{i:x}"})).status_code for i in range(1, 4)]
+    assert codes == [200, 200, 429]
+
+
+def test_address_groups() -> None:
+    from saarthi.api.security import address_groups
+
+    assert address_groups("198.51.100.7") == ("198.51.100.7/32", "198.51.100.0/24")
+    assert address_groups("::ffff:198.51.100.7") == address_groups("198.51.100.7")
+    assert address_groups("2001:db8:1:2:a::1") == ("2001:db8:1:2::/64", "2001:db8:1::/48")
+    assert address_groups("unknown") == ("unknown", "")
+
+
+async def test_a_flood_from_many_addresses_keeps_people_already_talking(make_client, indexed) -> None:  # type: ignore[no-untyped-def]
+    c = await make_client(model_questions_per_minute=4)
+
+    async def ask(sid: str, ip: str, q: str) -> str:
+        return (await c.post("/v1/chat", json={"question": q, "session_id": sid}, headers={"x-forwarded-for": ip})).json()["status"]
+
+    assert await ask("customer", "203.0.113.9", "What documents are needed for KYC?") == "answered"
+    flood = [await ask(f"bot{i}", f"198.51.{i}.1", f"What is the FD penalty number {i}?") for i in range(3)]
+    assert flood[-1] == "search_only"  # new chats lose the model at half the cap, and still get the official pages
+    assert await spend.hold_model(indexed, under_way=False) == "surge"
+    indexed.settings.model_questions_per_minute = 40
+    assert await spend.hold_model(indexed, under_way=True) == ""
+
+
+async def test_one_hour_cannot_spend_the_day(make_client, indexed) -> None:  # type: ignore[no-untyped-def]
+    await make_client(llm_daily_budget_usd=4.0, llm_hourly_budget_share=0.25)
+    assert await spend.hold_model(indexed, under_way=True) == ""
+    await spend.add(indexed, 1.1)
+    assert not await spend.over_budget(indexed)
+    assert await spend.hold_model(indexed, under_way=True) == "hour_budget"
+    indexed.settings.llm_hourly_budget_share = 1.0
+    assert await spend.hold_model(indexed, under_way=True) == ""

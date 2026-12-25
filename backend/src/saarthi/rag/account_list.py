@@ -24,7 +24,9 @@ _KINDS = {
 }
 _ACCOUNT = re.compile(r"\baccounts?\b|\bkhat[aey]\w*|खात|अकाउंट", re.I)
 _WHICH = re.compile(r"\b(?:which|what|list|show|all|kaun\w*|kon\w*|kitne|sabhi|saare)\b|कौन|सभी|सूची", re.I)
-_OFFERED = re.compile(r"\b(?:offers?|offered|available|have|has|there|types?|kinds?|list|provides?|hain|milte|deta|dete|sabhi|saare)\b|हैं|देता|मिलते|प्रकार|सूची", re.I)
+_OFFERED = re.compile(
+    r"\b(?:offers?|offered|available|have|has|there|types?|kinds?|list|provides?|hain|milte|deta|dete|sabhi|saare)\b|हैं|देता|मिलते|प्रकार|सूची", re.I
+)
 _ZERO = re.compile(
     r"\b(?:zero|no|nil|without|bina)\b.{0,16}\bbalance\b|\bbalance\b.{0,24}\b(?:nahi|not (?:needed|required)|zero)\b|ज़?ीरो बैलेंस|बिना.{0,14}बैलेंस|शून्य", re.I
 )
@@ -64,22 +66,37 @@ def _name(url: str) -> str:
 
 
 def _balance_line(chunks: list[Any]) -> tuple[Any, Any] | None:
-    fits = [(s, c) for c in chunks for s in c.sentences if len(s.text) <= 170 and _BALANCE.search(s.text) and _STATES.search(s.text) and not _SKIP.search(s.text)]
+    fits = [
+        (s, c) for c in chunks for s in c.sentences if len(s.text) <= 170 and _BALANCE.search(s.text) and _STATES.search(s.text) and not _SKIP.search(s.text)
+    ]
     return next(((s, c) for s, c in fits if re.search(r"\d|\b(?:zero|no|nil|waive\w*)\b", s.text, re.I)), None)
 
 
-async def answer(reader: Any, ask: tuple[str, bool], lang: Lang) -> Answer | None:
+async def stated(reader: Any, kind: str) -> list[tuple[str, tuple[Any, Any] | None]]:
+    """(account, the sentence its page has about the balance to keep) for every account with a page of its own, each account
+    once: AU has two pages for some ("Royale Chartered Accountants" and "Royale Savings Chartered Accountants")."""
     from saarthi.storage.db import Page
 
-    kind, zero = ask
     root, rt = _KINDS[kind][0], getattr(reader, "rt", None)
     if rt is None:
-        return None
+        return []
     async with rt.db.session() as s:
         q = select(Page.url).where(Page.status == "ok", Page.chunk_count > 0, Page.url.like(f"{root}/%")).order_by(Page.url)
         urls = [u for (u,) in (await s.execute(q)).all() if u.count("/") == root.count("/") + 1]
     pages = await asyncio.gather(*(reader.chunks(u) for u in urls))
-    found = [(_name(u), _balance_line(ch)) for u, ch in zip(urls, pages, strict=True) if ch]
+    seen: dict[frozenset[str], tuple[str, tuple[Any, Any] | None]] = {}
+    for u, ch in zip(urls, pages, strict=True):
+        name, line = _name(u), _balance_line(ch)
+        key = frozenset(re.sub(r"\b(?:savings?|accounts?)\b", " ", name.lower()).split()) or frozenset([name])
+        if ch and (key not in seen or (line and not seen[key][1])):
+            seen[key] = (name, line)
+    return list(seen.values())
+
+
+async def answer(reader: Any, ask: tuple[str, bool], lang: Lang) -> Answer | None:
+    kind, zero = ask
+    root = _KINDS[kind][0]
+    found = await stated(reader, kind)
     found.sort(key=lambda x: x[1] is None)
     total = len(found)
     if zero:
@@ -89,7 +106,11 @@ async def answer(reader: Any, ask: tuple[str, bool], lang: Lang) -> Answer | Non
     L, cites = lang.value, jr.Cites()
     silent = {"en": "Not stated on its page", "hi": "पेज पर नहीं बताया", "hinglish": "Page par nahi bataya"}[L]
     rows = [
-        {"label": n, "cells": [{"text": ln[0].text.strip(" ·•*"), "cite": cites.add(ln[0], ln[1])} if ln else {"text": silent, "cite": None}], "highlight": False}
+        {
+            "label": n,
+            "cells": [{"text": ln[0].text.strip(" ·•*"), "cite": cites.add(ln[0], ln[1])} if ln else {"text": silent, "cite": None}],
+            "highlight": False,
+        }
         for n, ln in found
     ]
     word = {"savings": {"en": "savings", "hi": "बचत", "hinglish": "savings"}, "current": {"en": "current", "hi": "चालू", "hinglish": "current"}}[kind][L]
@@ -107,5 +128,9 @@ async def answer(reader: Any, ask: tuple[str, bool], lang: Lang) -> Answer | Non
         }[L]
     head = {"en": ("Account", "Balance to keep"), "hi": ("खाता", "कितना बैलेंस रखना है"), "hinglish": ("Account", "Kitna balance rakhna hai")}[L]
     title = {"en": f"AU {word} accounts", "hi": f"AU के {word} खाते", "hinglish": f"AU ke {word} accounts"}[L]
-    card = Card(type="comparison", title=title, data={"columns": [head[1]], "rows": rows, "first_column": head[0], "source": {"title": title, "url": root, "effective": None}})
+    card = Card(
+        type="comparison",
+        title=title,
+        data={"columns": [head[1]], "rows": rows, "first_column": head[0], "source": {"title": title, "url": root, "effective": None}},
+    )
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=cites.items, cards=[card], verified=True)
