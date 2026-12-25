@@ -60,6 +60,11 @@ def internal_list(url: str, title: str = "") -> bool:
     return bool(_INTERNAL.search(url) or _INTERNAL.search(title or ""))
 
 
+_COMPANY_CARD = re.compile(r"/(?:commercial|corporate)-credit-cards?(?:/|$)", re.I)
+_COMPANY_Q = re.compile(r"\b(corporate|commercial|company|business|purchase)\b", re.I)
+# Card interest is charged by the month: the schedule of charges states it ("3.75% per month"), a policy only its ceiling
+_CARD_RATE_Q = re.compile(r"\bcredit cards?\b(?=.*\b(?:interest|apr|finance charges?|revolv\w*|minimum (?:amount )?due)\b)|\b(?:interest|apr|finance charges?|revolv\w*|minimum (?:amount )?due)\b(?=.*\bcredit cards?\b)", re.I)  # fmt: skip
+_MONTHLY_RATE = re.compile(r"\d(?:\.\d+)?\s?%\s?(?:per month|p\.?\s?m\b)", re.I)
 _NOT_TERMS = re.compile(
     r"nsfireport|/disclosures?/|/investors?/|annual-report|yearly-compliance|/reports/|reports?-presentation|investor-presentation"
     r"|transcript|/press|/media/|payment-of-bonus",
@@ -186,6 +191,8 @@ class Retriever:
         wants_rate = bool(_RATE_Q.search(rerank_query) or _COMPARE_DEPOSIT_Q.search(rerank_query))
         wants_charge = bool(_CHARGE_Q.search(rerank_query))
         wants_blog = bool(_BLOG_Q.search(rerank_query))
+        wants_company = bool(_COMPANY_Q.search(rerank_query))
+        wants_card_rate = bool(_CARD_RATE_Q.search(rerank_query))
         wants_investor = bool(_INVESTOR_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
         this_year = datetime.now(UTC).year
@@ -216,6 +223,10 @@ class Retriever:
                     boost -= 0.4  # facts about a product: its own page is the authority
             if _CROSS_SELL.search(chunk.section or ""):
                 boost -= 0.6  # "More from the world of AU" boxes name other products; that product's own page is the answer
+            if not wants_company and _COMPANY_CARD.search(chunk.url):
+                boost -= 3.0  # a company's card has its own interest rate and fees: never the terms of a person's card
+            if wants_card_rate and "credit" in f"{chunk.title} {chunk.section} {chunk.text}".lower() and _MONTHLY_RATE.search(chunk.text):
+                boost += 2.0
             if not wants_investor and _NOT_TERMS.search(chunk.url):
                 # Investor material (AGM transcripts, annual reports, disclosures, press) records what was said to
                 # shareholders, not the terms a customer gets: "our rate should be 0.5% more than other banks" in an AGM

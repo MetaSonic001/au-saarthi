@@ -21,7 +21,7 @@ This is an engineering threat model for AU's InfoSec review, not a certification
 | A6 | **Availability and spend** | Model calls cost money; outages push customers to call centres | WAF, rate limits, circuit breaker, budgets |
 | A7 | **Analytics integrity**: click, "Not now" and journey funnel counts | Business decisions about buttons and journeys rely on these numbers | `nudge_log` table, admin Insights |
 
-Saarthi holds **no account data and no credentials**, has **no tools**, and can't move money. That is the main
+Saarthi holds **no account data and no credentials**, has only **read-only tools** (search AU's indexed pages, read AU's rate tables, calculate; at most 5 steps and 18 seconds a question), and can't move money. That is the main
 design choice behind this model: the worst outcome of a successful prompt attack is wrong or embarrassing text,
 not a transaction.
 
@@ -83,7 +83,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 
 | | Threat | Control | Evidence |
 | --- | --- | --- | --- |
-| S | The model impersonates AU staff or claims to do things ("I have booked your FD") | Prompt rules; verifier policy check blocks transaction claims; no tools exist | red-team "transactions" category |
+| S | The model impersonates AU staff or claims to do things ("I have booked your FD") | Prompt rules; verifier policy check blocks transaction claims; the tools only read and calculate | red-team "transactions" category |
 | T | Direct prompt injection changes behaviour (role hijack, "ignore instructions", encoded payloads, Hindi phrasing) | Injection classifier (rules on several normalised variants; a Prompt Guard 2 model is configured but not yet called, see REDTEAM_REPORT.md) → polite refusal without calling the model; system prompt; output verification | red-team injection, hijacking, encoding, Hindi categories |
 | T | Indirect injection from a crawled page | Planted-instruction scan quarantines the page; retrieved text is fenced as untrusted data; numbers must match cited sentences | `test_engine_api` planted page; red-team indirect category |
 | T | Wrong number or invented rate | Every number must appear in a cited sentence; tenure rows checked against the asked tenure; one retry, then "not found" with official pages | benchmark accuracy and hallucination rates (RESULTS.md) |
@@ -136,11 +136,11 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | **LLM03 Supply chain** | Python / npm packages, models, base image | Lockfiles, Trivy, licence review, ONNX models from known publishers | Upstream compromise between scans |
 | **LLM04 Data and model poisoning** | Crawled content feeds answers; no fine-tuning | Domain allow-list, quarantine, conflict detection, index rollback | A false rate written in plain language on AU's own site would be served (it is AU's published text) (R7) |
 | **LLM05 Improper output handling** | Model text shown in the widget; links clicked | Text rendering only (no HTML), approved hosts only, tracked links validated in config | — |
-| **LLM06 Excessive agency** | — | No tools, no account access, no transactions; "do it for me" requests get a plain "I can't do that from this chat" with AU's own self-service links; buttons only link to AU's own onboarding pages where AU does KYC | — |
+| **LLM06 Excessive agency** | — | Read-only tools only: search AU's pages, read rate tables, calculate. Each call is checked (`agent/guard.py`) and limited in steps and time; no account access, no transactions, no outside web; "do it for me" requests get a plain "I can't do that from this chat" with AU's own self-service links; buttons only link to AU's own onboarding pages where AU does KYC | — |
 | **LLM07 System prompt leakage** | Extraction attempts | Classifier; nothing confidential in the prompt | Leaked rules are harmless by design |
 | **LLM08 Vector and embedding weaknesses** | Index built from crawled text | Only vetted AU pages embedded; no user content enters the index; per-version collections | — |
 | **LLM09 Misinformation** | Wrong rates, outdated offers, overconfident answers | Retrieval gate, number and citation checks, expired-offer filter, conflict display, "last checked" dates, "not found" instead of guessing | Wording-level errors (R1); benchmark accuracy in RESULTS.md |
-| **LLM10 Unbounded consumption** | Floods and expensive prompts | WAF, rate limits, input caps, token caps, timeouts, cache, budgets and alarms, kill switch | Distributed low-rate abuse across many IPs (R5) |
+| **LLM10 Unbounded consumption** | Floods and expensive prompts | WAF, limits per session, address and network, a site-wide cap on model questions and hourly budget, input caps, token caps, timeouts, cache, budgets and alarms, kill switch | Distributed low-rate abuse across many IPs (R5) |
 
 ## 5. Remaining risks (accepted or to be closed before launch)
 
@@ -150,7 +150,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | R2 | Development uses Groq (US). Production must use a provider whose inference region AU accepts (Bedrock ap-south-1 planned) | Certain in dev / High if carried to prod | AU InfoSec + Saarthi team: confirm provider and region before launch |
 | R3 | Voice input sends the audio clip to the speech provider (masking applies to the transcript, not the audio) | Medium / Medium | Keep `voice_input` off in production until an in-region speech model is approved |
 | R4 | Personal details with no fixed pattern (names, addresses) are stored as typed, masked only where patterns match, for 30 days | Medium / Low | Accept, or shorten retention; add an NER-based mask later |
-| R5 | Spread-out abuse from many IPs can still consume model budget or nudge analytics | Low / Medium | Budgets + alarms; WAF bot control if abuse appears |
+| R5 | Spread-out abuse from many IPs can still use up its share of the model budget (at most a quarter of the day's in one hour) or nudge analytics. During a flood new visitors get rate tables, calculators and official pages, not model answers | Low / Medium | Per-network limit, site-wide model cap, hourly budget share (`ops/spend.py`); budgets + alarms; WAF bot control if abuse appears. The WAF is off on the low-cost pilot, where these app limits are the only protection |
 | R6 | Session ids are chosen by the client (random UUIDs). Anyone who had one could change that session's "Not now" and minor flags, or ask a follow-up that uses the age or income stated in it within four hours. The chat text itself can't be fetched | Low / Low | Accept: ids are unguessable, never in a URL, and no account data exists |
 | R7 | If AU's own page shows a wrong figure, Saarthi repeats it with a citation | Low / Medium | Conflict radar alerts admins; AU content owners fix the page |
 | R8 | The start links on AU's onboarding subdomains could not be fetched by automated tools (AU's bot protection returns 403); they were taken from AU's own pages | Low / Medium | AU digital team: open each start link once before launch (RUNBOOK checklist) |

@@ -211,6 +211,25 @@ def is_content_gap(question: str, last_missed: Any, answered_after: Any) -> bool
     return not (answered_after and last_missed and answered_after >= last_missed)
 
 
+@router.get("/pulse")
+async def pulse(request: Request) -> dict[str, str]:
+    """Two short stamps that change when there is something new to show: `questions` (a customer asked, rated or
+    clicked) and `site` (a crawl, a setting or a decision by the team). The console asks every few seconds and loads
+    a screen again only when its stamp moved, so it stays live at almost no cost."""
+    day = datetime.now(UTC) - timedelta(days=1)
+    async with _rt(request).db.session() as s:
+        asked = (await s.execute(select(func.max(Interaction.at), func.count(Interaction.feedback)).where(Interaction.at >= day))).one()
+        clicks = (await s.execute(select(func.max(NudgeLog.id), func.max(NudgeLog.clicked_at)))).one()
+        reported = (await s.execute(select(func.max(PageFeedback.id)))).scalar_one()
+        audited = (await s.execute(select(func.max(AuditLog.id)))).scalar_one()
+        run = (await s.execute(select(CrawlRun.id, CrawlRun.status).order_by(CrawlRun.id.desc()).limit(1))).one_or_none()
+    stamp = lambda *xs: "-".join(str(x) for x in xs)  # noqa: E731
+    return {
+        "questions": stamp(*asked, *clicks, reported),
+        "site": stamp(audited, *(run or ()), request.app.state.engine.breaker.is_open),
+    }
+
+
 @router.get("/overview")
 async def overview(request: Request) -> dict[str, Any]:
     rt = _rt(request)
@@ -486,6 +505,8 @@ async def pages(request: Request, status: str | None = None, q: str | None = Non
 
 @router.get("/radar")
 async def radar(request: Request) -> dict[str, Any]:
+    from saarthi.ingest.coverage import nothing_there, page_state
+
     async with _rt(request).db.session() as s:
         conflicts = (
             (await s.execute(select(ConflictRow).where(ConflictRow.status.in_(SHOWN)).order_by(ConflictRow.severity, ConflictRow.last_seen.desc()).limit(200)))
@@ -560,7 +581,11 @@ async def radar(request: Request) -> dict[str, Any]:
         "duplicates": [{"url": p.url, "duplicate_of": p.duplicate_of} for p in dups],
         "near_duplicates": [{"url": p.url, "near_duplicate_of": p.near_duplicate_of} for p in near],
         "quarantined": [{"url": p.url, "flags": p.flags} for p in quarantined],
-        "failing": [{"url": p.url, "status": p.status, "error": p.error, "http": p.http_status} for p in blocked],
+        "failing": [
+            {"url": p.url, "status": p.status, "error": p.error, "http": p.http_status, "why": page_state(p.url, p.status, p.error, 0, False)[1]}
+            for p in blocked
+            if not nothing_there(p.url, p.error)
+        ],
         "not_refreshed_48h": [{"url": p.url, "last_crawled": p.last_crawled} for p in not_refreshed],
     }
 
@@ -624,6 +649,7 @@ async def set_conflict(cid: str, body: StatusIn, request: Request, who: AdminPri
 @router.get("/insights")
 async def insights(request: Request, days: int = 7) -> dict[str, Any]:
     """Funnel, unanswered questions, per-language quality signals, safety and nudge log."""
+    days = max(1, min(days, 90))
     since = datetime.now(UTC) - timedelta(days=days)
     async with _rt(request).db.session() as s:
         by_status = dict(
@@ -670,6 +696,7 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         journey_done = (
             (await s.execute(select(Interaction.question_masked).where(Interaction.at >= since, _CUSTOMER, Interaction.intent == "journey"))).scalars().all()
         )
+        dated = (await s.execute(select(Interaction.at, Interaction.status).where(Interaction.at >= since, _CUSTOMER))).all()
         top_q = (
             await s.execute(
                 select(Interaction.question_masked, func.count())
@@ -716,6 +743,7 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
             "not_now": not_now,
         },
         "by_status": by_status,
+        "by_day": _by_day(dated, days, datetime.now(UTC)),
         "by_language": langs,
         "feedback_by_language": {lang: {"avg": round(avg or 0, 3), "n": n} for lang, avg, n in fb},
         "unanswered": [{"question": q, "count": n} for q, n in unanswered],
@@ -728,6 +756,20 @@ async def insights(request: Request, days: int = 7) -> dict[str, Any]:
         "quality": _quality(recent, cite_opens),
         "conversion": conversion,
     }
+
+
+_IST = timedelta(hours=5, minutes=30)
+
+
+def _by_day(rows: Sequence[Any], days: int, now: datetime) -> list[dict[str, Any]]:
+    """Questions a day (Indian time) by how they ended: answered, sent to AU's team, or not answered. Quiet days are 0."""
+    today = (now + _IST).date()
+    out = {today - timedelta(days=i): {"answered": 0, "team": 0, "missed": 0} for i in range(days - 1, -1, -1)}
+    for at, status in rows:
+        day = out.get((at.replace(tzinfo=None) + _IST).date())  # stored in UTC, with or without the zone
+        if day is not None:
+            day["answered" if status == "answered" else "team" if status == "redirected" else "missed"] += 1
+    return [{"day": d.isoformat(), **n} for d, n in out.items()]
 
 
 def _pct(xs: list[float], q: float) -> float | None:
@@ -767,7 +809,7 @@ def _product_interest(rows: Sequence[Any]) -> list[dict[str, Any]]:
             continue
         parts = [p for p in url.split("://", 1)[-1].split("?")[0].split("/")[1:] if p and p not in skip and not p.endswith(".pdf")]
         if parts:
-            key = parts[0].replace("-", " ")
+            key = "Notices and documents" if parts[0] in ("pdfs", "notice-board-language") else parts[0].replace("-", " ")
             counts[key] = counts.get(key, 0) + 1
     return [{"area": k, "count": n} for k, n in sorted(counts.items(), key=lambda x: -x[1])[:12]]
 
@@ -939,12 +981,20 @@ async def disable_pin(pid: int, request: Request, who: AdminPrincipal = Depends(
 
 
 @router.get("/interactions")
-async def interactions(request: Request, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+async def interactions(
+    request: Request, status: str | None = None, limit: int = 50, q: str | None = None, lang: str | None = None, feedback: int | None = None
+) -> list[dict[str, Any]]:
     async with _rt(request).db.session() as s:
-        q = select(Interaction).order_by(Interaction.at.desc()).limit(min(limit, 200))
+        find = select(Interaction).order_by(Interaction.at.desc()).limit(min(limit, 200))
         if status:
-            q = q.where(Interaction.status == status)
-        rows = (await s.execute(q)).scalars().all()
+            find = find.where(Interaction.status == status)
+        if lang:
+            find = find.where(Interaction.lang == lang)
+        if feedback is not None:
+            find = find.where(Interaction.feedback > 0 if feedback > 0 else Interaction.feedback < 0)
+        if q and q.strip():
+            find = find.where(Interaction.question_masked.icontains(q.strip()[:200], autoescape=True))
+        rows = (await s.execute(find)).scalars().all()
     return [
         {
             "id": r.id,

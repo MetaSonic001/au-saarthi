@@ -78,6 +78,13 @@ def goal_asked(question: str, search_query: str = "", read: Intent | None = None
     return None
 
 
+def same_goal_for(question: str, last: dict | None, category: str | None) -> bool:  # type: ignore[type-arg]
+    """"In my father's name, he is 68?" right after a goal: the same sum for someone else. An amount starts a new one."""
+    if not last or not category or not (last.get("months") or last.get("principal")) or len(question.split()) > 14:
+        return False
+    return not _amounts(question) and not _NOT_HERE.search(question)
+
+
 T: dict[str, dict[str, str]] = {
     "reach": {
         "en": "At AU's current rate, **{p}** grows to about **{m}** in **{d}** ({t}, **{r}** p.a.), the shortest published tenure that reaches **{g}**.",

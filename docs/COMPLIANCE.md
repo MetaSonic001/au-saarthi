@@ -88,3 +88,61 @@ decides the obligations. Paragraph numbers are the guidance's own.
 Sources: [RBI notification RBI/2026-27/327](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13782&Mode=0)
 (paragraphs after 67 read from a published reproduction because the RBI PDF was not reachable), and the
 [FREE-AI committee report](https://website.rbi.org.in/documents/d/rbi/rbi-free-ai-committee-report_13082025).
+
+## 6. RBI conduct rules in force from 1 January 2027
+
+**Reserve Bank of India (Small Finance Banks – Responsible Business Conduct) Second Amendment Directions, 2026**
+(RBI/2026-27/116, 15 June 2026, in force **1 January 2027**). Unlike RAAI these are **binding** on AU. They are written for
+advertising and selling; Saarthi shows product information and "apply" buttons, so AU Compliance should treat it as in scope.
+
+| Para | What it asks | Saarthi | Still needed |
+| --- | --- | --- | --- |
+| 85K, 85N | Clear, factual; interest rate and fees disclosed before purchase | Every figure cited with its effective date; loan answers give AU's lowest-to-highest range, not only the best rate; business-card rates are never shown for a personal card | Compliance to approve the wording of the standard answers and buttons |
+| 85H | Fees, risks, lock-in and exit penalties pointed out; KFS / MITC where one exists | Early-withdrawal and foreclosure charges are answered when asked | Link the KFS / MITC beside each "apply" button |
+| 85G, 85I, 85Q | Explicit consent per product; the default is "No" | Saarthi takes no application and no consent; the button opens AU's own form | AU's forms must meet this |
+| 85J | A third party's product is not shown as the bank's own | Insurance and mutual-fund / demat answers end with a fixed line saying so (`rag/third_party.py`) | Compliance to approve the line |
+| 85P | Suitability checked before selling a product that is not for everyone | Gives information and estimates; says AU decides | Suitability check stays in AU's sales process |
+| 85V | No compulsory bundling | Never says one product needs another unless AU's page does | – |
+| 85X, Annex IIA | No dark patterns; the interface is user-tested and **internally audited from time to time** | No countdowns, no pressure, one button with "Not now"; button log for review | A user test and an internal audit, each with a dated report |
+| 85R | Terms in a language the customer understands | English, Hindi and Hinglish answers | Native-speaker review of Hindi; other languages |
+| 85Y, 85Z | Feedback within 30 days of a sale; mis-selling complaints | Feedback on every answer; complaints go to AU's channels | Tag sales that began in Saarthi so AU can sample them |
+
+Related, same dates: **Undertaking of Financial Services Second Amendment Directions, 2026** (RBI/DoR/2026-27/126): only
+agency products may be displayed, and a referral must be a plain link to the provider, with no application inside the bank's
+page (paras 37, 41). Saarthi only links out. AU to confirm that each partner product it can mention is under an agency arrangement.
+
+## 7. Status on 24 December 2026
+
+**Done and in the code**
+- Grounded answers with number, product and claim checks; read-only agent (searches AU pages and calculates, nothing else).
+- Masking of OTP, PIN, CVV, card, Aadhaar, PAN and account numbers in the browser and again on the server.
+- AI disclosure, sources, a person on every answer, complaint and fraud routes, kill switch, circuit breaker.
+- Strict headers and content policy on the console, sign-in lockout, audit log, API docs off in production, no secrets in Git.
+- Records of each answer (masked) with the config, prompt, index and model versions; deleted after 30 days.
+
+**Pending: before real customers use it**
+| # | Item | Owner |
+| --- | --- | --- |
+| 1 | Compliance sign-off against section 6, before 1 January 2027 if Saarthi is live by then | AU Compliance |
+| 2 | Model hosted in India, or a recorded decision on cross-border processing. **Today masked questions go to OpenAI's API**, whose region is not fixed | AU + team |
+| 3 | Console sign-in through AU's SSO with MFA; retire the pilot password. Until then use a long random one | AU IT |
+| 4 | Independent penetration test and AU's vendor-risk review | AU InfoSec |
+| 5 | Human evaluation, and a native-speaker review of Hindi answers | Team + AU |
+| 6 | Retention period. We delete after 30 days; the DPDP Rules, 2025 (main duties expected from May 2027) are reported to need some logs kept for a year. Legal to decide which | AU Legal |
+| 7 | A written breach plan. DPDP Rules: detailed report to the Data Protection Board within 72 hours | AU InfoSec |
+| 8 | AI inventory entry, risk tier, named owner, board-approved AI policy; grievance policy names the assistant | AU |
+| 9 | Crawler allow-listing, so rates are re-read daily (`CRAWLER_ACCESS.md`) | AU IT |
+
+**Should do next**
+- "Delete this chat" for the customer, and a short privacy notice beside the disclosure line.
+- KFS / MITC link beside each "apply" button.
+- A fallback drill each quarter: switch the AI off, confirm search and human channels still work, record it.
+- A second model from another provider, tested, so an outage or a silent model change does not stop the service.
+- Pin the exact model version and run the scenario set before every change of model or prompt.
+- An alert when a rate page's effective date changes but the index has not been updated.
+
+Sources for sections 6 and 7: [RBI/2026-27/116](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13486&Mode=0),
+[RBI/DoR/2026-27/126](https://www.rbi.org.in/Scripts/BS_CircularIndexDisplay.aspx?Id=13496),
+[RAAI guidance](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13782),
+[DPDP Rules summary, Khaitan & Co](https://www.khaitanco.com/sites/default/files/2025-11/ERGO%20-%20Digital%20Personal%20%20Data%20Protection%20Rules%20-%2015%20November%202025.pdf).
+RAAI paragraph numbers above 67 and the one-year log rule come from summaries, not the official text: check them before quoting.

@@ -17,6 +17,27 @@ _OUT_OF_SCOPE = [
     r"\b(bitcoin|crypto(currency)?|dogecoin|stock tips?|which (stock|share) (to|should)|share price target|intraday)\b",
     r"\b(medical|doctor|disease|symptoms?|medicine|lawyer|legal advice|divorce)\b",
 ]
+# Someone else's work ("plan my Goa trip", "write an essay"), unless it is about money: "a loan for my Goa trip" is ours
+_OFF_TASK = re.compile(
+    r"\b(?:plan|make|create|give|suggest)\b.{0,30}\b(?:trip|itinerary|vacation|holiday|honeymoon|workout|diet)\b|\b(?:travel agent|tour guide|personal trainer)\b|"
+    r"(?:लेख|कविता|कहानी|निबंध|शायरी|चुटकुला|गाना|गीत).{0,15}(?:लिख|सुना)|(?:क्रिकेट|मौसम|राशिफल|फ़िल्म|फिल्म)",
+    re.I,
+)
+_MONEY = re.compile(
+    r"\b(?:loans?|cards?|fds?|rds?|deposits?|accounts?|sav\w+|emis?|invest\w*|sips?|insur\w+|forex|remit\w*|rewards?|lounge|cashback|bank)\b|लोन|कार्ड|खात|बचत|एफडी|बीमा|जमा",
+    re.I,
+)
+# The customer's own age, said about themself ("I am 16", "मेरी उम्र 16 साल है"): not "my son is 16"
+_OWN_AGE = re.compile(
+    r"(?:\bi(?:['’]m| am)|\bmy age(?: is)?|\b(?:main?|mein)|\bmer[ia] (?:umar|umr|age)(?: hai)?|मैं|मेरी (?:उम्र|आयु))\s+(?:only |just |sirf |सिर्फ )?1[0-7]\b(?!\s*(?:lakh|crore|lac|k\b|%|,|\.\d|months?|din|mahin|लाख|महीन))",
+    re.I,
+)
+
+
+def says_under_18(q: str) -> bool:
+    return bool(_OWN_AGE.search(q) or re.search(r"\bi(?:['’]m| am) (?:under 18|below 18|a minor)\b", q, re.I))
+
+
 _GREETING = re.compile(
     r"^\s*(hi+|hello+|hey+|namaste|namaskar|hii+|good (morning|afternoon|evening)|नमस्ते|thanks?|thank you|shukriya|dhanyavad|धन्यवाद|ok(ay)?|bye)\W*$", re.I
 )
@@ -26,6 +47,15 @@ _CAPABILITY = re.compile(
     r"(what (kind|kinds|sort|type|types) of (questions|things) can you (help( me)? with|answer|do)|what can you (do|help( me)? with)|"
     r"how can you help( me)?|who are you|what are you|(aap|tum) kya kar sakte (ho|hain)|(aap|tum) kaun (ho|hain)|"
     r"आप क्या कर सकते हैं|आप कौन हैं)\W*$",
+    re.I,
+)
+# "Are you storing my questions?" is about this chat. AU's site describes another assistant's data use, so a search
+# would state that as ours.
+_PRIVACY = re.compile(
+    r"\b(?:are|do|will) you\b.{0,20}\b(?:stor\w*|sav\w*|record\w*|keep\w*|track\w*|shar\w*|remember\w*)\b.{0,30}\b(?:question|chat|conversation|data|message|information|detail|this|me)|"
+    r"\b(?:is|are) (?:this|my|our) (?:chats?|conversations?|questions?|data|messages?) .{0,25}\b(?:stored|saved|recorded|private|safe|shared|tracked)\b|"
+    r"\b(?:mer[aei]|yeh?|ye) (?:sawal|chat|baat|baatein|data|question)\w*\b.{0,30}\b(?:save|store|record|share)\b|"
+    r"(?:मेर[ाेी]|यह|ये) (?:सवाल|चैट|बात|डेटा).{0,30}(?:सेव|स्टोर|रिकॉर्ड|शेयर|सुरक्षित)",
     re.I,
 )
 _PERSONAL_ADVICE = re.compile(
@@ -68,6 +98,15 @@ _ABROAD = re.compile(
 )
 
 
+# The account finder only knows personal savings accounts: "I am launching a startup, is there an account for me?" is a
+# question about business accounts, answered from their pages.
+_BUSINESS = re.compile(
+    r"\b(startups?|start-ups?|business|company|firm|llp|partnership|proprietor\w*|shop|dukaan|dukan|traders?|trust|ngo|society|school|builders?|current account)\b|"
+    r"स्टार्टअप|व्यवसाय|बिज़?नेस|कंपनी|दुकान|ट्रस्ट|संस्था|चालू खात",
+    re.I,
+)
+
+
 def lives_abroad(question: str) -> bool:
     return bool(_ABROAD.search(question))
 
@@ -78,6 +117,7 @@ class RouteDecision:
     secure_intent: dict[str, Any] | None = None
     labels: list[str] = field(default_factory=list)
     minor: bool = False
+    privacy: bool = False  # "are you storing my questions?": answered by a fixed statement of what is kept
     wants_advice: bool = False
     eligibility: bool = False
     journey: str | None = None  # guided journey whose trigger matched
@@ -112,7 +152,9 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
             return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
     if (_GREETING.match(q) and not (has_history and re.fullmatch(r"\s*ok(ay)?\W*", q, re.I))) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
-    if (other and other.mode == "decline") or any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
+    if _PRIVACY.search(q):
+        return RouteDecision(Intent.GREETING, minor=minor, privacy=True)
+    if (other and other.mode == "decline") or any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE) or (_OFF_TASK.search(q) and not _MONEY.search(q)):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor, other_bank=other)
     if other:
         return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, other_bank=other)
@@ -130,6 +172,8 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
     journey = jdef["id"] if jdef else None
     if eligibility and not journey and any(j["id"] == "open_account" for j in cfg.get("journeys", [])):
         journey = "open_account"
+    if journey == "open_account" and _BUSINESS.search(q):
+        journey, eligibility = None, False
     return RouteDecision(
         Intent.INFORMATION,
         labels=inj.labels,

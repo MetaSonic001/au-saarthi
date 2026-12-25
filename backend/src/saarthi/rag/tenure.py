@@ -70,9 +70,9 @@ _AGE_BEFORE = re.compile(r"\b(?:age|aged)[:\s]+$", re.I)
 _AGE_AFTER = re.compile(r"^\s*(?:old\b|of age\b|young\b|(?:ka|ki|ke)\s+(?:umar|umr|age)\b|(?:की|का|के)\s*उम्र)", re.I)
 
 
-def _iter_tenures(text: str) -> list[tuple[float, int]]:
-    """Extract (months, integer_days) tuples from duration expressions in text (handles compound & shorthand units)."""
-    out: list[tuple[float, int]] = []
+def _found(text: str) -> list[tuple[int, int, float, int]]:
+    """(start, end, months, integer_days) of each duration in text (handles compound & shorthand units)."""
+    out: list[tuple[int, int, float, int]] = []
     for m in _COMPOUND_RE.finditer(text or ""):
         prefix = text[max(0, m.start() - 10) : m.start()]
         if _CURRENCY_BEFORE.search(prefix):
@@ -97,8 +97,17 @@ def _iter_tenures(text: str) -> list[tuple[float, int]]:
         total_mo = y * 12 + ym + mo + (w * 7 + yd + md + d) / _DAYS_PER_MONTH
         total_days = int(y * 365 + 1e-6) + int((ym + mo) * _DAYS_PER_MONTH + 1e-6) + int(w * 7 + 1e-6) + int(yd + md + d + 1e-6)
         if total_days > 0:
-            out.append((round(total_mo, 3), total_days))
+            out.append((m.start(), m.end(), round(total_mo, 3), total_days))
     return out
+
+
+def _iter_tenures(text: str) -> list[tuple[float, int]]:
+    return [(mo, days) for _, _, mo, days in _found(text)]
+
+
+def tenure_spans(text: str) -> list[tuple[int, int, float]]:
+    """(start, end, months) of each tenure named, in order."""
+    return [(s, e, mo) for s, e, mo, _ in _found(text)]
 
 
 def asked_tenure(*texts: str) -> float | None:

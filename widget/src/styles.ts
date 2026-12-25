@@ -230,6 +230,11 @@ header.top {
   font-size: 13.5px; font-weight: 400; line-height: 1.4;
   white-space: pre-wrap; word-break: break-word;
 }
+.hidden-note {
+  align-self: flex-end; max-width: 82%; margin: -4px 36px 0 0; padding: 8px 12px; border-radius: 10px;
+  background: var(--sa-warn-bg); color: var(--sa-warn); font-size: 12.5px; line-height: 1.45;
+}
+.hidden-tip { display: block; margin-top: 4px; }
 .avatar.user-av {
   width: 28px; height: 28px; border-radius: 999px; flex-shrink: 0;
   border: 1px solid var(--sa-line-strong); background: #ffffff; color: var(--sa-primary);

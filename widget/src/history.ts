@@ -34,9 +34,9 @@ const isChat = (x: any): x is Chat =>
 /** Finished turns only, without what belongs to the moment they arrived. */
 export function settled(turns: Turn[]): Turn[] {
   const out: Turn[] = [];
-  for (const { id, role, text, answer, notice, pending, error } of turns) {
+  for (const { id, role, text, answer, pending, error } of turns) {
     if (pending || error || (role === "assistant" && !answer)) continue;
-    out.push({ id, role, text, ...(answer ? { answer } : {}), ...(notice ? { notice } : {}) });
+    out.push({ id, role, text, ...(answer ? { answer } : {}) });
   }
   return out.slice(-MAX_TURNS);
 }

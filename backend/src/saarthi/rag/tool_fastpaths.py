@@ -23,7 +23,7 @@ from saarthi.rag import loan_rates
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
-from saarthi.rag.tenure import asked_category, asked_tenure
+from saarthi.rag.tenure import asked_category, asked_tenure, tenure_spans
 from saarthi.rag.verify import calc_result_numbers, verify_answer
 
 _SAVINGS = re.compile(r"\b(savings?(?:\s+account)?|saving\s+account|bachat(?:\s+khata)?)\b|बचत\s*खात|सेविंग्स?|बचत", re.I)
@@ -648,6 +648,26 @@ _LOAN_RANGE_RATE = re.compile(r"(\d{1,2}(?:\.\d{1,2})?)\s*%\s*(?:to|[-–])\s*(\
 _LOAN_START_RATE = re.compile(r"\b(?:starting|starts?)\s+(?:from|at)\s+(\d{1,2}(?:\.\d{1,2})?)\s*%", re.I)
 
 
+# What each loan is called, most specific first: a loan against a house is not a home loan.
+_LOAN_TYPES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (kind, re.compile(pat, re.I))
+    for kind, pat in (
+        ("lap", r"\bagainst (?:my |a |the |our )?(?:property|house|home|shop|flat)\b|\bproperty loan\b|\blap\b|\bmortgage loan\b|प्रॉपर्टी (?:पर|के बदले)"),
+        ("gold", r"\bgold\b|\bson[ae] (?:par|pe|ke)\b|गोल्ड|सोन[ाे]"),
+        ("education", r"\b(?:education|student|study) loan\b|एजुकेशन लोन|शिक्षा (?:लोन|ऋण)"),
+        ("two_wheeler", r"\b(?:two|2)[- ]?wheeler\b|\b(?:bike|scooter|scooty|motorcycle)\b|बाइक|स्कूटर|दोपहिया"),
+        ("personal", r"\bpersonal\b|पर्सनल|व्यक्तिगत"),
+        ("home", r"\b(?:home|housing|house|flat)\b|\bghar\b|होम|गृह|घर"),
+        ("car", r"\b(?:cars?|auto|vehicle|tractor|truck)\b|\bgaadi\b|कार(?![\u0900-\u097f])|गाड़ी|वाहन|ट्रैक्टर"),  # AU lists tractor loans under its vehicle loans
+        ("business", r"\b(?:business|msme|shop)\b|\b(?:dukaan|dukan|vyapar)\b|बिज़?नेस|व्यवसाय|व्यापार|दुकान"),
+    )
+)
+
+
+def loan_type_of(text: str) -> str | None:
+    return next((kind for kind, pat in _LOAN_TYPES if pat.search(text or "")), None)
+
+
 def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float, int, str] | None:
     """Return `(principal_inr, months, loan_type)` when EMI is asked with principal & tenure but NO rate."""
     text = f"{question} {search_query}"
@@ -662,26 +682,9 @@ def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float
     months = round(months_f)
     if months < 1 or months > 360:
         return None
-    low = text.lower()
-    loan_type = "loan"
-    for kw, lt in (
-        ("personal", "personal"),
-        ("home", "home"),
-        ("housing", "home"),
-        ("car", "car"),
-        ("auto", "car"),
-        ("vehicle", "car"),
-        ("business", "business"),
-        ("msme", "business"),
-        ("two wheeler", "two_wheeler"),
-        ("bike", "two_wheeler"),
-        ("tractor", "car"),  # AU lists tractor loans under its vehicle loans
-        ("ट्रैक्टर", "car"),
-    ):
-        if kw in low:
-            loan_type = lt
-            break
-    return principal, months, loan_type
+    if len({t for t, pat in _LOAN_TYPES if pat.search(question)}) > 1:
+        return None  # "gold loan vs personal loan": a comparison, not one EMI
+    return principal, months, loan_type_of(question) or loan_type_of(search_query) or "loan"
 
 
 def _extract_loan_rate_from_chunks(chunks: list[Any], loan_type: str) -> tuple[float, Any, Any, str] | None:
@@ -692,7 +695,12 @@ def _extract_loan_rate_from_chunks(chunks: list[Any], loan_type: str) -> tuple[f
         "car": ("car", "auto", "vehicle"),
         "business": ("business", "msme"),
         "two_wheeler": ("two", "wheeler", "bike"),
+        "gold": ("gold",),
+        "lap": ("property", "mortgage"),
+        "education": ("education",),
     }.get(loan_type, ())
+    if not type_kw:
+        return None  # which loan is not known: another loan's rate would only look like an answer
 
     for rc in chunks:
         c = rc.chunk if hasattr(rc, "chunk") else rc
@@ -989,8 +997,14 @@ def monthly_income_followup(question: str, search_query: str, prev_amount: float
         return None
     if ro.amount_asked(question) or _EMI.search(question) or _LOAN.search(question) or _RD.search(question) or _SAVINGS.search(question):
         return None
-    if not _INCOME_FOLLOWUP.search(question) or payout_mechanics_asked(question, prev_payout):
+    if payout_mechanics_asked(question, prev_payout):
         return None
+    if not _INCOME_FOLLOWUP.search(question):
+        from saarthi.agent.state import extract_category
+
+        # "What if I am 65?", "my mother is 68": the same income at the rate for that age
+        if not extract_category(question) or len(question.split()) > 12 or ro._OTHER_SUBJECT.search(question):
+            return None
     return prev_amount, parse_tenure_months(question, search_query, default=None)
 
 
@@ -1084,6 +1098,8 @@ async def build_monthly_income(
 ) -> Answer | None:
     """`category`: "regular" or "senior" when the customer said which they are (the answer leads with that column)."""
     amount, months = ask
+    if months is not None and months <= 3:
+        months = None  # "a month" is how often it pays; AU pays monthly interest only on deposits of more than 3 months
     L = lang.value
     tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
     reg = rtab.pick(tables, "fd", "regular")
@@ -1144,7 +1160,7 @@ async def build_monthly_income(
     full_when = reg.effective or ""
     tenure = focus["row"].tenure
     rate_word = {"en": "published monthly payout rates" if published else "published FD rates (as monthly payout, RBI discounted method)",
-                 "hi": "AU की मासिक-भुगतान दरों" if published else "AU की FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
+                 "hi": "मासिक-भुगतान दरों" if published else "FD दरों (मासिक भुगतान, RBI डिस्काउंटेड तरीका)",
                  "hinglish": "published monthly payout rates" if published else "published FD rates (monthly payout, RBI discounted method)"}[L]  # fmt: skip
     m_txt = f"{focus['m_rate']:g}%"
     sen_line = (
@@ -1358,6 +1374,7 @@ _TARGET_DEPOSIT = re.compile(
     r"|\bhow\s+(?:much|big)\s+(?:an?\s+)?(?:fd|deposit|investment|corpus|capital|principal)\b"
     r"|\bwhat\s+(?:amount|principal|corpus|sum|deposit)\b"
     r"|\b(?:fd|deposit|investment|principal|corpus)\s+(?:amount|size|rakam)\b[^?.]{0,30}\bkitn[aie]\b"
+    r"|\bkitn[aie]\s+(?:ki\s+)?(?:fd|deposit|rakam)\b[^?.]{0,20}\b(?:kar\w*|bana\w*|khol\w*|chahiye|lagegi|padeg[ia])\b"
     r"|\bkitn[aie]\s+(?:paisa|paise|amount|rupa?ye?|rakam|fd)?\s*(?:fd\s+(?:mein|me)\s+)?(?:rakh|jama|invest|daal|dal|laga|deposit)\w*"
     r"|\b(?:rakh|jama|invest|daal|laga|deposit)\w*\b[^?.]{0,20}\bkitn[aie]\b"
     r"|\bamount\b[^?.]{0,25}\bkitn[aie]\b|\bkitn[aie]\b[^?.]{0,25}\bamount\b"
@@ -1707,11 +1724,15 @@ def loan_table_asked(question: str, search_query: str = "") -> tuple[float, floa
     return principal, rate, months, bool(_SHORT_LOAN.search(f"{question} {search_query}"))
 
 
-def loan_tenure_table(principal: float, rate: float, months: float | None, short: bool, lang: Lang) -> tuple[Card, list[dict[str, float]]]:
+def loan_tenure_table(
+    principal: float, rate: float, months: float | None, short: bool, lang: Lang, only: list[int] | None = None
+) -> tuple[Card, list[dict[str, float]]]:
     from saarthi.calculators.loans import _emi_amount
 
     L = lang.value
     terms = [y * 12 for y in (_SHORT_YEARS if short else _LONG_YEARS)]
+    if only:
+        terms = only  # "for 5 years and 10 years": the tenures the customer named, not the usual ones
     if months and round(months) not in terms:
         terms = sorted({*terms, round(months)})
     data: list[dict[str, float]] = []
@@ -1760,7 +1781,8 @@ async def build_loan_table(
 ) -> Answer:
     principal, rate, months, short = ask
     L = lang.value
-    card, data = loan_tenure_table(principal, rate, months, short, lang)
+    named = sorted({round(m) for _, _, m in tenure_spans(question) if 1 <= m <= 360})
+    card, data = loan_tenure_table(principal, rate, months, short, lang, named if len(named) > 1 else None)
     first, last = data[0], data[-1]
 
     def yrs(d: dict[str, float]) -> str:

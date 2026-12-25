@@ -7,7 +7,7 @@ const STATES: [keyof Counts, string, string][] = [
   ["ready", "Ready", "Saarthi can answer from these pages"],
   ["update", "Changed by AU", "AU edited these after Saarthi read them"],
   ["waiting", "Not read yet", "On AU's website, not yet in Saarthi"],
-  ["problem", "Needs a look", "Could not be read, or held back for review"],
+  ["problem", "Needs a look", "No text could be read from them"],
 ];
 
 function Strip({ c, tall }: { c: Counts; tall?: boolean }) {
@@ -35,6 +35,14 @@ function Legend({ c }: { c: Counts }) {
     </ul>
   );
 }
+
+const LEFT_OUT: [string, string][] = [
+  ["duplicate", "repeat another page"],
+  ["empty", "empty on AU's site"],
+  ["not_found", "no longer exist"],
+  ["excluded", "left out by rule"],
+  ["removed", "taken down by AU"],
+];
 
 const RUNNING: Record<string, string> = { starting: "Starting", running: "Reading pages", waiting: "Waiting", paused: "Paused", stopping: "Stopping" };
 const ENDED: Record<string, string> = { done: "Finished", stopped: "Stopped", failed: "Did not finish" };
@@ -155,7 +163,7 @@ export function UpdatePanel({ call, onDone }: { call: Call; onDone: () => void }
 }
 
 function ProductPages({ call, id, onClose }: { call: Call; id: string; onClose: () => void }) {
-  const { data: p, error, reload } = useData(() => call(`/coverage?product=${encodeURIComponent(id)}`), [id]);
+  const { data: p, error, reload } = useData(() => call(`/coverage?product=${encodeURIComponent(id)}`), [id], ["site"]);
   const [show, setShow] = useState<"all" | keyof Counts>("all");
   if (!p) return <Wait error={error} retry={reload} />;
   const rows = p.pages.filter((r: any) => show === "all" || r.state === show);
@@ -223,7 +231,7 @@ const EVENTS: Record<string, string> = {
 };
 
 function History({ call }: { call: Call }) {
-  const { data, error, reload } = useData<any[]>(() => call("/changes?runs=10"));
+  const { data, error, reload } = useData<any[]>(() => call("/changes?runs=10"), [], ["site"]);
   if (!data) return <Wait error={error} retry={reload} />;
   const runs = data.map((r) => ({ ...r, total: Object.values(r.events).reduce((n: number, v: any) => n + v.length, 0) as number }));
   if (!runs.length) return <p class="quiet">No updates have run yet.</p>;
@@ -262,9 +270,9 @@ function History({ call }: { call: Call }) {
   );
 }
 
-export function Coverage({ call }: { call: Call }) {
-  const { data: t, error, reload } = useData(() => call("/coverage"));
-  const [view, setView] = useState<"map" | "changes">("map");
+export function Coverage({ call, tab, onTab }: { call: Call; tab?: string; onTab: (t: string) => void }) {
+  const { data: t, error, reload } = useData(() => call("/coverage"), [], ["site"]);
+  const [view, setView] = useState<"map" | "changes">(tab === "changes" ? "changes" : "map");
   const [open, setOpen] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const [behind, setBehind] = useState(false);
@@ -276,16 +284,21 @@ export function Coverage({ call }: { call: Call }) {
     <>
       <Head
         title="What Saarthi knows"
-        lead={`${num(t.counts.ready)} of ${num(t.counts.total)} pages on AU's website are ready to answer from. Site map last read ${ago(t.site_map_read_at)}.`}
+        lead={`${num(t.counts.ready)} of ${num(t.counts.total)} pages on AU's website are ready to answer from. ${t.site_map_read_at ? `Site map last read ${ago(t.site_map_read_at)}.` : "AU's site map has not been read on this server yet."}`}
       />
       <UpdatePanel call={call} onDone={reload} />
-      <Tabs label="Coverage" value={view} onChange={setView} items={[["map", "By department"], ["changes", "What changed on AU's site"]]} />
+      <Tabs label="Coverage" value={view} onChange={(v) => (setView(v), onTab(v))} items={[["map", "By department"], ["changes", "What changed on AU's site"]]} />
       {view === "changes" ? (
         <History call={call} />
       ) : (
         <>
           <Strip c={t.counts} tall />
           <Legend c={t.counts} />
+          {LEFT_OUT.some(([k]) => t.not_needed?.[k]) ? (
+            <p class="quiet">
+              Not counted, nothing to do: {LEFT_OUT.filter(([k]) => t.not_needed?.[k]).map(([k, what]) => `${num(t.not_needed[k])} ${what}`).join(", ")}.
+            </p>
+          ) : null}
           <div class="filters">
             <input type="search" placeholder="Find a product" aria-label="Find a product" value={find} onInput={(e) => setFind((e.target as HTMLInputElement).value)} />
             <label class="check">

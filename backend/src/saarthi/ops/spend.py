@@ -10,14 +10,17 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+import structlog
 from sqlalchemy import func, select
 
 if TYPE_CHECKING:
     from saarthi.runtime import Runtime
 
+log = structlog.get_logger(__name__)
 IST = timedelta(hours=5, minutes=30)
 _KEY = "spend:day:"
 _TTL = 3 * 86400
+_HOUR_KEY = "spend:hour:"
 
 
 def day(now: datetime | None = None) -> str:
@@ -77,6 +80,38 @@ async def add(rt: Runtime, usd: float) -> None:
     # Atomic increment in Redis (Lua INCRBYFLOAT + EXPIRE) or in-process MemoryCache fallback.
     total = await rt.cache.incr_float(_KEY + d, usd, _TTL)
     m.DAILY_SPEND.set(total)
+    await rt.cache.incr_float(_HOUR_KEY + _hour(), usd, 2 * 3600)
+
+
+def _hour() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H")
+
+
+def _hour_cap(rt: Runtime) -> float:
+    return rt.settings.llm_daily_budget_usd * min(1.0, max(0.0, rt.settings.llm_hourly_budget_share))
+
+
+async def hold_model(rt: Runtime, under_way: bool) -> str:
+    """Why this question must be answered without the model, or "". Per-address limits cannot see a flood sent from
+    thousands of addresses; these look at the whole site. `under_way`: the chat has earlier turns, so a flood of
+    new sessions loses the model first and people already talking keep it."""
+    from saarthi.ops import metrics as m
+
+    why = ""
+    if await over_budget(rt):
+        why = "day_budget"
+    elif 0 < _hour_cap(rt) < rt.settings.llm_daily_budget_usd and float(await rt.cache.get(_HOUR_KEY + _hour()) or 0) >= _hour_cap(rt):
+        why = "hour_budget"
+    elif (cap := rt.settings.model_questions_per_minute) > 0:
+        n = await rt.cache.incr_window("model:q", 60)
+        if n > (cap if under_way else max(1, cap // 2)):
+            why = "surge"
+    if why:
+        m.MODEL_HELD.labels(why).inc()
+        # One line a minute, not one per question: a flood must not flood the log
+        if await rt.cache.incr_window(f"model:held:{why}", 60) == 1:
+            log.warning("model.held", why=why)
+    return why
 
 
 async def over_budget(rt: Runtime) -> bool:
@@ -125,6 +160,9 @@ async def report(rt: Runtime, days: int = 14) -> dict[str, Any]:
             "per_session_per_minute": rt.settings.rate_limit_per_minute,
             "per_ip_per_minute": rt.settings.rate_limit_ip_per_minute,
             "per_ip_per_day": rt.settings.rate_limit_ip_per_day,
+            "per_network_per_minute": rt.settings.rate_limit_net_per_minute,
+            "model_questions_per_minute": rt.settings.model_questions_per_minute,
+            "hourly_cap_usd": round(_hour_cap(rt), 4),
         },
         "llm": {"provider": rt.llm.name, "answer_model": rt.settings.llm_model_answer, "fast_model": rt.settings.llm_model_fast},
         "note": "Estimated from token counts and the price table (SAARTHI_LLM_PRICES); the provider's bill is the final figure.",

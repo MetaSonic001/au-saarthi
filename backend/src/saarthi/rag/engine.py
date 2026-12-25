@@ -27,33 +27,39 @@ from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
 from saarthi.ingest.facts import pages_agree, stale_dates
-from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_to_english
+from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_to_english, join_broken_hindi
 from saarthi.ops import metrics as m
 from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
-from saarthi.rag import blocks as blk
 from saarthi.rag import (
+    account_list,
+    deposit_sums,
     evidence,
     goal_fastpath,
     intent,
     loan_rates,
+    loan_sums,
+    named_pages,
     other_banks,
     prompts,
     rate_overview,
     rate_tables,
     savings_overview,
+    showcase,
+    third_party,
     tool_fastpaths,
     trace,
     verify,
 )
+from saarthi.rag import blocks as blk
 from saarthi.rag.compare import facets
 from saarthi.rag.hindi_units import hindi_units, plain_labels
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
 from saarthi.rag.retriever import _RATE_Q, Retriever, internal_list
-from saarthi.rag.router import RouteDecision, lives_abroad, route
+from saarthi.rag.router import RouteDecision, lives_abroad, route, says_under_18
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_row, special_slab
-from saarthi.rag.verify import CITE, verify_answer
+from saarthi.rag.verify import CITE, product_mismatch, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security import pii
 from saarthi.security.injection import detect
@@ -67,6 +73,8 @@ _PROMPT_REV = hashlib.sha256(
     + Path(savings_overview.__file__).read_bytes()
     + Path(tool_fastpaths.__file__).read_bytes()
     + Path(goal_fastpath.__file__).read_bytes()
+    + Path(deposit_sums.__file__).read_bytes()
+    + Path(showcase.__file__).read_bytes()
     + Path(other_banks.__file__).read_bytes()
     + Path(bank_tools.__file__).read_bytes()
     + Path(planning.__file__).read_bytes()
@@ -201,13 +209,14 @@ class Engine:
         iid = uuid.uuid4().hex
         emit = emit or _noop
 
-        raw_q = req.question
+        raw_q = join_broken_hindi(req.question)
         limit = self.rt.settings.max_question_chars
         truncated = len(raw_q) > limit
-        masked = pii.mask(raw_q[:limit])
-        question = masked.text.strip()
         version, cfg = await self.rt.config.active()
         sess = await self._session(req.session_id)
+        said = next((str(t.get("content", "")) for t in reversed(sess.get("turns") or []) if t.get("role") == "user"), "")
+        masked = pii.mask(raw_q[:limit], said)
+        question = masked.text.strip()
         lang = Lang(req.lang) if req.lang in ("en", "hi", "hinglish") else detect_lang(question)
         notices: list[str] = []
         if truncated:
@@ -232,12 +241,14 @@ class Engine:
             troubleshoot=bool(decision.troubleshoot),
             lang=lang.value,
         )
-        if decision.minor:
+        if decision.minor or says_under_18(question):
             sess["minor"] = True
+        if says_under_18(question):
+            sess["under_18"] = True
         await emit({"type": "status", "stage": "understanding"})
 
         ans: Answer
-        if masked.has_credentials and len(re.sub(r"\[[A-Z ]+ hidden\]|\W", "", question)) < 12:
+        if pii.only_secret(question):
             ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.SECURE_CHANNEL, lang=lang, text=msg("credentials_only", lang.value))
         elif decision.intent == Intent.ATTACK:
             m.BLOCKED.labels("injection").inc()
@@ -286,8 +297,8 @@ class Engine:
                 status=AnswerStatus.ANSWERED,
                 intent=Intent.GREETING,
                 lang=lang,
-                text=msg("greeting", lang.value),
-                cards=[jr.list_card(cfg, lang.value)] if self._journeys_on(cfg) and jr.journeys(cfg) and not sess.get("minor") else [],
+                text=msg("privacy", lang.value).format(days=self.rt.settings.log_retention_days) if decision.privacy else msg("greeting", lang.value),
+                cards=[jr.list_card(cfg, lang.value)] if not decision.privacy and self._journeys_on(cfg) and jr.journeys(cfg) and not sess.get("minor") else [],
                 followups=self._default_prompts(cfg, req.page_url, lang)[:4],
                 verified=True,
             )
@@ -327,8 +338,9 @@ class Engine:
                 ans.text = f"{other_banks.lead(other, said)}\n\n{ans.text}" if found else other_banks.decline(other, said)
 
         ans.notices = notices + ans.notices
+        ans.question_masked = question if masked.found else None
         if not (decision.topic and decision.topic.get("minor")) and not decision.troubleshoot:
-            self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials)
+            self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials or bool(pii.HIDDEN.search(question)))
         if decision.topic:
             # A topic route adds its configured official buttons / channels to the generated, cited answer.
             f = decision.topic
@@ -476,10 +488,11 @@ class Engine:
         features = cfg.get("features", {})
         generation_on = features.get("generation", True) and not self.rt.settings.kill_switch
         m.KILL.set(1 if generation_on else 0)
-        if generation_on and await spend.over_budget(self.rt):
-            generation_on = False  # the day's model budget is used up: search-only until midnight IST
-            m.BUDGET_CAPPED.inc()
         history = sess.get("turns", [])[-6:]
+        if generation_on and (held := await spend.hold_model(self.rt, bool(history))):
+            generation_on = False  # budget used up, or a flood: rate tables, calculators and pages only
+            if held == "day_budget":
+                m.BUDGET_CAPPED.inc()
         await self.sync()
 
         note = other_banks.note(decision.other_bank) if decision.other_bank else ""
@@ -547,6 +560,12 @@ class Engine:
         fc = facets(question) or facets(search_query) or companions(question, search_query, cfg)
         chunks = await self.retriever.search(queries, search_query, k=self.rt.settings.context_k + (2 if subs or fc else 0), pages_out=ranked_pages, facets=fc)
 
+        if own := await named_pages.own_passages(self.rt, self.pages, search_query, facets(question) or facets(search_query)):
+            top = max((c.score for c in chunks), default=0.0)
+            best_rr = max([self.retriever.gate, *(c.rerank_score or -99 for c in chunks)])
+            had = {c.id for c in own}
+            chunks = [*(RetrievedChunk(chunk=c, score=top, rerank_score=best_rr) for c in own), *(c for c in chunks if c.chunk.id not in had)]
+
         trace.note("retrieve", queries=queries, facets=fc, chunks=trace.chunks_summary(chunks), gate=self.retriever.gate)
 
         def done(a: Answer, path: str = "model") -> Answer:
@@ -559,12 +578,19 @@ class Engine:
                 need=want.need if want else "",
                 area=want.area if want else "",
             )
+            loan_sums.remember(sess, a)
             a.pages = _page_hits(ranked_pages, a)
             a.search_query = search_query
             if a.lang != Lang.EN:
                 a.text = plain_labels(a.text)
             if a.lang == Lang.HI:
                 a.text = hindi_units(a.text)  # after the checks: "24 Months 1 Day to 30 Months" reads as Hindi
+            if a.status == AnswerStatus.ANSWERED:
+                if sess.get("under_18") and (pid := prod.detect_product(cfg, question, search_query)[0]) and (pid in ("credit_card", "lap") or "loan" in pid):
+                    a.text = f"{msg('adults_only', lang.value)}\n\n{a.text}"
+                for line in (third_party.notice(search_query, a.lang), third_party.daily_limit(question, a.text, a.lang)):
+                    if line and line not in a.text:
+                        a.text = f"{a.text.rstrip()}\n\n{line}"
             return a
 
         timings["retrieve"] = round((time.perf_counter() - t) * 1000, 1)
@@ -584,7 +610,8 @@ class Engine:
         continuing = bool(plan and ((want and want.followup) or changes) and agent_loop_on and generation_on and not self.breaker.is_open)
         # The shortcuts below see the question as the model read it (which amount is the deposit, no false age) and
         # answer only when they serve what the customer wants (`can`); "other" goes on to search and generation.
-        asked, question = question, intent.focus(question, want)
+        # Written out first ("three years" → "3 years", "fd of 245355" → "₹245355"), so every shortcut can read them.
+        asked, question = question, intent.focus(deposit_sums.plain(question), want)
         can = lambda shortcut: intent.allows(want, shortcut)  # noqa: E731
         turn_slots = ag.extract_slots_from_text(question, search_query)
         # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
@@ -605,6 +632,13 @@ class Engine:
             is_slot_fu = True
         # A reply to our own question ("2 lakh") stays that reply; any other turn read as "other" is no recalculation.
         aside = continuing or (want is not None and want.kind == "other" and not (is_slot_fu and prev_pending))
+        # "I have ₹15 lakh and want monthly income", "how much to get ₹50,000 a month?": a question of its own, not a new
+        # amount for the FD worked out before.
+        if can("income") and (
+            tool_fastpaths.monthly_income_asked(question, search_query)
+            or tool_fastpaths.income_target_asked(question, search_query, planned=want is not None and want.kind == "monthly_income" and want.deposit is None)
+        ):
+            is_slot_fu = False
         is_slot_fu = is_slot_fu and not aside
         if is_slot_fu:
             eff_slots = ag.merge_slots(prev_slots, turn_slots)
@@ -616,17 +650,43 @@ class Engine:
         def _commit_slots(slots: ag.BankingSlots, pending: ag.PendingClarification | None = None) -> None:
             ag.save_slots(sess, slots, pending)
             sess["_slots_touched"] = True
-            sess["goal"] = None
+            sess["goal"] = sess["deposits"] = None
             if not continuing:
                 sess["plan"] = []  # the last figures now come from a shortcut, which has its own memory (the slots)
 
+        if rate_overview.non_callable_asked(question) and (nc_ans := await rate_overview.non_callable_answer(self.pages, cfg, lang)):
+            return done(nc_ans, "rate_overview.non_callable")
+        # "Tell me about savings accounts", "what types of FD?", "why AU?": the range in tiers, from AU's own pages
+        if not continuing and (show := showcase.asked(asked)) and (show_ans := await showcase.build(self.pages, cfg, show, lang)):
+            if show[0] != "why":
+                sess["account_list"] = "savings" if show[0] == "savings" else None
+            return done(show_ans, "showcase")
+        listed = sess.pop("account_list", None)
+        if (acc_ask := account_list.asked(question, listed)) and (acc_ans := await account_list.answer(self.pages, acc_ask, lang)):
+            sess["account_list"] = acc_ask[0]
+            return done(acc_ans, "account_list")
+
+        # A monthly budget, a salary, a down payment, or "how much do I save?" about the EMIs just shown
+        if features.get("rate_overview", True) and (loan_ans := await loan_sums.answer(self.pages, cfg, asked, search_query, sess, prev_slots, lang)):
+            if shown := next((c.data["inputs"] for c in loan_ans.cards if c.type == "calc_result"), None):
+                about = (sess.get("loan_ask") or {}).get("loan_type") if sess.get("loan_ask_now") else prev_slots.loan_type
+                own_rate = shown["annual_rate_pct"] if tool_fastpaths._PCT.search(asked) else prev_slots.loan_rate_pct
+                _commit_slots(
+                    ag.BankingSlots(product="emi", amount=shown["principal"], tenure_months=float(shown["months"]), loan_rate_pct=own_rate, loan_type=about)
+                )
+            return done(loan_ans, "loan_sums")
+
         # "and in 3 years instead?" after "how much for ₹20 lakh in 5 years?": the same target, another tenure
         last_goal = sess.get("goal")
-        if last_goal and features.get("rate_overview", True) and intent.changes_plan(question, [last_goal]) and (new_months := asked_tenure(question)):
-            said = ag.extract_category(question) or prev_slots.customer_category
+        # or "and in my father's name, he is 68?": the same target and tenure, for a senior citizen
+        new_months = asked_tenure(question)
+        for_other = goal_fastpath.same_goal_for(question, last_goal, ag.extract_category(question) or their_category)
+        if last_goal and features.get("rate_overview", True) and (for_other or (new_months and intent.changes_plan(question, [last_goal]))):
+            said = ag.extract_category(question) or (their_category if for_other else None) or prev_slots.customer_category
+            new_months = new_months or last_goal.get("months")
             ask = goal_fastpath.GoalAsk(last_goal["principal"], last_goal["target"], new_months)
             if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, ask, lang, extra_urls=[p["url"] for p in ranked_pages[:5]], category=said):
-                sess["goal"] = {"principal": ask.principal, "target": ask.target}
+                sess["goal"] = {"principal": ask.principal, "target": ask.target, "months": ask.months}
                 return done(goal_ans, "goal_fastpath.followup")
 
         # A short follow-up to a full FD/RD calculation ("and for senior citizen?", "what about 3 years?") recalculates
@@ -649,7 +709,7 @@ class Engine:
 
         if features.get("rate_overview", True) and not continuing and (claim := rate_overview.claimed_rate(question)):
             who, pages = asked_category(question, search_query), [p["url"] for p in ranked_pages[:5]]
-            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages):
+            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages, question):
                 return done(corrected, "rate_overview.claim")
 
         if features.get("rate_overview", True) and not aside:
@@ -666,6 +726,18 @@ class Engine:
                 cat = their_category
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
+            # Two or more deposits in one question ("₹2 lakh for 3 months and 3 years"), or the same ones for a senior citizen
+            again = deposit_sums.again(asked, sess.get("deposits"), user_cat or cat)
+            if (many := deposit_sums.asked(asked) or again) and (many_ans := await deposit_sums.build(self.pages, cfg, many, lang, cat, urls)):
+                _commit_slots(
+                    ag.BankingSlots(
+                        product=many[0],  # type: ignore[arg-type]
+                        amount=many[1][0][0] if len({p for p, _ in many[1]}) == 1 else None,
+                        customer_category="senior" if cat == "senior" else "regular",
+                    )
+                )
+                sess["deposits"] = {"product": many[0], "pairs": many[1]}
+                return done(many_ans, "deposit_sums")
             if can("compare_products") and (svf_ask := tool_fastpaths.savings_vs_fd_asked(question, search_query)):
                 if svf_ans := await tool_fastpaths.build_savings_vs_fd(
                     self.pages, cfg, svf_ask, question, search_query, lang, extra_urls=urls, trusted_link=tlink
@@ -715,7 +787,7 @@ class Engine:
                 said = ag.extract_category(question) or prev_slots.customer_category
                 if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, goal, lang, extra_urls=urls, category=said):
                     _commit_slots(ag.BankingSlots(product="fd", amount=goal.principal, customer_category=said))
-                    sess["goal"] = {"principal": goal.principal, "target": goal.target}
+                    sess["goal"] = {"principal": goal.principal, "target": goal.target, "months": goal.months}
                     return done(goal_ans, "goal_fastpath")
             # "₹2 lakh a month: how much to deposit?"
             wants_income = want is not None and want.kind == "monthly_income" and want.deposit is None
@@ -744,7 +816,7 @@ class Engine:
                     lang,
                     extra_urls=urls,
                     trusted_link=tlink,
-                    category=said or (prev_slots.customer_category if inc_how else None),
+                    category=said or (prev_slots.customer_category if inc_how or inc_follow else None),
                     followup=inc_follow,
                     mechanics=inc_how,
                 ):
@@ -778,7 +850,10 @@ class Engine:
                 if agent_loop_on:
                     new_s = ag.BankingSlots(product="emi", amount=emi_nr[0], tenure_months=float(emi_nr[1]), loan_type=emi_nr[2])
                     _commit_slots(new_s, ag.PendingClarification(product="emi", missing_fields=["rate"], asked_at_turn=len(history)))
-                    return done(ag.build_clarification(new_s, ["rate"], lang))
+                    ask_rate = ag.build_clarification(new_s, ["rate"], lang)
+                    if emi_nr[2] != "loan":
+                        ask_rate.text = f"{_NO_LOAN_RATE[lang.value]} {ask_rate.text}"
+                    return done(ask_rate)
             if can("rates") and (variant := await rate_overview.fixed_tenure_variant(self.pages, cfg, question, search_query, lang, cat, urls)):
                 return done(variant)
             if can("maturity") and (sav_bal := savings_overview.savings_calc_asked(question, search_query)) is not None:
@@ -787,6 +862,10 @@ class Engine:
                 ):
                     _commit_slots(ag.BankingSlots(product="savings", amount=sav_bal, customer_category="senior" if cat == "senior" else "regular"))
                     return done(sav_ans)
+            if (can("rates") or can("maturity")) and (bulk := rate_overview.bulk_rate_asked(question, search_query)):
+                if asked_tenure(question, search_query) is None and (bulk_ans := await rate_overview.bulk_answer(self.pages, cfg, bulk, None, lang)):
+                    _commit_slots(ag.BankingSlots(product="fd", amount=bulk))
+                    return done(bulk_ans, "rate_overview.bulk")
             if can("rates") and savings_overview.savings_rate_asked(question, search_query):
                 if sav_ans := await savings_overview.build_savings_overview(self.pages, cfg, question, lang, extra_urls=urls, trusted_link=tlink):
                     return done(sav_ans)
@@ -794,6 +873,7 @@ class Engine:
             # "I live in Dubai: which account and FD, and is it taxable?" asks for more than a rate table can say
             beyond_rates = bool(want and want.need == "advise") or (lives_abroad(asked) and not re.search(r"\brates?\b|दर", asked, re.I))
             planned = want is not None and (want.kind == "maturity" or (want.kind == "rates" and want.deposit is not None))
+            planned = planned or deposit_sums.just_a_deposit(asked)
             if (can("maturity") or planned) and (calc := rate_overview.calc_asked(question, search_query, planned=planned)):
                 if calc_ans := await rate_overview.calculate(self.pages, cfg, calc, lang, cat, urls):
                     _commit_slots(
@@ -1039,7 +1119,14 @@ class Engine:
             data = self._quote_row(ev.rows[0], ev.sid_map, lang) if len(ev.rows) == 1 else None
         table_fallback = False
         t0_ = next((t for t in ev.tables if evidence.subject_match(search_query or question, t)), None)
-        if not data and t0_ and getattr(t0_, "hit", False) and getattr(t0_, "overlap", 0) >= 0.3 and _RATE_Q.search(f"{question} {search_query}"):
+        if (
+            not data
+            and t0_
+            and getattr(t0_, "hit", False)
+            and getattr(t0_, "overlap", 0) >= 0.3
+            and _RATE_Q.search(f"{question} {search_query}")
+            and not product_mismatch(f"{search_query} . {question}", f"{t0_.title} {t0_.section} {t0_.heading} {' '.join(t0_.columns)}")
+        ):
             # The wording failed the checks twice, but the question is about a published table that was found: show
             # that table itself (every row cited) under a one-line intro, rather than "couldn't find this".
             data, page_plan, table_fallback = self._table_answer(t0_, ev.sid_of, lang), blk.Plan(), True
@@ -1742,6 +1829,11 @@ _SITUATION = re.compile(
     r"\b(?:kya )?au (?:meri )?(?:madad|help) kar|\bkya karu|मदद कर|क्या करूं|क्या करूँ|क्या करना चाहिए",
     re.I,
 )
+_NO_LOAN_RATE = {
+    "en": "I couldn't find a published AU rate for this loan, so I won't guess one.",
+    "hi": "इस लोन के लिए AU की प्रकाशित दर नहीं मिली, इसलिए अंदाज़ा नहीं लगाऊँगा।",
+    "hinglish": "Is loan ke liye AU ka published rate nahi mila, isliye andaaza nahi lagaunga.",
+}
 _RATE_WORD = re.compile(r"\brates?\b|\bbyaj\b|दर|ब्याज", re.I)
 
 

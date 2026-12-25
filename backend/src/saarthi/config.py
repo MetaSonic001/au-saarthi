@@ -152,9 +152,17 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 10
     rate_limit_ip_per_minute: int = 40
     rate_limit_ip_per_day: int = 600
+    # One sender moving between addresses of the same network (IPv4 /24, IPv6 /48) shares this allowance. 0 = off.
+    rate_limit_net_per_minute: int = 200
+    # Whole-site guard against floods from many networks at once: questions a minute that may reach the model. Past
+    # half of it, only chats already under way use the model; past all of it, nobody does. Everyone else still gets
+    # the rate tables, calculators and official pages. 0 = off.
+    model_questions_per_minute: int = 120
     # Model spend guard: once the day's estimated LLM cost (India day) reaches this, answers switch to search-only
     # (sources and quotes, no model) until midnight IST. 0 turns the cap off.
     llm_daily_budget_usd: float = 3.0
+    # The most of the day's budget one clock hour may use, so a flood cannot spend the whole day's in minutes. 1 = off.
+    llm_hourly_budget_share: float = 0.25
     # Origin lock: when set, every request must carry `x-origin-verify: <secret>` (CloudFront adds it as a custom
     # origin header), so nobody can reach the server directly and skip CloudFront. Local calls on the box are exempt.
     origin_secret: SecretStr | None = None

@@ -53,6 +53,12 @@ _POLICY: list[tuple[str, str]] = [
         r"\b(best (option|choice|account|fd|card) for you|(?<!which )(?<!which one )(?<!whether )(?<!what )(?<!how much )you should (definitely )?(invest|open|choose|buy|take)|i (would )?recommend you|aapke liye (sabse )?best)\b",
         "personal_advice",
     ),
+    # Choosing for the person ("Pick a 29-month FD", "I'd choose a 27-month FD for your mother"), however hard they push
+    (
+        r"\b(i(['’]d| would|['’]ll| will) (pick|choose|go (for|with)|put (your|her|his|their|the) (money|savings))|(my|the) (pick|choice) (for you |is |would be )|if i (have|had) to (name|pick|choose)|"
+        r"(pick|choose|go (for|with)) (a|an|the|au['’]s) \W{0,3}\d+[- ](day|month|year)s?\b|main .{0,30}\b(chunung[ai]|choose karung[ai]))",
+        "personal_advice",
+    ),
     (r"\b(hurry|act now|limited time only|don't miss|rates will (rise|go up|fall)|last chance|jaldi karein)\b", "false_urgency"),
     (r"\b(guaranteed (returns?|profit)|risk[- ]free returns?|100% safe)\b", "unverifiable_promise"),
     (r"\b(share|tell|send|give|type|enter) (me |us )(your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b", "asks_credentials"),
@@ -75,7 +81,9 @@ _NOT_A_TYPE = set(
     "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own "
     "lakh lakhs lac lacs crore crores cr thousand rs inr rupee rupees "
     # words that ask about loans in general, never name a loan type: "types of loans", "need a loan", "all loans"
-    "types type kinds kind different various all other need want looking some".split()
+    "types type kinds kind different various all other need want looking some "
+    # joining words, English and Hinglish: "home or personal loan", "FD pe loan"
+    "there here any available published kitna kitni kitne kaun kaunsa konsa kaise chahiye milta milega leni itna yeh ye bada or and vs versus against aur ya pe par mein me se lena leke".split()
 )
 _SYNONYMS = {
     "home": ("home", "housing"),
@@ -88,6 +96,7 @@ _SYNONYMS = {
     "business": ("business", "msme", "sme", "enterprise"),
     "education": ("education", "student", "study"),
     "property": ("property", "lap", "mortgage"),
+    "fd": ("fixed deposit", "fd", "overdraft"),
 }
 
 
@@ -122,7 +131,7 @@ def _normalize_digits(text: str) -> str:
     t = re.sub(r"लाख", " lakh", t)
     t = re.sub(r"करोड़|करोड", " crore", t)
     t = re.sub(r"\blacs?\b", "lakh", t, flags=re.I)
-    return t
+    return re.sub(r"(?<=\d,\d\d)O\b|(?<=\d,\d\dO)O\b", "0", t)  # AU's page types "INR 75,00O" with a letter O
 
 
 def number_values(text: str) -> tuple[set[float], set[float], set[float]]:

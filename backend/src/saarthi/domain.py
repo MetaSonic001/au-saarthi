@@ -170,6 +170,7 @@ class Answer(BaseModel):
     followups: list[str] = Field(default_factory=list)
     journeys: list[dict[str, str]] = Field(default_factory=list)  # guided journeys offered as a next step: {id, title}
     notices: list[str] = Field(default_factory=list)  # e.g. masked-credential warning
+    question_masked: str | None = None  # set only when something was hidden here: the question as it was kept
     search_results: list[dict[str, str]] = Field(default_factory=list)
     pages: list[PageHit] = Field(default_factory=list)
     conflicts: list[dict[str, Any]] = Field(default_factory=list)

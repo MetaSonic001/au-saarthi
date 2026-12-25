@@ -42,6 +42,26 @@ So serving needs **no GPU**: a nightly update is usually tens of pages, which a 
 If an old build is stuck at full CPU after "Crawl now": restart the API container. Pages already done are kept, and the
 run is marked interrupted.
 
+### What is indexed, and what cannot be
+Every address in AU's site map ends in one of these states (Admin → What Saarthi knows):
+
+| State | Meaning | What to do |
+| --- | --- | --- |
+| Ready | Its text is in the index | Nothing |
+| Not read yet | Found but never downloaded, usually a PDF refused to a plain download | Open it once with `saarthi browser-crawl`, then update |
+| Needs a look | No readable text, usually a scanned PDF | Ask AU for a text version, or run OCR and have a person check the figures |
+| Not counted | Repeats another page, is empty on AU's own site, or no longer exists | Nothing; it is tried again at each update |
+
+A page can be ready with one passage withheld (it looked like planted instructions or a request for a secret). Check
+those under Website issues → Passages withheld.
+
+**Routine for the EC2 server**
+1. *Each night:* only changed pages, plus the rate pages. This needs AU to allow-list the server's Elastic IP.
+2. *Until then:* a person captures on a laptop with `saarthi browser-crawl`, indexes there, exports a snapshot, imports
+   it on the server and restarts `api`. Do this at least weekly, and on the day AU changes a rate.
+3. *After every update:* look at Needs a look, compare the "effective from" date with AU's page, run
+   `saarthi eval-scenarios`, and keep the previous snapshot for rollback.
+
 ## Rollback
 | What | How |
 | --- | --- |

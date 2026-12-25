@@ -45,9 +45,9 @@ function answer(over: Partial<Answer> = {}): Answer {
 }
 
 const api = { event: vi.fn(), feedback: vi.fn(), pageFeedback: vi.fn().mockResolvedValue(undefined) } as any;
-function show(a: Answer, note?: string) {
+function show(a: Answer) {
   const root = document.createElement("div");
-  render(h(Message, { answer: a, lang: "en", api, sessionId: "s", onAsk: () => undefined, onPreview: () => undefined, pageUrl: "https://example.test/", voiceOut: false, note }), root);
+  render(h(Message, { answer: a, lang: "en", api, sessionId: "s", onAsk: () => undefined, onPreview: () => undefined, pageUrl: "https://example.test/", voiceOut: false }), root);
   return root;
 }
 
@@ -161,7 +161,7 @@ describe("calculator", () => {
 
 describe("notices", () => {
   it("show on the reply they belong to and not on later replies", () => {
-    const first = show(answer(), "We removed a confidential number before sending.");
+    const first = show(answer({ notices: ["We hid your confidential details before they were processed."] }));
     expect(first.querySelector(".notice")?.textContent).toContain("confidential");
     const later = show(answer());
     expect(later.querySelector(".notice")).toBeNull();

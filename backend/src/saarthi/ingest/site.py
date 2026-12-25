@@ -84,7 +84,10 @@ class SiteRules:
         return True, ""
 
     def is_trusted_link(self, url: str) -> bool:
-        host = (urlsplit(url).hostname or "").lower()
+        try:
+            host = (urlsplit(url).hostname or "").lower()
+        except ValueError:  # not a link at all ("https://[cybercrime.gov.in"): untrusted, never an error
+            return False
         return host in self.allowed_hosts or host in self.host_aliases or host == self.canonical_host
 
     def authority_for(self, url: str) -> tuple[float, list[str]]:

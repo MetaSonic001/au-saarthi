@@ -1,4 +1,4 @@
-from saarthi.api.admin import _pct, _product_interest, _quality
+from saarthi.api.admin import _by_day, _pct, _product_interest, _quality
 
 
 def test_product_interest_reads_url_strings_and_dicts():
@@ -7,9 +7,11 @@ def test_product_interest_reads_url_strings_and_dicts():
         ("answered", 1, True, None, ["https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"]),
         ("answered", 1, True, None, [{"url": "https://www.au.bank.in/personal-banking/savings-account/x"}]),
         ("answered", 1, True, None, ["https://www.au.bank.in/blogs/fd-premature-closure"]),
+        ("answered", 1, True, None, ["https://www.au.bank.in/pdfs/some-form.pdf"]),
+        ("answered", 1, True, None, ["https://www.au.bank.in/notice-board-language/rates/English.pdf"]),
     ]
     areas = {x["area"]: x["count"] for x in _product_interest(rows)}
-    assert areas == {"Fixed Deposit": 2, "Savings Account": 1, "Blog Articles": 1}
+    assert areas == {"Fixed Deposit": 2, "Savings Account": 1, "Blog Articles": 1, "Notices and documents": 2}
 
 
 def test_quality_rates_and_percentiles():
@@ -31,3 +33,19 @@ def test_page_questions_from_the_page_itself():
         NS(section="", sentences=[s("Can I break my FD before maturity?"), s("How is interest paid on a Pay-out FD?")]),
     ]
     assert page_questions(chunks) == ["Can I break my FD before maturity?", "What is a Tax Saving FD?", "How is interest paid on a Pay-out FD?"]
+
+
+def test_questions_a_day_in_indian_time_with_quiet_days():
+    from datetime import UTC, datetime
+
+    now = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+    rows = [
+        (datetime(2026, 12, 23, 19, 0), "answered"),  # 00:30 on the 24th in India
+        (datetime(2026, 12, 24, 9, 0, tzinfo=UTC), "not_found"),
+        (datetime(2026, 12, 22, 9, 0, tzinfo=UTC), "redirected"),
+        (datetime(2026, 11, 1, 9, 0, tzinfo=UTC), "answered"),
+    ]
+    got = _by_day(rows, 3, now)
+    assert [d["day"] for d in got] == ["2026-12-22", "2026-12-23", "2026-12-24"]
+    assert got[0]["team"] == 1 and sum(got[1][k] for k in ("answered", "team", "missed")) == 0
+    assert got[2] == {"day": "2026-12-24", "answered": 1, "team": 0, "missed": 1}

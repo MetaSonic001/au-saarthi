@@ -22,6 +22,7 @@ KILL = Gauge("saarthi_generation_enabled", "1 if generation is enabled, 0 if sea
 BREAKER = Gauge("saarthi_breaker_open", "1 if the automatic breaker has forced search-only mode")
 BUDGET_CAPPED = Counter("saarthi_budget_capped_total", "Questions answered search-only because the daily LLM budget was used up")
 RATE_LIMITED = Counter("saarthi_rate_limited_total", "Requests rejected by rate limiting")
+MODEL_HELD = Counter("saarthi_model_held_total", "Questions answered without the model to protect the service", ["why"])
 
 
 def _norm(model: str) -> str:
