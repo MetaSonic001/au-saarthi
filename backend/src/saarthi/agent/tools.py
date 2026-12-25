@@ -51,6 +51,7 @@ _DEPOSIT_RATE_FIELDS = (
     "nominal_rate_pct",
     "single_fd_rate_pct",
 )
+_EXPLICIT_DAYS_RE = re.compile(r"\b\d+\s*(?:days?|din|दिन)\b", re.I)
 _LOAN_RATE_GATED_TOOLS = frozenset({"calc_emi", "calc_loan_eligibility", "calc_loan_prepayment"})
 _LOAN_RATE_FIELDS = ("annual_rate_pct", "rate_pct")
 _TRACEABLE_CONSTANTS: frozenset[float] = frozenset({0, 1, 2, 3, 4, 6, 7, 10, 12, 30, 31, 52, 100, 360, 365, 366, 1000, 100000, 10000000})
@@ -408,6 +409,14 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
             f"No published {category} {product.upper()} rate table was found in the indexed AU pages.",
             error="rate_not_found",
         )
+
+    # Whole-year snap: if the LLM converted e.g. "3 years" / "3 साल" to 1096 days (3 × 365.25) instead of 36 months,
+    # snap back to exact months so it never drifts into the "36 months 1 day to 45 months" band.
+    if tenure_days is not None and tenure_months is None and not _EXPLICIT_DAYS_RE.search(ctx.question or ""):
+        approx_years = round(tenure_days / 365.25)
+        if 1 <= approx_years <= 10 and abs(tenure_days - approx_years * 365.25) <= 2.0:
+            tenure_months = float(approx_years * 12)
+            tenure_days = None
 
     row: jr.RateRow | None = None
     if tenure_days is not None:

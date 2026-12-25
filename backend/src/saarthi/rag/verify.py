@@ -88,6 +88,9 @@ _SYNONYMS = {
     "business": ("business", "msme", "sme", "enterprise"),
     "education": ("education", "student", "study"),
     "property": ("property", "lap", "mortgage"),
+    "xpress": ("xpress", "xpress loan", "smartloan", "smart loan", "insta loan", "instaloan"),
+    "smartloan": ("smartloan", "smart loan", "xpress", "xpress loan"),
+    "smart": ("smartloan", "smart loan", "xpress", "xpress loan"),
 }
 
 

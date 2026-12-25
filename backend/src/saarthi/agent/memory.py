@@ -116,6 +116,25 @@ def is_multi_part(text: str) -> bool:
     return bool(_MULTI_PART.search(text or ""))
 
 
+def prior_verified_inr(turns: list[dict[str, Any]] | None) -> set[float]:
+    """Extract only rupee amounts (>= ₹100) from earlier verified, answered turns.
+
+    Used strictly on explicit memory-recall turns so prose recall of a previously verified figure
+    isn't falsely rejected, without ever loosening rate/percentage provenance checks.
+    """
+    if not turns:
+        return set()
+    from saarthi.rag.verify import number_values
+
+    out: set[float] = set()
+    for t in turns:
+        if not isinstance(t, dict) or t.get("status") != "answered" or not t.get("verified"):
+            continue
+        _, inr, _ = number_values(str(t.get("a") or ""))
+        out.update(v for v in inr if v >= 100)
+    return out
+
+
 def should_skip_shortcut(text: str, *, has_history: bool) -> bool:
     if not has_history:
         return False

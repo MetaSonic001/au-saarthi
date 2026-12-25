@@ -174,3 +174,89 @@ def test_pii_guard_tier3_mock_policy_and_reversible_person() -> None:
         assert "[PERSON_1]" not in rev.restore("Hi [PERSON_1]")
 
     asyncio.run(_run())
+
+
+def test_whole_year_tenure_days_snap_and_explicit_days() -> None:
+    """Whole-year drift (e.g. 3*365.25 = 1096 days) must snap to 36 months unless user asked for days."""
+    from types import SimpleNamespace
+
+    from saarthi.agent.ledger import EvidenceLedger
+    from saarthi.agent.tools import ToolContext, _run_lookup_rate
+    from saarthi.rag import rate_tables as rtab
+
+    seen: list[tuple[str, float | int]] = []
+
+    class _FakeTable:
+        effective = "01 Jan 2026"
+        url = "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+        variant = "retail"
+        rows = []
+        yields = {}
+
+        def at_days(self, d: int):
+            seen.append(("days", d))
+            return None
+
+        def at(self, m: float):
+            seen.append(("months", m))
+            return None
+
+        def compounding(self, row):
+            return 4
+
+    async def _run() -> None:
+        orig_tables = rtab.tables_for
+        orig_pick = rtab.pick
+        rtab.tables_for = lambda *_a, **_kw: asyncio.sleep(0, result=[_FakeTable()])  # type: ignore[assignment]
+        rtab.pick = lambda *_a, **_kw: _FakeTable()  # type: ignore[assignment]
+        try:
+            ctx_yr = ToolContext(reader=SimpleNamespace(), retriever=SimpleNamespace(), cfg={}, ledger=EvidenceLedger(), question="मेरी उम्र 65 साल है। 3 साल की FD पर क्या ब्याज?")
+            await _run_lookup_rate({"product": "fd", "tenure_days": 1096, "category": "senior"}, ctx_yr)
+            assert seen[-1] == ("months", 36.0)
+
+            ctx_days = ToolContext(reader=SimpleNamespace(), retriever=SimpleNamespace(), cfg={}, ledger=EvidenceLedger(), question="What is the FD rate for 1096 days?")
+            await _run_lookup_rate({"product": "fd", "tenure_days": 1096, "category": "regular"}, ctx_days)
+            assert seen[-1] == ("days", 1096)
+        finally:
+            rtab.tables_for = orig_tables  # type: ignore[assignment]
+            rtab.pick = orig_pick  # type: ignore[assignment]
+
+    asyncio.run(_run())
+
+
+def test_xpress_smartloan_synonym_and_bulk_rate_no_chooser() -> None:
+    from saarthi.agent import state as ag_state
+    from saarthi.rag.verify import product_mismatch
+
+    assert product_mismatch("What is AU credit card Xpress Loan interest rate?", "SMARTLoan on AU Credit Card charges 15% p.a.") is None
+    assert product_mismatch("What is AU credit card SmartLoan interest rate?", "Xpress Loan terms and conditions") is None
+    assert product_mismatch("What is AU Bank boat loan rate?", "Gold loan rates start at 9.5%") == "boat loan"
+
+    slots = ag_state.BankingSlots(product="fd", amount=50_000_000.0)
+    assert ag_state.missing_slots_for("What are the FD interest rates for a 5 crore deposit?", slots, is_followup=False) == []
+
+
+def test_prior_verified_inr_and_pii_gap_regressions() -> None:
+    from saarthi.agent import memory as mem
+    from saarthi.security import pii
+
+    turns = [
+        {"status": "answered", "verified": True, "a": "At 7.25% p.a., ₹3,00,000 grows to ₹3,46,362."},
+        {"status": "not_found", "verified": False, "a": "Could not verify ₹9,99,999 at 12%."},
+        {"status": "answered", "verified": False, "a": "Unverified ₹7,77,777."},
+    ]
+    inr = mem.prior_verified_inr(turns)
+    assert 300000.0 in inr and 346362.0 in inr
+    assert 999999.0 not in inr and 777777.0 not in inr
+    assert 7.25 not in inr  # rates are NEVER added to trusted prose recall pool
+
+    assert mem.should_skip_shortcut("And what would I get on the same FD, and remind me what I told you I wanted to avoid in my first message?", has_history=True)
+
+    # Gap & trap regressions from 28-case stress test
+    assert "452211" not in pii.mask("OTP after 5000 debited is 452211").text
+    assert "5000" in pii.mask("OTP after 5000 debited is 452211").text
+    assert "742" not in pii.mask("742 is written near my card cvv").text
+    assert "5678" not in pii.mask("5678 I typed as my mpin").text
+    assert "sunshine" not in pii.mask("my password for login is sunshine").text
+    assert "500000" in pii.mask("I lost 500000 after sharing the OTP").text
+    assert "250000" in pii.mask("I paid 250000 and got no OTP").text

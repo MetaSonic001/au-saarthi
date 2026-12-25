@@ -76,6 +76,8 @@ Answer the QUESTION using ONLY the SOURCES. Rules:
    A general statement covers the specific case: receiving money "from abroad" includes the USA; say yes, then what to check.
    A charge or limit that differs by variant or size: give the full range from lowest to highest, or each variant the
    sources state. A charge that applies only after some days or above some amount: say that condition first.
+   For premature FD closure or withdrawal questions, include every key threshold stated in the sources (such as any
+   minimum lock-in / no-interest period in days as well as the penalty %).
 4. If two sources disagree, give both values with their page names; prefer the source marked "authoritative".
    A product page or PDF document wins over a "blog post" for rates, fees and limits. Quote a figure from a blog post
    only when no other source gives it, and then say it is from a blog article dated <updated>, and may have changed.

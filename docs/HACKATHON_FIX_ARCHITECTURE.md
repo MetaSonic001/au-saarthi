@@ -120,7 +120,7 @@ flowchart TB
 ```
 Turn N Prompt Context (~260–420 tokens total, vs growing unboundedly):
 ┌────────────────────────────────────────────────────────────────┐
-│ [CACHEABLE STATIC PREFIX] System + Style + Tool Schemas        │ ← vLLM prefix cache / APC (huge latency & compute savings!)
+│ [CACHEABLE STATIC PREFIX] System + Style + Tool Schemas        │ ← OpenAI prompt caching (lower latency & token cost!)
 ├────────────────────────────────────────────────────────────────┤
 │ Tier 1: Typed SessionState (~90 tokens, exact JSON)            │
 │   active_person: "self"                                        │
@@ -143,16 +143,16 @@ Turn N Prompt Context (~260–420 tokens total, vs growing unboundedly):
 ```
 
 ### How Compaction Works (Cost-Minimal & Fast)
-1. **Piggyback Tier-1 extraction into the existing `understand` call** (fast open-weight tier — e.g. `Qwen3-4B`/`gpt-oss-20b` in-VPC; `gpt-5.4-nano` dev only) — **zero extra LLM calls**: emit `preferences`, `avoid_products`, `mentioned_products`, `memory_ref: bool` (true when query says *"earlier"*, *"first message"*, *"same"*, *"remind me"*), and `is_multi_part: bool`. Fix `people.py` to accept comma-formatted Indian numbers (`1,00,000`) inside multi-intent intros.
-2. **Async Background Compaction for Tier 2**: Whenever `len(uncompacted_turns) > 3`, spawn a deferred background task (`rt.defer(...)`) using the fast open-weight tier (~350 input / ~100 output tokens, zero external API cost in-VPC) to merge the oldest turn into `session.summary` (hard-capped at 160 tokens, preserving exact rupee amounts, product names, user constraints, and open questions). Zero added latency on the user's reply!
+1. **Piggyback Tier-1 extraction into the existing `understand` call** (OpenAI fast tier: `gpt-5.4-nano`) — **zero extra LLM calls**: emit `preferences`, `avoid_products`, `mentioned_products`, `memory_ref: bool` (true when query says *"earlier"*, *"first message"*, *"same"*, *"remind me"*), and `is_multi_part: bool`. Fix `people.py` to accept comma-formatted Indian numbers (`1,00,000`) inside multi-intent intros.
+2. **Async Background Compaction for Tier 2**: Whenever `len(uncompacted_turns) > 3`, spawn a deferred background task (`rt.defer(...)`) using OpenAI `gpt-5.4-nano` (~350 input / ~100 output tokens) to merge the oldest turn into `session.summary` (hard-capped at 160 tokens, preserving exact rupee amounts, product names, user constraints, and open questions). Zero added latency on the user's reply!
 3. **Deterministic Memory Recall**: If `memory_ref == true` or `is_multi_part == true`, **skip all fastpath shortcuts** (`rate_overview`, `savings_overview`) so `m8_recall_all` answers *both* the personal FD calc AND the recalled constraint.
 4. **Tiered Model Routing + Prompt Caching** (*"cheapest but best"*):
    - **Fix `config.py:48` `llm_prices`** immediately to include `gpt-5.6-luna`, `gpt-5.4-nano`, `gpt-5.4-mini`, `gpt-6-luna`, and compute `cached_tokens` at cache-read rate!
    - **Order prompt messages for max cache hits**: keep immutable instructions + rules + tool schemas strictly first; put volatile `QUESTION`, `SOURCES`, `SESSION_STATE`, `SUMMARY`, `LAST_3_TURNS` **after** the static prefix.
    - **Dynamic model tiering**:
      - Tier 0 (0 tokens, <200 ms): deterministic calculators, rate tables, card matrix, secure redirects.
-     - Tier 1 (fast open-weight tier, e.g. `gpt-oss-20b` / `Qwen3-4B-Instruct` via vLLM): `understand` IR, memory compaction, simple 1-fact FAQ answers (with automatic escalation to Tier 2 if verifier fails once!).
-     - Tier 2 (primary open-weight tier, e.g. `gpt-oss-120b` / `Qwen3-32B` via vLLM): complex multi-tool advice, comparisons, multi-part memory recall, Hindi/Hinglish prose nuance.
+     - Tier 1 (OpenAI fast tier: `gpt-5.4-nano`): `understand` IR, memory compaction, fallback answers (with automatic escalation to Tier 2 if verifier fails once!).
+     - Tier 2 (OpenAI answer tier: `gpt-5.6-luna`): complex multi-tool advice, comparisons, multi-part memory recall, Hindi/Hinglish prose nuance.
      - **Estimated target cost:** `<$0.0004–$0.0012 / turn` with 40–60% of traffic on Tier 0/1 + prompt caching.
 
 ---
@@ -268,9 +268,9 @@ Extending [BENCHMARK_ARCHITECTURE.md](file:///Volumes/ddrive/au-saarthi/docs/BEN
    - Switch local/prod Qdrant to server mode (`SAARTHI_QDRANT_URL`).
 3. **Phase 2 — 3-Tier Memory, Async Compaction & Rich Answer Envelope (1–2 days):**
    - Upgrade `SessionState` (`preferences`, `avoid_products`, `memory_ref`, `is_multi_part`) inside existing `understand` call; fix `people.py` Indian-comma salary extraction inside multi-intent intros; block avoided-product CTAs.
-   - Add async fast-tier rolling summary compaction (≤160 tokens, in-VPC open-weight model).
+   - Add async fast-tier rolling summary compaction (≤160 tokens, OpenAI `gpt-5.4-nano`).
    - Upgrade `AGENT_SYSTEM` to emit `AnswerEnvelope` (`table`, `comparison`, `conditions`, `calc_result`, `action_ids`, `followups`).
-   - Reorder prompt prefix for vLLM automatic prefix caching + Tier-1/Tier-2 model routing.
+   - Reorder prompt prefix for OpenAI automatic prompt caching + Tier-1/Tier-2 model routing.
 4. **Phase 3 — Truthful Benchmark Harness & Gates (2 days):**
    - Implement O1/O2 independent oracles (zero production imports), `parity_v2` (450 cases), `cards_edu_v1`, `memory_v1`, `ux_contract_v1`, mutation suite (≥98% kill), and paired bootstrap comparison vs closed-book & naive RAG.
    - Wire into CI release gate + local hackathon scoreboard.
@@ -302,7 +302,7 @@ Grounded directly in `UC1_AI_Discovery_Conversational_Search_Assistant3b2aaca.pd
 | **Layered injection / jailbreak defense** (T4) | Document known limits; protect against prompt injection, jailbreak, data leak, abuse. | Scope `implausible_deposit_rate` off `/credit-cards/` & `/loans/` (keeps injection/credential checks strict!). Never disable document scanning globally — classify AGM/CVV educational pages as `review_only` instead of dropping safety. |
 | **Multilingual & voice parity** (T3) | EN, HI, Hinglish (typos, colloquial, mixed-script); voice in (TTS optional); **consistent quality across languages**. | Canonical EN IR forces identical routing/calculator/rupee values across all 3 languages. Parity gap gate ≤ 2%, **0 rupee mismatches**. |
 | **Embeddable, accessible, lightweight UI** (T5) | Small script/npm widget, minimal page impact, mobile-responsive, accessible, guided journeys, branding config. | Reuse existing `Cards.tsx` blocks (`table`, `comparison`, `calc_result`, `conditions`). Keep gzip bundle ≤ 60 KB (currently `57.45 KB` — lazy-load calculators/i18n to bring back toward ~40 KB!). |
-| **Secure versioned APIs & AWS cloud ops** (T5, T6) | Versioned APIs, rollback, horizontal scaling, queueing, caching, rate limits, monitoring, **cost/interaction**, separate envs, HA/DR. | Self-hosted inside AU VPC (`ap-south-1`): Qdrant server, PostgreSQL, Valkey, open-weight vLLM endpoint, real cost-per-interaction tracking (zero external/closed-source SaaS). |
+| **Secure versioned APIs & AWS cloud ops** (T5, T6) | Versioned APIs, rollback, horizontal scaling, queueing, caching, rate limits, monitoring, **cost/interaction**, separate envs, HA/DR. | Self-hosted inside AU VPC (`ap-south-1`): Qdrant server, PostgreSQL, Valkey, real cost-per-interaction tracking (approved OpenAI API for LLM + STT only; zero other external/closed-source SaaS). |
 | **Required Benchmark & Results** (§6, §7) | Reproducible dataset, methodology, sample size, limitations, human eval + all 9 metrics (correctness, citation, retrieval, completeness, hallucination, refusal/escalation, latency, language parity, concurrency). | Covered by Suites S1–S7 + Trust Certificate (§7) + [BENCHMARK_ARCHITECTURE.md](file:///Volumes/ddrive/au-saarthi/docs/BENCHMARK_ARCHITECTURE.md). |
 
 ---
@@ -340,7 +340,7 @@ Grounded directly in `UC1_AI_Discovery_Conversational_Search_Assistant3b2aaca.pd
 | Option | Notes | Multilingual / Banking Nuance | Latency (top 10–12 × 512 chars) | Verdict |
 |---|---|---|---|---|
 | **1. `BAAI/bge-reranker-v2-m3` (int8 ONNX)** *(Recommended Primary)* | Open-source | **Best commercial-safe open-source multilingual cross-encoder** (100+ langs incl. HI/EN) | **~250–650 ms** CPU *(top-10 × 512 chars — NOT 32 × 1500!)* / **~35 ms** GPU | **Best auditable dedicated reranker** once logits are sigmoid-normalized! |
-| **2. Self-hosted open-weight Listwise Reranker** (`Qwen3-4B-Instruct` or `gpt-oss-20b` via vLLM) | Open-source | Strongest variant discrimination (*Zenith+* vs *Vetta*, *30m1d–36m* vs *36m1d–45m*, Hinglish!) | **~150–350 ms** on existing in-VPC vLLM GPU | Best **conditional Stage-2** when Stage-1 margin is ambiguous (zero extra model server if reusing fast-tier LLM!) |
+| **2. OpenAI Fast-Tier Listwise Reranker** (`gpt-5.4-nano`, approved exception) | Approved LLM | Strongest variant discrimination (*Zenith+* vs *Vetta*, *30m1d–36m* vs *36m1d–45m*, Hinglish!) | **~150–350 ms** API call | Best **conditional Stage-2** when Stage-1 margin is ambiguous (zero extra model server!) |
 | **3. `fast` (cosine + Devanagari-fixed lexical)** | In-house (0 deps) | Weak on subtle card comparisons | **~5 ms** CPU | Always runs as **Stage-1 pre-filter** before cross-encoder |
 | `jina-reranker-v2-base-multilingual` | Self-hosted | Lightweight (278M) | ~180–400 ms CPU | Skip for prod; stick with `BAAI/bge-reranker-v2-m3` |
 
@@ -350,7 +350,7 @@ Grounded directly in `UC1_AI_Discovery_Conversational_Search_Assistant3b2aaca.pd
 Query (EN / HI / Hinglish)
    │
    ▼
-[Canonical EN IR via self-hosted fast open-weight LLM (e.g. Qwen3-4B / gpt-oss-20b)]
+[Canonical EN IR via OpenAI fast tier (`gpt-5.4-nano`)]
    │  → product_ids, doc_type, tenure_days, category, memory_ref, avoid_products
    ▼
 [Stage 1: Self-Hosted Qdrant Hybrid (Apache-2.0) + Payload Pre-Filter]   (~15–30 ms)

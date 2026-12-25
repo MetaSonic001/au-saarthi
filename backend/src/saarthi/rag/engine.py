@@ -834,11 +834,22 @@ class Engine:
                     if st := rate_overview.stance(question, want.kind if want else None):
                         overview.text = f"{rate_overview.STANCE_LEAD[st][lang.value]}\n\n{overview.text}"
                     return done(overview, "rate_overview.build")
+            # Bulk FD (≥ ₹3 Cr): never fall into missing-tenure chooser for a rate question; return AU's cited bulk table.
+            if (
+                (can("rates") or can("maturity"))
+                and turn_slots.product == "fd"
+                and turn_slots.amount is not None
+                and turn_slots.amount >= rate_tables.RETAIL_FD_MAX_EXCLUSIVE
+                and not re.search(r"\b(dicgc|insur\w*|safe|tds|tax|premature|penalt\w*|loan\s+against|overdraft)\b", question, re.I)
+            ):
+                if bulk := await rate_overview.bulk_answer(self.pages, cfg, turn_slots.amount, turn_slots.tenure_months, lang):
+                    _commit_slots(ag.BankingSlots(product="fd", amount=turn_slots.amount, tenure_months=turn_slots.tenure_months))
+                    return done(bulk, "rate_overview.bulk")
 
         # Wave 2B: Multi-turn slot follow-ups & missing-slot clarifications (works offline & EN/HI/Hinglish).
         # Asking back is the fallback for when no model is reading: the agent answers with a usual tenure and says so.
         ask_back = want is None or not generation_on or self.breaker.is_open
-        if agent_loop_on and features.get("rate_overview", True) and not aside:
+        if agent_loop_on and features.get("rate_overview", True) and not aside and not skip_shortcut:
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
             if is_slot_fu and eff_slots.product:
@@ -992,8 +1003,10 @@ class Engine:
             llm_ok = True
             if not data.get("answerable"):
                 if first is None and (more := await self._look_for(data.get("missing") or search_query, chunks)):
+                    if named_cards:
+                        more = card_catalog.filter_card_chunks(more, named_cards) or more
                     first, chunks = (None, None, None, ev), more
-                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features)
+                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features, category=category)
                     data, feedback, attempts = None, None, attempt + 2
                     continue
                 break
@@ -1036,8 +1049,10 @@ class Engine:
                 # Corrective search: the answer says what the pages found do not state ("the annual fee"). AU often states it
                 # on another page (the charges PDF), so that one thing is searched for before telling the customer it is missing.
                 if first is None and (more := await self._look_for(data.get("missing"), chunks)):
+                    if named_cards:
+                        more = card_catalog.filter_card_chunks(more, named_cards) or more
                     first, chunks = (data, vres, page_plan, ev), more
-                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features)
+                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features, category=category)
                     data, feedback, attempts = None, None, attempt + 2
                     continue
                 break
@@ -1678,6 +1693,7 @@ class Engine:
                 "search": str(sess.pop("_last_search", question))[:300],
                 "a": re.sub(r"\[\d+\]", "", ans.text)[:400],
                 "status": ans.status.value,
+                "verified": bool(ans.verified),
             }
         )
         slots_touched = bool(sess.pop("_slots_touched", False))

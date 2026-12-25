@@ -455,6 +455,10 @@ class AgentRunner:
         )
         outcome = AgentOutcome()
         repairs_done = 0
+        from saarthi.agent import memory as _mem
+
+        recall_inr = _mem.prior_verified_inr(history) if _mem.has_memory_ref(question) else set()
+        own_figures = customer_figures(ctx) | recall_inr
 
         for step in range(self.max_steps):
             if time.monotonic() - t0 > self.total_timeout_s:
@@ -514,7 +518,7 @@ class AgentRunner:
                     # hand back to the standard search-and-answer path.
                     if (
                         CITE_S.search(res.text or "")
-                        and (direct := self._finalize(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))) is not None
+                        and (direct := self._finalize(res.text, ledger, question, lang, trusted_link, search_query, own_figures)) is not None
                     ):
                         outcome.answer = direct
                         outcome.reason = "direct"
@@ -522,7 +526,7 @@ class AgentRunner:
                     outcome.fell_back = True
                     outcome.reason = "no_tool_calls"
                     return outcome
-                ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))
+                ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query, own_figures)
                 if ans is not None:
                     outcome.answer = ans
                     return outcome
@@ -623,7 +627,7 @@ class AgentRunner:
                 timeout=10.0,
             )
             outcome.llm_results.append(final_res)
-            ans = self._finalize(final_res.text, ledger, question, lang, trusted_link, search_query)
+            ans = self._finalize(final_res.text, ledger, question, lang, trusted_link, search_query, own_figures)
             if ans is not None:
                 outcome.answer = ans
                 outcome.reason = "max_steps_synthesized"
