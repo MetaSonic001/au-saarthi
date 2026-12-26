@@ -346,3 +346,8 @@ def test_tenure_comparison_for_an_amount_uses_each_rows_own_rate() -> None:
     assert by_label["2 years"] == "7.00%"  # 18 months 1 day to 24 months, not the highest band
     assert any(c.type == "fd_calculator" and c.data["amount"] == 100000 for c in a.cards)
     assert all(r["cells"][0]["cite"] for r in cmp_card.data["rows"])
+
+
+def test_plain_hinglish_advice_is_not_thrown_away() -> None:
+    """A sentence of everyday Hindi in Roman letters shares no words with AU's English pages. It must not be rejected for that."""
+    assert _check("AU Royale aapki beti ki padhai ke liye har mahine bachat karne ka seedha tareeka hai [S1].", lang="hinglish") == []

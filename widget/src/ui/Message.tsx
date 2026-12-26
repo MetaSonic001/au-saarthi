@@ -24,7 +24,7 @@ interface Props {
   voiceOut?: boolean;
   autoSpeak?: boolean;
   /** Start a guided journey ("goals" = show the list of journeys). */
-  onJourney?: (id: string) => void;
+  onJourney?: (id: string, known?: Record<string, string>) => void;
   /** A finished journey's result, shown as a new reply. */
   onJourneyResult?: (a: Answer) => void;
   /** "Opens on AU's official site" is said once per chat, under the first start button. */
@@ -498,7 +498,7 @@ export function Message({
 
       {plan.journey ? (
         <div class="followups journey-offers">
-          <button type="button" class="chip journey" onClick={() => onJourney(plan.journey!.id)}>
+          <button type="button" class="chip journey" onClick={() => onJourney(plan.journey!.id, plan.journey!.known)}>
             <span class="tag">{t("guided", L)}</span> {plan.journey.title}
           </button>
         </div>

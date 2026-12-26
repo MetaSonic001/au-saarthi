@@ -10,6 +10,7 @@ const FEATURE: Record<string, [string, string]> = {
   voice_input: ["Voice questions", "The microphone in the chat"],
   voice_output: ["Read answers aloud", "The speaker button on answers"],
   answer_cache: ["Reuse recent answers", "Faster and cheaper for repeated questions; cleared whenever content changes"],
+  pii_model: ["Hide names and addresses", "A small model on our own server also hides names, addresses and birth dates. Off: OTPs, PINs, card, Aadhaar, PAN, phone and account numbers are still hidden by fixed rules"],
   auto_breaker: ["Pause answers automatically on errors", "Switches to search results if the AI service keeps failing"],
 };
 const usd = (v?: number | null, dp = 2) => (v == null ? "–" : `$${v.toFixed(dp)}`);

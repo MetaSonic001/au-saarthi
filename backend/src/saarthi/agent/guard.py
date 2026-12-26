@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from saarthi.security import pii
+from saarthi import privacy as pii
 from saarthi.security.injection import detect
 
 

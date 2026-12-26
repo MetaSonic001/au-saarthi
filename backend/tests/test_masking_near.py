@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from saarthi.security import pii
+from saarthi import privacy as pii
 
 CASES = json.loads((Path(__file__).parent / "data" / "masking_cases.json").read_text(encoding="utf-8"))
 

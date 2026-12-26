@@ -37,6 +37,7 @@ const DEFAULT_PROMPTS: Record<Lang, string[]> = {
 function localizedError(err: unknown, lang: Lang): string {
   if (err instanceof ApiError) {
     if (err.code === "rate_limit" || err.status === 429) return t("errRateLimit", lang);
+    if (err.status === 503) return t("errBusy", lang);
     if (err.code === "timeout" || err.status === 504) return t("errTimeout", lang);
     if (err.code === "network" || err.status === 0) return t("errNetwork", lang);
     if (err.code === "journey") return t("errJourney", lang);
@@ -403,7 +404,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const firstStartTurn = turns.find((x) => x.answer?.actions.some((b) => b.kind !== "channel" && b.role === "start"))?.id;
   const journeyItems = (cfg?.journeys ?? []).map((j) => ({ id: j.id, title: typeof j.title === "string" ? j.title : j.title[lang] ?? j.title.en }));
 
-  async function startJourney(id: string) {
+  async function startJourney(id: string, known: Record<string, string> = {}) {
     if (busy) return;
     stopSpeaking();
     const rid = Math.random().toString(36).slice(2);
@@ -415,6 +416,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     api.event("journey_start", "", sid, id);
     try {
       const card = await api.journeyCard(id, lang);
+      card.data.known = known;
       setTurns((ts) => [...ts, { id: rid + "u", role: "user", text: card.title }, { id: rid, role: "assistant", text: "", answer: localAnswer(card, card.data.intro || "") }]);
     } catch (e) {
       setTurns((ts) => [...ts, { id: rid, role: "assistant", text: "", error: localizedError(e, lang) }]);

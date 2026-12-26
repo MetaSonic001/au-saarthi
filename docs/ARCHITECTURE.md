@@ -105,3 +105,29 @@ Rate and calculation answers follow [ANSWER_STANDARD.md](ANSWER_STANDARD.md):
 - generic widget renderers.
 
 The investigation, benchmark and results are in [ANSWER_QUALITY_REPORT.md](ANSWER_QUALITY_REPORT.md).
+
+## The advisor
+
+Search answers "what does AU's page say about X". It cannot answer "which card suits my trip", because no page compares them.
+Four small parts do that:
+
+- **Product map and fact sheets** (`factsheets/`, `data/product_tree.yaml`): department → family → product → facts (fee, forex, lounge,
+  who can get it). The model reads each product page once, after a crawl, and only when the page changed. Code keeps a fact only
+  when its sentence is on the page and holds every figure in it, and checks again before each use. `list_products` compares all
+  products of a kind from these sheets in one step.
+- **Aim** (`session["aim"]`): a line of what the customer is trying to get done, rewritten with each message. "I have ₹15 lakh saved too"
+  after a home-loan question is read as the down payment.
+- **Next step, chosen by the agent**: a product's page, a guided journey that opens with the customer's own answers filled in, or
+  nothing. Code checks that the product or journey exists and that offers are allowed (not for minors, not after "not now").
+- **One wrong line no longer costs the answer**: a failed check is sent back once with the reason. If a line still fails, that line is left
+  out and the rest is checked again; the first sentence must stand.
+
+The keyword rules in front now only handle safety (attacks, credentials, lost cards) and plain rate or sum questions. The model decides
+everything else.
+
+- **Privacy** (`privacy/`): one module, `mask(text)`. Rules and number checks always run; a small model for names and addresses runs
+  when the console switch is on. The browser mirrors the rules in `firewall.ts`; both are tested from one case file.
+- **Local models** (`providers/compute.py`): one bounded pool, so embedding and name finding never slow the web server.
+- **Languages**: English, Hindi and Hinglish end to end. For other Indian languages the question is understood and answered in that
+  language with the same figure checks; buttons and cards stay in Hindi or English.
+- **Reader changes**: `saarthi crawl --reread` reads the saved pages again after a change to the page reader, without asking AU's site.

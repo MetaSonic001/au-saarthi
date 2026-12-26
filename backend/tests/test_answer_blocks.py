@@ -327,7 +327,11 @@ def test_unslop_conciseness_and_sanitize_markdown() -> None:
 
     s04 = asyncio.run(
         so.build_savings_overview(
-            _Reader(), cfg, "I have ₹12 lakh in my savings account. Will the entire amount earn 6.5%?", Lang.EN, balance=1_200_000.0  # type: ignore[arg-type]
+            _Reader(),
+            cfg,
+            "I have ₹12 lakh in my savings account. Will the entire amount earn 6.5%?",
+            Lang.EN,
+            balance=1_200_000.0,  # type: ignore[arg-type]
         )
     )
     assert s04 is not None and len(s04.text) < 320
@@ -335,7 +339,12 @@ def test_unslop_conciseness_and_sanitize_markdown() -> None:
 
     p02 = asyncio.run(
         tf.build_savings_vs_fd(
-            _Reader(), cfg, (1_100_000.0, 12.0), "I have ₹11 lakh. Should I keep it in savings or put it in an FD for one year?", "savings vs fd", Lang.EN  # type: ignore[arg-type]
+            _Reader(),
+            cfg,
+            (1_100_000.0, 12.0),
+            "I have ₹11 lakh. Should I keep it in savings or put it in an FD for one year?",
+            "savings vs fd",
+            Lang.EN,  # type: ignore[arg-type]
         )
     )
     assert p02 is not None and len(p02.text) < 520
@@ -522,7 +531,9 @@ def test_agent_recovers_final_answer_sent_as_imaginary_json_tool() -> None:
     from saarthi.agent.loop import _recover_final_answer
 
     gen = _json.dumps({"name": "json", "arguments": {"answerable": True, "answer": "Rates are 7.25% [T1]."}})
-    detail = _json.dumps({"error": {"message": "attempted to call tool 'json'", "type": "invalid_request_error", "code": "tool_use_failed", "failed_generation": gen}})
+    detail = _json.dumps(
+        {"error": {"message": "attempted to call tool 'json'", "type": "invalid_request_error", "code": "tool_use_failed", "failed_generation": gen}}
+    )
     assert _json.loads(_recover_final_answer(detail, {"lookup_rate", "calc_fd"}))["answer"] == "Rates are 7.25% [T1]."
     assert _recover_final_answer(detail, {"json"}) is None  # a real tool: not ours to reinterpret
     assert _recover_final_answer('{"error": {"code": "rate_limit"}}', {"x"}) is None
@@ -562,7 +573,13 @@ class _TargetReader:
     async def chunks(self, url: str) -> list[Chunk]:
         if url == _BULK_URL:
             return [
-                _chunk(0, _BULK_MONTHLY, "Bulk › Non-Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal", _BULK_URL, "Bulk FD"),
+                _chunk(
+                    0,
+                    _BULK_MONTHLY,
+                    "Bulk › Non-Financial Monthly Payout FD Rate for amount INR 3 Crore and Above with Premature Withdrawal",
+                    _BULK_URL,
+                    "Bulk FD",
+                ),
                 _chunk(1, ["Above rates are applicable to Senior Citizens as well"], "Bulk › Terms and Conditions", _BULK_URL, "Bulk FD"),
             ]
         return [

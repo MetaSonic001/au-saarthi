@@ -40,8 +40,34 @@ _DROP_CLASS = re.compile(
     r"experiencefragment|social|share|skip-link|back-to-top|download-app|app-download|toast|sticky-cta|chatbot|lang-switch)($|[\s_-])",
     re.I,
 )
+# Classes that match the words above but hold what the page is about: "know more" pop-ups with a benefit's details,
+# the question of an FAQ card, titles of notices and reports.
+_CONTENT_CLASS = frozenset(
+    {
+        "popup-wrapper",
+        "popup-container",
+        "popup-content",
+        "features-with-details-popup",
+        "inserted-popup-container",
+        "one-card-popup",
+        "faqcard-header",
+        "row-header",
+        "report-header",
+        "header-content",
+    }
+)
+
+
+def _is_chrome(cls: str) -> bool:
+    """Site furniture (menus, footer, search), judged by the component an element belongs to. In "benefitscard__header"
+    the component is a benefits card and the header is that card's title: content, not the site's header."""
+    return any(t not in _CONTENT_CLASS and _DROP_CLASS.search(t.split("__")[0]) for t in cls.split())
+
+
 _BLOCK_TAGS = {"p", "li", "dt", "dd", "h1", "h2", "h3", "h4", "h5", "h6", "table", "blockquote", "figcaption", "summary"}
 _WS = re.compile(r"\s+")
+# AU's pages sometimes type the letter O for a zero ("O.99%", "INR 1,OOO"): nobody searching for 0.99% would find it.
+_O_FOR_ZERO = re.compile(r"(?<![\w.,-])(?=[Oo.,]*\d)[\dOo](?:[\dOo,.]*[\dOo])?(?![\w-])")
 
 
 @dataclass
@@ -56,7 +82,8 @@ class ExtractedPage:
 
 
 def _text(node: LexborNode) -> str:
-    return _WS.sub(" ", node.text(separator=" ", strip=True)).strip()
+    text = _WS.sub(" ", node.text(separator=" ", strip=True)).strip()
+    return _O_FOR_ZERO.sub(lambda m: re.sub("[Oo]", "0", m[0]), text)
 
 
 _NUMERIC = re.compile(r"\d+(?:\.\d+)?\s*%|₹|\brs\.?\s*\d|\d{3,}|^\s*\d+(?:\.\d+)?\s*$", re.I)
@@ -168,32 +195,34 @@ def extract(html: str, url: str = "") -> ExtractedPage:
         cls = n.attributes.get("class") or ""
         if n.tag in ("table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption"):
             continue  # "table__header" is a column label, not site chrome
-        if _DROP_CLASS.search(cls):
+        if _is_chrome(cls) or "accordion__mobile-popup" in cls:
             n.decompose()
     for n in root.css('[aria-hidden="true"],[hidden]'):
-        n.decompose()
+        if "accordion" not in (n.attributes.get("class") or ""):  # a closed FAQ answer is hidden only until it is opened
+            n.decompose()
 
     seen_tables: set[int] = set()
 
-    def walk(node: LexborNode) -> None:
+    def visit(node: LexborNode) -> list[LexborNode]:
+        """Take the node's text, or return the children to look at instead."""
         tag = node.tag
         if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
             txt = _text(node)
             if txt:
                 page.blocks.append(Block(kind="heading", text=txt, level=int(tag[1])))
-            return
+            return []
         if tag == "table":
             if id(node) in seen_tables:
-                return
+                return []
             seen_tables.add(id(node))
             for row in _table_rows(node):
                 page.blocks.append(Block(kind="table", text=row))
-            return
+            return []
         if tag in ("p", "dt", "dd", "blockquote", "figcaption", "summary"):
             txt = _text(node)
             if txt:
                 page.blocks.append(Block(kind="text", text=txt))
-            return
+            return []
         if tag == "li":
             # A list item may contain nested lists: take own text, then walk children lists.
             nested = node.css_first("ul,ol")
@@ -201,7 +230,7 @@ def extract(html: str, url: str = "") -> ExtractedPage:
                 txt = _text(node)
                 if txt:
                     page.blocks.append(Block(kind="list", text=txt))
-                return
+                return []
         # Leaf container with direct text (AEM cards often put text in divs/spans).
         children = [c for c in node.iter() if c.tag != "-text"]
         if not children or all(
@@ -211,11 +240,12 @@ def extract(html: str, url: str = "") -> ExtractedPage:
             txt = _text(node)
             if txt and tag not in ("html", "body", "main"):
                 page.blocks.append(Block(kind="text", text=txt))
-            return
-        for child in children:
-            walk(child)
+            return []
+        return children
 
-    walk(root)
+    todo = [root]  # not a recursive function: some of AU's pages are nested more than 1,000 deep
+    while todo:
+        todo.extend(reversed(visit(todo.pop())))
     page.blocks = _merge_fragments(page.blocks)
     return page
 

@@ -27,7 +27,7 @@ async def engine(indexed) -> Engine:  # type: ignore[no-untyped-def]
 async def _follow(engine: Engine, monkeypatch: pytest.MonkeyPatch, reading: dict[str, Any], question: str) -> tuple[Answer, list[Any]]:
     seen: list[Any] = []
 
-    async def understand(req, q, lang, history, usage, on, read=None):  # type: ignore[no-untyped-def]
+    async def understand(req, q, lang, history, usage, on, read=None, aim=""):  # type: ignore[no-untyped-def]
         if read is not None:
             read["intent"] = intent.parse(reading, q)
         return "home loan EMI", [], "home loan", lang

@@ -30,7 +30,7 @@ const RULES: [string, RegExp, string][] = [
 
 // People put any words between the keyword and the code ("OTP is as the following 123466"), so after the exact rules
 // every number close behind a keyword is treated as that secret, unless the words around it say it is something else
-// (an amount, a year, a helpline, "10 minutes"). Mirrors _mask_near in security/pii.py. No regex lookbehind: older
+// (an amount, a year, a helpline, "10 minutes"). Mirrors _mask_near in privacy/rules.py. No regex lookbehind: older
 // Safari can't parse it.
 const NEAR_CHARS = 80;
 const NEAR_KW: [string, RegExp, number, number][] = [
@@ -49,7 +49,7 @@ const REVERSED = new RegExp(
   "giu",
 );
 const NEAR_PWD = new RegExp(String.raw`(${PWD_KW}(?![A-Za-z0-9])[^\d\[\n]{0,60}?\s)(?=\S*[A-Za-z])(?=\S*\d)[^\s\[\]₹]{6,64}`, "giu");
-// A code read out in words, and "the code is 123466" (mirrors _SPOKEN and _BARE_CODE in security/pii.py).
+// A code read out in words, and "the code is 123466" (mirrors _SPOKEN and _BARE_CODE in privacy/rules.py).
 const DIGIT_WORD = "(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|shunya|ek|do|teen|tin|char|chaar|paanch|panch|chhe|chhah|che|saat|aath|nau|शून्य|ज़ीरो|जीरो|एक|दो|तीन|चार|पांच|पाँच|छह|छः|छे|सात|आठ|नौ)";
 const SPOKEN = new RegExp(String.raw`(^|[^A-Za-z\u0900-\u0963\u0966-\u097F])${DIGIT_WORD}(?:[\s,.\-]+${DIGIT_WORD}){3,}(?![A-Za-z\u0900-\u0963\u0966-\u097F])`, "giu");
 const ANY_KW = new RegExp(`${SECRET_KW}|${CVV_KW}|${PIN_KW}|${PWD_KW}`, "iu");
@@ -59,7 +59,7 @@ const BEFORE_OTP = new RegExp(String.raw`(^|[^\d,.₹\-])(\d{6})(?![\d%]|[,.]\d)
 const NOT_SECRET_CODE = /^(?:pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|hsn|sac|mcc|bsr|purpose|state|gst|category)$/i;
 const isYear = (d: string) => d.length === 4 && /^(?:19|20)/.test(d); // also the 1930 helpline
 
-// Ways people write a secret that the rules above miss. Mirrors _EXTRA in security/pii.py line by line: group 1 is kept,
+// Ways people write a secret that the rules above miss. Mirrors _EXTRA in privacy/rules.py line by line: group 1 is kept,
 // group 2 hidden, the last item says which words nearby veto it.
 const EXTRA: [string, RegExp, string][] = [
   ["otp", new RegExp(String.raw`((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[])otps?)(\d{4,8})(?!\d)`, "giu"), ""],
@@ -81,7 +81,12 @@ const EXTRA: [string, RegExp, string][] = [
   ["id_number", new RegExp(String.raw`((?:passport|पासपोर्ट)[^\d\n\[]{0,25}?)([A-Z]\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])`, "giu"), ""],
   ["id_number", new RegExp(String.raw`((?:voter|epic)[^\d\n\[]{0,25}?)([A-Z]{3}\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])`, "giu"), ""],
   ["id_number", new RegExp(String.raw`(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{2}[ \-]?\d{2}[ \-]?(?:19|20)\d{2}[ \-]?\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])`, "giu"), ""],
-]
+  ["cvv", new RegExp(String.raw`(^|[^\d,.₹])(\d{3,4})(?=\s+(?:(?:is|was|hai|h|है)\s+)?(?:(?:my|the|mera|मेरा)\s+)?${CVV_KW}(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))`, "giu"), ""],
+  ["id_number", new RegExp(String.raw`(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])`, "giu"), ""],
+  ["id_number", new RegExp(String.raw`(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{4}\d{5}[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])`, "giu"), ""],
+  ["date_of_birth", new RegExp(String.raw`((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:dob|d\.o\.b\.?|date\s+of\s+birth|birth\s?date|born\s+on|janm\s?(?:din|tithi|tarikh|tareekh)|जन्म\s?(?:तिथि|तारीख|दिन))[^\d\n\[]{0,15}?)(\d{1,2}[\/.\- ]\d{1,2}[\/.\- ](?:19|20)\d{2})(?!\d)`, "giu"), ""],
+  ["name", new RegExp(String.raw`((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my\s+name\s+is|mera\s+na+m|मेरा\s+नाम)\s+)((?!(?:hai|h|है|and|aur|और|i|me|not|on|in|is|the|a|an|wrong|spelt|spelled|misspelled|changed|change|different|missing|printed|incorrect|galat|nahi|kaise|kya|badalna|still|shown|showing|from|main|mujhe|want|need|with|please|which|what|looking|मुझे|मैं)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))[A-Za-z\u0900-\u0963\u0970-\u097F]{2,20}(?:\s+(?!(?:hai|h|है|and|aur|और|i|me|not|on|in|is|the|a|an|wrong|spelt|spelled|misspelled|changed|change|different|missing|printed|incorrect|galat|nahi|kaise|kya|badalna|still|shown|showing|from|main|mujhe|want|need|with|please|which|what|looking|मुझे|मैं)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))[A-Za-z\u0900-\u0963\u0970-\u097F]{2,20})?)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])`, "giu"), ""],
+];
 const CODE_OTHER = /\b(?:pin\s?code|pincode|area|post(?:al)?|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|hsn|sac|mcc|bsr|purpose|state|gst|category|merchant|application|reference|ref|complaint|ticket|request|account|a\/c)\b|पिन\s*कोड/iu;
 const MONEY_NEAR = /\b(?:debit(?!\s+card)|credited|sent|bheja|bheje|refund|cashback|price|cost|worth)\b/iu;
 const LOSS_AFTER = /^\s*(?:(?:is|are|was|were|got|has|have|been|bhi|से|se)\s+){0,3}(?:gone|lost|stolen|debit\w*|deduct\w*|withdraw\w*|taken|kat|kate|kata|nikal\w*|chal[ae]|ud|कट|निकल|गायब|चले)/iu;
@@ -119,8 +124,9 @@ function maskExtra(input: string, add: (k: string) => void): string {
       if (guard && CODE_OTHER.test(around)) return m;
       if ((guard === "all" || guard === "other") && (NEAR_OTHER.test(around) || MONEY_NEAR.test(around) || NEAR_UNIT.test(after))) return m;
       if (guard === "all" && (num.endsWith("000") || NEAR_OTHER.test(after) || MONEY_NEAR.test(after) || LOSS_AFTER.test(after))) return m;
-      add(kind);
-      return `${pre}[${kind.replace("_", " ").toUpperCase()} hidden]`;
+      const personal = kind === "name" || kind === "date_of_birth"; // hidden, but no secret: no warning
+      if (!personal) add(kind);
+      return `${pre}[${kind.replace(/_/g, " ").toUpperCase()} hidden]${kind === "date_of_birth" ? ` (born ${num.slice(-4)})` : ""}`;
     });
   }
   return text;
@@ -184,7 +190,7 @@ function maskNear(input: string, found: string[]): string {
 /** `before` is the customer's previous message: after "my OTP is", a message that is only a number is that OTP. */
 export function maskCredentials(input: string, before = ""): FirewallResult {
   // ०१२३ → 0123 (one character each): the rules below read ASCII digits. Text with nothing to hide is returned as typed.
-  const typed = input.replace(/[\u200b-\u200f\u2060-\u2064\ufeff]/g, "").replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966)).normalize("NFKC");
+  const typed = input.replace(/[\u200b-\u200f\u2060-\u2064\ufeff]/g, "").replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]/g, (d) => String((d.charCodeAt(0) & 0x7f) - 0x66)).normalize("NFKC");
   if (before && ONLY_CODE.test(typed) && !/000\D*$/.test(typed) && (ANY_KW.test(before) || /\[(?:OTP|PIN|CVV|password) hidden\]/i.test(before)))
     return { text: "[OTP hidden]", found: ["otp"] };
   const found: string[] = [];
@@ -216,7 +222,7 @@ const LABELS: [RegExp, HiddenKind][] = [
   [/^CARD NUMBER$/i, "card"],
   [/^ACCOUNT NUMBER$/i, "account"],
   [/^(?:AADHAAR|PAN|ID NUMBER)$/i, "identity"],
-  [/^(?:PHONE|EMAIL|UPI ID)$/i, "contact"],
+  [/^(?:PHONE|EMAIL|UPI ID|NAME|ADDRESS|DATE OF BIRTH)$/i, "contact"],
 ];
 
 /** What was hidden in an already masked message, read from its "[OTP hidden]" marks, so the chat can say why. */

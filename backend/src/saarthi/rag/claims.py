@@ -16,6 +16,7 @@ another account. Three deterministic checks, each made narrow so a correct answe
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 from saarthi.lang import content_terms
@@ -24,6 +25,7 @@ CITE = re.compile(r"\[(S\d+)\]")
 _CELL_IDS = re.compile(r"S\d+")
 _URL = re.compile(r"https?://\S+")
 _AU_NAME = re.compile(r"\bAU\s+((?:[A-Z0-9][\w&+-]*\s*){1,4})")
+_PLUS_NAME = re.compile(r"\b([A-Z]\w+)(?:\s?\+(?!\d)|\s+[Pp]lus\b(?!\s+(?:applicable|tax|GST|gst|an?|the|\d)))")
 _GENERIC = {
     "savings", "saving", "account", "accounts", "bank", "small", "finance", "fixed", "recurring", "deposit", "deposits",
     "fd", "fds", "rd", "credit", "debit", "card", "cards", "current", "salary", "home", "loan", "loans", "the", "and",
@@ -94,14 +96,14 @@ _FILLER = {
 
 
 # "AU's pages do not give AU Lite's fee": saying a product's detail is missing claims nothing about that product
-_NOT_STATED = re.compile(
+NOT_STATED = re.compile(
     r"(?:^|(?<=[;,:.])|\b(?:while|but|whereas|and|however)\b)[^;:.]*\b(?:(?:could|can)(?:n['’]?t|not| not)|(?:do|does|did|is|are)(?:n['’]?t| not))\s+"
     r"(?:\w+\s+)?(?:verify|confirm|find|state|stated|give|given|list|listed|specify|specified|mention|mentioned|publish|published|show|shown|available|clear|established|provided|disclosed|covered|known)\b[^;:.]*",
     re.I,
 )
 
 
-_MISSING_HI = re.compile(r"\b(?:nahi|nahin)\s+(?:bata\w*|di\w*|likh\w*|mil\w*)\b|नहीं\s+(?:बता|दि|दी|लिख|मिल)", re.I)
+NOT_STATED_HI = re.compile(r"\b(?:nahi|nahin)\s+(?:bata\w*|di\w*|likh\w*|mil\w*)\b|नहीं\s+(?:बता|दि|दी|लिख|मिल)", re.I)
 
 
 def _plus(text: str) -> str:
@@ -111,14 +113,22 @@ def _plus(text: str) -> str:
 
 def product_names(text: str) -> set[str]:
     """Distinctive AU product words named in text: "AU Royale Savings Account" → {"royale"}."""
-    out = set()
+    text = text.replace("⁺", "+")
+    out = {f"{w.lower()}+" for w in _PLUS_NAME.findall(text)}  # "Zenith+" and "Altura Plus" are cards of their own
     for m in _AU_NAME.finditer(text):
         for w in m.group(1).split():
             w = w.lower().strip(".,:;()")
             if w and w not in _GENERIC:
-                out.add(w)
+                if f"{w}+" not in out:
+                    out.add(w)
                 break
     return out
+
+
+def _names_it(name: str, hay: str) -> bool:
+    """Whether a source mentions this product: a page about Zenith+ says nothing about Zenith, nor the other way round."""
+    n = re.sub(r"\s+", " ", _plus(name)).strip()
+    return n in hay if n.endswith(" plus") else bool(re.search(rf"{re.escape(n)}(?![\s-]*plus\b)", hay))
 
 
 def _column_names(col: str) -> set[str]:
@@ -170,6 +180,14 @@ def _claims(answer: str, card: dict[str, Any] | None) -> list[tuple[str, list[st
     return out
 
 
+@lru_cache
+def _au_words() -> frozenset[str]:
+    """The English words AU uses for its products, from the fact sheets shipped with the app."""
+    from saarthi.factsheets.store import load_raw, parse
+
+    return frozenset(content_terms(" ".join(f"{s.name} {f.attribute.replace('_', ' ')} {f.value} {f.quote}" for s in parse(load_raw(None)) for f in s.facts)))
+
+
 def check_claims(
     answer: str,
     *,
@@ -197,13 +215,14 @@ def check_claims(
 
         # 1. product named in the claim (or its comparison column) → the cited source mentions it
         col = extra.split("|", 1)[1] if "|" in extra else ""
-        names = product_names(_NOT_STATED.sub(" ", claim)) | (_column_names(col) if col.strip() else set())
-        missing = sorted(n for n in names if re.sub(r"\s+", " ", _plus(n)).strip() not in hay)
+        names = product_names(re.sub(r"\b0101\b", "", NOT_STATED.sub(" ", claim)))  # the app is not a product claim
+        names |= _column_names(col) if col.strip() else set()
+        missing = sorted(n for n in names if not _names_it(n, hay))
         if missing and not extra and len(names) > 1:
             # the line that sums up a comparison: each product's own source may be cited in the rows below it
             cited = {i for _, more, _ in claims for i in more if i in sources}
             whole = _plus(" ".join(f"{sources[i]} {context.get(i, '')}" for i in cited)).replace("-", " ").lower()
-            missing = [n for n in missing if _plus(n).strip() not in re.sub(r"\s+", " ", whole)]
+            missing = [n for n in missing if not _names_it(n, re.sub(r"\s+", " ", whole))]
         if missing:
             problems.append(f"'{short}' is about {', '.join(missing)} but {ids} never mentions it: cite that product's own source or leave the claim out")
             continue
@@ -213,6 +232,8 @@ def check_claims(
         if _ANY_ACCOUNT.search(claim):  # "an NRE account", "this account": a savings-account page is about it
             allowed |= {"savings account", "current account"}
         subj = [s for i in ids if (s := subject(sources[i]))]
+        if names:  # it names a product, found in the source above: what that product's page is about is fine too
+            allowed |= subjects_in(place)
         if subj and all(s not in allowed for s in subj):
             problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")
             continue
@@ -225,9 +246,11 @@ def check_claims(
         terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
         if lang != "en":
             terms = {t for t in terms if len(t) >= 3}
+        if lang == "hinglish":  # "bachat" and "padhai" are Hindi in Roman letters, never on AU's pages: judge the English words only
+            terms &= _au_words()
         need = {"en": 2, "hi": 2}.get(lang, 3)
         near = " ".join(t for i in ids for t in neighbours.get(i, []))
-        if _MISSING_HI.search(claim) and not re.search(r"\d", claim):
+        if NOT_STATED_HI.search(claim) and not re.search(r"\d", claim):
             continue  # "AU ki website par yeh nahi bataya gaya": says something is missing, claims nothing about the source
         if len(terms) >= need and not terms & content_terms(f"{quote} {near} {_URL.sub(' ', place)}"):
             problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")

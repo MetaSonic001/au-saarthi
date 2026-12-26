@@ -19,6 +19,8 @@ from saarthi.agent import accounts, catalog
 from saarthi.calculators import planning as pl
 from saarthi.calculators.schemas import CalcResult
 from saarthi.domain import Card, Chunk, Sentence, source_kind
+from saarthi.factsheets import store
+from saarthi.factsheets.store import Sheet
 from saarthi.rag import loan_rates, named_pages
 from saarthi.rag.named_pages import CATEGORY, stems
 from saarthi.rag.verify import calc_result_numbers, number_values
@@ -44,7 +46,9 @@ class ListProductsInput(_In):
         max_length=60,
         description="What to list: a product family ('credit card', 'savings account', 'home loan') or an area ('loans', 'investments', 'nri').",
     )
-    need: str = Field(default="", max_length=120, description="English words for what matters to the customer, e.g. 'grocery fuel cashback'.")
+    need: str = Field(
+        default="", max_length=120, description="English words for what matters to the customer, e.g. 'international travel lounge', 'grocery fuel cashback'."
+    )
 
 
 class ProductFactsInput(_In):
@@ -68,6 +72,7 @@ class PlanLoanBudgetInput(_LoanPlan):
     existing_emis: float = Field(default=0, ge=0, le=1e9, description="Present EMIs per month in INR, if stated.")
     own_savings: float = Field(default=0, ge=0, le=1e11, description="Own money for the purchase in INR, if stated.")
     age: int | None = Field(default=None, ge=18, le=100, description="Age, if stated.")
+    wanted_loan: float | None = Field(default=None, gt=0, le=1e11, description="The loan amount they asked for, if stated: shows the gap and ways to close it.")
 
 
 class PlanPurchaseInput(_LoanPlan):
@@ -104,7 +109,7 @@ class SipInput(_In):
 INPUTS: dict[str, tuple[type[BaseModel], str]] = {
     "list_products": (
         ListProductsInput,
-        "List AU's products or variants of one kind (all credit cards, savings accounts, loans, insurance, NRI products) with the facts that match a need. Use it to help someone choose.",
+        "Every AU product of one kind (all credit cards, savings accounts, home loans, insurance types, NRI products) side by side: fees, benefits, limits, who it is for. The closest to the need come first. Always use it before recommending or comparing products.",
     ),
     "compare_accounts": (accounts.CompareAccountsInput, accounts.DESCRIPTION),
     "product_facts": (ProductFactsInput, "Read a product's own AU pages for its eligibility, documents, charges, features, limits or how to apply."),
@@ -200,41 +205,74 @@ def _resolve(text: str) -> catalog.Product | None:
     return catalog.get(text.strip().lower().replace(" ", "_").replace("-", "_")) or (named[0] if named else None)
 
 
+_ALWAYS = frozenset({"joining_fee", "annual_fee", "fee_waiver", "minimum_balance", "eligibility", "amount", "purpose", "secured_by"})
+_ROWS, _FACTS = 10, 11
+
+
+def _zero(text: str) -> str:
+    """ "No minimum balance" and "zero balance" are the same wish."""
+    return re.sub(r"\b(?:no|nil|without)\b", "zero", text, flags=re.I)
+
+
+_ANYONE = stems("customers customer with an AU account of the for members")
+
+
+def _fit(sheet: Sheet, words: set[str]) -> float:
+    """How closely a product answers a need: what it suits counts most, then what its facts are about."""
+    if not words:
+        return 0.0
+    facts = _zero(" ".join(f"{f.attribute.replace('_', ' ')} {f.value}" for f in sheet.facts))
+    return 3.0 * len(words & stems(" ".join(sheet.suits).replace("_", " "))) + len(words & stems(facts))
+
+
 async def _list_products(a: ListProductsInput, ctx: ToolContext) -> ToolEvidence:
+    """Products of a kind from their fact sheets (factsheets/store.py), so that every one is considered."""
     args = a.model_dump()
-    kind = a.kind.strip().lower()
-    area = next((x for x in {p.area for p in catalog.products()} | {p.department for p in catalog.products()} if x == kind.replace(" ", "_")), None)
-    p = _resolve(kind)
-    items: list[tuple[str, str]] = []
-    if area:
-        items = [(x.page, x.name) for x in catalog.products() if x.page and area in (x.area, x.department)]
-    elif p is not None and p.page:
-        roots = [p.page]
-        if p.id == "credit_card":
-            roots.append(catalog.BASE + "/premium-banking/credit-cards")
-        items = [
-            i for i in await _pages_under(ctx, roots) if not re.search(r"terms|t&c|tnc|bill-payment|convert-to-emi|contactless|disclosure|platform", i[0], re.I)
-        ]
-    if not items:
+    kind = a.kind.strip().lower().replace(" ", "_")
+    sheets = await store.all_sheets(getattr(ctx.reader, "rt", None))
+    tree = {p.id: p for p in catalog.products()}
+    p = _resolve(a.kind)
+    # the digital, basic, kids and women's accounts are savings accounts too, each a family of its own on the map
+    pool = [s for s in sheets if p and (s.family == p.id or s.family.endswith(f"_{p.id}"))]
+    if len(pool) < 2:  # an area ("loans"), or a product with one sheet: its neighbours are the choice
+        area = kind if any(kind in (x.area, x.department) for x in tree.values()) else (p.department if p else "")
+        near = {x.id for x in tree.values() if area in (x.area, x.department)}
+        pool = [s for s in sheets if s.family in near and s.id == s.family] or pool
+    if not pool:
         return ctx.ledger.add_tool("list_products", args, f"No product list for '{a.kind}'. Use search_au.", data={"items": []})
-    words = stems(a.need)
-    rows: list[tuple[float, dict[str, Any], list[str]]] = []
-    for (url, title), chunks in zip(items, await asyncio.gather(*(_chunks(ctx, u) for u, _ in items)), strict=True):
-        ranked = rank_sentences(current_sentences(chunks), words, _TOPIC_WORDS["features"])
-        best = [x for x in ranked[:4] if x[0] > 0.5]
-        if not best:
-            continue
-        hits, sids = _hits(ctx, [(s, c) for _, s, c in best])
-        match = sum(x[0] for x in best[:3]) if words else 0.0
-        rows.append((match, {"name": title or chunks[0].title, "url": url, "facts": [{"id": h["id"], "text": h["text"][:220]} for h in hits[:3]]}, sids[:3]))
-    rows.sort(key=lambda r: -r[0])
-    rows = rows[:9]
+    if len(pool) > 2:
+        pool = [s for s in pool if s.id != s.family or s.id != (p.id if p else "")]  # the family's own page is not one of the choices
+    words = stems(_zero(a.need))
+    # one for a closed group comes after those anyone can take, unless the need names that group
+    ranked = sorted(pool, key=lambda s: (bool(s.only_for) and not words & (stems(s.only_for) - _ANYONE), -_fit(s, words)))
+    items, sids = [], []
+    for sheet, facts in zip(ranked[:_ROWS], await asyncio.gather(*(store.live_facts(ctx.reader, s) for s in ranked[:_ROWS])), strict=True):
+        order = sorted(facts, key=lambda x: (not words & stems(_zero(f"{x[0].attribute.replace('_', ' ')} {x[0].value}")), x[0].attribute not in _ALWAYS))
+        # One fact of every kind before a second of any: products are compared on the same points, and "no markup outside India" is
+        # not left out because the need said "international".
+        seen: dict[str, int] = {}
+        turns = []
+        for x in order:
+            seen[x[0].attribute] = seen.get(x[0].attribute, 0) + 1
+            turns.append((seen[x[0].attribute], x))
+        order = [x for _, x in sorted(turns, key=lambda t: t[0])]
+        shown = []
+        for f, sentence, chunk in order[:_FACTS]:
+            sid = ctx.ledger.add_source(sentence, chunk)
+            sids.append(sid)
+            shown.append(f"{f.attribute}: {f.value} [{sid}]")
+        row: dict[str, Any] = {"product": sheet.id, "name": sheet.name, "suits": list(sheet.suits), "facts": shown}
+        if sheet.only_for:
+            row["only_for"] = sheet.only_for
+        items.append(row)
+    data: dict[str, Any] = {
+        "items": items,
+        "note": "Not in order of merit: compare the same points yourself. These are the main facts only. Before saying AU does not state something, look it up with product_facts.",
+    }
+    if rest := [s.name for s in ranked[_ROWS:]]:
+        data["also_offered"] = rest
     return ctx.ledger.add_tool(
-        "list_products",
-        args,
-        f"{len(rows)} AU products of this kind" + (", closest to the need first." if words else "."),
-        data={"items": [r[1] for r in rows], "note": "Cite the ids of the facts you use. AU does not rank these."},
-        source_ids=[s for r in rows for s in r[2]],
+        "list_products", args, f"{len(pool)} AU products of this kind" + (", those about the need first." if words else "."), data=data, source_ids=sids
     )
 
 
@@ -329,7 +367,7 @@ def _known_numbers(ctx: ToolContext) -> set[float]:
 def customer_figures(ctx: ToolContext) -> set[float]:
     """Figures an answer may repeat without a source: what the customer said about their own money, the same a quarter or
     a year ("₹60,000 a month" is ₹1,80,000 a quarter), and what share of their income a worked-out EMI is."""
-    said = {v for v in _known_numbers(ctx) if v >= 1000 or v in (ctx.customer.get("age"),)}
+    said = {v for v in _known_numbers(ctx) if v >= 1000 or v in (ctx.customer.get("age"),)} | {18.0}  # the age of majority is law, not a claim about AU
     monthly = {float(v) for k in ("monthly_income", "co_income", "existing_emis", "emi_budget") if (v := ctx.customer.get(k))}
     _, inr, plain = number_values(ctx.question)
     if re.search(r"month|mahin|महीन", ctx.question, re.I):

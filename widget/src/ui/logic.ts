@@ -1,5 +1,5 @@
 /** Small, pure helpers for the answer layout and calculator math (unit-testable without DOM). */
-import type { ActionButton, Answer, Citation, Lang, PageHit, ScheduleRow, Suggestion } from "../types";
+import type { ActionButton, Answer, Citation, JourneyOffer, Lang, PageHit, ScheduleRow, Suggestion } from "../types";
 
 /** Raw model source ids ("[S12]", "[S4, S7]") must never reach the customer. */
 export function stripSourceIds(s: unknown): string {
@@ -13,7 +13,7 @@ export interface OfferPlan {
   /** The one main button under the answer (AU's start page or product page). */
   primary: ActionButton | null;
   suggestion: Suggestion | null;
-  journey: { id: string; title: string } | null;
+  journey: JourneyOffer | null;
 }
 
 /**
@@ -27,6 +27,12 @@ export function offerPlan(a: Pick<Answer, "actions" | "suggestion" | "journeys">
   if (sug) return { primary: null, suggestion: sug, journey: null };
   const journey = (a.journeys ?? []).find((o) => !dismissed.has(`journey:${o.id}`)) ?? null;
   return { primary: null, suggestion: null, journey };
+}
+
+/** The first step of a journey still to be asked; the number of steps when everything is known. */
+export function nextStep(steps: { id: string }[], answers: Record<string, string>): number {
+  const i = steps.findIndex((s) => !answers[s.id]);
+  return i < 0 ? steps.length : i;
 }
 
 /** A suggestion is shown once per chat: later answers carrying the same text drop it. */

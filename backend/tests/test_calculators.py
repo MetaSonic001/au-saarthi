@@ -201,9 +201,7 @@ def test_calc_emi_vectors(principal: float, rate: float, months: int, exp_emi: f
         (50_000, 30_000, 0.50, 12.0, 36, 0.00, 0.00),
     ],
 )
-def test_calc_loan_eligibility_vectors(
-    income: float, existing: float, foir: float, rate: float, months: int, exp_emi: float, exp_loan: float
-) -> None:
+def test_calc_loan_eligibility_vectors(income: float, existing: float, foir: float, rate: float, months: int, exp_emi: float, exp_loan: float) -> None:
     res = calc_loan_eligibility(monthly_income=income, existing_emis=existing, foir=foir, annual_rate_pct=rate, months=months)
     assert res.calculator == "loan_eligibility"
     assert res.summary["max_emi"] == pytest.approx(exp_emi, abs=TOL)
@@ -342,10 +340,30 @@ def test_compare_fd_vs_rd_and_plan_goal() -> None:
 
 def test_compare_savings_vs_fd_11_lakh_12_months() -> None:
     fd_rows = [
-        {"tenure": "6 Months 1 Day to 12 Months", "quote": "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35%", "rate": 6.35, "compounding": 4},
-        {"tenure": "12 Months 1 Day to 15 Months", "quote": "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25%", "rate": 7.25, "compounding": 4},
-        {"tenure": "15 Months 1 Day to 18 Months", "quote": "Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25%", "rate": 7.25, "compounding": 4},
-        {"tenure": "24 Months 1 Day to 30 Months", "quote": "Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60%", "rate": 7.60, "compounding": 4},
+        {
+            "tenure": "6 Months 1 Day to 12 Months",
+            "quote": "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35%",
+            "rate": 6.35,
+            "compounding": 4,
+        },
+        {
+            "tenure": "12 Months 1 Day to 15 Months",
+            "quote": "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25%",
+            "rate": 7.25,
+            "compounding": 4,
+        },
+        {
+            "tenure": "15 Months 1 Day to 18 Months",
+            "quote": "Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25%",
+            "rate": 7.25,
+            "compounding": 4,
+        },
+        {
+            "tenure": "24 Months 1 Day to 30 Months",
+            "quote": "Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60%",
+            "rate": 7.60,
+            "compounding": 4,
+        },
     ]
     res = compare_savings_vs_fd(balance=1_100_000, months=12, fd_rate_rows=fd_rows, senior=False)
     assert res.calculator == "savings_vs_fd"
@@ -376,7 +394,16 @@ def test_compare_savings_vs_fd_11_lakh_12_months() -> None:
 def test_registry_schema_export_and_run_tool() -> None:
     schemas = export_tool_schemas()
     names = {s["function"]["name"] for s in schemas}
-    assert {"calc_fd", "calc_fd_payout", "calc_rd", "rd_monthly_for_goal", "calc_savings_interest", "calc_emi", "calc_loan_eligibility", "compare_savings_vs_fd"}.issubset(names)
+    assert {
+        "calc_fd",
+        "calc_fd_payout",
+        "calc_rd",
+        "rd_monthly_for_goal",
+        "calc_savings_interest",
+        "calc_emi",
+        "calc_loan_eligibility",
+        "compare_savings_vs_fd",
+    }.issubset(names)
     for s in schemas:
         assert s["type"] == "function"
         assert "properties" in s["function"]["parameters"]

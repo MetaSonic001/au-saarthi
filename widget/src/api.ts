@@ -49,6 +49,7 @@ export class SaarthiApi {
         credentials: "omit",
       });
       if (r.status === 429) throw new ApiError("Too many questions in a short time. Please wait a moment.", 429, "rate_limit");
+      if (r.status === 503) throw new ApiError("Saarthi is busy right now. Please try again in a few seconds.", 503, "server");
       if (!r.ok || !r.body) {
         return await this.askJson(body, o.signal);
       }

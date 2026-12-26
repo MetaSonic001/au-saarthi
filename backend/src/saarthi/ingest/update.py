@@ -121,6 +121,23 @@ async def check(rt: Runtime, *, live: bool = True) -> Plan:
     return plan
 
 
+async def reread_plan(rt: Runtime) -> list[SitemapEntry]:
+    """Web pages whose saved copy reads differently now, after a change to the reader itself. Nothing is fetched."""
+    from saarthi.ingest.pipeline import _capture_key, is_pdf_url
+
+    async with rt.db.session() as s:
+        pages = [p for p in (await s.execute(select(Page).where(Page.status.in_(_INDEXED)))).scalars() if not is_pdf_url(p.url)]
+
+    def differs(p: Page) -> bool:
+        raw = rt.blobs.get(_capture_key(p.url))
+        if raw is None:
+            return False
+        text = "\n".join(b.text for b in extract(raw.decode("utf-8", "ignore"), p.url).blocks)
+        return hashlib.sha256(text.encode()).hexdigest()[:32] != p.content_hash
+
+    return await asyncio.to_thread(lambda: [SitemapEntry(p.url, p.sitemap_lastmod, "reread") for p in pages if differs(p)])
+
+
 class Updater:
     """Refreshes a list of pages, one complete page at a time."""
 
@@ -133,6 +150,7 @@ class Updater:
         self.stats = RunStats()
         self.rates: list[Chunk] = []  # passages of rate pages, for the "can AU's tables still be read" check
         self._bp: set[Any] | None = None
+        self._captures: dict[str, datetime] | None = None
 
     async def run(self, entries: list[SitemapEntry], *, trigger: str, scope: str, fetch: bool = True, use_captures: bool = True) -> dict[str, Any]:
         rt, st, job, t0 = self.rt, self.stats, self.job, time.perf_counter()
@@ -177,6 +195,10 @@ class Updater:
             st.conflicts = (await recheck_radar(rt))["conflicts_live"]
             if self.rates:
                 await self.pipe._rate_table_check(run_id, self.rates, st)
+            if ended == "done" and job.done and not rt.llm_is_fake:  # reads again only the product pages that changed
+                from saarthi.factsheets.build import build
+
+                await build(rt, parallel=2 if job.guard else 6)  # slowly where customers are being served
             async with rt.db.session() as s:
                 if row := await s.get(IndexVersion, rt.vectors.collection):
                     row.chunks = await rt.vectors.count()
@@ -197,6 +219,11 @@ class Updater:
 
     def _counts(self) -> dict[str, Any]:
         return {k: v for k, v in self.stats.__dict__.items() if k != "errors" and v}
+
+    async def _saved(self) -> dict[str, datetime]:
+        if self._captures is None:
+            self._captures = await asyncio.to_thread(self.rt.blobs.written, "capture")
+        return self._captures
 
     async def _boilerplate(self) -> set[Any]:
         """Menu and footer lines seen across the site: kept from the last full build, worked out once if missing."""
@@ -236,7 +263,7 @@ class Updater:
         indexed = prev is not None and prev.status in _INDEXED
 
         # ---- get the page ----
-        res = FetchResult(url, 0, error="fetch disabled")
+        res, reread = FetchResult(url, 0, error="fetch disabled"), False
         if fetch:
             res = await self.crawler.fetch(url, prev.etag if indexed and prev else None, prev.last_modified_header if indexed and prev else None)
         if res.not_modified:
@@ -246,8 +273,10 @@ class Updater:
         if res.html is None and use_captures and (cap := await asyncio.to_thread(rt.blobs.get, _capture_key(url))) is not None:
             st.captured_used += 1
             # A copy saved since the page was last read is the current page, not a stand-in for a failed fetch.
-            saved = (await asyncio.to_thread(rt.blobs.written, "capture")).get(_capture_key(url)) if fetch else None
-            current = not fetch or prev is None or prev.last_crawled is None or (saved is not None and saved > _aware(prev.last_crawled))
+            saved = (await self._saved()).get(_capture_key(url))
+            newer = prev is None or prev.last_crawled is None or (saved is not None and saved > _aware(prev.last_crawled))
+            current = newer or not fetch
+            reread = not newer  # the same copy read again keeps the date AU's page was really read on
             how: dict[str, Any] = dict(status=200) if current else dict(status=res.status, blocked=res.blocked, error=res.error, last_copy=True)
             pdf = is_pdf_url(url)
             res = FetchResult(url, html="" if pdf else cap.decode("utf-8", "ignore"), data=cap if pdf else None, final_url=url, **how)
@@ -290,7 +319,7 @@ class Updater:
         dup = await self._duplicate_of(url, h, canonical, final)
         chunks: list[Chunk] = []
         labels: list[str] = []
-        crawled = prev.last_crawled if res.last_copy and prev and prev.last_crawled else utcnow()
+        crawled = prev.last_crawled if (res.last_copy or reread) and prev and prev.last_crawled else utcnow()
         if not dup:
             bp = await self._boilerplate()
             chunks, labels = await asyncio.to_thread(
@@ -323,7 +352,7 @@ class Updater:
             raw_key=raw_key,
             changed=kind != "unchanged",
             error=res.error if res.last_copy else None,
-            fresh=not res.last_copy,
+            fresh=not (res.last_copy or reread),
             chunk_count=len(chunks),
         )
         if dup:

@@ -5,6 +5,21 @@ Prices change often: re-check the provider pages below before quoting a number, 
 `saarthi eval --api … --judge` on the sandbox model to replace estimates with measurements (the API logs
 `cost_usd` and `tokens` for every answer).
 
+## 0. The current build
+
+The advisor reads fact sheets and more of AU's own text, and can use tools, so an answer now takes more input than the first
+version did (sections 1 to 3 below, kept for the record). Averages over test answers in English, Hindi, Hinglish, Marathi and Tamil:
+
+| Models | Answers | Input / output tokens per answer | Cost per answer | Typical wait | Slowest 5% |
+| --- | --- | --- | --- | --- | --- |
+| `gpt-6-luna` answers, `gpt-5.4-mini` reads the question | 31 | 26,265 / 473 | $0.0032 | 7.2 s | 14.9 s |
+| `gpt-6-luna` for both (**now the default**) | 50 | 22,776 / 503 | $0.0010 | 7.2 s | 12.3 s |
+
+One small model for both jobs costs about a third as much at the same speed, and we saw no loss of quality on these questions. The set is
+small: the full test run decides. About 1,000 answered questions cost about $1 and 100,000 about $100. Questions that need no model
+(blocked card, attacks, off-topic) add nothing. Much of the input is the same on every
+question, and the provider charges a tenth of the price for that part. Prices are the ones set in `config.py`: check them before quoting.
+
 ## 1. Measured token usage (Groq, `openai/gpt-oss-120b` + `gpt-oss-20b`)
 
 From the 160 logged questions that reached the LLM (`interactions` table; understand + answer calls summed):

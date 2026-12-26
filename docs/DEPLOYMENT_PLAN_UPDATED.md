@@ -249,6 +249,58 @@ and test questions.
 Outside the code: a separate OpenAI project and key for the server with a project budget and alert, and an AWS
 Budgets alert.
 
+## 7b. Local models on the server: threads and memory
+
+Three things on the server use the processor: turning a question into a vector (e5), finding names and addresses
+(a 36-million-parameter model, 146 MB), and an update of the index. Everything else waits on the network.
+
+| Rule | How |
+| --- | --- |
+| Model work never freezes the web server | One small pool (`providers/compute.py`) runs both models. The web server stays on its own thread |
+| No pile-up at a busy moment | Cores ÷ 2 calls run at once with 2 threads each: 2 cores → 1 call, 4 → 2, 8 → 4. The rest wait their turn |
+| A flood gets a polite "busy", not a crash | At most `SAARTHI_MAX_ASKING` (48) questions in progress per server; the next gets 503 with Retry-After and the widget says so in the customer's language |
+| Updates give way to customers | On the pilot, an update pauses while anyone is being answered. In production it is a separate task that ends when done, so it never shares a processor with customers |
+| Personal details are hidden on or off | Console → Settings → "Hide names and addresses". On: rules, number checks and the model. Off: rules and number checks only |
+
+Memory: e5 about 2.2 GB, the name finder about 0.3 GB, plus the index in the pilot. Give a production task **6 GB** (4 GB is
+tight) and the pilot 8 GB. Measured on a laptop: the name finder takes 18 ms a question and raised no false alarm on 884
+saved questions.
+
+## 7c. Production: ECS, EKS or one server?
+
+**Decision: keep ECS Fargate, which the Terraform already sets up. Keep the single EC2 server for the pilot and finale.**
+
+| | One EC2 server (pilot) | **ECS Fargate (production)** | EKS |
+| --- | --- | --- | --- |
+| Fixed cost before any customer | none beyond the server | none beyond the tasks | about $73 a month per cluster for the control plane |
+| Survives a server failure | no | yes, 2+ copies in two zones | yes |
+| Grows at a busy hour | no | yes, 2 to 8 copies at 55% processor | yes |
+| Who runs it | us | AWS runs the machines | needs someone who knows Kubernetes |
+| Fits us because | cheap, matches how it was tested | one container plus a nightly job | only pays off with many services or an existing AU cluster |
+
+If AU already runs an EKS cluster, the same container goes there unchanged. The two models stay **inside** the API container:
+both are small, a network hop would cost more time than the model itself, and a separate model server would be paid for all night.
+No GPU: a question is one short sentence.
+
+**Size for 3 lakh visitors a day.** If one in five asks a question, that is 60,000 questions a day: about 2 a second in a busy hour, 6 a
+second at the peak. Two copies cover the normal day and scaling covers the peak. Prove it with the load test before launch; the
+laptop figures are not a promise for Fargate.
+
+| Monthly, approximate (Mumbai, check the AWS calculator) | |
+| --- | --- |
+| 2 API tasks, 2 vCPU + 6 GB ARM each, all day | about $130 |
+| Database, cache, vector store, load balancer, WAF, logs | about $250–350 |
+| Nightly update task, about an hour | about $5 |
+| Language model | per question, see `COSTS.md`; by far the largest line at full traffic |
+
+## 7d. Abuse from many addresses
+
+* Per person: 10 questions a minute per chat; 40 a minute and 600 a day per address. AWS WAF adds 300 requests in 5 minutes per address.
+* Many addresses, one program: a WAF rule counts by **connection fingerprint (JA4) and network** together, for chat calls only. It starts in
+  count mode, because real customers on one phone network share both. During an attack set `waf_fingerprint_block = true`.
+* Whatever gets through meets the daily model budget: when it is used up, answers become search-only and the bill stops.
+* We do not make browsers solve puzzles: it slows old phones, and a determined bot solves them anyway.
+
 ## 8. After the hackathon (cleanup, before 31 December)
 
 Unchanged from the original:

@@ -11,9 +11,12 @@ import structlog
 from sqlalchemy import select, update
 
 from saarthi.config import Settings, get_settings
+from saarthi.factsheets.store import load_raw, parse
 from saarthi.ingest.site import SiteRules
 from saarthi.ops.config_store import ConfigStore
+from saarthi.privacy import PiiModel
 from saarthi.providers.cache import Cache, build_cache
+from saarthi.providers.compute import Compute
 from saarthi.providers.embeddings import Embedder, Reranker, build_embedder, build_reranker
 from saarthi.providers.llm import LLM, BedrockLLM, FakeLLM, OpenAICompatLLM
 from saarthi.providers.stt import SpeechToText
@@ -41,6 +44,8 @@ class Runtime:
     blobs: BlobStore
     rules: SiteRules
     config: ConfigStore
+    compute: Compute = field(default_factory=Compute)
+    pii: PiiModel | None = None  # None: rules only
     crawl_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     crawl_job: CrawlJob | None = None  # the running or last content update
     asking: int = 0  # questions being answered now: updates wait for them
@@ -88,6 +93,7 @@ class Runtime:
         await self.stt.aclose()
         await self.vectors.close()
         await self.db.close()
+        self.compute.close()
 
 
 def build_llm(settings: Settings) -> LLM:
@@ -110,18 +116,26 @@ async def build_runtime(settings: Settings | None = None, *, llm: LLM | None = N
     db = Database(settings.database_url)
     await db.create_all()
     blobs: BlobStore = S3BlobStore(settings.s3_bucket) if settings.blob_store == "s3" and settings.s3_bucket else LocalBlobStore(settings.raw_dir)
+    compute = Compute(settings.model_threads)
+    finder = None
+    if settings.pii_model and settings.embedder != "hashing":
+        finder = await asyncio.to_thread(PiiModel.load, settings.pii_model_dir or settings.data_dir / "models" / "pii")
+        if finder:
+            finder.never_a_person([s.name for s in parse(load_raw(None))])
     rt = Runtime(
         settings=settings,
         db=db,
         vectors=VectorStore(settings.qdrant_url, str(settings.qdrant_path), settings.qdrant_api_key.get_secret_value() if settings.qdrant_api_key else None),
-        embedder=build_embedder(settings),
-        reranker=build_reranker(settings),
+        embedder=build_embedder(settings, compute.threads),
+        reranker=build_reranker(settings, compute.threads),
         llm=llm or build_llm(settings),
         cache=build_cache(settings.redis_url),
         stt=SpeechToText(settings),
         blobs=blobs,
         rules=SiteRules.load(settings.site_config),
         config=ConfigStore(db),
+        compute=compute,
+        pii=finder,
     )
     await rt.config.bootstrap()
     await rt.pins.refresh(db)

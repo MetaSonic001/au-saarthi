@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     # Where to run the local models: auto = CUDA GPU if the GPU runtime (onnxruntime-gpu) and a GPU are present, else CPU.
     embed_device: Literal["auto", "cuda", "cpu"] = "auto"
     embed_batch: int = 32
+    model_threads: int = 0  # CPU threads per local model call; 0 = two, with as many calls at once as the cores allow
+    pii_model: bool = True  # load the name and address finder when its files are there (`saarthi models`)
+    pii_model_dir: Path | None = None  # None → data_dir/models/pii
+    max_asking: int = 48  # questions worked on at once by one server; past this a customer is asked to retry in a moment
     retrieve_k: int = 40
     rerank_k: int = 24
     context_k: int = 6

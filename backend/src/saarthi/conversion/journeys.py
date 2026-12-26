@@ -267,6 +267,24 @@ def list_card(cfg: dict[str, Any], lang: str) -> Card:
     )
 
 
+def menu(cfg: dict[str, Any]) -> str:
+    """The journeys and their steps, one line each, for the agent's instructions."""
+    lines = []
+    for j in journeys(cfg):
+        steps = "; ".join(f"{s['id']} = {' | '.join(str(o['id']) for o in s['options'])}" for s in j["steps"])
+        lines.append(f"- {j['id']} ({localize(j['title'], 'en')}): {steps}")
+    return "\n".join(lines)
+
+
+def offered(cfg: dict[str, Any], jid: str, known: Any, lang: str) -> dict[str, Any] | None:
+    """A journey offer with the steps the conversation has answered already; anything not on its list is left out."""
+    if (j := get(cfg, jid)) is None:
+        return None
+    given = known if isinstance(known, dict) else {}
+    ok = {s["id"]: str(given[s["id"]]) for s in j["steps"] if str(given.get(s["id"])) in {str(o["id"]) for o in s["options"]}}
+    return {"id": j["id"], "title": localize(j["title"], lang), "known": ok}
+
+
 def validate(j: dict[str, Any], answers: dict[str, str]) -> str | None:
     opts = {s["id"]: {str(o["id"]) for o in s["options"]} for s in j["steps"]}
     for k, v in answers.items():

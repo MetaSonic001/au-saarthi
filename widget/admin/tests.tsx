@@ -44,6 +44,7 @@ interface Case {
   id: string;
   group: string;
   name: string;
+  does?: string;
   result: Result;
   why?: string;
   lang?: string;
@@ -67,12 +68,6 @@ interface Running {
   last: Case[];
 }
 
-const KINDS: [string, string][] = [
-  ["answers", "The answers"],
-  ["safety", "Safety"],
-  ["code", "The code"],
-  ["service", "Load and access"],
-];
 const NAMES: Record<Result, string> = { right: "Passed", partly: "Partly right", wrong: "Failed", known: "Known gap or skipped" };
 const SIGN: Record<Result, string> = { right: "", partly: "–", wrong: "×", known: "" };
 const ORDER: Result[] = ["wrong", "partly", "known", "right"];
@@ -129,7 +124,7 @@ function Progress({ run, suites, stop }: { run: Running; suites: Suite[]; stop?:
 }
 
 export function Tests({ call, suite, open }: { call: Call; suite?: string; open: (id?: string) => void }) {
-  const { data, error, reload } = useData<{ why_not: string; running: Running | null; suites: Suite[] }>(() => call("/tests"), []);
+  const { data, error, reload } = useData<{ why_not: string; running: Running | null; groups: { id: string; title: string; about: string }[]; suites: Suite[] }>(() => call("/tests"), []);
   const [run, setRun] = useState<Running | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   useEffect(() => setRun(data?.running ?? null), [data]);
@@ -199,12 +194,13 @@ export function Tests({ call, suite, open }: { call: Call; suite?: string; open:
           ))}
         </ul>
       ) : null}
-      {KINDS.map(([kind, title]) => (
-        <section key={kind}>
-          <h2>{title}</h2>
+      {data.groups.map((g) => (
+        <section key={g.id}>
+          <h2>{g.title}</h2>
+          <p class="quiet">{g.about}</p>
           <ul class="t-sets">
             {data.suites
-              .filter((s) => s.kind === kind)
+              .filter((s) => s.kind === g.id)
               .map((s) => (
                 <li key={s.id}>
                   {data.why_not ? null : (
@@ -270,7 +266,7 @@ function SuitePage({ call, s, back, start }: { call: Call; s: Suite; back: () =>
   };
   const now = cases.find((c) => c.id === seen);
   const csv = () =>
-    saveCsv(`saarthi-tests-${s.id}`, ["Result", "Group", "Test or question", "Language", "Should say", "Answer", "Why", "Seconds", "File"], cases.map((c) => [NAMES[c.result], c.group, c.name, LANG[c.lang ?? ""] ?? "", c.expected, c.got, c.why, c.seconds, c.where]));
+    saveCsv(`saarthi-tests-${s.id}`, ["Result", "Group", "Test or question", "Language", "What it does", "Should say", "Answer", "Why", "Seconds", "File"], cases.map((c) => [NAMES[c.result], c.group, c.name, LANG[c.lang ?? ""] ?? "", c.does, c.expected, c.got, c.why, c.seconds, c.where]));
   return (
     <>
       <button class="text" onClick={back}>
@@ -422,7 +418,7 @@ function SuitePage({ call, s, back, start }: { call: Call; s: Suite; back: () =>
                 <Mark r={c.result} />
                 <span>
                   {c.name}
-                  {c.input && !c.got ? <small class="quiet">{c.input.slice(0, 120)}</small> : null}
+                  {c.does && c.does !== c.name ? <small class="quiet">{c.does}</small> : c.input && !c.got ? <small class="quiet">{c.input.slice(0, 120)}</small> : null}
                 </span>
                 <small class="quiet">{c.group}</small>
               </button>
@@ -470,6 +466,12 @@ function CaseView({ c, close }: { c: Case; close: () => void }) {
       {c.earlier?.length ? <p class="quiet">Asked before, in the same chat: {c.earlier.map((q) => `“${q}”`).join(", then ")}</p> : null}
       <h3>{c.name}</h3>
       <dl class="t-facts">
+        {c.does ? (
+          <>
+            <dt>What this test does</dt>
+            <dd>{c.does}</dd>
+          </>
+        ) : null}
         {c.input ? (
           <>
             <dt>Input</dt>

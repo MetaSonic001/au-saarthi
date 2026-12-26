@@ -132,7 +132,11 @@ def test_subjects_are_recognised_in_hindi() -> None:
 def test_an_nre_answer_may_cite_the_savings_page() -> None:
     src = {"S1": "Savings Account for NRIs: NRE deposits in foreign currency can be sent abroad without restrictions."}
     claim = "An NRE account lets you send money abroad without restrictions. [S1]"
-    assert not [p for p in check_claims(claim, card=None, sources=src, context={"S1": "NRI Banking"}, neighbours={}, question="Which account should an NRI open?") if "savings account" in p]
+    assert not [
+        p
+        for p in check_claims(claim, card=None, sources=src, context={"S1": "NRI Banking"}, neighbours={}, question="Which account should an NRI open?")
+        if "savings account" in p
+    ]
 
 
 @pytest.mark.parametrize(

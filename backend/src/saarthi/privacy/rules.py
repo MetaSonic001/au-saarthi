@@ -1,4 +1,4 @@
-"""Credential firewall: detect and mask credentials and personal identifiers.
+"""The exact layer: keywords, shapes and check digits that mark a secret or a personal identifier.
 
 Runs on every question (also done in the browser before sending), on voice transcripts, and again before
 anything is logged. The same rules are mirrored in widget/src/firewall.ts.
@@ -11,6 +11,8 @@ import unicodedata
 from dataclasses import dataclass, field
 
 _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060-\u2064\ufeff]")
+
+_NATIVE_DIGIT = re.compile("[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]")
 
 # Types that are credentials or account identifiers: the user is warned, and they are never stored.
 CREDENTIAL_TYPES = {"card_number", "cvv", "otp", "pin", "password", "account_number", "aadhaar", "pan", "upi_pin", "id_number"}
@@ -299,6 +301,36 @@ _EXTRA: list[tuple[str, re.Pattern[str], str]] = [
         ),
         "",
     ),
+    # its number, a business tax number (GSTIN, TAN), a date of birth and a name given in so many words
+    (
+        "cvv",
+        re.compile(
+            rf"""(^|[^\d,.₹])(\d{{3,4}})(?=\s+(?:(?:is|was|hai|h|है)\s+)?(?:(?:my|the|mera|मेरा)\s+)?{_CVV_KW}(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))""", re.I
+        ),
+        "",
+    ),
+    (
+        "id_number",
+        re.compile(r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I),
+        "",
+    ),
+    ("id_number", re.compile(r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{4}\d{5}[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
+    (
+        "date_of_birth",
+        re.compile(
+            r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:dob|d\.o\.b\.?|date\s+of\s+birth|birth\s?date|born\s+on|janm\s?(?:din|tithi|tarikh|tareekh)|जन्म\s?(?:तिथि|तारीख|दिन))[^\d\n\[]{0,15}?)(\d{1,2}[\/.\- ]\d{1,2}[\/.\- ](?:19|20)\d{2})(?!\d)""",
+            re.I,
+        ),
+        "",
+    ),
+    (
+        "name",
+        re.compile(
+            r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my\s+name\s+is|mera\s+na+m|मेरा\s+नाम)\s+)((?!(?:hai|h|है|and|aur|और|i|me|not|on|in|is|the|a|an|wrong|spelt|spelled|misspelled|changed|change|different|missing|printed|incorrect|galat|nahi|kaise|kya|badalna|still|shown|showing|from|main|mujhe|want|need|with|please|which|what|looking|मुझे|मैं)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))[A-Za-z\u0900-\u0963\u0970-\u097F]{2,20}(?:\s+(?!(?:hai|h|है|and|aur|और|i|me|not|on|in|is|the|a|an|wrong|spelt|spelled|misspelled|changed|change|different|missing|printed|incorrect|galat|nahi|kaise|kya|badalna|still|shown|showing|from|main|mujhe|want|need|with|please|which|what|looking|मुझे|मैं)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))[A-Za-z\u0900-\u0963\u0970-\u097F]{2,20})?)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""",
+            re.I,
+        ),
+        "",
+    ),
 ]
 _CODE_OTHER = re.compile(
     r"(?i)\b(?:pin\s?code|pincode|area|post(?:al)?|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|"
@@ -330,7 +362,8 @@ def _extra(text: str, found: list[str]) -> str:
             if guard == "all" and (m.group(2).endswith("000") or _NEAR_OTHER.search(after) or _MONEY_NEAR.search(after) or _LOSS_AFTER.match(after)):
                 return m.group(0)
             found.append(kind)
-            return f"{m.group(1)}[{kind.replace('_', ' ').upper()} hidden]"
+            born = f" (born {m.group(2)[-4:]})" if kind == "date_of_birth" else ""  # the age decides rates and products
+            return f"{m.group(1)}[{kind.replace('_', ' ').upper()} hidden]{born}"
 
         text = pat.sub(sub, text)
     return text
@@ -423,7 +456,9 @@ def mask(text: str, before: str = "") -> MaskResult:
     """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden].
     `before` is the customer's previous message: after "my OTP is", a message that is only a number is that OTP."""
     found: list[str] = []
-    out = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
+    typed = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", text))
+    # ०१२३ → 0123, in every Indian script (one character each); text with nothing to hide is returned as typed
+    out = plain = _NATIVE_DIGIT.sub(lambda m: str((ord(m.group(0)) & 0x7F) - 0x66), typed)
 
     if before and _ONLY_CODE.fullmatch(out) and not re.search(r"000\W*$", out) and mentions_secret(before):
         return MaskResult(text="[OTP hidden]", found=["otp"])
@@ -468,7 +503,7 @@ def mask(text: str, before: str = "") -> MaskResult:
         return f"[{kind.replace('_', ' ').upper()} hidden]"
 
     out = _DIGIT_RUN.sub(_digits, out)
-    return MaskResult(text=out, found=sorted(set(found)))
+    return MaskResult(text=typed if out == plain else out, found=sorted(set(found)))
 
 
 def credential_notice(found: list[str], lang: str = "en") -> str:

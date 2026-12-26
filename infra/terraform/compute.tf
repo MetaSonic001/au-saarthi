@@ -517,6 +517,54 @@ resource "aws_wafv2_web_acl" "api" {
     }
   }
 
+  # One program asking from many addresses: counted together by its TLS fingerprint and network. Real customers on one
+  # phone network share both, so the limit is far above a busy hour and it only counts until an attack is seen
+  # (waf_fingerprint_block = true).
+  rule {
+    name     = "rate-per-client-kind"
+    priority = 55
+    action {
+      dynamic "count" {
+        for_each = var.waf_fingerprint_block ? [] : [1]
+        content {}
+      }
+      dynamic "block" {
+        for_each = var.waf_fingerprint_block ? [1] : []
+        content {}
+      }
+    }
+    statement {
+      rate_based_statement {
+        limit              = 3000
+        aggregate_key_type = "CUSTOM_KEYS"
+        custom_key {
+          ja4_fingerprint { fallback_behavior = "NO_MATCH" } # no fingerprint: left to the other rules
+        }
+        custom_key {
+          asn {}
+        }
+        scope_down_statement {
+          byte_match_statement {
+            search_string         = "/v1/chat"
+            positional_constraint = "STARTS_WITH"
+            field_to_match {
+              uri_path {}
+            }
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "rate-per-client-kind"
+      sampled_requests_enabled   = true
+    }
+  }
+
   # Admin API only from allowed networks is enforced by OIDC; additionally geo-restrict it to India.
   rule {
     name     = "admin-india-only"

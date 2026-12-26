@@ -137,7 +137,7 @@ class Retriever:
         qvecs: dict[str, list[float]] = {}
 
         async def one(q: str) -> tuple[list[tuple[Chunk, float, list[float] | None]], list[tuple[Chunk, float, list[float] | None]]]:
-            dense = await asyncio.to_thread(emb.embed_query, q)
+            dense = await self.rt.compute.run(emb.embed_query, q)
             qvecs[q] = dense
             sparse = await asyncio.to_thread(self._sparse_query, q)
             # ~1,900 blog posts outnumber the product pages: a second pass without blogs keeps product pages,
@@ -185,7 +185,7 @@ class Retriever:
                 per_scorer.append([self._fast_score(qv, doc_vecs.get(c.id), sq, c) for c, _ in candidates])
             else:
                 docs = [c.embed_text()[:1500] for c, _ in candidates]
-                per_scorer.append(list(await asyncio.to_thread(self.rt.reranker.rerank, sq, docs)))
+                per_scorer.append(list(await self.rt.compute.run(self.rt.reranker.rerank, sq, docs)))
         scores = [max(col) for col in zip(*per_scorer, strict=True)]
         best_facet = [max(range(len(col)), key=col.__getitem__) for col in zip(*per_scorer, strict=True)]
         wants_rate = bool(_RATE_Q.search(rerank_query) or _COMPARE_DEPOSIT_Q.search(rerank_query))

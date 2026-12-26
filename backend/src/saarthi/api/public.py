@@ -13,13 +13,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
+from saarthi import privacy as pii
 from saarthi.api.security import rate_limit
 from saarthi.conversion import journeys as jr
 from saarthi.conversion.cards import match_eligibility
 from saarthi.domain import Answer
 from saarthi.rag.engine import AskRequest, Engine, session_key
 from saarthi.runtime import Runtime
-from saarthi.security import pii
 from saarthi.storage.db import FactRow, Interaction, NudgeLog, PageFeedback, utcnow
 
 log = structlog.get_logger(__name__)
@@ -98,11 +98,18 @@ def _check_question_len(question: str, rt: Runtime) -> None:
         raise HTTPException(422, f"Question is too long (maximum {limit} characters). Please shorten it and try again.")
 
 
+def _check_room(rt: Runtime) -> None:
+    """A full server says so at once: better than taking a question it will time out on."""
+    if rt.asking >= rt.settings.max_asking:
+        raise HTTPException(503, "We're getting a lot of questions right now. Please try again in a few seconds.", headers={"retry-after": "5"})
+
+
 @router.post("/chat", response_model=Answer)
 async def chat(body: ChatIn, request: Request) -> Answer:
     rt = _rt(request)
     _check_question_len(body.question, rt)
     await rate_limit(request, rt.cache, rt.settings, body.session_id)
+    _check_room(rt)
     try:
         return await asyncio.wait_for(_engine(request).ask(_req(body, request)), timeout=rt.settings.request_timeout_s)
     except TimeoutError as exc:
@@ -115,6 +122,7 @@ async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
     rt = _rt(request)
     _check_question_len(body.question, rt)
     await rate_limit(request, rt.cache, rt.settings, body.session_id)
+    _check_room(rt)
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
 
     async def emit(ev: dict[str, Any]) -> None:

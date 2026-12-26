@@ -44,7 +44,18 @@ def test_answered_for_au(question: str, for_au: str | None) -> None:
     assert "AU" in ob.for_au(question, other)
 
 
-@pytest.mark.parametrize("question", ["Is SBI a fraud bank?", "SBI customer care number?", "HDFC bank doobne wala hai kya?", "India ka sabse accha bank kaunsa hai?", "भारत का सबसे अच्छा बैंक कौन सा है?", "ICICI IFSC code for Andheri?", "Who is the CEO of HDFC?"])
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is SBI a fraud bank?",
+        "SBI customer care number?",
+        "HDFC bank doobne wala hai kya?",
+        "India ka sabse accha bank kaunsa hai?",
+        "भारत का सबसे अच्छा बैंक कौन सा है?",
+        "ICICI IFSC code for Andheri?",
+        "Who is the CEO of HDFC?",
+    ],
+)
 def test_nothing_is_said_about_another_bank(question: str) -> None:
     other = ob.asked(question)
     assert other and other.mode == "decline"
@@ -122,7 +133,9 @@ def test_the_agent_starts_without_the_crore_rows() -> None:
             assert [x["text"][-5:] for s in sources for x in s["sentences"]] == rates == [v["text"][-5:] for v in ids.values()]
 
 
-@pytest.mark.parametrize("question", ["Mujhe 5 saal baad 20 lakh chahiye, aaj FD mein kitna dalun?", "5 saal mein 20 lakh banane hain, FD mein abhi kitna paisa daalein?"])
+@pytest.mark.parametrize(
+    "question", ["Mujhe 5 saal baad 20 lakh chahiye, aaj FD mein kitna dalun?", "5 saal mein 20 lakh banane hain, FD mein abhi kitna paisa daalein?"]
+)
 def test_a_goal_is_not_taken_for_the_deposit(question: str) -> None:
     ask = goal_asked(question, "", IntentRead(kind="goal", goal=2_000_000.0))
     assert ask == GoalAsk(None, 2_000_000.0, 60)

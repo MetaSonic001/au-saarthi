@@ -148,6 +148,11 @@ const S = {
   wefShort: { en: "w.e.f.", hi: "से लागू", hinglish: "w.e.f." },
   conditions: { en: "Conditions that apply", hi: "लागू शर्तें", hinglish: "Laagu shartein" },
   languageLbl: { en: "Language", hi: "भाषा", hinglish: "Language" },
+  errBusy: {
+    en: "Lots of people are asking right now. Please try again in a few seconds.",
+    hi: "अभी बहुत लोग सवाल पूछ रहे हैं। कृपया कुछ सेकंड बाद फिर कोशिश करें।",
+    hinglish: "Abhi bahut log sawal pooch rahe hain. Kuch second baad phir try karein.",
+  },
   errRateLimit: {
     en: "Too many questions in a short time. Please wait a moment and try again.",
     hi: "थोड़े समय में बहुत सारे सवाल आ गए। कृपया कुछ पल रुककर फिर कोशिश करें।",

@@ -23,12 +23,13 @@ RUN uv sync --frozen --no-dev --extra aws --no-install-project
 COPY backend/src ./src
 RUN uv sync --frozen --no-dev --extra aws --no-editable
 
-# Pre-download the ONNX models (multilingual-e5-large, BM25; the optional cross-encoder is fetched only if enabled).
+# Pre-download the ONNX models (multilingual-e5-large, BM25, the name and address finder; the optional cross-encoder is fetched only if enabled).
 ENV SAARTHI_MODEL_CACHE_DIR=/models
 RUN /app/.venv/bin/python -c "\
 from fastembed import TextEmbedding, SparseTextEmbedding; \
 TextEmbedding('intfloat/multilingual-e5-large', cache_dir='/models'); \
-SparseTextEmbedding('Qdrant/bm25', cache_dir='/models')"
+SparseTextEmbedding('Qdrant/bm25', cache_dir='/models'); \
+from pathlib import Path; from saarthi.privacy.model import fetch; fetch(Path('/models/pii'))"
 
 # ---------- runtime ----------
 FROM python:3.12-slim-bookworm
@@ -42,6 +43,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     SAARTHI_ENV=prod \
     SAARTHI_MODEL_CACHE_DIR=/models \
+    SAARTHI_PII_MODEL_DIR=/models/pii \
     SAARTHI_WIDGET_DIR=/app/widget \
     SAARTHI_DATA_DIR=/data \
     SAARTHI_DATABASE_URL=sqlite+aiosqlite:////data/saarthi.db \

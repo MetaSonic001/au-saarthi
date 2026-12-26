@@ -87,7 +87,9 @@ class RouteDecision:
     troubleshoot: dict[str, Any] | None = None  # a vague problem: ask which one it is before answering
 
 
-def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> RouteDecision:
+def route(question: str, cfg: dict[str, Any], *, has_history: bool = False, model_reads: bool = False) -> RouteDecision:
+    """Safety first (attacks, lost cards, fraud, a person), by fixed rules. What a question is about is left to the model
+    when it is available (`model_reads`): by keywords, "I am a doctor, which loan?" is a medical question."""
     q = question.strip()
     inj = detect(q)
     minor = any(re.search(p, q, re.I) for p in cfg.get("nudges", {}).get("minors_keywords", []))
@@ -112,7 +114,7 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False) -> R
             return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, troubleshoot=ts)
     if (_GREETING.match(q) and not (has_history and re.fullmatch(r"\s*ok(ay)?\W*", q, re.I))) or _CAPABILITY.match(q):
         return RouteDecision(Intent.GREETING, minor=minor)
-    if (other and other.mode == "decline") or any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE):
+    if (other and other.mode == "decline") or (not model_reads and any(re.search(p, q, re.I) for p in _OUT_OF_SCOPE)):
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor, other_bank=other)
     if other:
         return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, other_bank=other)

@@ -226,6 +226,13 @@ export interface PageHit {
   pdf_page?: number;
 }
 
+/** A guided journey offered with an answer; `known` holds the steps the conversation has already answered. */
+export interface JourneyOffer {
+  id: string;
+  title: string;
+  known?: Record<string, string>;
+}
+
 export interface Answer {
   status: Status;
   intent: string;
@@ -238,7 +245,7 @@ export interface Answer {
   suggestion: Suggestion | null;
   followups: string[];
   /** Guided journeys offered as a next step. "goals" opens the list of all journeys. */
-  journeys?: { id: string; title: string }[];
+  journeys?: JourneyOffer[];
   notices: string[];
   /** Set only when the server hid something: the question as it was kept. */
   question_masked?: string | null;

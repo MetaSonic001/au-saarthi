@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from saarthi.api.admin import _drained, admin
 from saarthi.api.security import AdminPrincipal
 from saarthi.evals import suites as st
+from saarthi.evals.explain import explain
 
 log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/v1/admin/tests", tags=["admin"], dependencies=[Depends(admin), Depends(_drained)])
@@ -83,7 +84,12 @@ async def overview(request: Request) -> dict[str, Any]:
             }
         )
     running = _session(request)
-    return {"why_not": _why_not(request), "running": running.view() if running else None, "suites": rows}
+    return {
+        "why_not": _why_not(request),
+        "running": running.view() if running else None,
+        "groups": [{"id": i, "title": t, "about": a} for i, t, a in st.GROUPS],
+        "suites": rows,
+    }
 
 
 @router.get("/running")
@@ -97,7 +103,7 @@ async def one_run(request: Request, suite: str, run_id: str) -> dict[str, Any]:
     run = await asyncio.to_thread(st.read_run, request.app.state.rt.settings, suite, run_id)
     if not run:
         raise HTTPException(404, "no such run")
-    return {k: v for k, v in run.items() if k != "history"}
+    return {**{k: v for k, v in run.items() if k != "history"}, "cases": [{**c, "does": explain(suite, c)} for c in run.get("cases", [])]}
 
 
 class RunIn(BaseModel):

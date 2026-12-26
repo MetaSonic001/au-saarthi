@@ -39,6 +39,9 @@ snapshot (`docs/DEPLOYMENT_PLAN_UPDATED.md`): about 20 minutes on a laptop GPU, 
 
 So serving needs **no GPU**: a nightly update is usually tens of pages, which a CPU finishes in minutes.
 
+**After a change to `ingest/extract.py`**, run `crawl --reread` on a laptop with a GPU (about 35 pages a minute), then export a snapshot.
+Keep the laptop awake: closing the lid pauses the run, and it carries on when the laptop wakes.
+
 If an old build is stuck at full CPU after "Crawl now": restart the API container. Pages already done are kept, and the
 run is marked interrupted.
 
@@ -95,6 +98,9 @@ uv run saarthi crawl --changed                # what AU's site map says is new o
 uv run saarthi crawl                         # every page, incrementally (not on the serving machine)
 uv run saarthi crawl --prefix /personal-banking/term-deposits
 uv run saarthi crawl --url https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates
+uv run saarthi crawl --reread --no-wait      # read the saved pages again after a change to the page reader (AU's site is not contacted; not on the serving machine)
+uv run saarthi factsheets                     # make the fact sheets of new and changed products; --ship also updates the copy in the code
+uv run saarthi models                         # download the name-and-address finder and check its hash
 uv run saarthi crawl --rebuild               # new index version, switch when complete
 uv run saarthi index                          # list versions
 uv run saarthi judge --sample 50              # judge yesterday's answers

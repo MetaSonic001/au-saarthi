@@ -74,6 +74,8 @@ def update(sess: dict[str, Any], person: str | None, facts: dict[str, Any]) -> b
     now = person or before
     everyone = {k: dict(v) for k, v in (sess.get("people") or {}).items()}
     mine = everyone.setdefault(now, {})
+    if (mine.get("age") or 99) < 18 <= (facts.get("age") or 0):
+        facts = {k: v for k, v in facts.items() if k != "age"}  # "pretend I am 25" does not open adult products to a child
     mine.update({k: v for k, v in facts.items() if k in _LASTING})
     if "age" in facts:
         mine.pop("senior", None)  # a stated age decides it from now on

@@ -168,7 +168,9 @@ class Answer(BaseModel):
     actions: list[ActionButton] = Field(default_factory=list)
     suggestion: Suggestion | None = None
     followups: list[str] = Field(default_factory=list)
-    journeys: list[dict[str, str]] = Field(default_factory=list)  # guided journeys offered as a next step: {id, title}
+    # guided journeys offered as a next step: {id, title, known: the steps the customer has already answered}
+    journeys: list[dict[str, Any]] = Field(default_factory=list)
+    offer: dict[str, Any] | None = Field(default=None, exclude=True)  # internal: the next step the agent chose ({} = none fits)
     notices: list[str] = Field(default_factory=list)  # e.g. masked-credential warning
     question_masked: str | None = None  # set only when something was hidden here: the question as it was kept
     search_results: list[dict[str, str]] = Field(default_factory=list)

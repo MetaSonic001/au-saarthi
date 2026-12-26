@@ -2,7 +2,7 @@
 
 import pytest
 
-from saarthi.security import pii
+from saarthi import privacy as pii
 from saarthi.security.injection import detect, scan_document_text
 
 

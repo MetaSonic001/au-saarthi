@@ -15,6 +15,7 @@ import pytest
 import structlog
 from pydantic import SecretStr
 
+from saarthi import privacy as pii
 from saarthi.api.app import create_app
 from saarthi.api.security import hash_password
 from saarthi.domain import Answer, AnswerStatus, Card, Chunk, Intent, Lang, Sentence
@@ -37,7 +38,6 @@ from saarthi.rag.engine import (
 )
 from saarthi.rag.router import route
 from saarthi.runtime import build_runtime
-from saarthi.security import pii
 from saarthi.security.injection import implausible_deposit_rate, scan_document_text
 from saarthi.storage.vectors import VectorStore, _Mirror
 from tests.conftest import make_settings

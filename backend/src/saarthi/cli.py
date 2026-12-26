@@ -20,7 +20,15 @@ async def _crawl(args: argparse.Namespace) -> int:
 
     rt = await build_runtime()
     try:
-        if args.changed:
+        if args.reread:
+            from saarthi.ingest.job import CrawlJob
+            from saarthi.ingest.update import reread_plan
+
+            pages = (await reread_plan(rt))[: args.max_pages]
+            print(f"pages that read differently now: {len(pages)}", flush=True)
+            job = CrawlJob(rt.settings, started_by=args.trigger, guard=not args.no_wait)
+            res = await IngestPipeline(rt).update(pages, trigger=args.trigger, scope="saved copies read again", fetch=False, job=job)
+        elif args.changed:
             from saarthi.ingest.job import CrawlJob
             from saarthi.ingest.update import check
 
@@ -242,6 +250,27 @@ async def _index(args: argparse.Namespace) -> int:
         await rt.aclose()
 
 
+async def _models(_: argparse.Namespace) -> int:
+    from saarthi.privacy.model import fetch
+
+    s = get_settings()
+    folder = s.pii_model_dir or s.data_dir / "models" / "pii"
+    print(json.dumps({"folder": str(folder), "downloaded": fetch(folder)}, indent=2))
+    return 0
+
+
+async def _factsheets(args: argparse.Namespace) -> int:
+    from saarthi.factsheets.build import build
+    from saarthi.runtime import build_runtime
+
+    rt = await build_runtime()
+    try:
+        print(json.dumps(await build(rt, only=args.only, force=args.force, ship=args.ship), indent=2))
+        return 0
+    finally:
+        await rt.aclose()
+
+
 async def _purge(_: argparse.Namespace) -> int:
     from saarthi.ops.maintenance import purge_old_records
     from saarthi.runtime import build_runtime
@@ -308,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("crawl", help="discover, fetch, index (the nightly job)")
     c.add_argument("--url", action="append", help="crawl only this URL (repeatable)")
     c.add_argument("--changed", action="store_true", help="only pages AU added or changed (by its site map), one page at a time")
+    c.add_argument("--reread", action="store_true", help="read the saved copies again after a change to the page reader; fetches nothing")
     c.add_argument(
         "--no-wait", action="store_true", help="with --changed: don't pause for a busy machine or stop at the page limit (only where no customers are served)"
     )
@@ -345,6 +375,12 @@ def main(argv: list[str] | None = None) -> int:
 
     x = sub.add_parser("index", help="show or switch index versions (rollback)")
     x.add_argument("--activate")
+
+    sub.add_parser("models", help="download the name and address finder (about 148 MB, checked against its hash); without it the masking rules work alone")
+    fs = sub.add_parser("factsheets", help="make the product fact sheets from AU's indexed pages (only new and changed products)")
+    fs.add_argument("--only", default="", help="one product or department id from data/product_tree.yaml")
+    fs.add_argument("--force", action="store_true", help="read every page again")
+    fs.add_argument("--ship", action="store_true", help="also write the copy that comes with the code (data/fact_sheets.json)")
 
     sub.add_parser("purge", help="apply the log retention policy")
 
@@ -453,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
         "import-captures": _import,
         "ask": _ask,
         "index": _index,
+        "models": _models,
+        "factsheets": _factsheets,
         "purge": _purge,
         "snapshot": _snapshot,
         "judge": _judge,

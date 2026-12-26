@@ -24,7 +24,7 @@ explicit-consent rules, which the no-pressure buttons and the no-contact-details
 | Interest is invited, never pushed | An answer may end with one question that helps work out the customer's figure, and one official AU button. No phone number, email or name is ever asked for, so there is no contact list to hold consent for; AU's own application page collects those. |
 | No transactions, no account access | No such tools exist in the system; secure-channel intents get official channels only. |
 | Nothing kept on the visitor's device | No cookies, no `localStorage`. Chats of the current visit are held in `sessionStorage` (already masked), so a refresh or a second tab does not lose them, and are gone when the last tab closes. The server keeps the follow-up context for four hours after the last message; history sent from a browser is never trusted. |
-| Never collect credentials | Browser and server masking of OTP, PIN, CVV, passwords, card, Aadhaar, PAN and account numbers, including codes written later in the sentence ("my OTP is as the following 123466"), in words ("four five two two") or in Devanagari digits. One shared case file tests both layers. A warning tells the user AU never asks for them; only masked text is stored. |
+| Never collect credentials | Browser and server masking of OTP, PIN, CVV, passwords, card, Aadhaar, PAN and account numbers, including codes written later in the sentence or in the next message ("my OTP is as the following 123466"), in words ("four five two two") or in Devanagari digits. The server also hides names, addresses and birth dates with a small model that runs on our own machine (console switch, on by default; with it off, the rules and number checks still run). One shared case file tests both layers. A warning tells the user AU never asks for them; only masked text is stored. |
 | Escalation to a human | "Talk to a person" on every answer; secure-channel and complaint intents route to AU's official channels. |
 | Minors | Minor signals switch the session to no-offers mode. |
 | Conflicting information | Both values shown with sources; flagged to admins. |
@@ -46,7 +46,7 @@ explicit-consent rules, which the no-pressure buttons and the no-contact-details
 ## 3. Data protection (DPDP Act)
 | Principle | Control |
 | --- | --- |
-| Data minimisation | No login, no cookies, no device fingerprinting; random session id; questions masked before storage. Facts a customer states (age, income, NRI) stay in the four-hour session context, per person mentioned, and are never written to a profile. |
+| Data minimisation | No login, no cookies, nothing read from the visitor's device; the firewall counts connections by their TLS fingerprint to stop floods and stores no profile; random session id; questions masked before storage. Facts a customer states (age, income, NRI) stay in the four-hour session context, per person mentioned, and are never written to a profile. |
 | Purpose limitation | Logs used only for quality, safety and audit. |
 | Storage limitation | Masked interaction logs purged after 30 days (`log_retention_days`, daily purge job). |
 | Security | TLS 1.2+; KMS encryption for RDS, S3, EFS, logs, secrets; private subnets; WAF; least-privilege IAM; no long-lived CI keys (GitHub OIDC). |
@@ -115,7 +115,7 @@ page (paras 37, 41). Saarthi only links out. AU to confirm that each partner pro
 
 **Done and in the code**
 - Grounded answers with number, product and claim checks; read-only agent (searches AU pages and calculates, nothing else).
-- Masking of OTP, PIN, CVV, card, Aadhaar, PAN and account numbers in the browser and again on the server.
+- Masking of OTP, PIN, CVV, card, Aadhaar, PAN and account numbers in the browser and again on the server; names, addresses and birth dates on the server.
 - AI disclosure, sources, a person on every answer, complaint and fraud routes, kill switch, circuit breaker.
 - Strict headers and content policy on the console, sign-in lockout, audit log, API docs off in production, no secrets in Git.
 - Records of each answer (masked) with the config, prompt, index and model versions; deleted after 30 days.

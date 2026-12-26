@@ -911,6 +911,42 @@
     [
       "my upi is susan@okaxis.",
       "susan@okaxis"
+    ],
+    [
+      "742 is my cvv",
+      "742"
+    ],
+    [
+      "742 mera cvv hai",
+      "742"
+    ],
+    [
+      "my GSTIN is 08ABCDE1234F1Z5",
+      "08ABCDE1234F1Z5"
+    ],
+    [
+      "TAN JPRA12345B for my firm",
+      "JPRA12345B"
+    ],
+    [
+      "my dob is 12/03/1955, what FD rate do I get",
+      "12/03"
+    ],
+    [
+      "mera naam Suresh Kumar hai, FD rate batao",
+      "Suresh"
+    ],
+    [
+      "my name is rahul sharma and i want a loan",
+      "rahul"
+    ],
+    [
+      "मेरा नाम अनीता कुलकर्णी है, एफडी की दर?",
+      "अनीता"
+    ],
+    [
+      "मेरा फोन ९८२९०१२३४५ है",
+      "९८२९०१२३४५"
     ]
   ],
   "keep": [
@@ -1018,7 +1054,11 @@
     "Section 194A TDS on 50000",
     "I got an SMS that 250500 loan is approved",
     "My FD is 250500. The OTP did not come",
-    "SMS aaya 45250 credited and what is the FD rate?"
+    "SMS aaya 45250 credited and what is the FD rate?",
+    "my name is wrong in my account, how to change it",
+    "mera naam galat hai passbook me",
+    "FD of 742 days rate",
+    "मुझे २५ लाख का होम लोन चाहिए"
   ],
   "then": [
     [

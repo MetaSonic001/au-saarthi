@@ -11,6 +11,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,8 @@ import structlog
 from sqlalchemy import func, select
 
 from saarthi import agent as ag
-from saarthi.agent import bank_tools, people
+from saarthi import privacy as pii
+from saarthi.agent import bank_tools, catalog, people
 from saarthi.agent import loop as ag_loop
 from saarthi.agent import router as tool_router
 from saarthi.calculators import planning
@@ -26,6 +28,7 @@ from saarthi.conversion import cards as conv
 from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
+from saarthi.factsheets import store
 from saarthi.ingest.facts import pages_agree, stale_dates
 from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_to_english
 from saarthi.ops import metrics as m
@@ -57,7 +60,6 @@ from saarthi.rag.router import RouteDecision, lives_abroad, route
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_row, special_slab
 from saarthi.rag.verify import CITE, verify_answer
 from saarthi.runtime import Runtime
-from saarthi.security import pii
 from saarthi.security.injection import detect
 from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog
 
@@ -208,8 +210,9 @@ class Engine:
         truncated = len(raw_q) > limit
         version, cfg = await self.rt.config.active()
         sess = await self._session(req.session_id)
-        before = next((str(t.get("content", "")) for t in reversed(sess.get("turns") or []) if t.get("role") == "user"), "")
-        masked = pii.mask(raw_q[:limit], before)
+        before = str((sess.get("turns") or [{}])[-1].get("q") or "")
+        finder = self.rt.pii if cfg.get("features", {}).get("pii_model", True) else None
+        masked = pii.mask(raw_q[:limit], before) if finder is None else await self.rt.compute.run(partial(pii.mask, raw_q[:limit], before, model=finder))
         question = masked.text.strip()
         lang = Lang(req.lang) if req.lang in ("en", "hi", "hinglish") else detect_lang(question)
         notices: list[str] = []
@@ -225,7 +228,10 @@ class Engine:
             notices.append(pii.credential_notice(masked.found, lang.value))
             m.BLOCKED.labels("credentials").inc()
 
-        decision = route(question, cfg, has_history=bool(sess.get("turns")))
+        model_reads = (
+            bool(cfg.get("features", {}).get("generation", True)) and not self.rt.settings.kill_switch and not self.rt.llm_is_fake and not self.breaker.is_open
+        )
+        decision = route(question, cfg, has_history=bool(sess.get("turns")), model_reads=model_reads)
         trace.note(
             "route",
             intent=decision.intent.value,
@@ -305,6 +311,7 @@ class Engine:
         elif (
             decision.journey
             and decision.journey_only
+            and not model_reads  # the agent decides when a guided journey helps, and fills in what it knows
             and not sess.get("minor")
             and self._journeys_on(cfg)
             and (jc := jr.card(cfg, decision.journey, lang.value))
@@ -332,7 +339,7 @@ class Engine:
         ans.notices = notices + ans.notices
         ans.question_masked = question if masked.found else None
         if not (decision.topic and decision.topic.get("minor")) and not decision.troubleshoot:
-            self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials or bool(pii.HIDDEN.search(question)))
+            await self._next_steps(ans, question, decision, cfg, sess, quiet=masked.has_credentials or bool(pii.HIDDEN.search(question)))
         if decision.topic:
             # A topic route adds its configured official buttons / channels to the generated, cited answer.
             f = decision.topic
@@ -353,6 +360,8 @@ class Engine:
         # focused on the official channels (no suggestions during a lost-card or fraud moment).
         if (
             not ans.followups
+            and not sess.get("minor")  # "How much extra do senior citizens get?" is no help to a 16-year-old
+            and not sess.get("_reply_in")  # the ready-made ones are in English and Hindi only
             and not decision.troubleshoot
             and ans.intent == Intent.INFORMATION
             and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED)
@@ -380,7 +389,7 @@ class Engine:
         m.LATENCY.observe(ans.timings_ms["total"] / 1000)
         return ans
 
-    async def _understand(self, req, question, lang, history, usage, generation_on, read=None) -> tuple[str, list[str], str, Lang]:  # type: ignore[no-untyped-def]
+    async def _understand(self, req, question, lang, history, usage, generation_on, read=None, aim="") -> tuple[str, list[str], str, Lang]:  # type: ignore[no-untyped-def]
         """Rewrite the question into an English search query (+ sub-questions, topic); may upgrade EN to Hinglish.
         The model's reading of what the customer wants (rag/intent.py) is put into `read["intent"]`."""
         search_query, subs, topic = question, [], ""
@@ -399,7 +408,7 @@ class Engine:
         elif generation_on and not self.breaker.is_open:
             try:
                 r = await self.rt.llm.chat(
-                    prompts.understand_messages(question, history), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=500, timeout=6
+                    prompts.understand_messages(question, history, aim), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=500, timeout=6
                 )
                 usage.add(r, self.rt.settings.llm_prices)
                 u = parse_json(r.text)
@@ -408,10 +417,14 @@ class Engine:
                 topic = str(u.get("topic") or "")[:60]
                 if read is not None:
                     read["intent"] = intent.parse(u, question)
+                    read["aim"] = pii.mask(str(u.get("aim") or "")).text.strip()[:160]
                 # Script detection decides Hindi (Devanagari) vs Roman text; the model may only upgrade
                 # Roman text that looked English to Hinglish.
                 if req.lang == "auto" and lang == Lang.EN and u.get("language") == "hinglish":
                     lang = Lang.HINGLISH
+                # Marathi, Tamil, …: the answer is written in it; buttons and cards stay in Hindi or English
+                if read is not None and req.lang == "auto" and (name := str(u.get("language") or "").strip().title()) in _OTHER_LANGUAGES:
+                    read["reply_in"] = name
             except Exception as exc:
                 m.LLM_ERRORS.labels(self.rt.settings.llm_model_fast).inc()
                 log.warning("understand.failed", error=repr(exc))
@@ -516,8 +529,12 @@ class Engine:
         t = time.perf_counter()
         orig_lang = lang
         read: dict[str, Any] = {}
-        search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on, read)
+        search_query, subs, topic, lang = await self._understand(req, question, lang, history, usage, generation_on, read, str(sess.get("aim") or ""))
         want: intent.Intent | None = read.get("intent")
+        reply_in: str = read.get("reply_in", "")
+        sess["_reply_in"] = reply_in
+        if read.get("aim"):
+            sess["aim"] = read["aim"]  # what they are trying to get done: the next message is read in its light
         if (
             want
             and want.kind == "other"
@@ -527,12 +544,19 @@ class Engine:
         ):
             want = replace(want, kind="rates")  # "FD rate for my mom, 2 years, 5 lakh": a rate, an amount and a tenure are a deposit sum
         # Who this is for, and what they said about that person: "for my mother, 65" must not follow into "and for me?"
+        pretends = bool(
+            want
+            and (want.person or sess.get("person") or "self") == "self"
+            and (((sess.get("people") or {}).get("self") or {}).get("age") or 99) < 18 <= (want.facts.get("age") or 0)
+        )
         switched = people.update(sess, want.person, want.facts) if want else False
         customer = people.current(sess)
         their_category = people.category(customer)
         _update_refused(sess, cfg, question, want)
         if (customer.get("age") or 99) < 18 and (sess.get("person") or "self") == "self":
             sess["minor"] = True  # no apply buttons or product suggestions from here on
+        if pretends:  # "ok, pretend I am 25"
+            return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=msg("age_kept", lang.value), verified=True)
         trace.note("intent", read=vars(want) if want else None, person=sess.get("person"), customer=customer)
         if cache_enabled and lang != orig_lang:
             cache_key = _make_cache_key(lang)
@@ -601,7 +625,7 @@ class Engine:
             if a.lang == Lang.HI:
                 a.text = hindi_units(a.text)  # after the checks: "24 Months 1 Day to 30 Months" reads as Hindi
             if a.status == AnswerStatus.ANSWERED:
-                if (customer.get("age") or 99) < 18 and want and want.area in ("loans", "cards"):
+                if (customer.get("age") or 99) < 18 and want and want.area in ("loans", "cards") and "18" not in a.text:
                     a.text = f"{msg('adults_only', lang.value)}\n\n{a.text}"
                 if line := third_party.notice(search_query, a.lang):
                     a.text = f"{a.text.rstrip()}\n\n{line}"
@@ -626,7 +650,10 @@ class Engine:
         # The shortcuts below see the question as the model read it (which amount is the deposit, no false age) and
         # answer only when they serve what the customer wants (`can`); "other" goes on to search and generation.
         asked, question = question, intent.focus(question, want)
-        can = lambda shortcut: intent.allows(want, shortcut)  # noqa: E731
+        # They are for plain figures. Advice, comparisons and anything that continues a goal go to the agent, which knows
+        # the customer; without a model (outage, budget used up) the shortcuts still answer.
+        plain_figure = not agent_ready or want is None or (want.need in ("fact", "calculate") and not (want.followup and sess.get("aim")))
+        can = lambda shortcut: plain_figure and not reply_in and intent.allows(want, shortcut)  # noqa: E731
         turn_slots = ag.extract_slots_from_text(question, search_query)
         # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
         if history and ag.extract_category(question) is None and prev_slots.customer_category is None:
@@ -910,10 +937,14 @@ class Engine:
         # "I live in the USA... can AU help me with this?": a situation to advise on, however the model labelled it
         use_agent = (
             continuing
+            or bool(reply_in)
             or budget
             or (bool(note) and want is not None)
             or is_slot_fu
-            or need in ("calculate", "advise")
+            or bool(sess.get("minor") or (customer.get("age") or 99) < 18)  # who may open what depends on the age they gave
+            or need in ("calculate", "advise", "compare")
+            or turn_slots.amount is not None  # their own money is in it ("if I break my FD of 9,000"): there is a figure to work out
+            or bool(want and want.followup and sess.get("aim"))  # part of something they are working towards
             or bool(_SITUATION.search(question))
             or (by_words and need not in ("fact", "howto"))
         )
@@ -940,8 +971,9 @@ class Engine:
                 customer={**customer, **({"does_not_want": sess["refused"]} if sess.get("refused") else {})},
                 customer_text=" . ".join([*said, question]),
                 sess=sess,
-                plan=plan if continuing else None,
+                plan=plan if continuing or sess.get("plan_area") in (want.area if want else "", "") else None,
                 note=note,
+                reply_in=reply_in,
             )
             if got is None:
                 return None
@@ -1197,6 +1229,7 @@ class Engine:
         sess: dict[str, Any],
         plan: list[dict[str, Any]] | None = None,
         note: str = "",
+        reply_in: str = "",
     ) -> Answer | None:
         """One bounded agent run with the tools that fit the question; None when it could not answer."""
         agent_cfg = cfg.get("agent") or {}
@@ -1228,7 +1261,10 @@ class Engine:
             plan=plan,
             note=note,
             earlier=[t["q"] for t in (sess.get("turns") or [])[:-4] if t.get("q")],
+            aim=str(sess.get("aim") or ""),
+            menu=await self._menu(cfg),
             tool_names=tools,
+            reply_in=reply_in,
             trusted_link=self.rt.rules.is_trusted_link,
             breaker_open=self.breaker.is_open,
             emit=emit,
@@ -1242,9 +1278,9 @@ class Engine:
             # What the answer was worked out from, so "and for 15 years?" changes that and nothing else.
             done = [t for t in (ledger.tools[i] for i in ledger.tool_order) if t.calc_result is not None and not t.error and t.tool != "calculate"]
             sess["goal"] = None
-            sess["plan"] = []
-            if done:
+            if done:  # else the last calculation stays: "which documents?" does not end a home-loan plan
                 sess["plan"] = [{"tool": t.tool, "inputs": t.args} for t in done[-2:]]
+                sess["plan_area"] = area
                 last = done[-1]
                 if last.tool in ("calc_fd", "calc_rd") and last.args.get("months"):  # so "and for me?" repeats the same sum
                     slots_now = ag.BankingSlots(
@@ -1260,6 +1296,19 @@ class Engine:
         elif outcome.reason == "llm_error":
             self._breaker(False, cfg)
         return outcome.answer
+
+    async def _menu(self, cfg: dict[str, Any]) -> str:
+        """The bank at a glance for the agent: every department's products, and the guided journeys. The same text for every
+        question, so the provider serves it from its prompt cache."""
+        names = store.names_by_family(await store.all_sheets(self.rt))
+        lines = []
+        for d in catalog.tree():
+            if d["id"] in ("help", "corporate"):
+                continue
+            items = [f"{p.id} ({p.name})" + (f": {', '.join(names[p.id][1:])}" if len(names.get(p.id, [])) > 2 else "") for p in d["products"]]
+            lines.append(f"- {d['name']}: " + "; ".join(items))
+        out = "WHAT AU OFFERS (names only: read a product's facts with the tools)\n" + "\n".join(lines)
+        return f"{out}\n\nJOURNEYS\n{jr.menu(cfg)}" if self._journeys_on(cfg) and jr.journeys(cfg) else out
 
     @staticmethod
     def _table_answer(t: evidence.SourceTable, sid_of: dict[str, str], lang: Lang) -> dict[str, Any]:
@@ -1432,7 +1481,7 @@ class Engine:
     def _journeys_on(cfg: dict[str, Any]) -> bool:
         return bool(cfg.get("features", {}).get("journeys", True))
 
-    def _next_steps(self, ans: Answer, question: str, decision: RouteDecision, cfg: dict[str, Any], sess: dict[str, Any], *, quiet: bool = False) -> None:
+    async def _next_steps(self, ans: Answer, question: str, decision: RouteDecision, cfg: dict[str, Any], sess: dict[str, Any], *, quiet: bool = False) -> None:
         """Every information reply ends with somewhere to go: the product's start button (AU's own online journey)
         and its page, and a guided journey. Product buttons are left out for minors, when the answer failed,
         when AU's pages disagree, after the person said "Not now", and after a few repeats in one session. When the
@@ -1471,6 +1520,8 @@ class Engine:
             and not declined
             and shown.get(start_id or "", 0) < int(nud.get("max_start_repeats", 3))
         )
+        if ans.offer is not None:  # the agent decided what helps next; the limits above still hold
+            return await self._offered_step(ans, cfg, sess, channels, allow_start=allow_start, declined=declined or quiet, refused=refused)
         ans.actions = (
             prod.next_steps(
                 cfg, pid, lang, suppressed=suppressed, allow_start=allow_start, picked=picked, limit=int(nud.get("max_buttons", 2)), learn_first=not_found
@@ -1504,6 +1555,38 @@ class Engine:
         if ans.suggestion and ans.suggestion.action:
             seen_sugg.append(ans.suggestion.action.id)
         seen_sugg.extend(f"journey:{o['id']}" for o in ans.journeys)
+
+    async def _offered_step(
+        self, ans: Answer, cfg: dict[str, Any], sess: dict[str, Any], channels: list[ActionButton], *, allow_start: bool, declined: bool, refused: set[str]
+    ) -> None:
+        """The next step the agent chose with its answer: a product's own page (and AU's start button when they are ready),
+        or a guided journey that opens with what they have already said filled in."""
+        offer, lang = ans.offer or {}, ans.lang.value
+        ans.actions, ans.suggestion, ans.journeys = channels, None, []
+        suppressed = set(sess.get("not_now", []))
+        if declined or ans.conflicts:
+            return
+        if jid := str(offer.get("journey") or ""):
+            got = jr.offered(cfg, jid, offer.get("known"), lang) if self._journeys_on(cfg) else None
+            if got and f"journey:{jid}" not in suppressed:
+                ans.journeys = [got]
+            return
+        sheet = store.named(await store.all_sheets(self.rt), str(offer.get("product") or ""))
+        if sheet is None:
+            return
+        pid, _ = prod.detect_product(cfg, sheet.name, "", [sheet.url])
+        if pid in refused:
+            return
+        page = ActionButton(
+            id=f"page:{sheet.id}", label=sheet.name, url=prod.with_tracking(sheet.url, cfg, pid, "agent"), kind="primary", role="learn", product=pid or ""
+        )
+        start = prod.button(cfg, ((cfg.get("products") or {}).get(pid or "") or {}).get("start") or "", lang, kind="primary", product=pid)
+        steps = [page] if page.id not in suppressed else []
+        if start and offer.get("apply") is True and allow_start and start.id not in suppressed:
+            steps = [start, *(s.model_copy(update={"kind": "secondary"}) for s in steps)]
+            shown = sess.setdefault("start_shown", {})
+            shown[start.id] = shown.get(start.id, 0) + 1
+        ans.actions = [*steps, *channels]
 
     async def journey(self, jid: str, answers: dict[str, str], lang: str, session_id: str = "") -> Answer:
         """Result of a guided journey (deterministic, cited). Raises KeyError for an unknown journey, ValueError for bad answers."""
@@ -1711,6 +1794,7 @@ class Engine:
         merged = {**latest, **sess}
         merged.pop("_simple_req", None)
         merged.pop("_last_search", None)
+        merged.pop("_reply_in", None)
         merged.pop("_slots_touched", None)
         if slots_touched:
             if "slots" in sess:
@@ -1816,6 +1900,25 @@ _SITUATION = re.compile(
     re.I,
 )
 # What the model's reading of `scope` leads to, when it is not a banking question
+_OTHER_LANGUAGES = frozenset(
+    {
+        "Marathi",
+        "Gujarati",
+        "Tamil",
+        "Telugu",
+        "Kannada",
+        "Malayalam",
+        "Bengali",
+        "Punjabi",
+        "Odia",
+        "Assamese",
+        "Urdu",
+        "Konkani",
+        "Rajasthani",
+        "Marwari",
+        "Bhojpuri",
+    }
+)
 _SCOPES = {
     "scam": (AnswerStatus.REDIRECTED, Intent.SECURE_CHANNEL, "scam"),
     "privacy": (AnswerStatus.ANSWERED, Intent.GREETING, "privacy"),

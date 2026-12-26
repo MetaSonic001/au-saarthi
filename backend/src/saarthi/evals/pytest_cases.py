@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from saarthi.evals.explain import note
+
 _MAX_LINES = 60
 _out: Path | None = None
 _about: dict[str, dict[str, Any]] = {}
@@ -44,7 +46,7 @@ def pytest_collection_modifyitems(items: list[Any]) -> None:
             "file_about": inspect.cleandoc(getattr(item.module, "__doc__", "") or ""),
             "test": item.originalname or item.name,
             "with": item.callspec.id if hasattr(item, "callspec") else "",
-            "about": " ".join(inspect.cleandoc(getattr(fn, "__doc__", "") or "").split()) or say(item.originalname or item.name),
+            "about": " ".join(inspect.cleandoc(getattr(fn, "__doc__", "") or "").split()) or note(item.nodeid) or say(item.originalname or item.name),
             "code": code,
         }
 

@@ -36,7 +36,7 @@ PART_SIZE = 1_900 * 1024 * 1024  # GitHub release assets must be under 2 GiB
 TAG_PREFIX = "data-"
 # Tables holding visitor questions, feedback or admin activity: emptied in every snapshot.
 PRIVATE_TABLES = ("interactions", "nudge_log", "page_feedback", "audit_log")
-CORE_RAW_DIRS = ("blocks",)  # cached PDF text and OCR output: small, and saves hours of OCR
+CORE_RAW_DIRS = ("blocks", "factsheets")  # cached PDF text and OCR output (saves hours of OCR), and the product fact sheets
 FULL_RAW_DIRS = ("pages", "capture")
 
 

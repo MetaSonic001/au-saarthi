@@ -502,10 +502,7 @@ async def test_repair_loop_calls_calculate_and_passes(indexed: Any, ensure_calcu
     assert any(t["tool"] == "calculate" and not t["error"] for t in outcome.tool_trace)
     # Confirm the repair prompt actually mentioned derived number + calculate
     repair_msgs = [
-        m["content"]
-        for call in llm.calls
-        for m in call["messages"]
-        if m.get("role") == "user" and "failed verification" in str(m.get("content", ""))
+        m["content"] for call in llm.calls for m in call["messages"] if m.get("role") == "user" and "failed verification" in str(m.get("content", ""))
     ]
     assert repair_msgs
     assert "derived number" in repair_msgs[0]
@@ -697,9 +694,7 @@ def test_render_tool_fallback_formats_all_new_calculators(ensure_calculate_tool:
 
     # Prepayment fallback shows interest_saved and months_saved.
     ledger_pp = EvidenceLedger()
-    pp = calc_loan_prepayment(
-        principal=2_000_000, annual_rate_pct=9.0, months=240, prepayment_amount=200_000, prepayment_after_month=12, mode="both"
-    )
+    pp = calc_loan_prepayment(principal=2_000_000, annual_rate_pct=9.0, months=240, prepayment_amount=200_000, prepayment_after_month=12, mode="both")
     ledger_pp.add_tool("calc_loan_prepayment", {}, pp.title, calc_result=pp)
     ans_pp = _render_tool_fallback(ledger_pp, Lang.EN, lambda _u: True)
     assert ans_pp is not None
@@ -732,7 +727,13 @@ def test_ledger_cards_filters_helper_expression_when_primary_exists(ensure_calcu
 
     ledger = EvidenceLedger()
     expr = TOOL_REGISTRY["calculate"].fn(expression="100 + 50", label="Sum")
-    ledger.add_tool("calculate", {"expression": "100 + 50"}, expr.title, calc_result=expr, card=Card(type="calc_result", title=expr.title, data={"calculator": "expression"}))
+    ledger.add_tool(
+        "calculate",
+        {"expression": "100 + 50"},
+        expr.title,
+        calc_result=expr,
+        card=Card(type="calc_result", title=expr.title, data={"calculator": "expression"}),
+    )
     # Only expression card exists -> kept.
     assert [c.data["calculator"] for c in ledger.cards()] == ["expression"]
 
@@ -751,12 +752,24 @@ async def test_calc_real_return_rate_gate(ensure_calculate_tool: bool) -> None:
     dummy_retriever: Any = object()
 
     # Ungrounded rate when not in question or lookup_rate -> rejected.
-    ctx_bad = ToolContext(reader=dummy_reader, retriever=dummy_retriever, cfg={}, ledger=EvidenceLedger(), question="What is the real return on AU's 2-year FD if inflation is 6%?")
+    ctx_bad = ToolContext(
+        reader=dummy_reader,
+        retriever=dummy_retriever,
+        cfg={},
+        ledger=EvidenceLedger(),
+        question="What is the real return on AU's 2-year FD if inflation is 6%?",
+    )
     ev_bad = await execute_agent_tool("calc_real_return", {"nominal_rate_pct": 7.25, "inflation_pct": 6.0}, ctx_bad, guard)
     assert ev_bad.error == "rate_not_grounded"
 
     # Explicit rate in user question ("7% ब्याज") -> allowed without lookup_rate.
-    ctx_ok = ToolContext(reader=dummy_reader, retriever=dummy_retriever, cfg={}, ledger=EvidenceLedger(), question="अगर मेरी FD पर 7% ब्याज मिलता है और महंगाई 5% है, तो असली रिटर्न कितना होगा?")
+    ctx_ok = ToolContext(
+        reader=dummy_reader,
+        retriever=dummy_retriever,
+        cfg={},
+        ledger=EvidenceLedger(),
+        question="अगर मेरी FD पर 7% ब्याज मिलता है और महंगाई 5% है, तो असली रिटर्न कितना होगा?",
+    )
     ev_ok = await execute_agent_tool("calc_real_return", {"nominal_rate_pct": 7.0, "inflation_pct": 5.0}, ctx_ok, guard)
     assert ev_ok.error is None
     assert ev_ok.calc_result is not None
@@ -775,3 +788,20 @@ def test_finalize_strips_generic_headings_and_bolds_custom_headings() -> None:
     assert "##" not in ans.text
     assert "**Summary breakdown**" in ans.text
     assert "7.45%" in ans.text
+
+
+async def test_monthly_payout_uses_aus_printed_rate_once(indexed: Any) -> None:
+    """AU prints 7.55% for monthly payouts on a 30-month FD, already lowered from 7.60%. ₹15 lakh must pay ₹9,437.50 a month, also
+    when the model passes 7.55% as if it were the full rate (it used to be lowered twice, to ₹9,379)."""
+    from saarthi.agent.tools import _run_calc_tool
+
+    ledger = EvidenceLedger()
+    for variant, rate in (("retail", 7.60), ("monthly", 7.55)):
+        rows = [{"tenure": "24 Months 1 Day to 30 Months", "rate": rate, "months": [24.03, 30.0]}]
+        data = {"product": "fd", "category": "regular", "variant": variant, "rate_pct": rate, "table_rows": rows}
+        ledger.add_tool("lookup_rate", {"payout": variant}, "", data=data, verified_numbers={rate})
+    engine = Engine(indexed)
+    ctx = ToolContext(reader=engine.pages, retriever=engine.retriever, cfg=default_config(), ledger=ledger, question="monthly income from 15 lakh")
+    ev = await _run_calc_tool("calc_fd_payout", {"principal": 1_500_000, "months": 30, "quarterly_rate_pct": 7.55, "payout": "monthly"}, ctx)
+    assert not ev.error and ev.calc_result is not None
+    assert ev.calc_result.summary["periodic_payout"] == 9437.5

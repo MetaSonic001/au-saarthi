@@ -46,7 +46,8 @@ def test_every_suite_counts_real_cases_and_names_real_files() -> None:
     """Counts and file names come from the files on disk, and every suite says what it checks and how it is marked."""
     for s in st.SUITES:
         assert s.what and s.marked and st.files_of(s), s.id
-        assert s.count() > 0 or s.id == "journeys"  # journey paths are known only once they are walked
+        assert s.count() > 0 or s.id in ("journeys", "human")  # paths are known once they are walked, ratings once people fill in a sheet
+        assert s.kind in {g[0] for g in st.GROUPS}
 
 
 def test_a_test_without_a_docstring_is_named_after_what_it_checks() -> None:

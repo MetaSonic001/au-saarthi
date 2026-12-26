@@ -228,9 +228,9 @@ def _rate_matches(val: float, allowed: set[float], tol: float = 0.005) -> bool:
     return any(abs(val - a) < tol for a in allowed)
 
 
-def _published_for(name: str, args: dict[str, Any], ledger: EvidenceLedger) -> dict[str, Any] | None:
+def _published_for(name: str, args: dict[str, Any], ledger: EvidenceLedger, variant: str = "retail") -> dict[str, Any] | None:
     """The row AU publishes for the tenure and customer a maturity is worked out for, from the tables already looked up."""
-    product = {"calc_fd": "fd", "calc_rd": "rd", "rd_monthly_for_goal": "rd"}.get(name)
+    product = {"calc_fd": "fd", "calc_rd": "rd", "rd_monthly_for_goal": "rd", "calc_fd_payout": "fd"}.get(name)
     months = args.get("months")
     if not product or not isinstance(months, (int, float)):
         return None
@@ -240,7 +240,7 @@ def _published_for(name: str, args: dict[str, Any], ledger: EvidenceLedger) -> d
         if (
             ev.tool == "lookup_rate"
             and not ev.error
-            and (d.get("product"), d.get("category"), d.get("variant")) == (product, args.get("category") or "regular", "retail")
+            and (d.get("product"), d.get("category"), d.get("variant")) == (product, args.get("category") or "regular", variant)
         ):
             return next((r for r in d["table_rows"] if r["months"][0] - 1e-6 <= months <= r["months"][1] + 1e-6), None)
     return None
@@ -265,10 +265,16 @@ def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple
                     val,
                     f"rate {val:g}% is not from AU's published table; call lookup_rate first (product, tenure, category)",
                 )
-        used = args.get("rate_pct")
-        row = _published_for(name, args, ctx.ledger)
-        if row and isinstance(used, (int, float)) and not _rate_matches(used, {row["rate"]} | _question_rates(ctx.question)):
-            return "rate_pct", float(used), f"AU's rate for {args['months']:g} months ({row['tenure']}) is {row['rate']:g}%, not {used:g}%; call again with it"
+        for fld, variant in (("rate_pct", "retail"), ("quarterly_rate_pct", "retail"), ("monthly_rate_pct", "monthly")):
+            used = args.get(fld)
+            row = _published_for(name, args, ctx.ledger, variant)
+            if row and isinstance(used, (int, float)) and not _rate_matches(used, {row["rate"]} | _question_rates(ctx.question)):
+                return (
+                    fld,
+                    float(used),
+                    f"AU's rate for {args['months']:g} months ({row['tenure']}) is {row['rate']:g}%, not {used:g}%; "
+                    "call again with it, or with a number of months that earns the rate you meant",
+                )
         return None
 
     if name in _LOAN_RATE_GATED_TOOLS:
@@ -419,6 +425,15 @@ async def _bulk_rate(args: dict[str, Any], amount: float, ctx: ToolContext) -> T
     return ctx.ledger.add_tool("lookup_rate", args, summary, data=data, verified_numbers={float(rate)}, source_ids=ids)
 
 
+def _next_band(rows: Any, row: Any, asked: float) -> Any:
+    """The band that starts within days of the tenure asked for and pays clearly more; None when there is none."""
+    if not asked or row.band[1] - asked > 0.5:
+        return None
+    after = [r for r in rows if row.band[1] - 0.01 <= r.band[0] <= asked + 0.5 and r is not row]
+    best = min(after, key=lambda r: r.band[0], default=None)
+    return best if best is not None and best.rate >= row.rate + 0.25 else None
+
+
 async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
     product: str = args["product"]
     category: str = args.get("category") or "regular"
@@ -539,6 +554,16 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         "source_ids": [sid],
         "table_rows": [{"tenure": r.tenure, "rate": r.rate, "months": list(r.band)} for r in table.rows],
     }
+    asked = float(tenure_months) if tenure_months is not None else (tenure_days or 0) / 30.4375
+    if better := _next_band(table.rows, row, asked):  # 6 months earns 5.25%, 6 months and 1 day 6.35%
+        data["next_band"] = {"tenure": better.tenure, "rate_pct": better.rate, "source_id": ctx.ledger.add_source(better.sentence, better.chunk)}
+        data["source_ids"].append(data["next_band"]["source_id"])
+        vnums.add(float(better.rate))
+    top = max(table.rows, key=lambda r: r.rate)
+    if top.rate > row.rate:  # so that a customer who gave no time hears AU's best rate, not a term nobody asked for
+        data["highest_band"] = {"tenure": top.tenure, "rate_pct": top.rate, "source_id": ctx.ledger.add_source(top.sentence, top.chunk)}
+        data["source_ids"].append(data["highest_band"]["source_id"])
+        vnums.add(float(top.rate))
     card = None
     if tenure_months is None and tenure_days is None and amount is None:  # "what FDs do you have?": the range, not one row
         card, data["best_by_term"] = _best_by_term(tables, product, ctx)
@@ -583,6 +608,10 @@ async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence
 
 
 async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    if name == "calc_fd_payout" and (args.get("payout") or "monthly") == "monthly" and (paid := _published_for(name, args, ctx.ledger, "monthly")):
+        # AU prints the rate for monthly payouts, already lowered: use it as it is, never lower it a second time
+        full = _published_for(name, args, ctx.ledger)
+        args = {**args, "monthly_rate_pct": paid["rate"], "quarterly_rate_pct": full["rate"] if full else args["quarterly_rate_pct"]}
     gate_err = _check_rate_gate(name, args, ctx)
     if gate_err is not None:
         fld, bad_rate, msg = gate_err

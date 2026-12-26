@@ -240,6 +240,7 @@ class OpenAICompatLLM:
             limits=httpx.Limits(max_connections=settings.llm_max_concurrency * 2, max_keepalive_connections=settings.llm_max_concurrency),
         )
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
+        self.supports_schema = settings.llm_vendor == "openai"  # tools and a fixed answer shape in the same request
         # Models that take tools only without reasoning (OpenAI's chat endpoint): learnt from its first refusal.
         self._tools_no_reasoning: set[str] = set()
         # Parameters a model turned down once (e.g. a reasoning model that only takes the default temperature).
@@ -257,6 +258,7 @@ class OpenAICompatLLM:
         max_wait=6.0,
         tools=None,
         tool_choice=None,
+        schema=None,
     ):
         body: dict[str, Any] = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
         if tools:
@@ -267,6 +269,8 @@ class OpenAICompatLLM:
             body["response_format"] = {"type": "json_object"}
         if json_mode and tools and tool_choice == "none":
             body["response_format"] = {"type": "json_object"}
+        if schema and self.supports_schema:
+            body["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}
         effort = reasoning_effort(self.settings.llm_reasoning_effort, model, self.settings.llm_vendor)
         if effort and max_tokens > 16:
             body["reasoning_effort"] = effort

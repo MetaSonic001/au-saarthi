@@ -102,6 +102,25 @@ def loan_months(loan_type: str, years: float | None, age: int | None) -> tuple[i
     return max(1, months), notes
 
 
+def _gap(
+    wanted: float, loan_type: str, income: float, existing: float, rate_pct: float, months: int, age: int | None, emi_up: float, loan_up: float, low_rate: float
+) -> dict[str, Any]:
+    """What stands between the loan they want and the one their income supports, and each way to close it, worked out."""
+    emi = float(round(_emi_amount(wanted, rate_pct, months)))
+    out: dict[str, Any] = {"wanted_loan": wanted, "wanted_emi": emi, "within_upper_limit": loan_up >= wanted}
+    if loan_up >= wanted:
+        return out
+    need = tidy((emi + existing) / (UPPER_SHARE / 100))
+    out |= {"short_by": tidy(wanted - loan_up), "income_needed_for_wanted": need, "co_applicant_income_needed": tidy(max(0.0, need - income))}
+    longest = MAX_YEARS.get(loan_type, 30) if not age else max(1, min(MAX_YEARS.get(loan_type, 30), RETIRE_AGE - age))
+    if longest * 12 > months:
+        out |= {"longest_years": longest, "upper_loan_longest": tidy(principal_for(emi_up, rate_pct, longest * 12))}
+    if low_rate < rate_pct:
+        out |= {"lowest_rate_pct": low_rate, "upper_loan_at_lowest_rate": tidy(principal_for(emi_up, low_rate, months)),
+                "upper_loan_longest_at_lowest_rate": tidy(principal_for(emi_up, low_rate, longest * 12))}  # fmt: skip
+    return out
+
+
 def plan_loan_budget(
     loan_type: str,
     monthly_income: float | None = None,
@@ -115,6 +134,7 @@ def plan_loan_budget(
     rate_note: str = "",
     citation: CitationRef | None = None,
     monthly_emi: float | None = None,
+    wanted_loan: float | None = None,
 ) -> CalcResult:
     """How much someone can plan to borrow from their income (a comfortable amount and an upper limit), or from the EMI they can pay."""
     if not (monthly_emi or monthly_income):
@@ -148,6 +168,8 @@ def plan_loan_budget(
         notes.append(
             f"Price budget = loan + your savings of {_inr_fmt(own_savings)}." if own_savings else f"Price budget assumes you pay {DOWN_PAYMENT:.0f}% yourself."
         )
+    if wanted_loan:
+        summary |= _gap(wanted_loan, loan_type, income, existing_emis, rate_pct, months, age, emi_up, loan_up, min(other_rates_pct or [rate_pct]))
     if emi_ok <= 0:
         notes.append("Your present EMIs already use the share of income planned for loans.")
     alts = []

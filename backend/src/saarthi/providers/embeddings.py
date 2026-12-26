@@ -122,12 +122,12 @@ def _session_device(model: object) -> str:
 
 
 class FastEmbedEmbedder:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, threads: int | None = None) -> None:
         from fastembed import SparseTextEmbedding, TextEmbedding
 
         cache = str(settings.model_cache_dir) if settings.model_cache_dir else None
         providers, wanted = onnx_providers(settings.embed_device)
-        self._dense = TextEmbedding(settings.dense_model, cache_dir=cache, providers=providers)
+        self._dense = TextEmbedding(settings.dense_model, cache_dir=cache, providers=providers, threads=threads)
         self._model_name, self._cache = settings.dense_model, cache
         # BM25 is a tokenizer + counts, not a neural model: always CPU.
         self._sparse = SparseTextEmbedding(settings.sparse_model, cache_dir=cache)
@@ -178,11 +178,11 @@ class FastEmbedEmbedder:
 
 
 class FastEmbedReranker:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, threads: int | None = None) -> None:
         from fastembed.rerank.cross_encoder import TextCrossEncoder
 
         cache = str(settings.model_cache_dir) if settings.model_cache_dir else None
-        self._model = TextCrossEncoder(settings.rerank_model, cache_dir=cache, providers=onnx_providers(settings.embed_device)[0])
+        self._model = TextCrossEncoder(settings.rerank_model, cache_dir=cache, providers=onnx_providers(settings.embed_device)[0], threads=threads)
         log.info("reranker.ready", model=settings.rerank_model)
 
     def rerank(self, query: str, docs: list[str]) -> list[float]:
@@ -203,13 +203,13 @@ class LexicalReranker:
         return out
 
 
-def build_embedder(settings: Settings) -> Embedder:
+def build_embedder(settings: Settings, threads: int | None = None) -> Embedder:
     if settings.embedder == "hashing":
         return HashingEmbedder()
-    return FastEmbedEmbedder(settings)
+    return FastEmbedEmbedder(settings, threads)
 
 
-def build_reranker(settings: Settings) -> Reranker:
+def build_reranker(settings: Settings, threads: int | None = None) -> Reranker:
     if settings.reranker in ("cross_encoder", "fastembed") and settings.embedder != "hashing":
-        return FastEmbedReranker(settings)
+        return FastEmbedReranker(settings, threads)
     return LexicalReranker()

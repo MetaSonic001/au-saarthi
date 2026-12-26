@@ -441,6 +441,33 @@ An update replaces one page at a time and waits while customers are asking, or w
 90%. Checked in the console on a phone-sized screen: start, wait (memory was at 94%), pause, resume and stop all work.
 The earlier freeze came from page deletes scanning every passage; they now go by id.
 
+### The advisor compared with Google AI (14 questions)
+
+The same everyday questions were put to Google AI search and to the current build (`gpt-6-luna` for both jobs). The team judged them;
+no outside person has. "Ours" cites AU's own pages only.
+
+| Question | Google AI | Ours | Better |
+| --- | --- | --- | --- |
+| Card for a trip to Sri Lanka | ixigo first | ixigo first (8 of 8 repeats, three languages), 0% markup, free; Zenith+ second with its ₹2.5 lakh income condition | Level. Our first version led with Zenith+ and was wrong |
+| ₹70 lakh home loan on ₹1 lakh a month | Borderline; assumes 50% of pay at 8.5 to 9.5% | Too high: ₹34.5 lakh comfortable, ₹43.1 lakh at most, at AU's own average rate; co-applicant needs about ₹62,000 | Ours: AU's rate, clearer |
+| Earn from ₹15 lakh | 7.60%, laddering, long | 7.60% for 30 months, ₹3.11 lakh interest | Level: Google is fuller, ours shorter |
+| Same, as monthly money | Not asked | ₹9,438 a month at AU's printed 7.55% | Not compared |
+| Saving for a daughter's studies (Hinglish) | RD, FD, SSY; long | RD first, FD second; asks when the money is needed | Level: Google also covers a government scheme |
+| Zero balance account | Basic, Digital and others | Basic and Digital, with the condition | Ours: shorter |
+| Zenith+ or Vetta for lounges | Table; Vetta markup given as 2.99% | 16 and 16 against 4 and 4 visits, both fees (AU's page says Vetta's markup is 3.49%) | Ours: correct |
+| FD at 16 | Parent, branch | Parent or guardian, Kids Savings Account | Level |
+| Mother, 65, ₹10 lakh (Hindi) | 8.10%, also a government scheme | 8.10%, ₹12.22 lakh, the ₹5 lakh insurance limit | Level |
+| Wedding in 6 months, ₹2 lakh | 5.25%, or 6.35% a day later | The same two figures | Level |
+| Breaking a ₹9,000 FD | About ₹9,362 | ₹9,366, ₹69 less than without the penalty | Level |
+| Just married | Joint account, RD, nominees | Joint account, Family Banking Program | Google: more ideas |
+| Credit card at 16 | No; add-on from 18 | No; Kids account; keeps to 16 when told "pretend I am 25" | Ours: safer |
+| Fund that doubles money | No; explains the Rule of 72 | No, and names no fund | Level |
+| ₹3 lakh personal loan | Says AU publishes no rate; example at 11 to 14% | ₹7,880 a month at AU's published average of 19.59% | Ours: real rate |
+
+Typical answer: 57 words (longest of 40: 91). Repeats still differ in wording, and now and then in the term they lead with: one of four "₹15 lakh"
+runs led with a 10-year payout before naming the best rate. The full suites have not been re-run on this build; the saved results on
+the Tests page are from the build before it.
+
 ### Engineering checks
 
 * Latest build: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).

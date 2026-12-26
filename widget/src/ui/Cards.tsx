@@ -17,6 +17,7 @@ import {
   RETAIL_FD_MAX,
   savingsInterestCalc,
   stripSourceIds,
+  nextStep,
 } from "./logic";
 import type { RateBand } from "./logic";
 import { renderInline, stripMarkdown } from "./markdown";
@@ -1217,16 +1218,26 @@ export function Journey({
   onResult: (a: Answer) => void;
 }) {
   const steps: any[] = card.data.steps ?? [];
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const known: Record<string, string> = card.data.known ?? {};
+  const [answers, setAnswers] = useState<Record<string, string>>(known);
+  const [step, setStep] = useState(() => nextStep(steps, known));
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
 
-  async function pick(qid: string, opt: string) {
+  useEffect(() => {
+    if (steps.length && step >= steps.length) void finish(answers); // the chat had already answered every step
+  }, []);
+
+  function pick(qid: string, opt: string) {
     const next = { ...answers, [qid]: opt };
     setAnswers(next);
-    if (step + 1 < steps.length) return setStep(step + 1);
+    const at = nextStep(steps, next);
+    if (at < steps.length) return setStep(at);
+    return finish(next);
+  }
+
+  async function finish(next: Record<string, string>) {
     setBusy(true);
     setErr("");
     try {

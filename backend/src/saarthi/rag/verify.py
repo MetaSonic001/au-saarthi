@@ -127,11 +127,17 @@ _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789
 def _normalize_digits(text: str) -> str:
     """Normalize Devanagari digits (०–९) and common Hindi unit words for deterministic number extraction."""
     t = re.sub(r"\bAU ?0101\b", "AU app", text)  # the app's name, not a number
+    t = re.sub(r"\b24\s?[x×*/]\s?7\b", "always", t, flags=re.I)
     t = t.translate(_DEVANAGARI_DIGITS).replace("\u00a0", " ")
     t = re.sub(r"लाख", " lakh", t)
     t = re.sub(r"करोड़|करोड", " crore", t)
     t = re.sub(r"\blacs?\b", "lakh", t, flags=re.I)
     return re.sub(r"(?<=\d,\d\d)O\b|(?<=\d,\d\dO)O\b", "0", t)  # AU's page types "INR 75,00O" with a letter O
+
+
+def _zero_pct(source: str) -> set[float]:
+    """AU writes "Zero Forex Mark-Up" and "0 foreign markup charges"; an answer may say 0%."""
+    return {0.0} if re.search(r"\b(?:zero|nil|no|0)\s+(?:[\w-]+\s+){0,2}?(?:mark-?\s?up|surcharge|interest)\b", source, re.I) else set()
 
 
 def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
@@ -223,7 +229,10 @@ def _is_trusted_number(val: float, trusted: set[float] | None) -> bool:
         return False
     if val in trusted:
         return True
-    return any(abs(val - t) <= 0.011 for t in trusted)
+    if any(abs(val - t) <= 0.011 for t in trusted):
+        return True
+    # A large amount said the way people say it: 34,47,832 as "₹34.5 lakh", within half a percent.
+    return val >= 1e5 and round(val, 2) % 1e3 == 0 and any(abs(val - t) <= 0.005 * t for t in trusted if t >= 1e5)
 
 
 def _format_indian(val: float) -> str:
@@ -324,6 +333,7 @@ def verify_answer(
     # The heading a cited table row sits under is part of that source ("... for amounts less than ₹3 Crores"); URLs are not.
     head_text = " ".join(_URL.sub(" ", (context or {}).get(i, "")) for i in res.used_ids)
     s_pct, s_inr, s_plain = number_values(cited_text + " " + near_text + " " + head_text)
+    s_pct |= _zero_pct(cited_text)
 
     unsupported_typed: list[tuple[str, str, float]] = []
 
@@ -368,6 +378,7 @@ def verify_answer(
                     nt = " ".join(t for i in seg_s for t in neighbours.get(i, []))
                     ht = " ".join(_URL.sub(" ", (context or {}).get(i, "")) for i in seg_s)
                     sp, si, spl = number_values(st + " " + nt + " " + ht)
+                    sp |= _zero_pct(st)
                 else:
                     # Sentence cites only [T#] (no [S#]): numbers must come strictly from that [T#] or the question.
                     sp, si, spl = set(), set(), set()

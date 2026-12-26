@@ -108,11 +108,11 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 async def next_step_row(engine: Any, cfg: dict[str, Any], it: dict[str, Any]) -> dict[str, Any]:
     """One labelled question through the router, search and the next-step layer, without an LLM call."""
+    from saarthi import privacy as pii
     from saarthi.domain import Answer, AnswerStatus, Intent
     from saarthi.lang import detect_lang
     from saarthi.rag.engine import AskRequest, Usage
     from saarthi.rag.router import route
-    from saarthi.security import pii
 
     t = time.perf_counter()
     masked = pii.mask(it["question"])

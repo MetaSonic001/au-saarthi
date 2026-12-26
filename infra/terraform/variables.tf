@@ -62,9 +62,13 @@ variable "api_cpu" {
   type    = number
   default = 2048
 }
-variable "api_memory" {
+variable "api_memory" { # the embedding model needs about 2.2 GB, the name finder 0.3 GB
   type    = number
-  default = 4096
+  default = 6144
+}
+variable "waf_fingerprint_block" { # false: count and alarm only; true during an attack from many addresses
+  type    = bool
+  default = false
 }
 variable "api_min_tasks" {
   type    = number

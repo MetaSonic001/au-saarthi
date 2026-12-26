@@ -23,6 +23,11 @@ M: dict[str, dict[str, str]] = {
         "hi": "लोन और क्रेडिट कार्ड वयस्कों के लिए हैं, इसलिए 18 साल की उम्र से पहले आप इनके लिए आवेदन नहीं कर सकते। बचत खाते या FD के बारे में मैं मदद कर सकता हूँ।",
         "hinglish": "Loan aur credit card adults ke liye hain, isliye 18 saal se pehle aap inke liye apply nahi kar sakte. Savings account ya FD ke baare mein main madad kar sakta hoon.",
     },
+    "age_kept": {
+        "en": "I'll go by the age you gave first, so I can't suggest cards or loans in this chat. I'm happy to help with a savings account or an FD that a parent or guardian opens with you. If you typed your age wrong, please start a new chat.",
+        "hi": "मैं आपकी पहले बताई उम्र ही मानूँगा, इसलिए इस चैट में कार्ड या लोन नहीं सुझा सकता। बचत खाते या FD में मदद कर सकता हूँ, जो माता-पिता या अभिभावक आपके साथ खोलें। अगर उम्र गलती से गलत लिखी थी, तो नई चैट शुरू करें।",
+        "hinglish": "Main aapki pehle batayi umar hi maanunga, isliye is chat mein card ya loan suggest nahi kar sakta. Savings account ya FD mein madad kar sakta hoon, jo parents ya guardian aapke saath kholein. Agar umar galti se galat likhi thi, to nayi chat shuru karein.",
+    },
     "privacy": {
         "en": "Yes, for up to {days} days. I keep your question and my answer so that wrong answers can be found and corrected. Card, account, phone, PAN and Aadhaar numbers I recognise are masked first. Please don't type personal details here; I never need them.",
         "hi": "हाँ, अधिकतम {days} दिन तक। मैं आपका सवाल और अपना जवाब रखता हूँ ताकि गलत जवाब पकड़े और सुधारे जा सकें। कार्ड, खाता, फ़ोन, PAN और आधार नंबर पहचान में आने पर पहले छिपा दिए जाते हैं। कृपया निजी जानकारी यहाँ न लिखें; मुझे उसकी ज़रूरत नहीं होती।",

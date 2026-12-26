@@ -10,6 +10,7 @@ features:
   answer_cache: true
   auto_breaker: true      # automatic fallback to search-only if errors spike
   agent_loop: true        # bounded tool-calling agent loop + multi-turn slot memory
+  pii_model: true         # also find names and addresses with the local model; secrets and ID numbers are always hidden by rules
 
 agent:
   max_steps: 5            # hard cap on tool-calling turns per request
