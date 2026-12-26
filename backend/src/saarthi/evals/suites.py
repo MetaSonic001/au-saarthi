@@ -640,6 +640,38 @@ async def _human(b: Bench) -> AsyncIterator[Case]:
         }
 
 
+def _google() -> list[dict[str, Any]]:
+    return _jsonl(EVALS / "google_comparison.jsonl")
+
+
+async def _compared(b: Bench) -> AsyncIterator[Case]:
+    """Read from the file: Google's answers were collected by hand, and each pair was judged once."""
+    for r in _google():
+        yield {
+            "id": r["id"],
+            "group": {"ours": "Ours was better", "level": "About the same", "google": "Google was better"}[r["better"]],
+            "name": r["question"],
+            "lang": r["lang"],
+            "expected": f"At least as good as Google AI, which said: {r['google']}",
+            "got": r["ours"],
+            "where": "evals/google_comparison.jsonl",
+            "result": "wrong" if r["better"] == "google" else "right",
+            "why": r["why"],
+        }
+
+
+def _compared_metrics(_cases: list[Case]) -> list[dict[str, str]]:
+    rows = _google()
+    of = lambda who: f"{sum(r['better'] == who for r in rows)} of {len(rows)}"  # noqa: E731
+    words = sorted(len(re.sub(r"\[\d+\]", "", r["ours"]).split()) for r in rows)
+    return [
+        {"name": "Ours better", "value": of("ours"), "note": "clearer, or AU's own figure where Google had none"},
+        {"name": "About the same", "value": of("level"), "note": "the same advice and figures"},
+        {"name": "Google better", "value": of("google"), "note": "covered more"},
+        {"name": "Our typical answer", "value": f"{words[len(words) // 2]} words", "note": "judged once during development, not by an outside reviewer"},
+    ]
+
+
 def _human_metrics(_cases: list[Case]) -> list[dict[str, str]]:
     from saarthi.evals.runner import summarise_human
 
@@ -743,6 +775,9 @@ SUITES: list[Suite] = [
           "No lost requests, and replies within the time limits.", ("backend/src/saarthi/evals/load.py",), lambda: 6, _crowd, asks_model=True, minutes=1.5),
     Suite("access", "Accessibility", "access", "The chat on a computer and a phone, for people who use a screen reader or only a keyboard.",
           "No WCAG 2.2 AA rule broken, and every step works with the keyboard alone.", ("scripts/a11y_audit.py",), lambda: 6, _access),
+    Suite("google", "Compared with Google AI", "golden", "The same everyday questions asked to Google AI search and to Saarthi, side by side.",
+          "At least as good as Google's answer. Judged once during development, from saved answers; a run does not ask again.",
+          ("evals/google_comparison.jsonl",), lambda: len(_google()), _compared, minutes=0.1, metrics=_compared_metrics),
     Suite("human", "Answers rated by people", "human", "Reviewers read an answer next to AU's page and rate it from 1 to 5.",
           "Rated 4 or 5, and the page says it. 3 is partly right.", ("evals/human/*",), lambda: len(_ratings()), _human, minutes=0.1, metrics=_human_metrics),
 ]  # fmt: skip

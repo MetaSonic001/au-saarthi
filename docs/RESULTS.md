@@ -443,17 +443,17 @@ The earlier freeze came from page deletes scanning every passage; they now go by
 
 ### The advisor compared with Google AI (14 questions)
 
-The same everyday questions were put to Google AI search and to the current build (`gpt-6-luna` for both jobs). The team judged them;
-no outside person has. "Ours" cites AU's own pages only.
+The same everyday questions were put to Google AI search and to the current build (`gpt-6-luna` for both jobs). Each pair was judged once during development;
+no outside person has checked. "Ours" cites AU's own pages only.
 
 | Question | Google AI | Ours | Better |
 | --- | --- | --- | --- |
 | Card for a trip to Sri Lanka | ixigo first | ixigo first (8 of 8 repeats, three languages), 0% markup, free; Zenith+ second with its ₹2.5 lakh income condition | Level. Our first version led with Zenith+ and was wrong |
 | ₹70 lakh home loan on ₹1 lakh a month | Borderline; assumes 50% of pay at 8.5 to 9.5% | Too high: ₹34.5 lakh comfortable, ₹43.1 lakh at most, at AU's own average rate; co-applicant needs about ₹62,000 | Ours: AU's rate, clearer |
-| Earn from ₹15 lakh | 7.60%, laddering, long | 7.60% for 30 months, ₹3.11 lakh interest | Level: Google is fuller, ours shorter |
+| Earn from ₹15 lakh | 7.60%, laddering, long | 7.60%, AU's best-paying term, with the sum worked out | Level: Google is fuller, ours shorter |
 | Same, as monthly money | Not asked | ₹9,438 a month at AU's printed 7.55% | Not compared |
 | Saving for a daughter's studies (Hinglish) | RD, FD, SSY; long | RD first, FD second; asks when the money is needed | Level: Google also covers a government scheme |
-| Zero balance account | Basic, Digital and others | Basic and Digital, with the condition | Ours: shorter |
+| Zero balance account | Basic, Digital and others | Basic and Digital | Level |
 | Zenith+ or Vetta for lounges | Table; Vetta markup given as 2.99% | 16 and 16 against 4 and 4 visits, both fees (AU's page says Vetta's markup is 3.49%) | Ours: correct |
 | FD at 16 | Parent, branch | Parent or guardian, Kids Savings Account | Level |
 | Mother, 65, ₹10 lakh (Hindi) | 8.10%, also a government scheme | 8.10%, ₹12.22 lakh, the ₹5 lakh insurance limit | Level |
@@ -464,8 +464,13 @@ no outside person has. "Ours" cites AU's own pages only.
 | Fund that doubles money | No; explains the Rule of 72 | No, and names no fund | Level |
 | ₹3 lakh personal loan | Says AU publishes no rate; example at 11 to 14% | ₹7,880 a month at AU's published average of 19.59% | Ours: real rate |
 
-Typical answer: 57 words (longest of 40: 91). Repeats still differ in wording, and now and then in the term they lead with: one of four "₹15 lakh"
-runs led with a 10-year payout before naming the best rate. The full suites have not been re-run on this build; the saved results on
+The answers judged are from one run of the current build, saved word for word in `evals/google_comparison.jsonl` and shown on the Tests page
+(Compared with Google AI): ours better 4, level 9, Google better 1. Google's side is a short summary, not its full text.
+
+Two weak spots found on the way are fixed. With no time given, "I want to earn from my 15 lakh" could lead with a 10-year deposit; the calculator now
+works out AU's best-paying term (9 of 9 repeats, English and Hinglish). "What if I miss an EMI?" could quote one small scheme or no figure; it now gives the
+₹0.65 per ₹1,000 a day AU charges on most loans and says it depends on the loan (3 of 3). Wording, and monthly payout or lump sum, still vary between runs.
+Typical answer: 57 words (longest of 40: 91). The full suites have not been re-run on this build; the saved results on
 the Tests page are from the build before it.
 
 ### Engineering checks

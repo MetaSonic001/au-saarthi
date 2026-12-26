@@ -117,9 +117,7 @@ budget's $15 alert will trip near the end; that's expected.
 
 ## 5. Data and the crawler
 
-* **Day one needs no crawl:** import the newest snapshot (currently `data-20261217-834417d9`, 43,662 passages,
-  after AU's 16 December rate change). On a team laptop run `saarthi snapshot pull`, upload the archive to the
-  private S3 bucket, then import it on the instance with `saarthi snapshot import` into `/data`.
+* **Day one needs no crawl:** import the newest `data-…` release. The commands are in section 5b.
 * **Refresh for the finale:** paced browser capture and re-index on a team laptop (GPU), export, upload, import on
   the instance, restart the API. Never re-embed on the instance.
 * **Test the refresh from AWS once,** paced, so the organisers can see what a cloud IP gets; then ask AU to
@@ -143,6 +141,29 @@ to their baseline speed.
 **AU's CDN** refuses automated requests from cloud addresses, so an update started on the instance reports "AU's site is
 refusing this server" and stops, keeping the last good pages. Until AU allow-lists the Elastic IP, capture on a laptop
 and ship a snapshot.
+
+### 5b. Updating the pilot to new code and data
+
+Same containers, same instance: nothing new to create. On the instance (Session Manager), in the repo folder:
+
+```bash
+git pull                                                   # 1. the code
+docker compose -f docker-compose.pilot.yml build api       # 2. a new image, while the old one keeps answering
+TAG=<newest data-… tag on the Releases page>               # 3. the data: two files, public, no login needed
+mkdir -p ~/snap/$TAG && cd ~/snap/$TAG
+curl -s https://api.github.com/repos/MetaSonic001/au-saarthi/releases/tags/$TAG | grep -o 'https://[^"]*/download/[^"]*' | xargs -n1 curl -LO
+cd - && docker compose -f docker-compose.pilot.yml stop api   # 4. the index can only be replaced while nothing has it open
+docker compose -f docker-compose.pilot.yml run --rm -v ~/snap/$TAG:/snap:ro api saarthi snapshot import /snap
+docker compose -f docker-compose.pilot.yml up -d           # 5. start; ready in about a minute
+curl -s localhost/readyz                                   # {"ready":true,...}
+```
+
+* **Take an EBS snapshot first.** The import replaces the database, so the pilot's chat log starts afresh and its console settings become the ones on the laptop that made the snapshot; the old data stays
+  in `/data/backup-…` until someone deletes it (about 0.6 GB each time).
+* **Settings:** `backend/.env` overrides the defaults in the code. If it names an old fast model, change or remove that line.
+* **Then check** Console → What Saarthi knows. It must say "Search index complete: all … passages are in it", the number of product fact sheets,
+  and "Name and address finder on". Each product opens to its pages, with how many answers quoted each page in the last 30 days.
+* **To go back:** check out the previous commit, build, and import the previous `data-…` release the same way.
 
 ## 6. Steps
 

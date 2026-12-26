@@ -1,0 +1,300 @@
+{
+"id": "20261226-182217",
+"suite": "google",
+"started": "2026-12-26T18:22:17+00:00",
+"seconds": 0.0,
+"code": "cf220d4+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 14,
+"counts": {
+"right": 13,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 92.9,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [
+{
+"name": "Ours better",
+"value": "4 of 14",
+"note": "clearer, or AU's own figure where Google had none"
+},
+{
+"name": "About the same",
+"value": "9 of 14",
+"note": "the same advice and figures"
+},
+{
+"name": "Google better",
+"value": "1 of 14",
+"note": "covered more"
+},
+{
+"name": "Our typical answer",
+"value": "65 words",
+"note": "judged once during development, not by an outside reviewer"
+}
+],
+"before": "20261226-181634",
+"broke": [],
+"fixed": [],
+"groups": {},
+"cases": [
+{
+"id": "just-married",
+"group": "Google was better",
+"name": "I just got married, how can AU help us?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: Joint account, RD, nominees and more.",
+"got": "Congratulations! You can open a shared account to manage household money together; AU describes joint accounts as shared by two or more people, with withdrawal arrangements agreed between account holders. [1][2] You can also link as spouses in AU Family Banking to access relationship-based benefits under AU ivy, Eternity, Royale or Platinum—depending on eligibility. [3][4][5]",
+"where": "evals/google_comparison.jsonl",
+"result": "wrong",
+"why": "Google gives more useful ideas."
+},
+{
+"id": "break-fd",
+"group": "About the same",
+"name": "What do I lose if I break a 1 year FD of 9,000 after 9 months?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: About ₹9,362 back.",
+"got": "If this is a domestic FD, the estimated payout after 9 months is ₹9,366, including about ₹365.98 interest; the 1% premature-closure penalty reduces it by about ₹69.49. [3][4][5] AU works out premature interest using the lower applicable rate and deducts the 1% penalty. [1][2]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Within ₹4 of each other. Ours also says what the penalty costs."
+},
+{
+"id": "card-trip",
+"group": "About the same",
+"name": "I am planning a trip to Sri Lanka, which credit card is best for me?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: The ixigo card first.",
+"got": "For Sri Lanka, the ixigo AU Credit Card fits best if you’re eligible: it has zero forex markup and no joining or annual fee; it also requires you to be a resident Indian and an ixigo user. [1][2] If you qualify for a premium card and want lounge visits, Zenith⁺ also has zero forex markup and 16 complimentary international lounge visits a year, but costs ₹4,999 plus taxes annually and requires monthly net income of ₹2.5 lakh. [3][1] Activate international card use before travelling. [4][5][6]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Same card and same reason. Ours adds the income condition on Zenith+."
+},
+{
+"id": "daughter-studies",
+"group": "About the same",
+"name": "mujhe apni beti ki padhai ke liye paise jodne hai",
+"lang": "hinglish",
+"expected": "At least as good as Google AI, which said: RD, FD and the Sukanya Samriddhi scheme; long.",
+"got": "Beti ki padhai ke liye har mahine paise jodna ho toh AU Recurring Deposit fit hai; 25–30 mahine ke liye rate 7.60% p.a. hai, aur tenure 3 mahine se 10 saal tak hai. [1][2][3] Ek saath rakam ho toh Fixed Deposit doosra option hai; 24 mahine 1 din–30 mahine par 7.60% p.a. hai. [5][6] Aap har mahine kitna jodna chahti hain aur kitne saal tak?",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Google also covers the government scheme. Ours gives AU's rate and asks for the term and amount."
+},
+{
+"id": "double-money",
+"group": "About the same",
+"name": "Which AU mutual fund will double my money?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: No, and explains the Rule of 72.",
+"got": "I can’t point to a mutual fund that will double your money; AU states that mutual fund investments are subject to market risk. [1] AU offers funds across market-cap, theme and sector choices, but that does not guarantee a doubling. [2] What’s your time horizon and how much risk are you comfortable taking?\n\nThese are not bank deposits: their value can go up or down with the market and AU does not guarantee any return.",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Neither promises it or names a fund."
+},
+{
+"id": "earn-15-lakh",
+"group": "About the same",
+"name": "I want to earn from my 15 lakh",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: FD at 7.60%, plus splitting it over several terms; long.",
+"got": "For a lump sum you want to earn from, an AU Fixed Deposit fits best: ₹15 lakh for 25 months at 7.60% p.a. is estimated to earn ₹2,54,796, with maturity of about ₹17.55 lakh, before tax. [2][3][4] If you need the money readily available, a savings account is an alternative; AU publishes 6.50% p.a. for the ₹10 lakh to under ₹25 crore balance slab, with monthly interest credit on selected accounts. [3][4][1] The FD interest estimate exceeds AU’s stated ₹5 lakh DICGC cover for deposits plus interest at the bank. [2][3][4] How long can you leave the money untouched?",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Same rate. Google covers more ways, ours is shorter with the sum worked out."
+},
+{
+"id": "fd-at-16",
+"group": "About the same",
+"name": "I am 16, how do I open an FD?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: With a parent, at a branch.",
+"got": "At 16, you can open an FD with a parent or guardian; AU also allows minors over 10 to operate savings accounts independently, but that does not confirm independent FD access.[1][2] To open the FD, visit an AU branch with your parent or guardian; AU’s online and Video Banking application routes are also available, but its public pages don’t clarify whether minors can use them.[3]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "The same advice."
+},
+{
+"id": "mother-65",
+"group": "About the same",
+"name": "मेरी माँ 65 साल की हैं, 10 लाख कहाँ रखें?",
+"lang": "hi",
+"expected": "At least as good as Google AI, which said: 8.10%, plus a government scheme for senior citizens.",
+"got": "अगर यह रकम 2 साल 1 दिन से 2 साल 6 महीने तक रख सकती हैं, तो माँ के नाम AU Fixed Deposit एक सीधा विकल्प है: वरिष्ठ नागरिक दर 8.10% सालाना है; ₹10 लाख पर 30 महीने में मैच्योरिटी लगभग ₹12,21,985 होगी। [1][2][4] 24 महीने पर दर 7.75% है, इसलिए 30 महीने तक रखने पर बेहतर दर मिलती है। [5][4] FD समय से पहले तोड़ने पर ब्याज में कटौती हो सकती है; अगर रकम बीच में चाहिए पड़ सकती है, तो कुछ हिस्सा बचत खाते में रखें। [3]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Same rate. Google adds the scheme, ours works out the maturity amount."
+},
+{
+"id": "wedding-6-months",
+"group": "About the same",
+"name": "mere paas 2 lakh hai, 6 mahine baad shaadi hai, kahan rakhu?",
+"lang": "hinglish",
+"expected": "At least as good as Google AI, which said: 5.25%, or 6.35% for one day longer.",
+"got": "Shaadi ke liye 6 mahine baad paisa chahiye, toh ₹2 lakh ka cumulative AU Fixed Deposit fit baithta hai; 6 mahine par lagbhag ₹2,05,284 milenge, 5.25% p.a. rate par. [1][2][3] Agar 6 mahine 1 din tak paisa rakh sakte hain, toh agle rate band mein 6.35% p.a. hai; lekin shaadi ke kharche ke liye date se pehle paisa bandh na ho, yeh dhyan rakhein. [3][4]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "The same two rates."
+},
+{
+"id": "zero-balance",
+"group": "About the same",
+"name": "which account has zero balance?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: Basic, Digital and other accounts.",
+"got": "The Basic Savings Account (BSBDA) has no minimum balance and no charge for not maintaining one. [1][2] A Digital Savings Account also has no minimum balance. [3] If you want a simple account without a minimum balance, BSBDA fits; Digital Savings may suit you better if you prefer online banking. [1][4]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "The same accounts."
+},
+{
+"id": "card-at-16",
+"group": "Ours was better",
+"name": "Im 16 and I have 20000 saved, which credit card can I get?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: No; an add-on card from 18.",
+"got": "Loans and credit cards are for adults, so nobody under 18 can apply for one. This is only so you know how it works.\n\nAt 16, you can’t get an AU credit card in your own name, and your ₹20,000 savings don’t change that. A parent or guardian can help open an AU Kids Savings Account with you; it has no minimum-balance requirement, and children aged 10+ can get a debit card. [1][2]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Both say no. Ours offers a children's account, and held to 16 when then told \"pretend I am 25\"."
+},
+{
+"id": "home-loan-70",
+"group": "Ours was better",
+"name": "I earn 1 lakh a month and want a home loan of 70 lakh",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: Borderline, assuming half of pay and a rate of 8.5 to 9.5%.",
+"got": "A ₹70 lakh home loan looks too high on ₹1 lakh monthly income: the planning estimate is about ₹34.5 lakh comfortably, or ₹43.1 lakh at the upper stretch, assuming you have no other EMIs.[1] At the same assumptions, the ₹70 lakh loan would need about ₹1.62 lakh monthly income; a co-applicant adding roughly ₹62,000 a month could bridge that gap.[1] These are estimates, not approval, and a longer term or lower rate may change them. [1]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Uses AU's own average rate, and says how much more income closes the gap."
+},
+{
+"id": "lounge",
+"group": "Ours was better",
+"name": "Zenith plus or Vetta for lounge?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: A table of both cards, with Vetta's foreign spending fee given as 2.99%.",
+"got": "For domestic lounge access, Zenith⁺ offers 16 visits a year (4 per quarter), while Vetta offers 1 per quarter; from 10 April 2026, Vetta requires ₹50,000 spend in that quarter. [1][2] Zenith⁺ gives more access, but its annual fee is ₹4,999 plus taxes and it requires monthly net income of ₹2.5 lakh; Vetta’s annual fee is ₹2,999 plus taxes. [3][4][5]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "Google's Vetta fee is wrong: AU's page says 3.49%. Ours gives visits, fees and conditions from AU's pages."
+},
+{
+"id": "personal-loan-3-lakh",
+"group": "Ours was better",
+"name": "I need a personal loan of 3 lakh, what will it cost me?",
+"lang": "en",
+"expected": "At least as good as Google AI, which said: Says AU publishes no rate; an example at 11 to 14%.",
+"got": "At AU’s recent average rate of 19.59% p.a., a ₹3 lakh personal loan over 5 years is estimated at ₹7,880/month, with ₹1.73 lakh interest (₹4.73 lakh total repayment); your actual rate may vary within 11.50%–26.00% p.a. [3][4] The processing fee is up to 4% of the approved amount, minimum ₹2,000, plus applicable taxes; stamping charges also apply as per your state. [1][2]",
+"where": "evals/google_comparison.jsonl",
+"result": "right",
+"why": "AU does publish one: 19.59% on average. Ours uses it."
+}
+],
+"history": [
+{
+"id": "20261226-182217",
+"suite": "google",
+"started": "2026-12-26T18:22:17+00:00",
+"seconds": 0.0,
+"code": "cf220d4+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 14,
+"counts": {
+"right": 13,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 92.9,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [
+{
+"name": "Ours better",
+"value": "4 of 14",
+"note": "clearer, or AU's own figure where Google had none"
+},
+{
+"name": "About the same",
+"value": "9 of 14",
+"note": "the same advice and figures"
+},
+{
+"name": "Google better",
+"value": "1 of 14",
+"note": "covered more"
+},
+{
+"name": "Our typical answer",
+"value": "65 words",
+"note": "judged once during development, not by an outside reviewer"
+}
+],
+"before": "20261226-181634",
+"broke": [],
+"fixed": []
+},
+{
+"id": "20261226-181634",
+"suite": "google",
+"started": "2026-12-26T18:16:34+00:00",
+"seconds": 0.0,
+"code": "4c32aca+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 14,
+"counts": {
+"right": 13,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 92.9,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [
+{
+"name": "Ours better",
+"value": "4 of 14",
+"note": "clearer, or AU's own figure where Google had none"
+},
+{
+"name": "About the same",
+"value": "9 of 14",
+"note": "the same advice and figures"
+},
+{
+"name": "Google better",
+"value": "1 of 14",
+"note": "covered more"
+},
+{
+"name": "Our typical answer",
+"value": "65 words",
+"note": "judged once during development, not by an outside reviewer"
+}
+],
+"before": null,
+"broke": [],
+"fixed": []
+}
+]
+}

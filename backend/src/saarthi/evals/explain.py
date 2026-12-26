@@ -109,6 +109,8 @@ def explain(suite: str, c: dict[str, Any]) -> str:
             if group == "keyboard"
             else "Opens the chat with an answer showing and runs the WCAG 2.2 AA rules a tool can check: contrast, labels, headings, roles."
         )
+    if suite == "google":
+        return "The same question was asked to Google AI search and to Saarthi, and the two answers were compared for being right, clear and complete."
     if suite == "human":
         return "A person read this answer next to AU's page and rated it from 1 to 5, whether the page says it, and whether it sounds right."
     return ""
