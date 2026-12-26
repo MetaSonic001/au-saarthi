@@ -870,13 +870,21 @@ def claimed_rate(question: str) -> float | None:
 
 
 async def correct_claim(
-    reader: jr.PageReader, cfg: dict[str, Any], claimed: float, lang: Lang, category: str | None, extra_urls: list[str] | tuple[str, ...] = ()
+    reader: jr.PageReader,
+    cfg: dict[str, Any],
+    claimed: float,
+    lang: Lang,
+    category: str | None,
+    extra_urls: list[str] | tuple[str, ...] = (),
+    calc_ask: tuple[str, float, float] | None = None,
 ) -> Answer | None:
-    """The table, opened by saying the claimed rate is not in it; None when AU does pay that much somewhere."""
+    """Open by refuting the claimed rate, then answer with the requested calculation (if given) or full FD table."""
     tables = await rtab.tables_for(reader, cfg, "fd", extra_urls)
     if not tables or claimed <= max(r.rate for t in tables for r in t.rows) + 0.005:
         return None
-    ans = await build(reader, cfg, "fd", lang, category, extra_urls)
+    ans = await calculate(reader, cfg, calc_ask, lang, category, extra_urls) if calc_ask and calc_ask[0] == "fd" else None
+    if ans is None:
+        ans = await build(reader, cfg, "fd", lang, category, extra_urls)
     if ans:
         ans.text = f"{_CLAIM_TEXT[lang.value].format(c=f'{claimed:g}%')} {ans.text}"
     return ans

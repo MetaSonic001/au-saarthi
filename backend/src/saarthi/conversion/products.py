@@ -60,11 +60,14 @@ def detect_product(cfg: dict[str, Any], question: str, rewritten: str = "", urls
     matches win ties, so "kids savings account" is the kids account, not savings accounts in general; a page
     counts only for the product whose URL pattern fits it best; and a product named in the question beats the
     products listed in its `beats` ("NRI savings account" is the NRI account)."""
+    from saarthi.agent.memory import strip_negated_clauses
+
+    q_clean = strip_negated_clauses(question)
     products = cfg.get("products") or {}
     scores: dict[str, float] = {}
     named: set[str] = set()
     for pid, p in products.items():
-        for text, weight in ((question, 3.0), (rewritten, 2.0)):
+        for text, weight in ((q_clean, 3.0), (rewritten, 2.0)):
             hit = max((m.end() - m.start() for pat in p.get("match", []) for m in [re.search(pat, text or "", re.I)] if m), default=0)
             if hit:
                 scores[pid] = scores.get(pid, 0.0) + weight + hit / 100

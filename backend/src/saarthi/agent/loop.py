@@ -25,13 +25,14 @@ from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, _is_trusted_number, _sp
 log = structlog.get_logger(__name__)
 
 _AGENT_TRIGGER = re.compile(
-    r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|premature|"
+    r"\b(?:calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|premature|"
     r"break|tds|payout|monthly\s+payout|monthly\s+income|quarterly\s+payout|what\s+if|compare|comparison|vs\.?|versus|"
     r"difference|afford|eligib\w*\s+loan|foir|maturity\s+date|tax[- ]?saver|80c|"
     r"post[- ]?tax|after[- ]?tax|tax\s+slab|real\s+return|effective\s+(?:annual\s+)?yield|"
     r"annuali[sz]ed\s+yield|pre[- ]?pay|prepayment|part[- ]?payment|foreclos\w*|"
-    r"simple\s+(?:vs|versus|and)\s+compound)\b"
-    r"|कितना|ब्याज|कैलकुलेटर|ईएमआई|तुलना|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब|kitna|byaj|biaz|agar",
+    r"simple\s+(?:vs|versus|and)\s+compound|"
+    r"kitna|kitne|kitni|milega|milegi|banega|kist|byaj|biaz|hisaab|jama\s+karn\w*|jama\s+karein|agar)\b"
+    r"|(?<![\w\u0900-\u097f])(?:कितना|कितने|कितनी|मिलेगा|मिलेगी|बनेगा|किस्त|ब्याज|कैलकुलेटर|ईएमआई|तुलना|महंगाई|असली\s+रिटर्न|टैक्स\s+स्लैब|हिसाब)(?![\w\u0900-\u097f])",
     re.I,
 )
 _MARKS = re.compile(r"\[\d+\](?:\s*\[\d+\])+")
@@ -42,7 +43,11 @@ _SOFT_TRIGGER = re.compile(
     r"compare|comparison|vs\.?|versus|difference|payout|monthly\s+payout|monthly\s+income|quarterly\s+payout|break|premature|what\s+if|tax[- ]?saver|80c",
     re.I,
 )
-_HARD_TRIGGER = re.compile(r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|afford)\b", re.I)
+_HARD_TRIGGER = re.compile(
+    r"\b(calculate|calculator|how\s+much|maturity|interest\s+on|earn|emi|goal|target|ladder|afford|kitna|kitne|kitni|milega|banega|hisaab)\b"
+    r"|कितना|कितने|कितनी|मिलेगा|मिलेगी|बनेगा|कैलकुलेटर|ईएमआई|हिसाब",
+    re.I,
+)
 _DERIVED_TRIGGER = re.compile(
     r"\b(total|difference|more|less|save|saving|after[- ]?tax|post[- ]?tax|tax\s+slab|inflation|real\s+return|"
     r"pre[- ]?pay|prepayment|part[- ]?pay|foreclose|yield|effective|double|how\s+long|"
@@ -130,16 +135,28 @@ def _fmt_calc_value(val: float, label: str = "") -> str:
 
 
 def _sanitize_markdown(text: str) -> str:
-    """Clean stray markdown headings, empty code fences, and unbalanced ** so raw tokens never leak."""
+    """Clean stray markdown headings, empty code fences, unbalanced **, and short markdown table rows."""
     t = re.sub(r"(?im)^#{1,6}\s+(?:result(?:\s+card)?|परिणाम|answer|summary)\s*\n+", "", text)
     t = re.sub(r"(?m)^#{1,6}\s+(.+)$", r"**\1**", t)
     t = re.sub(r"```\s*```", "", t)
+    lines = t.split("\n")
     cleaned_lines: list[str] = []
-    for line in t.split("\n"):
+    tbl_cols: int | None = None
+    for line in lines:
         if line.count("**") % 2 == 1:
             line = re.sub(r"\*\*\s*$", "", line)
             if line.count("**") % 2 == 1:
                 line = line.replace("**", "")
+        s = line.strip()
+        if s.startswith("|") and s.endswith("|") and s.count("|") >= 3:
+            cells = [c.strip() for c in s.split("|")[1:-1]]
+            if tbl_cols is None:
+                tbl_cols = len(cells)
+            elif len(cells) < tbl_cols and not all(re.fullmatch(r":?-+:?", c) for c in cells):
+                cells.extend(["—"] * (tbl_cols - len(cells)))
+                line = "| " + " | ".join(cells) + " |"
+        else:
+            tbl_cols = None
         cleaned_lines.append(line)
     return "\n".join(cleaned_lines).strip()
 
@@ -479,6 +496,10 @@ class AgentRunner:
         )
         outcome = AgentOutcome()
         repairs_done = 0
+        from saarthi.agent import memory as _mem
+
+        recall_inr = _mem.prior_verified_inr(history) if _mem.has_memory_ref(question) else set()
+        own_figures = customer_figures(ctx) | recall_inr
 
         for step in range(self.max_steps):
             if time.monotonic() - t0 > self.total_timeout_s:
@@ -538,7 +559,7 @@ class AgentRunner:
                     # hand back to the standard search-and-answer path.
                     if (
                         CITE_S.search(res.text or "")
-                        and (direct := self._finalize(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))) is not None
+                        and (direct := self._finalize(res.text, ledger, question, lang, trusted_link, search_query, own_figures)) is not None
                     ):
                         outcome.answer = direct
                         outcome.reason = "direct"
@@ -546,7 +567,7 @@ class AgentRunner:
                     outcome.fell_back = True
                     outcome.reason = "no_tool_calls"
                     return outcome
-                ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))
+                ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query, own_figures)
                 if ans is not None:
                     outcome.answer = ans
                     return outcome
@@ -647,7 +668,7 @@ class AgentRunner:
                 timeout=10.0,
             )
             outcome.llm_results.append(final_res)
-            ans = self._finalize(final_res.text, ledger, question, lang, trusted_link, search_query)
+            ans = self._finalize(final_res.text, ledger, question, lang, trusted_link, search_query, own_figures)
             if ans is not None:
                 outcome.answer = ans
                 outcome.reason = "max_steps_synthesized"

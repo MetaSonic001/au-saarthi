@@ -51,6 +51,7 @@ _DEPOSIT_RATE_FIELDS = (
     "nominal_rate_pct",
     "single_fd_rate_pct",
 )
+_EXPLICIT_DAYS_RE = re.compile(r"\b\d+\s*(?:days?|din|दिन)\b", re.I)
 _LOAN_RATE_GATED_TOOLS = frozenset({"calc_emi", "calc_loan_eligibility", "calc_loan_prepayment"})
 _LOAN_RATE_FIELDS = ("annual_rate_pct", "rate_pct")
 _TRACEABLE_CONSTANTS: frozenset[float] = frozenset({0, 1, 2, 3, 4, 6, 7, 10, 12, 30, 31, 52, 100, 360, 365, 366, 1000, 100000, 10000000})
@@ -63,8 +64,18 @@ class LookupRateInput(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     product: Literal["fd", "rd", "savings"] = Field(..., description="Deposit product: fd, rd, or savings.")
-    tenure_months: float | None = Field(default=None, gt=0, le=120, description="Tenure in months (for FD/RD).")
-    tenure_days: int | None = Field(default=None, ge=1, le=3650, description="Exact tenure in days (for FD/RD).")
+    tenure_months: float | None = Field(
+        default=None,
+        gt=0,
+        le=120,
+        description="Tenure in months (for FD/RD). ALWAYS use this for years/months (e.g. 1 year=12, 2 years=24, 3 years=36, 5 years=60) so band edges match AU's tables.",
+    )
+    tenure_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=3650,
+        description="Exact tenure in days ONLY when the customer explicitly gives a day count (e.g. 45 days, 180 days). Never multiply years by 365.25.",
+    )
     category: Literal["regular", "senior"] = Field(default="regular", description="Customer category (senior = resident 60+).")
     amount: float | None = Field(default=None, ge=0, le=1e11, description="Deposit/balance amount in INR.")
     payout: Literal["cumulative", "monthly", "quarterly"] = Field(default="cumulative", description="Payout mode for FD.")
@@ -424,6 +435,14 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
             f"No published {category} {product.upper()} rate table was found in the indexed AU pages.",
             error="rate_not_found",
         )
+
+    # Whole-year snap: if the LLM converted e.g. "3 years" / "3 साल" to 1096 days (3 × 365.25) instead of 36 months,
+    # snap back to exact months so it never drifts into the "36 months 1 day to 45 months" band.
+    if tenure_days is not None and tenure_months is None and not _EXPLICIT_DAYS_RE.search(ctx.question or ""):
+        approx_years = round(tenure_days / 365.25)
+        if 1 <= approx_years <= 10 and abs(tenure_days - approx_years * 365.25) <= 2.0:
+            tenure_months = float(approx_years * 12)
+            tenure_days = None
 
     row: jr.RateRow | None = None
     if tenure_days is not None:

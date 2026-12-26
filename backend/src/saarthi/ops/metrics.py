@@ -31,7 +31,13 @@ def _norm(model: str) -> str:
     return m.split(":")[0].removesuffix("-1")
 
 
-def cost_usd(prices: dict[str, tuple[float, float]], model: str, prompt_tokens: int, completion_tokens: int) -> float:
+def cost_usd(
+    prices: dict[str, tuple[float, float]],
+    model: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    cached_tokens: int = 0,
+) -> float:
     if not model or not (prompt_tokens or completion_tokens):
         return 0.0
     nm = _norm(model)
@@ -39,7 +45,10 @@ def cost_usd(prices: dict[str, tuple[float, float]], model: str, prompt_tokens: 
     key = next((k for k in sorted(prices, key=lambda k: -len(_norm(k))) if _norm(k) == nm or _norm(k) in nm), None)
     # An unknown model is priced at the dearest known rate, so the spend cap can never read zero by mistake.
     pin, pout = prices[key] if key else max(prices.values(), key=lambda p: p[0] + p[1], default=(1.0, 4.0))
-    return prompt_tokens / 1e6 * pin + completion_tokens / 1e6 * pout
+    cached = max(0, min(cached_tokens, prompt_tokens))
+    uncached = prompt_tokens - cached
+    # Prompt-cache reads are billed at 50% of base input rate (conservative ceiling across OpenAI tiers).
+    return (uncached * pin + cached * pin * 0.5) / 1e6 + completion_tokens / 1e6 * pout
 
 
 class CircuitBreaker:

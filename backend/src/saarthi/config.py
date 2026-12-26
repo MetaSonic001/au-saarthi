@@ -51,6 +51,10 @@ class Settings(BaseSettings):
             "openai/gpt-oss-20b": (0.075, 0.30),
             "llama-3.1-8b-instant": (0.05, 0.08),
             "gpt-luna": (0.10, 0.80),
+            "gpt-6-luna": (0.10, 0.80),
+            "gpt-5.6-luna": (0.10, 0.80),
+            "gpt-5.4-mini": (0.15, 0.60),
+            "gpt-5.4-nano": (0.05, 0.20),
         }
     )
 

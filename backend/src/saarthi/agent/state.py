@@ -84,7 +84,8 @@ _EXCLUDE_CALC_CLARIFY = re.compile(
     re.I,
 )
 _BROAD_RATE_ONLY = re.compile(
-    r"^\s*(?:what\s+(?:are|is)\s+(?:the\s+)?)?(?:au\s+)?(?:fd|rd|fixed\s+deposit|recurring\s+deposit|savings?)\s+(?:account\s+)?(?:interest\s+)?rates?\s*\??\s*$",
+    r"^\s*(?:what\s+(?:are|is)\s+(?:the\s+)?)?(?:au\s+)?(?:fd|rd|fixed\s+deposit|recurring\s+deposit|savings?)\s+(?:account\s+)?(?:interest\s+)?rates?"
+    r"(?:\s+for\s+(?:a\s+)?[\d.,]+\s*(?:cr(?:ore)?s?|lakhs?|lacs?|k|thousand)?\s*(?:deposit|fd|rd)?)?\s*\??\s*$",
     re.I,
 )
 

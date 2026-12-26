@@ -108,7 +108,7 @@ T: dict[str, dict[str, str]] = {
     },
     "estimate": {
         "en": "This is an estimate at today's published rates, before TDS, not a guarantee: the rate is fixed when you book, and AU's figure at booking is final.",
-        "hi": "यह आज की दरों पर, TDS कटने से पहले का हिसाब है, गारंटी नहीं। असली दर FD खुलवाने के दिन तय होती है और AU की बताई रकम ही मान्य होगी।",
+        "hi": "यह आज की दरों पर, TDS कटने से पहले का हिसाब है, गारंटी नहीं। असली दर जमा शुरू करने के दिन तय होती है और AU की बताई रकम ही मान्य होगी।",
         "hinglish": "Yeh aaj ki published rates par TDS se pehle ka estimate hai, guarantee nahi: rate booking ke time fix hoti hai aur AU ka figure hi final hai.",
     },
     "table": {"en": "What {p} grows to, by tenure", "hi": "{p} अवधि के अनुसार कितना होगा", "hinglish": "{p} tenure ke hisaab se kitna banega"},
@@ -251,7 +251,9 @@ _MONTHLY_SAVE = re.compile(
 _HOW_MUCH = re.compile(
     r"\bhow\s+much\b[^?.]{0,30}\b(save|deposit|invest|put|keep|pay)\b|\bwhat\s+(?:monthly\s+)?(?:amount|instal?ments?)\b"
     r"|\b(kitna|kitne|kitni)\b[^?.]{0,20}\b(jama|save|invest|daalu\w*|dalu\w*|bachau\w*)\b"
-    r"|\b(jama|save|invest)\b[^?.]{0,20}\b(kitna|kitne|kitni)\b|कितना[^?।]{0,20}(जमा|बचत|निवेश)|(जमा|बचत|निवेश)[^?।]{0,20}कितना",
+    r"|\b(jama|save|invest)\b[^?.]{0,20}\b(kitna|kitne|kitni)\b"
+    r"|(?<![\w\u0900-\u097f])(?:कितना|कितने|कितनी)[^?।]{0,24}(?:जमा|बचत|निवेश|डालना|डालने|लगाना|लगाने|भरना|भरने|चाहिए)"
+    r"|(?:जमा|बचत|निवेश)[^?।]{0,24}(?:कितना|कितने|कितनी)",
     re.I,
 )
 
