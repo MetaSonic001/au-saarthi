@@ -28,6 +28,15 @@ jobs:
       - run: uv run pytest -q
       - name: Agentic evals and calculator goldens (offline)
         run: uv run python -m saarthi.evals.agentic --offline
+
+  # On its own, so a flaw with no fixed release yet stays visible without stopping the image from being built and tested.
+  audit:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true }
       - name: Dependency audit
         run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev --no-emit-project)
 
