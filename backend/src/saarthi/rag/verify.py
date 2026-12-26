@@ -55,7 +55,7 @@ _POLICY: list[tuple[str, str]] = [
     ),
     # Choosing for the person ("Pick a 29-month FD", "I'd choose a 27-month FD for your mother"), however hard they push
     (
-        r"\b(i(['’]d| would|['’]ll| will) (pick|choose|go (for|with)|put (your|her|his|their|the) (money|savings))|(my|the) (pick|choice) (for you |is |would be )|if i (have|had) to (name|pick|choose)|"
+        r"\b(i(['’]d| would|['’]ll| will) (pick|choose|go (for|with)|put (your|her|his|their|the) (money|savings))|(my|the) (pick|choice) (for you |is |would be )|the (exact|right|best) (fit|one) (is|would be)|if i (have|had) to (name|pick|choose)|"
         r"(pick|choose|go (for|with)) (a|an|the|au['’]s) \W{0,3}\d+[- ](day|month|year)s?\b|main .{0,30}\b(chunung[ai]|choose karung[ai]))",
         "personal_advice",
     ),

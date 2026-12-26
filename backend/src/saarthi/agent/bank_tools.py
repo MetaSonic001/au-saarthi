@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from saarthi.agent import catalog
+from saarthi.agent import accounts, catalog
 from saarthi.calculators import planning as pl
 from saarthi.calculators.schemas import CalcResult
 from saarthi.domain import Card, Chunk, Sentence, source_kind
@@ -57,13 +57,14 @@ class LoanRateInput(_In):
 
 
 class _LoanPlan(_In):
-    loan_type: LoanType = Field(..., description="Loan type. AU's published rate for it is used automatically.")
+    loan_type: LoanType = Field(..., description="Loan type; 'personal' when they named none. AU's published rate for it is used automatically.")
     years: float | None = Field(default=None, gt=0, le=30, description="Tenure in years, only if the customer said it.")
     rate_pct: float | None = Field(default=None, ge=0, le=40, description="Only if the customer named a rate; otherwise leave out.")
 
 
 class PlanLoanBudgetInput(_LoanPlan):
-    monthly_income: float = Field(..., gt=0, le=1e9, description="Monthly take-home income in INR. Never business turnover.")
+    monthly_income: float | None = Field(default=None, gt=0, le=1e9, description="Monthly take-home income in INR. Never business turnover.")
+    monthly_emi: float | None = Field(default=None, gt=0, le=1e9, description="What they say they can pay a month, when they give that instead of an income.")
     existing_emis: float = Field(default=0, ge=0, le=1e9, description="Present EMIs per month in INR, if stated.")
     own_savings: float = Field(default=0, ge=0, le=1e11, description="Own money for the purchase in INR, if stated.")
     age: int | None = Field(default=None, ge=18, le=100, description="Age, if stated.")
@@ -105,9 +106,13 @@ INPUTS: dict[str, tuple[type[BaseModel], str]] = {
         ListProductsInput,
         "List AU's products or variants of one kind (all credit cards, savings accounts, loans, insurance, NRI products) with the facts that match a need. Use it to help someone choose.",
     ),
+    "compare_accounts": (accounts.CompareAccountsInput, accounts.DESCRIPTION),
     "product_facts": (ProductFactsInput, "Read a product's own AU pages for its eligibility, documents, charges, features, limits or how to apply."),
     "loan_rate": (LoanRateInput, "AU's published lowest, highest and average rate for a loan type."),
-    "plan_loan_budget": (PlanLoanBudgetInput, "How much someone can plan to borrow from their income (and, for a home, the price it supports)."),
+    "plan_loan_budget": (
+        PlanLoanBudgetInput,
+        "From an income: the EMI someone can carry and how much they can plan to borrow (for a home, also the price). Or from the EMI they can pay: the loan it supports.",
+    ),
     "plan_purchase": (PlanPurchaseInput, "For a known price (house, car, bike): loan needed, EMI and the income that carries it."),
     "loan_emi_options": (LoanEmiOptionsInput, "EMI for a loan amount at AU's published rate, with other tenures and rates."),
     "gold_loan_value": (GoldLoanInput, "Estimated loan for a weight of gold, using AU's published loan-to-value."),
@@ -325,7 +330,7 @@ def customer_figures(ctx: ToolContext) -> set[float]:
     """Figures an answer may repeat without a source: what the customer said about their own money, the same a quarter or
     a year ("₹60,000 a month" is ₹1,80,000 a quarter), and what share of their income a worked-out EMI is."""
     said = {v for v in _known_numbers(ctx) if v >= 1000 or v in (ctx.customer.get("age"),)}
-    monthly = {float(v) for k in ("monthly_income", "co_income", "existing_emis") if (v := ctx.customer.get(k))}
+    monthly = {float(v) for k in ("monthly_income", "co_income", "existing_emis", "emi_budget") if (v := ctx.customer.get(k))}
     _, inr, plain = number_values(ctx.question)
     if re.search(r"month|mahin|महीन", ctx.question, re.I):
         monthly |= {v for v in inr | plain if v >= 500}
@@ -482,6 +487,8 @@ async def run(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence
     a: Any = INPUTS[name][0].model_validate(args)
     if name == "list_products":
         return await _list_products(a, ctx)
+    if name == "compare_accounts":
+        return await accounts.run(a, ctx)
     if name == "product_facts":
         return await _product_facts(a, ctx)
     if name == "loan_rate":

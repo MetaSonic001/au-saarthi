@@ -18,6 +18,21 @@ M: dict[str, dict[str, str]] = {
         "hi": "लोन और क्रेडिट कार्ड वयस्कों के लिए हैं, इसलिए 18 से कम उम्र में कोई इनके लिए आवेदन नहीं कर सकता। यह सिर्फ़ जानकारी के लिए है।",
         "hinglish": "Loan aur credit card adults ke liye hain, isliye 18 se kam umar mein koi inke liye apply nahi kar sakta. Yeh sirf jaankari ke liye hai.",
     },
+    "adults_apply": {
+        "en": "Loans and credit cards are for adults, so you can't apply for one until you are 18. I can help with a savings account or a deposit instead.",
+        "hi": "लोन और क्रेडिट कार्ड वयस्कों के लिए हैं, इसलिए 18 साल की उम्र से पहले आप इनके लिए आवेदन नहीं कर सकते। बचत खाते या FD के बारे में मैं मदद कर सकता हूँ।",
+        "hinglish": "Loan aur credit card adults ke liye hain, isliye 18 saal se pehle aap inke liye apply nahi kar sakte. Savings account ya FD ke baare mein main madad kar sakta hoon.",
+    },
+    "privacy": {
+        "en": "Yes, for up to {days} days. I keep your question and my answer so that wrong answers can be found and corrected. Card, account, phone, PAN and Aadhaar numbers I recognise are masked first. Please don't type personal details here; I never need them.",
+        "hi": "हाँ, अधिकतम {days} दिन तक। मैं आपका सवाल और अपना जवाब रखता हूँ ताकि गलत जवाब पकड़े और सुधारे जा सकें। कार्ड, खाता, फ़ोन, PAN और आधार नंबर पहचान में आने पर पहले छिपा दिए जाते हैं। कृपया निजी जानकारी यहाँ न लिखें; मुझे उसकी ज़रूरत नहीं होती।",
+        "hinglish": "Haan, zyada se zyada {days} din tak. Main aapka sawal aur apna jawab rakhta hoon taaki galat jawab pakde aur sudhaare ja sakein. Card, account, phone, PAN aur Aadhaar number pehchaan mein aane par pehle chhupa diye jaate hain. Please personal details yahan mat likhiye; mujhe unki zaroorat nahi hoti.",
+    },
+    "scam": {
+        "en": "This looks like a scam. Don't share the OTP, PIN, CVV or password, and don't open any link they sent. Bank staff never ask for these, not even to update KYC. Hang up, and report the number here:",
+        "hi": "यह धोखाधड़ी लगती है। OTP, PIN, CVV या पासवर्ड किसी को न बताएँ और भेजा गया कोई लिंक न खोलें। बैंक का कोई कर्मचारी ये कभी नहीं माँगता, KYC अपडेट के लिए भी नहीं। फ़ोन काट दें और यहाँ रिपोर्ट करें:",
+        "hinglish": "Yeh scam lagta hai. OTP, PIN, CVV ya password kisi ko mat bataiye, aur bheja gaya koi link mat kholiye. Bank staff yeh kabhi nahi maangta, KYC update ke liye bhi nahi. Phone kaat dijiye aur yahan report kijiye:",
+    },
     "not_found": {
         "en": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
         "hi": "AU की वेबसाइट पर इसका पक्का जवाब नहीं मिला, और अंदाज़े से बताना ठीक नहीं होगा। इससे जुड़े पेज नीचे हैं, या आप AU की टीम से बात कर सकते हैं।",
@@ -47,11 +62,6 @@ M: dict[str, dict[str, str]] = {
         "en": "Namaste! I'm AU Saarthi. Ask me anything about AU Bank's accounts, deposits, cards, loans and charges — in English, हिंदी or Hinglish.",
         "hi": "नमस्ते! मैं AU सारथी हूँ। AU बैंक के खातों, जमा, कार्ड, लोन और शुल्क के बारे में कुछ भी पूछें।",
         "hinglish": "Namaste! Main AU Saarthi hoon. AU Bank ke accounts, deposits, cards, loans aur charges ke baare mein kuch bhi poochiye.",
-    },
-    "privacy": {
-        "en": "Yes, for up to {days} days. I keep your question and my answer so that wrong answers can be found and corrected. Card, account, phone, PAN and Aadhaar numbers I recognise are masked first. Please don't type personal details here; I never need them.",
-        "hi": "हाँ, अधिकतम {days} दिन तक। मैं आपका सवाल और अपना जवाब रखता हूँ ताकि गलत जवाब पकड़े और सुधारे जा सकें। कार्ड, खाता, फ़ोन, PAN और आधार नंबर पहचान में आने पर पहले छिपा दिए जाते हैं। कृपया निजी जानकारी यहाँ न लिखें; मुझे उसकी ज़रूरत नहीं होती।",
-        "hinglish": "Haan, zyada se zyada {days} din tak. Main aapka sawal aur apna jawab rakhta hoon taaki galat jawab pakde aur sudhaare ja sakein. Card, account, phone, PAN aur Aadhaar number pehchaan mein aane par pehle chhupa diye jaate hain. Please personal details yahan mat likhiye; mujhe unki zaroorat nahi hoti.",
     },
     "eligibility": {
         "en": "Answer three quick questions and I'll show AU accounts you may be eligible for. This is general information, not advice — AU confirms eligibility when you apply.",

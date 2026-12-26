@@ -22,6 +22,7 @@ def lines() -> list[str]:
         pl.plan_loan_budget("home", 80_000, 12.83, own_savings=500_000, age=50, other_rates_pct=rates),
         pl.plan_loan_budget("personal", 200_000, 15.0, max_loan=1_000_000),
         pl.plan_loan_budget("personal", 50_000, 15.0, existing_emis=30_000),
+        pl.plan_loan_budget("home", monthly_emi=25_000, rate_pct=12.83, other_rates_pct=rates, rate_note=AVERAGE),
         pl.plan_purchase("car", 1_000_000, 15.39, monthly_income=80_000, other_rates_pct=rates),
         pl.loan_emi_options("personal", 500_000, 19.59, other_rates_pct=rates),
         pl.loan_emi_options("personal", 500_000, 19.59, years=7),

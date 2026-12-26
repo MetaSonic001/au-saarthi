@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from saarthi.rag import rate_overview as ro
+from saarthi.rag.tenure import asked_tenure
 
 INTENTS = frozenset({"rates", "future_rates", "guaranteed_return", "maturity", "goal", "monthly_income", "compare", "emi", "other"})
 
@@ -43,6 +44,7 @@ class Intent:
     area: str = ""  # product area, for choosing the agent's tools (agent/router.py)
     person: str | None = None  # who it is for, when the question says (agent/people.py)
     facts: dict[str, Any] = field(default_factory=dict)
+    scope: str = "bank"  # bank | scam | privacy | other
     followup: bool = False  # it continues the answer before (a change to it, or a question about it)
 
 
@@ -100,6 +102,10 @@ def parse(data: dict[str, Any], question: str) -> Intent | None:
         v = _num(data.get(key))
         return next((x for x in said if v is not None and abs(x - v) < 1), None)
 
+    area = str(data.get("area") or "").strip().lower()
+    scope = str(data.get("scope") or "bank").strip().lower()
+    if scope == "other" and (area or said):
+        scope = "bank"  # it names a product or a sum, so it is ours to answer
     age = _num(data.get("age"))
     known = age is not None and 0 < age <= 120 and re.search(rf"(?<!\d){int(age)}(?!\d)", question)
     from saarthi.agent import people
@@ -112,9 +118,10 @@ def parse(data: dict[str, Any], question: str) -> Intent | None:
         stated("goal_amount"),
         int(age) if known and age is not None else None,
         need if need in NEEDS else "",
-        str(data.get("area") or "").strip().lower(),
+        area,
         person,
         facts,
+        scope,
         data.get("is_followup") is True,
     )
 
@@ -140,12 +147,16 @@ _PLAIN = frozenset(
     मेरे एफडी एफ़डी आरडी जमा सावधि आवर्ती बचत खाता खाते लोन ऋण होम गोल्ड कार पर्सनल लाख करोड़ रुपये वरिष्ठ नागरिक नागरिकों अभी सबसे ज़्यादा
     ज्यादा कौन सी सा ईएमआई होगी होगा लगेगा बैंक""".split()
 )
+_FIGURE = re.compile(r"\b(?:rates?|interest|roi|byaj|percent|emi|maturity|calculat\w+|slabs?|tables?)\b|%|ब्याज|दर|ईएमआई", re.I)
 _WORD = re.compile(r"[a-z]+|[\u0900-\u0963\u0970-\u097f]+", re.I)
 
 
 def plain_ask(question: str) -> bool:
-    """Only rate / amount / tenure words and at most one amount: the shortcuts' reading is the only one."""
+    """Only rate / amount / tenure words and at most one amount: the shortcuts' reading is the only one. "Tell me about
+    savings accounts" and "I want a home loan of ₹70 lakh" use such words too but ask for no rate or sum: the model reads those."""
     q = re.sub(r"['’]s\b", "", question.lower())
+    if not _FIGURE.search(q) and asked_tenure(q) is None:
+        return False
     return len(amount_spans(question)) < 2 and all(w in _PLAIN or len(w) == 1 for w in _WORD.findall(q))
 
 

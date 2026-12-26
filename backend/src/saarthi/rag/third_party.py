@@ -37,20 +37,3 @@ def notice(about: str, lang: Lang) -> str:
     if _INSURANCE.search(about) and not _NOT_SOLD.search(about):
         return _LINES["insurance"][lang.value]
     return ""
-
-
-_ONE_PAYMENT = re.compile(r"\b(?:send|transfer|pay|bhej\w*)\b|भेज|ट्रांसफर", re.I)
-_BY_APP = re.compile(r"\b(?:imps|upi|neft|rtgs)\b", re.I)
-_DAY_LIMIT = re.compile(r"\bdaily\b|\bper day\b|\ba day\b|रोज़|दैनिक|प्रतिदिन|\bdin (?:ki|mein|me)\b|\brozana\b", re.I)
-_EACH_LIMIT = re.compile(r"per[- ]transaction|per[- ]transfer|single|one payment|each (?:payment|transfer)|एक बार|\bek baar\b", re.I)
-_PER_DAY = {
-    "en": "That is the total for a day; one payment may have a lower limit.",
-    "hi": "यह पूरे दिन की कुल सीमा है; एक बार के भुगतान की सीमा इससे कम हो सकती है।",
-    "hinglish": "Yeh poore din ki total limit hai; ek payment ki limit isse kam ho sakti hai.",
-}
-
-
-def daily_limit(question: str, answer: str, lang: Lang) -> str:
-    """"Can I send ₹6 lakh by IMPS?" answered from a limit per day: say that it is not the limit for one payment."""
-    asked = _ONE_PAYMENT.search(question) and _BY_APP.search(question) and re.search(r"\d", question)
-    return _PER_DAY[lang.value] if asked and _DAY_LIMIT.search(answer) and not _EACH_LIMIT.search(answer) else ""

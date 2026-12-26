@@ -78,6 +78,23 @@ _CITE_RUN = re.compile(r"\[[ST]\d+\](?:[ \t]*\[[ST]\d+\]){3,}")
 _TRAILING_FOLLOWUPS = re.compile(r'\s[*"]*follow-?ups[*"]*\s*:\s*[*"]*\s*(\[.*)$', re.I | re.S)
 
 
+def _split_followups(text: str) -> tuple[str, list[str]]:
+    """The model's next questions, when it wrote them as the last lines of the answer instead of in "followups". Its own
+    question to the customer, set apart by a blank line, stays in the answer."""
+    lines, tail = text.rstrip().split("\n"), []
+    while lines and (m := re.fullmatch(r"\s*(?:[-*•]\s*)?([^\[\]]{4,160}\?)\s*", lines[-1])):
+        tail.insert(0, (lines.pop(), m.group(1)))
+    if not tail or not lines:
+        return text, []
+    if re.fullmatch(r"[\s*#]*follow-?ups?[\s*:]*", lines[-1], re.I):
+        lines.pop()
+    elif len(tail) == 1:
+        return text, []
+    elif not lines[-1].strip():
+        lines.append(tail.pop(0)[0])
+    return "\n".join(lines).rstrip(), [q for _, q in tail]
+
+
 _JSON_TAIL = re.compile(r'"\s*[}\]]*\s*,\s*[{\[]*\s*"follow-?ups"\s*:\s*(.*)$', re.I | re.S)
 
 
@@ -453,6 +470,7 @@ class AgentRunner:
             cfg=cfg,
             ledger=ledger,
             question=question,
+            lang=lang.value,
             customer_text=customer_text or question,
             customer=dict(customer or {}),
             plan=list(plan or []),
@@ -690,6 +708,8 @@ class AgentRunner:
                 followups = [str(f)[:120] for f in (parsed.get("followups") or [])][:3]
             except Exception:
                 pass
+        answer_text, asked = _split_followups(answer_text)
+        followups = followups or [q[:120] for q in asked][:3]
         answer_text = re.sub(r'"\s*[}\]][}\]\s]*$', "", answer_text)  # the tail of a JSON answer that lost its head
         if not answer_text:
             return None, ["empty answer text"]

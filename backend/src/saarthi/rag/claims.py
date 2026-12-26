@@ -105,7 +105,7 @@ _MISSING_HI = re.compile(r"\b(?:nahi|nahin)\s+(?:bata\w*|di\w*|likh\w*|mil\w*)\b
 
 
 def _plus(text: str) -> str:
-    """"Zenith+", "Zenith⁺" and "zenith-plus" are one name."""
+    """ "Zenith+", "Zenith⁺" and "zenith-plus" are one name."""
     return re.sub(r"[+⁺]", " plus ", text)
 
 

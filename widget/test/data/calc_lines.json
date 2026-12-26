@@ -17,8 +17,10 @@
  "Income figure keeps EMIs within 40% of take-home pay (planning assumption, not AU's rule).",
  "Keeps all EMIs within 40% of take-home income (upper limit 50%). This is a planning assumption, not AU's rule.",
  "Loan on 50 g of gold",
+ "Loan ₹13,50,000 for the same EMI",
  "Loan ₹16,80,000 for the same EMI",
  "Loan ₹17,20,000 for the same EMI",
+ "Loan ₹30,90,000 for the same EMI",
  "Loan ₹34,40,000 for the same EMI",
  "Loan ₹39,60,000 for the same EMI",
  "Mutual fund investments are subject to market risks. This is arithmetic on your assumption, not a forecast or advice.",
@@ -39,9 +41,11 @@
  "Uses the 12% yearly return you gave. Market returns are not fixed and can be negative.",
  "Uses the gold price you gave.",
  "What ₹2,00,000 a month can support",
+ "What ₹25,000 a month can support",
  "What ₹50,000 a month can support",
  "What ₹80,000 a month can support",
  "Worked out for 5 years, the longest usual tenure for this loan, not the 7 years asked for.",
+ "Works back from the EMI you can pay.",
  "Your present EMIs already use the share of income planned for loans.",
  "₹5,000 a month for 10 years"
 ]

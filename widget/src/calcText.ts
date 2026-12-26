@@ -3,7 +3,7 @@ import type { Lang } from "./types";
 /** Hindi for the fixed sentences calculators send (titles, options, assumptions). Figures pass through untouched.
  * The server writes these from templates, so one pattern per template covers every amount. Unknown text is shown as sent. */
 const HI: [RegExp, string][] = [
-  [/^What (₹[\d,]+) a month can support$/, "$1 मासिक आय पर कितना लोन"],
+  [/^What (₹[\d,]+) a month can support$/, "$1 महीने पर कितना लोन"],
   [/^Plan for a (₹[\d,]+) purchase$/, "$1 की ख़रीद की योजना"],
   [/^Home loan: EMI for (₹[\d,]+)$/, "होम लोन: $1 की EMI"],
   [/^Personal loan: EMI for (₹[\d,]+)$/, "पर्सनल लोन: $1 की EMI"],
@@ -35,6 +35,7 @@ const HI: [RegExp, string][] = [
   [/^Income figure keeps EMIs within (\d+)% of take-home pay \(planning assumption, not AU's rule\)\.$/, "ज़रूरी आय में EMI को आय के $1% के अंदर रखा है (योजना की मान्यता, AU का नियम नहीं)।"],
   [/^Assumes you pay (\d+)% \((₹[\d,]+)\) yourself; tell me your own savings to change it\.$/, "माना गया है कि $1% ($2) आप देंगे; इसे बदलने के लिए अपनी बचत बताएँ।"],
   [/^All EMIs would take ([\d.]+)% of your monthly income; planning assumes up to (\d+)%\.$/, "सभी EMI आपकी मासिक आय का $1% लेंगी; योजना में $2% तक माना गया है।"],
+  [/^Works back from the EMI you can pay\.$/, "आप जो EMI दे सकते हैं, उसी से उल्टा हिसाब लगाया गया है।"],
   [/^Processing fee, GST and insurance are not included\.$/, "प्रोसेसिंग फ़ीस, GST और बीमा शामिल नहीं हैं।"],
   [/^Uses ([\d.]+)% p\.a\.; your own rate is set when the loan is approved\.$/, "$1% सालाना दर ली गई है; आपकी दर लोन मंज़ूर होने पर तय होती है।"],
   [/^Uses ([\d.]+)% p\.a\., AU's average for this loan from (.+) \(range ([\d.]+)% to ([\d.]+)%\)\. Your own rate is set when the loan is approved\.$/, "$1% सालाना दर ली गई है: $2 में इस लोन पर AU की औसत दर (सीमा $3% से $4%)। आपकी दर लोन मंज़ूर होने पर तय होती है।"],

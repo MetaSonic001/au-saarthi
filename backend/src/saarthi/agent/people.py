@@ -19,6 +19,7 @@ _NUMBERS = {
     "existing_emis": (0, 1e9),
     "own_savings": (0, 1e11),
     "co_income": (1, 1e9),
+    "emi_budget": (1, 1e9),
     "amount": (1, 1e11),
     "turnover": (1, 1e12),
     "price": (1, 1e11),

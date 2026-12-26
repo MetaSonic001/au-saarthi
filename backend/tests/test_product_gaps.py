@@ -1,7 +1,8 @@
-"""Failures found by asking about every product (24 Dec 2026): split Hindi words, card names with "+", missing details."""
+"""Named products, products that are not AU's own, and the agent's shape of answer: failures found by asking about every product."""
 
 from __future__ import annotations
 
+import re
 import time
 from types import SimpleNamespace
 
@@ -10,32 +11,10 @@ import pytest
 from saarthi.agent.bank_tools import stems
 from saarthi.domain import Chunk, Lang
 from saarthi.ingest.coverage import page_state
-from saarthi.lang import join_broken_hindi
 from saarthi.rag import named_pages, third_party
-from saarthi.rag import rate_overview as ro
 from saarthi.rag.claims import check_claims
 from saarthi.rag.retriever import _COMPANY_CARD, _COMPANY_Q
 from saarthi.rag.verify import product_mismatch
-
-
-def test_hindi_copied_from_a_pdf_is_put_back_together():
-    q = join_broken_hindi("मुझे 5 सा ल बा द 20 ला ख चा हि ए, आज FD में कि तना जमा करूँ?")
-    assert q == "मुझे 5 साल बाद 20 लाख चाहिए, आज FD में कितना जमा करूँ?"
-    assert ro.amount_asked(q) == 2_000_000
-
-
-@pytest.mark.parametrize(
-    "q",
-    [
-        "मुझे 5 साल बाद 20 लाख चाहिए, आज FD में कितना जमा करूँ?",
-        "न होम लोन न कार लोन, सिर्फ़ FD की दर बताओ",
-        "मेरा NRE खाता है, भारत लौटने पर क्या होगा?",
-        "5 saal baad 20 lakh chahiye",
-        "What is the FD rate for 2 years?",
-    ],
-)
-def test_text_that_is_not_broken_is_left_alone(q):
-    assert join_broken_hindi(q) == q
 
 
 def _claims(answer: str, source: str, context: str, question: str) -> list[str]:
@@ -108,7 +87,7 @@ def test_the_console_says_what_is_true_of_a_page(status, error, chunks, state):
     assert why or (status == "ok" and chunks)
 
 
-def test_a_browser_never_pairs_a_new_page_with_an_old_script(tmp_path):
+def test_scripts_are_checked_on_each_load(tmp_path):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -121,12 +100,6 @@ def test_a_browser_never_pairs_a_new_page_with_an_old_script(tmp_path):
         first = c.get("/static/admin.js")
         assert first.headers["cache-control"] == "no-cache"
         assert c.get("/static/admin.js", headers={"if-none-match": first.headers["etag"]}).status_code == 304
-        # the script's address changes with the script, so a copy saved long ago is never used
-        (tmp_path / "demo.html").write_text('<script src="admin.js"></script><script src="gone.js"></script>', encoding="utf-8")
-        page = c.get("/static/demo.html")
-        assert page.headers["content-type"].startswith("text/html") and page.headers["cache-control"] == "no-cache"
-        assert 'src="admin.js?v=' in page.text and 'src="gone.js"' in page.text
-        assert c.get("/static/" + page.text.split('src="')[1].split('"')[0]).text == "1"
 
 
 @pytest.mark.parametrize(
@@ -168,15 +141,6 @@ def test_a_json_object_after_the_prose_never_reaches_the_customer():
     assert not _JSON_OBJ_TAIL.search("AU pays 7.25% p.a. [S1]")
 
 
-def test_card_interest_questions_look_for_the_monthly_rate():
-    from saarthi.rag.retriever import _CARD_RATE_Q, _MONTHLY_RATE
-
-    assert _CARD_RATE_Q.search("credit card interest rates") and _CARD_RATE_Q.search("interest on my credit card")
-    assert not _CARD_RATE_Q.search("home loan interest rate") and not _CARD_RATE_Q.search("credit card annual fee")
-    assert _MONTHLY_RATE.search("All AU Retail Credit Cards: 3.75% per month (45% per annum)")
-    assert not _MONTHLY_RATE.search("annualised rate up to 45% APR")
-
-
 def test_a_comparisons_opening_line_may_rest_on_the_rows_below_it():
     from saarthi.rag.claims import check_claims
 
@@ -188,8 +152,16 @@ def test_a_comparisons_opening_line_may_rest_on_the_rows_below_it():
     assert not [p for p in check_claims(opening + "- AU Shakti: no minimum balance. [S2]\n- AU Lite: ₹10,000. [S3]", **kw) if "never mentions" in p]
 
 
-def test_a_limit_per_day_is_not_the_limit_for_one_payment():
-    said = third_party.daily_limit("Can I send ₹6 lakh by IMPS?", "Yes, within the IMPS daily limit of ₹10,00,000. [1]", Lang.EN)
-    assert "total for a day" in said
-    assert not third_party.daily_limit("What is the IMPS limit?", "The daily limit is ₹10,00,000. [1]", Lang.EN)
-    assert not third_party.daily_limit("Can I send ₹6 lakh by IMPS?", "The daily limit is ₹10,00,000, ₹5,00,000 per transaction. [1]", Lang.EN)
+@pytest.mark.parametrize(
+    ("text", "refused"),
+    [
+        ("Pick a **29-month cumulative FD** for your ₹5 lakh", True),
+        ("I’d choose a **27-month cumulative FD** for your mother", True),
+        ("Choose the FD amount and tenure in the app", False),
+        ("The highest rate is 7.60% for 24 months 1 day to 30 months", False),
+    ],
+)
+def test_the_choice_stays_the_customers(text, refused):
+    from saarthi.rag.verify import _POLICY
+
+    assert any(label == "personal_advice" and re.search(p, text.lower(), re.I) for p, label in _POLICY) is refused

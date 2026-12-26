@@ -11,13 +11,13 @@ from saarthi.agent import catalog
 MAX_TOOLS = 9
 _COMMON = ("search_au", "product_facts", "calculate")
 _BY_AREA: dict[str, tuple[str, ...]] = {
-    "deposits": ("lookup_rate", "calc_fd", "calc_fd_payout", "calc_rd", "rd_monthly_for_goal", "plan_goal"),
-    "accounts": ("list_products", "lookup_rate", "calc_savings_interest"),
+    "deposits": ("lookup_rate", "calc_fd", "calc_fd_payout", "calc_rd", "list_products", "rd_monthly_for_goal", "plan_goal"),
+    "accounts": ("compare_accounts", "list_products", "lookup_rate", "calc_savings_interest"),
     "loans": ("loan_rate", "plan_loan_budget", "plan_purchase", "loan_emi_options", "list_products"),
     "cards": ("list_products",),
     "investments": ("list_products", "lookup_rate", "calc_fd", "calc_fd_payout", "sip_projection"),
     "nri": ("list_products", "lookup_rate"),
-    "business": ("loan_rate", "loan_emi_options", "plan_loan_budget", "list_products"),
+    "business": ("loan_rate", "loan_emi_options", "plan_loan_budget", "list_products", "compare_accounts"),
     "services": ("list_products",),
 }
 # Asked for by words in the (English) search query; they come first, so a specific need is never cut by the limit.

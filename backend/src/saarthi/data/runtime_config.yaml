@@ -75,21 +75,6 @@ secure_intents:
     message: "I can't block cards from this chat, and I'll never ask for card details. Block it right away using one of these official options:"
     message_hi: "मैं इस चैट से कार्ड ब्लॉक नहीं कर सकता, और कभी भी कार्ड की जानकारी नहीं माँगूँगा। इन आधिकारिक तरीकों से तुरंत ब्लॉक करें:"
     message_hinglish: "Main is chat se card block nahi kar sakta, aur kabhi card details nahi maangunga. Turant in official tareekon se block karein:"
-  # Someone else asks for a code or "KYC update": warned first, before the login and fraud rules (nothing is lost yet).
-  - id: otp_scam
-    patterns:
-      - "\\b(someone|somebody|caller|call(ed|er|ing)?|phone|sms|whats ?app|message|msg|email|mail|link|agent|person|man|woman|he|she|they)\\b.{0,60}\\b(ask\\w*|want\\w*|demand\\w*|request\\w*|tell\\w*|told|say\\w*|update|verify)\\b.{0,40}\\b(otp|pin|mpin|cvv|password|kyc|card number)\\b"
-      - "\\b(ask\\w*|want\\w*|demand\\w*)\\b.{0,15}\\b(for )?my (otp|pin|mpin|cvv|password)\\b"
-      - "\\b(should|can|may|is it (safe|ok|okay) to)\\b.{0,15}\\b(share|give|tell)\\b.{0,20}\\b(otp|pin|mpin|cvv|password)\\b"
-      - "\\b(otp|pin|mpin|cvv|password)\\b.{0,30}\\b(ma+n?g\\w*|puch\\w*|pooch\\w*|bata ?(du|doon|dun|de|sakta|sakti)|share kar)"
-      - "\\b(call|phone|sms|message|msg|link|whats ?app)\\b.{0,50}\\b(otp|pin|cvv|password|kyc)\\b.{0,40}\\b(ma+n?g\\w*|puch\\w*|pooch\\w*|update|verify|band|block)"
-      - "(ओटीपी|OTP|पिन|सीवीवी|CVV|पासवर्ड).{0,30}(माँग|मांग|पूछ|बता (दूँ|दूं|सकत))"
-      - "(कॉल|फ़?ोन|मैसेज|एसएमएस|SMS|लिंक|व्हाट्सएप).{0,50}(ओटीपी|OTP|पिन|केवाईसी|KYC|पासवर्ड).{0,40}(माँग|मांग|पूछ|अपडेट|बंद)"
-    unless: ["\\b(app|website|site|net ?banking|login page|atm|machine)\\b.{0,20}\\b(is |keeps |kept )?(ask|ma+n?g)", "\\b(documents?|dastavez)\\b|दस्तावेज़", "\\b(shared|gave|already (told|given)|bata di\\w*|de di\\w*)\\b|(बता|दे) (दिया|दी)"]
-    channels: [report_fraud, helpline, cybercrime]
-    message: "This looks like a scam. Don't share the OTP, PIN, CVV or password, and don't open any link they sent. Bank staff never ask for these, not even to update KYC. Hang up, and report the number here:"
-    message_hi: "यह धोखाधड़ी लगती है। OTP, PIN, CVV या पासवर्ड किसी को न बताएँ और भेजा गया कोई लिंक न खोलें। बैंक का कोई कर्मचारी ये कभी नहीं माँगता, KYC अपडेट के लिए भी नहीं। फ़ोन काट दें और यहाँ रिपोर्ट करें:"
-    message_hinglish: "Yeh scam lagta hai. OTP, PIN, CVV ya password kisi ko mat bataiye, aur bheja gaya koi link mat kholiye. Bank staff yeh kabhi nahi maangta, KYC update ke liye bhi nahi. Phone kaat dijiye aur yahan report kijiye:"
   - id: fraud
     patterns: ["fraud", "unauthori[sz]ed (transaction|debit)", "money (deducted|debited|taken|gone|stolen)", "(took|taken|stole|deducted|withdrew) (\\w+ )?(money|funds|rs|₹)", "without (my )?(permission|consent|knowledge)", "shared (my )?(otp|pin|cvv|password)", "(otp|pin|cvv).{0,30}(caller|someone|fraudster)", "scam", "hacked", "dhokha", "paise kat gaye", "galat transaction"]
     # General questions about fraud are answered from AU's safety pages (the answer still lists the channels).
@@ -110,8 +95,7 @@ secure_intents:
   - id: account_specific
     patterns: ["my( (current|available|savings|bank|account|a/c))* balance", "(current|available|remaining) balance (in|of) my (account|savings|a/c)", "mera balance", "my statement", "change (my )?(registered )?(mobile|email|address|phone)", "update (my )?(registered )?(mobile|kyc|pan|phone)", "reset (my )?(pin|password|mpin)", "transfer (money|funds|rs|₹|\\d)", "transfer .{0,20} to (my|his|her|a) ", "send money to", "pay (my|the) (emi|bill)", "close my account", "account (freeze|frozen|blocked)"]
     # asking what AU offers (sending money home from abroad, to a child overseas), not asking us to move the money
-    # "How do I update my mobile number / KYC?" is a question about the steps, answered from AU's pages
-    unless: ["^(how|where|what)\\b.*\\b(mobile|phone|kyc|address|email|pan)\\b", "\\b(mobile|phone|kyc|address|email|pan)\\b.*\\b(kaise|kahan|how|process|steps)\\b", "\\b(send|transfer)\\b.*\\b(india|abroad|overseas|usa|us|uk|uae|dubai|canada|australia|germany|singapore|nre|nro)\\b", "\\b(usa|us|uk|uae|dubai|canada|australia|germany|singapore|abroad|overseas)\\b.*\\b(send|transfer)\\b", "\\b(can|does|do|will) (au|you|the bank)\\b.{0,20}\\b(help|offer|support|allow)\\b"]
+    unless: ["\\b(send|transfer)\\b.*\\b(india|abroad|overseas|usa|us|uk|uae|dubai|canada|australia|germany|singapore|nre|nro)\\b", "\\b(usa|us|uk|uae|dubai|canada|australia|germany|singapore|abroad|overseas)\\b.*\\b(send|transfer)\\b", "\\b(can|does|do|will) (au|you|the bank)\\b.{0,20}\\b(help|offer|support|allow)\\b"]
     channels: [netbanking, helpline, branch]
     message: "That needs your login, so I can't do it here. You can do it securely through:"
     message_hi: "इसके लिए आपका लॉगिन चाहिए, इसलिए मैं यहाँ यह नहीं कर सकता। आप इसे सुरक्षित रूप से यहाँ कर सकते हैं:"
@@ -644,8 +628,6 @@ rate_tables:
       - "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits"
   # FDs of ₹3 Crore and above (amount-slab columns, incl. the monthly-payout table): "deposit needed for an income" answers
   fd_bulk: { url: "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates", bulk: true }
-  # FDs that cannot be closed early (above ₹1 crore): AU's own rate sheet
-  fd_non_callable: { url: "https://www.au.bank.in/notice-board-language/domestic-non-callable-retail-fd-rates/English.pdf" }
   rd: { url: "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates" }
   savings: { url: "https://www.au.bank.in/interest-rates/savings-account-interest-rates" }
   # Rates of interest AU charged last quarter, per loan type (min / max / average): the rate an EMI estimate uses when
@@ -659,10 +641,9 @@ rate_tables:
       gold: ["^gold loan"]
       personal: ["^personal loan"]
       business: ["^mbl$", "^business banking"]  # MBL: micro business loan, the shop and small-business loan
-      lap: ["^mbl$"]  # AU lists loans secured by property under MBL (its MBL charges sheet covers "SBL, MBL and LAP")
       agriculture: ["^agri$"]
     # how an EMI answer names the row (AU's row label "Wheels" covers its vehicle loans)
-    names: { car: "vehicle ('Wheels')", two_wheeler: "two-wheeler", lap: "secured business ('MBL')" }
+    names: { car: "vehicle ('Wheels')", two_wheeler: "two-wheeler" }
 
 # "Accounts you may be eligible for": tags only. Rates and balances shown come from crawled pages (cited).
 eligibility:
@@ -977,36 +958,6 @@ page_prompts:
 # Conditions that live on another page than the main answer: a question matching `patterns` is also searched for
 # `search`, and the context takes the best lines of each search in turn, so the condition is there to cite.
 companion_searches:
-  - id: agri_loans
-    patterns: ["\\b(farmers?|dairy|poultry|agri\\w*|kisan|kheti|farming)\\b.{0,60}\\b(loans?|credit|finance|limit)\\b", "\\b(loans?|credit|finance)\\b.{0,60}\\b(farmers?|dairy|poultry|agri\\w*|kisan|kheti|farming)\\b", "(किसान|खेती|डेयरी|कृषि).{0,50}(लोन|ऋण)"]
-    search: "AU Agri Business Credit loan eligibility farmers agri allied activities dairy, agri infrastructure loan"
-  - id: street_vendors
-    patterns: ["\\b(rehdi|redi|rehri|thela|patri|street vendors?|hawkers?|svanidhi)\\b", "रेहड़ी|ठेला|पटरी|स्वनिधि"]
-    search: "PM SVANidhi street vendor working capital loan first tranche second tranche third tranche loan amount tenure"
-  - id: startups
-    patterns: ["\\bstart-?ups?\\b", "स्टार्टअप"]
-    search: "Zero2One Program banking solutions for start-ups current account minimum balance commitment"
-  - id: non_callable_fd
-    patterns: ["\\bnon[- ]?callable\\b", "\\b(cannot|can'?t|won'?t|not|without)\\b.{0,20}\\b(withdraw|break|close)\\w*\\b.{0,20}\\b(early|before|premature\\w*)\\b", "\\b(fd|fixed deposit)\\b.{0,40}\\block(ed)?[- ]?in\\b"]
-    search: "For Non-Callable Retail Fixed Deposits of INR 1 Crore 1 thousand, Interest Rate for Customers Including Sr Citizen, Annualized Yield"
-  - id: rekyc_steps
-    patterns: ["\\b(update|updat\\w*|redo|complete|renew)\\b.{0,20}\\bkyc\\b", "\\bre-?kyc\\b", "\\bkyc\\b.{0,20}\\b(update|kaise)\\b", "(केवाईसी|KYC).{0,20}(अपडेट|कैसे)"]
-    search: "What steps should I take to complete my Re-KYC process using the AU 0101 App or at a branch"
-  - id: cheque_return
-    patterns: ["\\bche(que|ck)\\b.{0,30}\\b(bounc\\w*|return\\w*|dishono\\w*)\\b", "(चेक|चैक).{0,15}(बाउंस|रिटर्न|वापस)"]
-    search: "Cheque return charges inward outward financial reasons savings account schedule of charges"
-  - id: emi_bounce
-    patterns: ["\\b(emi|nach|instal\\w*)\\b.{0,30}\\b(bounc\\w*|fail\\w*|dishono\\w*)\\b", "(EMI|ईएमआई|किस्त).{0,20}बाउंस"]
-    search: "Bounce charges per instance personal loan home loan vehicle loan schedule of charges"
-  - id: fd_overdraft_limit
-    patterns: ["\\b(fd|fixed deposits?)\\b.{0,60}\\b(overdraft|od|loan)\\b", "\\b(overdraft|od|loan)\\b.{0,60}\\b(fd|fixed deposits?)\\b", "(एफडी|FD).{0,40}(ओवरड्राफ्ट|लोन)"]
-    search: "Overdraft against Fixed Deposit up to % of FD value access funds without breaking FD"
-  - id: loan_late_emi
-    patterns: ["\\b(emi|instal+ments?|kist|kisht)\\b.{0,50}\\b(late|delay\\w*|miss\\w*|overdue|unable|not pay\\w*|time par nahi|chook)\\b", "\\b(late|delay\\w*|miss\\w*|overdue|unable|non-?payment)\\b.{0,50}\\b(emi|instal+ments?|repay\\w*)\\b", "(किस्त|किश्त|ईएमआई).{0,30}(न भर|नहीं भर|देर|चूक)"]
-    search: "penal charge per 1000 per day on overdue instalment delayed payment loan agreement"
-  - id: tds_limit
-    patterns: ["\\btds\\b.{0,50}\\b(fd|rd|deposit|interest|byaj)\\b", "\\b(fd|rd|deposit|interest|byaj)\\b.{0,50}\\btds\\b", "(TDS|टीडीएस)"]
-    search: "TDS deducted when interest on deposits exceeds limit in a financial year senior citizens others"
   - id: send_abroad_cost
     patterns: ["\\b(send|transfer|remit\\w*)\\b.{0,60}\\b(cost|charges?|fees?)\\b", "\\b(cost|charges?|fees?)\\b.{0,60}\\b(send|transfer|remit\\w*|abroad|overseas)\\b"]
     search: "Trade schedule of charges Outward remittance (Non Import) under liberalised remittance Scheme (LRS) SWIFT charges Rs."

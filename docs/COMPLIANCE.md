@@ -111,7 +111,7 @@ Related, same dates: **Undertaking of Financial Services Second Amendment Direct
 agency products may be displayed, and a referral must be a plain link to the provider, with no application inside the bank's
 page (paras 37, 41). Saarthi only links out. AU to confirm that each partner product it can mention is under an agency arrangement.
 
-## 7. Status on 24 December 2026
+## 7. What is done and what is open
 
 **Done and in the code**
 - Grounded answers with number, product and claim checks; read-only agent (searches AU pages and calculates, nothing else).

@@ -26,8 +26,6 @@ export interface AppProps {
   /** Shown under the header, e.g. "Local demo overlay, not part of AU's website". */
   notice?: string;
   surface?: "cream" | "white";
-  /** When the hint above the launcher shows: once per visit (AU's own site), or on every page load (the extension). */
-  greet?: "visit" | "page";
 }
 
 const DEFAULT_PROMPTS: Record<Lang, string[]> = {
@@ -63,7 +61,7 @@ function HiddenNote({ text, lang }: { text: string; lang: Lang }) {
   );
 }
 
-export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice, surface = "cream", greet = "visit" }: AppProps) {
+export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabel, bus, pageUrl, readerBase, notice, surface = "cream" }: AppProps) {
   const [open, setOpen] = useState(startOpen || mode === "inline");
   const [wide, setWide] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
@@ -109,18 +107,16 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
     if (open || mode === "inline") return;
-    if (greet === "visit") {
-      let seen = false;
-      try {
-        seen = sessionStorage.getItem("sa-nudge") === "1";
-        sessionStorage.setItem("sa-nudge", "1");
-      } catch {
-        seen = true;
-      }
-      if (seen) return;
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("sa-nudge") === "1";
+      sessionStorage.setItem("sa-nudge", "1");
+    } catch {
+      seen = true;
     }
-    const show = setTimeout(() => setNudge(true), greet === "page" ? 800 : 1500);
-    const hide = setTimeout(() => setNudge(false), greet === "page" ? 12800 : 9500);
+    if (seen) return;
+    const show = setTimeout(() => setNudge(true), 1500);
+    const hide = setTimeout(() => setNudge(false), 9500);
     return () => (clearTimeout(show), clearTimeout(hide));
   }, []);
 

@@ -136,6 +136,7 @@ class ToolContext:
     cfg: dict[str, Any]
     ledger: EvidenceLedger
     question: str = ""
+    lang: str = "en"
     customer_text: str = ""  # everything the customer wrote that a planning figure may come from
     customer: dict[str, Any] = field(default_factory=dict)  # facts kept about the person asked about (agent/people.py)
     extra_urls: list[str] = field(default_factory=list)
@@ -329,6 +330,31 @@ def _savings_slab_for(slabs: list[rtab.SavingsSlab], amount: float) -> rtab.Savi
     return slabs[-1]
 
 
+_TERM_HEAD = {
+    "en": ("Tenure", "Regular", "Senior citizen"),
+    "hi": ("अवधि", "सामान्य", "वरिष्ठ नागरिक"),
+    "hinglish": ("Tenure", "Regular", "Senior citizen"),
+}
+
+
+def _best_by_term(tables: list[rtab.RateTable], product: str, ctx: ToolContext) -> tuple[Card | None, list[dict[str, Any]]]:
+    """The highest published rate for a short (up to a year), medium (up to three) and long deposit."""
+    regular, senior = (rtab.pick(tables, product, who) for who in ("regular", "senior"))
+    out: list[dict[str, Any]] = []
+    for lo, hi in ((0, 12), (12, 36), (36, 1e9)):
+        rows = [r for r in (regular.rows if regular else []) if lo < r.band[1] <= hi]
+        if not rows or not regular:
+            continue
+        best = max(rows, key=lambda r: r.rate)
+        also = senior.at(best.band[1]) if senior else None
+        sid = ctx.ledger.add_source(best.sentence, best.chunk, effective=regular.effective)
+        out.append({"tenure": best.tenure, "regular": best.rate, "senior": also.rate if also else None, "source_id": sid})
+    if len(out) < 2:
+        return None, out
+    cells = [[b["tenure"], f"{b['regular']:.2f}%", f"{b['senior']:.2f}%" if b["senior"] else "—"] for b in out]
+    return Card(type="table", title=f"{product.upper()} rates (p.a.)", data={"columns": list(_TERM_HEAD.get(ctx.lang, _TERM_HEAD["en"])), "rows": cells}), out
+
+
 async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
     product: str = args["product"]
     category: str = args.get("category") or "regular"
@@ -446,6 +472,12 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         "source_ids": [sid],
         "table_rows": [{"tenure": r.tenure, "rate": r.rate} for r in table.rows],
     }
+    card = None
+    if tenure_months is None and tenure_days is None and amount is None:  # "what FDs do you have?": the range, not one row
+        card, data["best_by_term"] = _best_by_term(tables, product, ctx)
+        for best in data["best_by_term"]:
+            vnums |= {best["regular"], best["senior"] or best["regular"]}
+            data["source_ids"].append(best["source_id"])
     summary = (
         f"AU {category} {product.upper()} rate for {row.tenure}: {row.rate:.2f}% p.a. (compounding={comp}, effective={table.effective or 'current'}) [{sid}]."
     )
@@ -455,7 +487,8 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         summary,
         data=data,
         verified_numbers=vnums,
-        source_ids=[sid],
+        source_ids=data["source_ids"],
+        card=card,
     )
 
 

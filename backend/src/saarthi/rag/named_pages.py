@@ -59,6 +59,22 @@ async def find(rt: Any, words: set[str], limit: int = 2) -> list[str]:
     return [h[-1] for h in sorted(hits)[:limit]]
 
 
+async def unknown(rt: Any, query: str, chunks: list[Chunk]) -> str:
+    """The product the customer names that no AU page carries ("AU Diamond Elite Super FD"), or ""."""
+    for m in _AU_RUN.finditer(query):
+        first = next((w for w in m.group(1).split() if stems(w) - CATEGORY), "")
+        words = stems(first)
+        if not words or not stems(m.group(1)) & CATEGORY or await find(rt, words, 1):
+            continue
+        if rt is not None and not any(words <= stems(c.text) for c in chunks):
+            return m.group(0).strip()
+    return ""
+
+
+UNKNOWN_NOTE = """No page of AU's website names a product called "{name}". Begin by saying that AU's website does not show it. Then give what AU
+does publish for that kind of product. Never describe "{name}" or give it a rate."""
+
+
 async def own_passages(rt: Any, reader: Any, query: str, facets: list[str] | None = None, per_product: int = 2) -> list[Chunk]:
     """The passages of each named product's own page that fit the question best."""
     runs = [m.group(1).split() for m in _AU_RUN.finditer(query)] + [f.split() for f in facets or []]

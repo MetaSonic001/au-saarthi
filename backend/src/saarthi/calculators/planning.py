@@ -104,8 +104,8 @@ def loan_months(loan_type: str, years: float | None, age: int | None) -> tuple[i
 
 def plan_loan_budget(
     loan_type: str,
-    monthly_income: float,
-    rate_pct: float,
+    monthly_income: float | None = None,
+    rate_pct: float = 0.0,
     existing_emis: float = 0.0,
     years: float | None = None,
     age: int | None = None,
@@ -114,16 +114,21 @@ def plan_loan_budget(
     max_loan: float | None = None,
     rate_note: str = "",
     citation: CitationRef | None = None,
+    monthly_emi: float | None = None,
 ) -> CalcResult:
-    """How much someone can plan to borrow from their income: a comfortable amount and an upper limit."""
+    """How much someone can plan to borrow from their income (a comfortable amount and an upper limit), or from the EMI they can pay."""
+    if not (monthly_emi or monthly_income):
+        raise ValueError("Needs a monthly income or the EMI they can pay.")
     months, notes = loan_months(loan_type, years, age)
-    emi_ok = max(0.0, monthly_income * COMFORT_SHARE / 100 - existing_emis)
-    emi_up = max(0.0, monthly_income * UPPER_SHARE / 100 - existing_emis)
+    income = monthly_income or 0.0
+    emi_ok = monthly_emi or max(0.0, income * COMFORT_SHARE / 100 - existing_emis)
+    emi_up = monthly_emi or max(0.0, income * UPPER_SHARE / 100 - existing_emis)
     loan_ok, loan_up = tidy(principal_for(emi_ok, rate_pct, months)), tidy(principal_for(emi_up, rate_pct, months))
     if max_loan and loan_up > max_loan:
         notes.append(f"AU's published maximum for this loan is {_inr_fmt(max_loan)}, so the estimate stops there.")
         loan_ok, loan_up = min(loan_ok, max_loan), min(loan_up, max_loan)
         emi_ok, emi_up = (_emi_amount(x, rate_pct, months) if x else 0.0 for x in (loan_ok, loan_up))
+    shares = {} if monthly_emi else {"comfort_share_pct": COMFORT_SHARE, "upper_share_pct": UPPER_SHARE}
     summary: dict[str, Any] = {
         "comfortable_loan": _r2(loan_ok),
         "upper_loan": _r2(loan_up),
@@ -131,9 +136,8 @@ def plan_loan_budget(
         "upper_emi": _r2(emi_up),
         "months": months,
         "years": round(months / 12, 1),
-        "comfort_share_pct": COMFORT_SHARE,
-        "upper_share_pct": UPPER_SHARE,
         "down_payment_pct": DOWN_PAYMENT,
+        **shares,
     }
     kpis = [_kpi(L_LOAN, loan_ok), _kpi(L_EMI, emi_ok), _kpi(L_UPPER, loan_up)]
     if loan_type == "home" and loan_ok > 0:
@@ -153,13 +157,21 @@ def plan_loan_budget(
         alts.append({"label": f"At {r:.2f}% p.a.", "detail": f"Loan {_inr_fmt(loan)} for the same EMI", "loan": _r2(loan), "rate_pct": r})
     return _result(
         "loan_budget",
-        f"What {_inr_fmt(monthly_income)} a month can support",
-        {"loan_type": loan_type, "monthly_income": monthly_income, "existing_emis": existing_emis, "months": months, "own_savings": own_savings},
+        f"What {_inr_fmt(monthly_emi or income)} a month can support",
+        {
+            "loan_type": loan_type,
+            "monthly_emi" if monthly_emi else "monthly_income": monthly_emi or income,
+            "existing_emis": existing_emis,
+            "months": months,
+            "own_savings": own_savings,
+        },
         rate_pct,
         summary,
         kpis,
         [
-            f"Keeps all EMIs within {COMFORT_SHARE:.0f}% of take-home income (upper limit {UPPER_SHARE:.0f}%). This is a planning assumption, not AU's rule.",
+            "Works back from the EMI you can pay."
+            if monthly_emi
+            else f"Keeps all EMIs within {COMFORT_SHARE:.0f}% of take-home income (upper limit {UPPER_SHARE:.0f}%). This is a planning assumption, not AU's rule.",
             _rate_note(rate_note, rate_pct),
             *notes,
         ],

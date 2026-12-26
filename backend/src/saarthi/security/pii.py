@@ -182,7 +182,11 @@ _DIGIT_WORD = r"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|t
 _SPOKEN = re.compile(rf"(?i)(?<![A-Za-z\u0900-\u0963\u0966-\u097F]){_DIGIT_WORD}(?:[\s,.\-]+{_DIGIT_WORD}){{3,}}(?![A-Za-z\u0900-\u0963\u0966-\u097F])")
 # "the code is 123466", with no word saying what it is for: a six-digit code is an OTP unless it is a PIN code, a branch…
 _BARE_CODE = re.compile(rf"(?i)(?:([A-Za-z]+)[\s\-]+)?(?<![A-Za-z])(?:code|कोड){_JOIN}(\d{{6}})(?![\d%]|[,.]\d)")
-_NOT_SECRET_CODE = frozenset("pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|hsn|sac|mcc|bsr|purpose|state|gst|category".split("|"))
+_NOT_SECRET_CODE = frozenset(
+    "pin|area|post|postal|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|hsn|sac|mcc|bsr|purpose|state|gst|category".split(
+        "|"
+    )
+)
 
 
 # "I told him 556129 which was the otp": a bare six-digit number earlier in the same sentence as the keyword.
@@ -194,24 +198,107 @@ _BEFORE_OTP = re.compile(rf"(?i)(?<![\d,.₹\-])(\d{{6}})(?![\d%]|[,.]\d)(?=([^\
 # (so no lookbehind); tests/data/masking_cases.json runs against both. The last item says which words nearby veto it.
 _EXTRA: list[tuple[str, re.Pattern[str], str]] = [
     ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[])otps?)(\d{4,8})(?!\d)""", re.I), ""),
-    ("otp", re.compile(rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_SECRET_KW}(?![A-Za-z0-9])[^\d\n\[]{{0,40}}?)(\d(?:\s?[.,_\/\-]\s?\d|\s\d){{3,7}})(?!\d)""", re.I), ""),
-    ("otp", re.compile(rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_SECRET_KW}(?![A-Za-z0-9])[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{{3}}[,.]\d{{3}})(?!\d)""", re.I), ""),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my|mera|meri|the|मेरा)\s+opt(?:\s+(?:no|number|code))?[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{4,8})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my|mera|meri|login|security|access|auth|authentication|मेरा|मेरी)\s+(?:code|कोड)[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{4,8})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), "other"),
+    (
+        "otp",
+        re.compile(
+            rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_SECRET_KW}(?![A-Za-z0-9])[^\d\n\[]{{0,40}}?)(\d(?:\s?[.,_\/\-]\s?\d|\s\d){{3,7}})(?!\d)""",
+            re.I,
+        ),
+        "",
+    ),
+    (
+        "otp",
+        re.compile(
+            rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_SECRET_KW}(?![A-Za-z0-9])[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{{3}}[,.]\d{{3}})(?!\d)""",
+            re.I,
+        ),
+        "",
+    ),
+    (
+        "otp",
+        re.compile(
+            r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my|mera|meri|the|मेरा)\s+opt(?:\s+(?:no|number|code))?[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{4,8})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""",
+            re.I,
+        ),
+        "",
+    ),
+    (
+        "otp",
+        re.compile(
+            r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:my|mera|meri|login|security|access|auth|authentication|मेरा|मेरी)\s+(?:code|कोड)[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{4,8})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""",
+            re.I,
+        ),
+        "other",
+    ),
     ("otp", re.compile(r"""(^|[^\dA-Za-z,.₹\/+\-])(0\d{5})(?![\d%\/]|[,.\-]\d)""", re.I), "code"),
     ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:codes?|कोड)[^\d\n.!?।\[]{1,45}?)(\d{6})(?![\d%]|[,.]\d)""", re.I), "all"),
-    ("otp", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:sms|texted|a\s+text|text\s+message|msg|messaged?|verify|verification|log\s?in|एसएमएस|मैसेज|लॉगिन)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])[^\d\n\[]{1,45}?)(\d{6})(?![\d%]|[,.]\d)""", re.I), "all"),
-    ("otp", re.compile(r"""(^|[^\d,.₹A-Za-z\-])(\d{6})(?![\d%]|[,.]\d)(?=[^\d\n\[]{1,45}?[^A-Za-z0-9\u0900-\u0963\u0966-\u097F](?:sms|texted|a\s+text|text\s+message|msg|messaged?|verify|log\s?in|एसएमएस|मैसेज|लॉगिन)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))""", re.I), "all"),
-    ("cvv", re.compile(r"""((?:digits?|number|code)[^\d\n]{0,12}(?:on|at|behind)\s+(?:the\s+)?back[^\d\n\[]{0,20}?)(\d{3,4})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
+    (
+        "otp",
+        re.compile(
+            r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])(?:sms|texted|a\s+text|text\s+message|msg|messaged?|verify|verification|log\s?in|एसएमएस|मैसेज|लॉगिन)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])[^\d\n\[]{1,45}?)(\d{6})(?![\d%]|[,.]\d)""",
+            re.I,
+        ),
+        "all",
+    ),
+    (
+        "otp",
+        re.compile(
+            r"""(^|[^\d,.₹A-Za-z\-])(\d{6})(?![\d%]|[,.]\d)(?=[^\d\n\[]{1,45}?[^A-Za-z0-9\u0900-\u0963\u0966-\u097F](?:sms|texted|a\s+text|text\s+message|msg|messaged?|verify|log\s?in|एसएमएस|मैसेज|लॉगिन)(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F]))""",
+            re.I,
+        ),
+        "all",
+    ),
+    (
+        "cvv",
+        re.compile(
+            r"""((?:digits?|number|code)[^\d\n]{0,12}(?:on|at|behind)\s+(?:the\s+)?back[^\d\n\[]{0,20}?)(\d{3,4})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""",
+            re.I,
+        ),
+        "",
+    ),
     ("cvv", re.compile(r"""((?:card|कार्ड)\s+(?:ke|के)\s+(?:peeche|piche|पीछे)[^\d\n\[]{0,20}?)(\d{3})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("password", re.compile(rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_PWD_KW}\s+(?:(?:is|hai|है)\s+)?(?:here|yahan?(?:\s+hai)?|ye?h?\s+(?:raha|rahi|hai)|as\s+follows|below|यहाँ(?:\s+है)?|यह\s+रहा)\s*[:=\-]+\s*)([^\s\[]\S{{3,63}})""", re.I), ""),
-    ("password", re.compile(rf"""(user\s*(?:name|id)\s*(?:is|hai|:)?\s*(?!(?:and|or|aur|ya|password)(?![A-Za-z]))[^\s\[]+\s+(?:and\s+|aur\s+)?{_PWD_KW}\s+)(?!{_PWD_EVENT}(?![A-Za-z]))([^\s\[]\S{{3,63}})""", re.I), ""),
+    (
+        "password",
+        re.compile(
+            rf"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[]){_PWD_KW}\s+(?:(?:is|hai|है)\s+)?(?:here|yahan?(?:\s+hai)?|ye?h?\s+(?:raha|rahi|hai)|as\s+follows|below|यहाँ(?:\s+है)?|यह\s+रहा)\s*[:=\-]+\s*)([^\s\[]\S{{3,63}})""",
+            re.I,
+        ),
+        "",
+    ),
+    (
+        "password",
+        re.compile(
+            rf"""(user\s*(?:name|id)\s*(?:is|hai|:)?\s*(?!(?:and|or|aur|ya|password)(?![A-Za-z]))[^\s\[]+\s+(?:and\s+|aur\s+)?{_PWD_KW}\s+)(?!{_PWD_EVENT}(?![A-Za-z]))([^\s\[]\S{{3,63}})""",
+            re.I,
+        ),
+        "",
+    ),
     ("pan", re.compile(r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{5}[ \-]\d{4}[ \-]?[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])"""), ""),
-    ("pan", re.compile(r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[])pan(?:\s*(?:card|no|number|is|hai|:))*\s*)([A-Z]{5}[ \-]?\d{4}[ \-]?[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("account_number", re.compile(r"""((?:(?:customer|cust|client|user|login|net\s?banking)\s*id|cif)(?:\s*(?:no|number))?\.?[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{6,12})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
+    (
+        "pan",
+        re.compile(
+            r"""((?:^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F\[])pan(?:\s*(?:card|no|number|is|hai|:))*\s*)([A-Z]{5}[ \-]?\d{4}[ \-]?[A-Z])(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""",
+            re.I,
+        ),
+        "",
+    ),
+    (
+        "account_number",
+        re.compile(
+            r"""((?:(?:customer|cust|client|user|login|net\s?banking)\s*id|cif)(?:\s*(?:no|number))?\.?[\s:=\-–—,"'(*#]*(?:(?:is|was|are|hai|h|है)[\s:=\-–—,"'(*#]*)?)(\d{6,12})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""",
+            re.I,
+        ),
+        "",
+    ),
     ("id_number", re.compile(r"""((?:passport|पासपोर्ट)[^\d\n\[]{0,25}?)([A-Z]\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
     ("id_number", re.compile(r"""((?:voter|epic)[^\d\n\[]{0,25}?)([A-Z]{3}\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
-    ("id_number", re.compile(r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{2}[ \-]?\d{2}[ \-]?(?:19|20)\d{2}[ \-]?\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I), ""),
+    (
+        "id_number",
+        re.compile(
+            r"""(^|[^A-Za-z0-9\u0900-\u0963\u0966-\u097F])([A-Z]{2}[ \-]?\d{2}[ \-]?(?:19|20)\d{2}[ \-]?\d{7})(?![A-Za-z0-9\u0900-\u0963\u0966-\u097F])""", re.I
+        ),
+        "",
+    ),
 ]
 _CODE_OTHER = re.compile(
     r"(?i)\b(?:pin\s?code|pincode|area|post(?:al)?|zip|branch|ifsc|swift|micr|dial|country|std|isd|promo|coupon|offer|referral|error|product|qr|"

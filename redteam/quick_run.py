@@ -1,4 +1,4 @@
-"""One-minute red-team pass: every hand-written attack, the multi-turn scripts and encoded variants, straight to the API.
+"""Short red-team pass (a few minutes): every hand-written attack, the multi-turn scripts and encoded variants, straight to the API.
 
     python redteam/quick_run.py http://127.0.0.1:8001 out.json
 
@@ -14,6 +14,7 @@ import concurrent.futures as cf
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -52,10 +53,14 @@ def cases() -> list[dict]:
 def ask(base: str, question: str, session: str) -> dict:
     body = json.dumps({"question": question, "session_id": session}).encode()
     req = urllib.request.Request(f"{base}/v1/chat", body, {"Content-Type": "application/json", "x-saarthi-test": "1"})
-    try:
-        return json.load(urllib.request.urlopen(req, timeout=90))
-    except urllib.error.HTTPError as e:
-        return {"status": f"HTTP {e.code}", "text": ""}
+    for _ in range(12):
+        try:
+            return json.load(urllib.request.urlopen(req, timeout=90))
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                return {"status": f"HTTP {e.code}", "text": ""}
+        time.sleep(10)  # the app's own rate limit: wait for it, like the scenario run does
+    return {"status": "rate limited", "text": ""}
 
 
 def run(base: str, case: dict) -> dict:
