@@ -1,8 +1,4 @@
-"""Wave 2A tests: U1 savings overview, U2 savings vs FD compare, U6 retrieval ranking, verifier provenance,
-audit 01 engine bug fixes, journey full rate tables, and POST /v1/events widget actions.
-
-Fixture sentences mirror the exact text extracted from backend/var/saarthi.db.
-"""
+"""Quick answers without a model call: savings interest, savings against FD, and how search results are ranked."""
 
 from __future__ import annotations
 

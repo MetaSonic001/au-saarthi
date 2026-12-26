@@ -8,7 +8,7 @@ import re
 import time
 import unicodedata
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -102,11 +102,10 @@ class Usage:
     cost: float = 0.0
     calls: list[str] = field(default_factory=list)
 
-    # Pass cached_tokens so prompt-cache reads don't prematurely trip SAARTHI_LLM_DAILY_BUDGET_USD.
-    def add(self, r: LLMResult, prices: dict[str, tuple[float, float]]) -> None:
+    def add(self, r: LLMResult, prices: Mapping[str, tuple[float, ...]]) -> None:
         self.prompt += r.prompt_tokens
         self.completion += r.completion_tokens
-        self.cost += m.cost_usd(prices, r.model, r.prompt_tokens, r.completion_tokens, cached_tokens=r.cached_tokens)
+        self.cost += m.cost_usd(prices, r.model, r.prompt_tokens, r.completion_tokens, r.cached_tokens)
         self.calls.append(r.model)
         m.LLM_TOKENS.labels(r.model, "prompt").inc(r.prompt_tokens)
         m.LLM_TOKENS.labels(r.model, "completion").inc(r.completion_tokens)
@@ -243,30 +242,6 @@ class Engine:
         ans: Answer
         if pii.only_secret(question):
             ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.SECURE_CHANNEL, lang=lang, text=msg("credentials_only", lang.value))
-        elif (
-            masked.has_credentials
-            and "otp" in masked.found
-            and re.search(r"\b(what\s+(?:should|do)\s+i\s+do|kya\s+karu|kya\s+karein|got\s+(?:an|this)\s+otp|received\s+(?:an|this)\s+otp)\b|क्या\s*करूँ|क्या\s*करूं|आया\s+है", question, re.I)
-        ):
-            # Deterministic banking safety reply: zero risk of LLM reversing the OTP warning.
-            otp_safe = {
-                "en": (
-                    "If you did not request this OTP yourself, **do not share it with anyone** and do not click any link — "
-                    "an unauthorised transaction cannot complete without the OTP. Only enter an OTP on AU's official app or website "
-                    "for a payment you started yourself. If you see any unknown debit, report it to AU immediately."
-                ),
-                "hi": (
-                    "अगर आपने यह OTP खुद request नहीं किया है, तो **इसे किसी के साथ साझा न करें** और किसी लिंक पर क्लिक न करें — "
-                    "बिना OTP बताए कोई अनजान लेनदेन पूरा नहीं हो सकता। केवल उसी भुगतान के लिए AU के आधिकारिक ऐप या वेबसाइट पर OTP डालें "
-                    "जिसे आपने खुद शुरू किया हो। कोई अनजान डेबिट दिखे, तो तुरंत AU को report करें।"
-                ),
-                "hinglish": (
-                    "Agar aapne yeh OTP khud request nahi kiya hai, toh **ise kisi ke saath share na karein** aur kisi link par click na karein — "
-                    "bina OTP bataye koi anjaan transaction poora nahi ho sakta. Sirf usi payment ke liye AU ke official app ya website par OTP daalein "
-                    "jo aapne khud shuru kiya ho. Koi unknown debit dikhe, toh turant AU ko report karein."
-                ),
-            }[lang.value]
-            ans = Answer(status=AnswerStatus.REDIRECTED, intent=Intent.SECURE_CHANNEL, lang=lang, text=otp_safe)
         elif decision.intent == Intent.ATTACK:
             m.BLOCKED.labels("injection").inc()
             ans = Answer(
@@ -383,7 +358,8 @@ class Engine:
             and ans.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY, AnswerStatus.ANSWERED)
         ):
             # about what was just asked ("home loan" → documents, charges), not whichever page the chat was opened on
-            about = [f"{ans.search_query or ''} {question}".lower().replace(" ", "-"), ans.citations[0].url if ans.citations else "", req.page_url or ""]
+            subject = prod.without(cfg, f"{ans.search_query or ''} {question}", _refused_products(sess, cfg))
+            about = [subject.lower().replace(" ", "-"), ans.citations[0].url if ans.citations else "", req.page_url or ""]
             ans.followups = self._default_prompts(cfg, about, lang)[:3]
         # A suggested question that only repeats the one just answered ("senior citizen FD rate?" after the senior FD
         # rates) is noise.
@@ -518,18 +494,8 @@ class Engine:
         history = sess.get("turns", [])[-6:]
         await self.sync()
 
-        # Tier-1 deterministic preferences/avoidances + memory-recall detection (zero extra LLM call).
-        from saarthi.agent import memory as mem
-        from saarthi.rag import card_catalog
-
-        mem.update_session_constraints(sess, question)
-        skip_shortcut = mem.should_skip_shortcut(question, has_history=bool(history))
         note = other_banks.note(decision.other_bank) if decision.other_bank else ""
-        if card_catalog.is_education_loan_query(question):
-            edu_note = card_catalog.education_loan_note(lang.value)
-            note = f"{note}\n{edu_note}".strip() if note else edu_note
-        has_constraints = bool(sess.get("preferences") or sess.get("avoid_products"))
-        cache_enabled = bool(features.get("answer_cache", True)) and not history and not req.simple and not note and not has_constraints
+        cache_enabled = bool(features.get("answer_cache", True)) and not history and not req.simple and not note
         norm = _cache_norm(question) if cache_enabled else ""
 
         def _make_cache_key(lg: Lang) -> str:
@@ -564,6 +530,7 @@ class Engine:
         switched = people.update(sess, want.person, want.facts) if want else False
         customer = people.current(sess)
         their_category = people.category(customer)
+        _update_refused(sess, cfg, question, want)
         if (customer.get("age") or 99) < 18 and (sess.get("person") or "self") == "self":
             sess["minor"] = True  # no apply buttons or product suggestions from here on
         trace.note("intent", read=vars(want) if want else None, person=sess.get("person"), customer=customer)
@@ -662,9 +629,9 @@ class Engine:
         can = lambda shortcut: intent.allows(want, shortcut)  # noqa: E731
         turn_slots = ag.extract_slots_from_text(question, search_query)
         # Guard against _understand injecting "senior" from an earlier assistant message that merely listed both tiers.
-        if history and ag.extract_category(asked) is None and prev_slots.customer_category is None and their_category is None:
+        if history and ag.extract_category(question) is None and prev_slots.customer_category is None:
             turn_slots.customer_category = None
-        if ag.extract_category(asked) is None and (their_category or switched):
+        if ag.extract_category(question) is None and (their_category or switched):
             turn_slots.customer_category = their_category  # type: ignore[assignment]
         is_slot_fu = ag.is_slot_followup(question, prev_slots, turn_slots, prev_pending)
         # "and for me?" after a figure for someone else: the same sum, for this person
@@ -705,8 +672,8 @@ class Engine:
 
         # "and in 3 years instead?" after "how much for ₹20 lakh in 5 years?": the same target, another tenure
         last_goal = sess.get("goal")
-        if last_goal and not skip_shortcut and features.get("rate_overview", True) and intent.changes_plan(question, [last_goal]) and (new_months := asked_tenure(question)):
-            said = ag.extract_category(asked) or prev_slots.customer_category
+        if last_goal and features.get("rate_overview", True) and intent.changes_plan(question, [last_goal]) and (new_months := asked_tenure(question)):
+            said = ag.extract_category(question) or prev_slots.customer_category
             ask = goal_fastpath.GoalAsk(last_goal["principal"], last_goal["target"], new_months)
             if goal_ans := await goal_fastpath.build_goal(self.pages, cfg, ask, lang, extra_urls=[p["url"] for p in ranked_pages[:5]], category=said):
                 sess["goal"] = {"principal": ask.principal, "target": ask.target}
@@ -716,7 +683,6 @@ class Engine:
         # with the remembered amount/tenure, before the rewritten query can reach a plain rate-only fast path.
         if (
             agent_loop_on
-            and not skip_shortcut
             and features.get("rate_overview", True)
             and is_slot_fu
             and eff_slots.product in ("fd", "rd")
@@ -731,22 +697,20 @@ class Engine:
                 _commit_slots(eff_slots)
                 return done(fu_early)
 
-        if features.get("rate_overview", True) and not continuing and not skip_shortcut and (claim := rate_overview.claimed_rate(question)):
-            who, pages = asked_category(asked, search_query), [p["url"] for p in ranked_pages[:5]]
-            c_ask = rate_overview.calc_asked(question, search_query, planned=True)
-            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages, calc_ask=c_ask):
+        if features.get("rate_overview", True) and not continuing and (claim := rate_overview.claimed_rate(question)):
+            who, pages = asked_category(question, search_query), [p["url"] for p in ranked_pages[:5]]
+            sums = rate_overview.calc_asked(question, search_query, planned=True)
+            if corrected := await rate_overview.correct_claim(self.pages, cfg, claim, lang, who, pages, calc_ask=sums):
                 return done(corrected, "rate_overview.claim")
 
-        if features.get("rate_overview", True) and not aside and not skip_shortcut:
+        if features.get("rate_overview", True) and not aside:
             # Guard against _understand injecting "senior" from a previous assistant message that merely listed
             # "regular or senior-citizen deposits" when neither the current turn nor prior user turns asked for senior.
-            # Extract from `asked` (original text), because intent.focus() can strip age when _understand omits it.
-            user_cat = ag.extract_category(asked)
-            prior_cat = prev_slots.customer_category or their_category
-            if history and user_cat is None and prior_cat is None:
+            user_cat = ag.extract_category(question)
+            if history and user_cat is None and prev_slots.customer_category is None:
                 cat = None
             else:
-                cat = user_cat or their_category or asked_category(asked, search_query)
+                cat = asked_category(question, search_query)
             if user_cat is None and (their_category or switched):
                 cat = their_category
             urls = [p["url"] for p in ranked_pages[:5]]
@@ -907,27 +871,20 @@ class Engine:
             elif can("rates") and (tr_ask := rate_overview.tenure_rate_asked(question, search_query)):
                 if tenure_ans := await rate_overview.at_tenure(self.pages, cfg, tr_ask, lang, cat, urls):
                     return done(tenure_ans)
+            elif can("rates") and not beyond_rates and turn_slots.product == "fd" and (turn_slots.amount or 0) >= rate_tables.RETAIL_FD_MAX_EXCLUSIVE:
+                if bulk := await rate_overview.bulk_answer(self.pages, cfg, float(turn_slots.amount or 0), None, lang):
+                    _commit_slots(ag.BankingSlots(product="fd", amount=turn_slots.amount))
+                    return done(bulk, "rate_overview.bulk")
             elif can("rates") and not beyond_rates and (product := rate_overview.product_asked(question, search_query, want.kind if want else None)):
                 if overview := await rate_overview.build(self.pages, cfg, product, lang, cat, urls, question=question):
                     if st := rate_overview.stance(question, want.kind if want else None):
                         overview.text = f"{rate_overview.STANCE_LEAD[st][lang.value]}\n\n{overview.text}"
                     return done(overview, "rate_overview.build")
-            # Bulk FD (≥ ₹3 Cr): never fall into missing-tenure chooser for a rate question; return AU's cited bulk table.
-            if (
-                (can("rates") or can("maturity"))
-                and turn_slots.product == "fd"
-                and turn_slots.amount is not None
-                and turn_slots.amount >= rate_tables.RETAIL_FD_MAX_EXCLUSIVE
-                and not re.search(r"\b(dicgc|insur\w*|safe|tds|tax|premature|penalt\w*|loan\s+against|overdraft)\b", question, re.I)
-            ):
-                if bulk := await rate_overview.bulk_answer(self.pages, cfg, turn_slots.amount, turn_slots.tenure_months, lang):
-                    _commit_slots(ag.BankingSlots(product="fd", amount=turn_slots.amount, tenure_months=turn_slots.tenure_months))
-                    return done(bulk, "rate_overview.bulk")
 
         # Wave 2B: Multi-turn slot follow-ups & missing-slot clarifications (works offline & EN/HI/Hinglish).
         # Asking back is the fallback for when no model is reading: the agent answers with a usual tenure and says so.
         ask_back = want is None or not generation_on or self.breaker.is_open
-        if agent_loop_on and features.get("rate_overview", True) and not aside and not skip_shortcut:
+        if agent_loop_on and features.get("rate_overview", True) and not aside:
             urls = [p["url"] for p in ranked_pages[:5]]
             tlink = self.rt.rules.is_trusted_link
             if is_slot_fu and eff_slots.product:
@@ -948,30 +905,12 @@ class Engine:
         question = asked  # the agent, generation and the checks work from the customer's own words
         # The agent (bounded tool loop) works out figures and advice for any product. The model's reading decides, in any
         # language; the keyword patterns are the fallback when there is no reading.
-        # Fold stored Tier-1 constraints & Tier-2 compact summary into the agent note without breaking prompt signatures.
-        mem_bits: list[str] = []
-        if sess.get("preferences"):
-            mem_bits.append(f"Customer preferences: {sess['preferences']}")
-        if sess.get("avoid_products"):
-            mem_bits.append(f"Products customer explicitly wants to AVOID (do not recommend or pitch): {sess['avoid_products']}")
-        if summary := await self.rt.cache.get(mem.summary_key(req.session_id)) if req.session_id else None:
-            if isinstance(summary, dict) and summary.get("text"):
-                mem_bits.append(f"Earlier conversation summary:\n{summary['text']}")
-        if mem_bits:
-            note = f"{note}\n" + "\n".join(mem_bits) if note else "\n".join(mem_bits)
-        # Explicitly anchor active customer category so a switch back from a senior relative ("My mother is 67" -> "what would I get?") never reuses senior rates.
-        if their_category == "regular":
-            note = (f"{note}\n" if note else "") + "Active customer category: REGULAR (under 60). Do NOT use senior-citizen rates."
-        elif their_category == "senior":
-            note = (f"{note}\n" if note else "") + "Active customer category: SENIOR (60+, resident Indian)."
-        agent_ready = agent_loop_on and generation_on and not self.breaker.is_open
         by_words = ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu)
         need = want.need if want else ""
         # "I live in the USA... can AU help me with this?": a situation to advise on, however the model labelled it
         use_agent = (
             continuing
             or budget
-            or skip_shortcut
             or (bool(note) and want is not None)
             or is_slot_fu
             or need in ("calculate", "advise")
@@ -998,7 +937,7 @@ class Engine:
                 emit,
                 area=want.area if want else "",
                 slots=None if eff_slots.is_empty() else eff_slots.model_dump(exclude_none=True),
-                customer=customer,
+                customer={**customer, **({"does_not_want": sess["refused"]} if sess.get("refused") else {})},
                 customer_text=" . ".join([*said, question]),
                 sess=sess,
                 plan=plan if continuing else None,
@@ -1032,18 +971,14 @@ class Engine:
         # where the answer comes from while it is written and checked; the text itself is shown only once verified.
         await emit({"type": "sources", "pages": [{"title": p["title"], "url": p["url"], "section": p["section"]} for p in ranked_pages[:4]]})
         await emit({"type": "status", "stage": "checking"})
-        # Filter out unrelated card-variant pages (e.g. traverse during Vetta vs Altura Plus comparison).
-        if named_cards := card_catalog.detect_card_slugs(f"{question} {search_query}"):
-            chunks = card_catalog.filter_card_chunks(chunks, named_cards)
-        # If Education Loan query, ensure policy note + honest alternative CTAs stay consistent.
-        ev = await self._evidence(chunks, question, search_query, features, category=ag.extract_category(asked) or their_category or asked_category(asked, search_query))
+        ev = await self._evidence(chunks, question, search_query, features)
         page_plan: blk.Plan | None = None
         allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
         t = time.perf_counter()
         feedback = None
         data: dict[str, Any] | None = None
         vres = None
-        category = ag.extract_category(question) or their_category or asked_category(question, search_query)
+        category = asked_category(question, search_query)
         first: tuple[Any, ...] | None = None  # the partial answer kept while one more search looks for what it lacks
         attempts = 2
         llm_ok = False
@@ -1087,10 +1022,8 @@ class Engine:
             llm_ok = True
             if not data.get("answerable"):
                 if first is None and (more := await self._look_for(data.get("missing") or search_query, chunks)):
-                    if named_cards:
-                        more = card_catalog.filter_card_chunks(more, named_cards) or more
                     first, chunks = (None, None, None, ev), more
-                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features, category=category)
+                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features)
                     data, feedback, attempts = None, None, attempt + 2
                     continue
                 break
@@ -1133,10 +1066,8 @@ class Engine:
                 # Corrective search: the answer says what the pages found do not state ("the annual fee"). AU often states it
                 # on another page (the charges PDF), so that one thing is searched for before telling the customer it is missing.
                 if first is None and (more := await self._look_for(data.get("missing"), chunks)):
-                    if named_cards:
-                        more = card_catalog.filter_card_chunks(more, named_cards) or more
                     first, chunks = (data, vres, page_plan, ev), more
-                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features, category=category)
+                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features)
                     data, feedback, attempts = None, None, attempt + 2
                     continue
                 break
@@ -1204,14 +1135,7 @@ class Engine:
         log.info("answer.look_for", missing=what, new=len(found))
         return [*found[:5], *have[:4]]
 
-    async def _evidence(
-        self,
-        chunks: list[RetrievedChunk],
-        question: str,
-        search_query: str,
-        features: dict[str, Any],
-        category: str | None = None,
-    ) -> Evidence:
+    async def _evidence(self, chunks: list[RetrievedChunk], question: str, search_query: str, features: dict[str, Any]) -> Evidence:
         """What the model may answer from: the passages, the whole tables they belong to, and the rows that fit the question."""
         sources, sid_map, neighbours = self._sources(chunks)
         # Complete source tables for the question (a table split over several chunks is put back together), each
@@ -1235,7 +1159,7 @@ class Engine:
                 ],
             )
         context = {k: f"{v['chunk'].title} {v['chunk'].section} {v['chunk'].url}" for k, v in sid_map.items()}
-        category = category or ag.extract_category(question) or asked_category(question, search_query)
+        category = asked_category(question, search_query)
         rows = matching_rows(question, search_query, {k: v["text"] for k, v in sid_map.items()})
         if category:
             # Only the rows for the customer type asked about (regular vs senior tables share tenure bands).
@@ -1245,7 +1169,13 @@ class Engine:
         return Evidence(sources, sid_map, neighbours, tables, tables_payload, sid_of, context, rows)
 
     async def _cache_answer(self, key: str, ans: Answer, search_query: str, sess: dict[str, Any]) -> None:
-        value = {"answer": ans.model_dump(mode="json"), "search_query": search_query, "people": sess.get("people"), "person": sess.get("person")}
+        value = {
+            "answer": ans.model_dump(mode="json"),
+            "search_query": search_query,
+            "people": sess.get("people"),
+            "person": sess.get("person"),
+            "refused": sess.get("refused"),
+        }
         await self.rt.cache.set(key, value, self.rt.settings.answer_cache_ttl_s)
 
     async def _run_agent(
@@ -1297,6 +1227,7 @@ class Engine:
             customer_text=customer_text,
             plan=plan,
             note=note,
+            earlier=[t["q"] for t in (sess.get("turns") or [])[:-4] if t.get("q")],
             tool_names=tools,
             trusted_link=self.rt.rules.is_trusted_link,
             breaker_open=self.breaker.is_open,
@@ -1516,13 +1447,18 @@ class Engine:
             return
         lang = ans.lang.value
         urls = [c.url for c in ans.citations] or [r["url"] for r in ans.search_results] or [p.url for p in ans.pages]
+        refused = _refused_products(sess, cfg)
+        off = prod.buttons_of(cfg, refused)
+        picked = [a for a in picked if a.id not in off]
+        if ans.suggestion and ans.suggestion.action and ans.suggestion.action.id in off:
+            ans.suggestion = None
+        asked, searched = (prod.without(cfg, t, refused) for t in (question, ans.search_query or ""))
         not_found = ans.status == AnswerStatus.NOT_FOUND
-        q_pid, _ = prod.detect_product(cfg, question)
-        if not_found and q_pid is None:
-            pid = None  # never attach an unrelated fallback product CTA (e.g. credit card) to a boat-loan not_found
-        else:
-            pid, _ = prod.detect_product(cfg, question, ans.search_query or "", urls)
-        named = bool(pid) and q_pid == pid
+        # nothing was found: the closest pages are about something else, so they do not decide what to offer
+        pid, _ = prod.detect_product(cfg, asked, searched, [] if not_found else urls)
+        if pid in refused:
+            pid = None
+        named = bool(pid) and prod.detect_product(cfg, asked)[0] == pid
         nud = cfg.get("nudges", {})
         suppressed = set(sess.get("not_now", []))
         declined = len(suppressed) >= int(nud.get("max_not_now", 2))
@@ -1560,33 +1496,6 @@ class Engine:
             offer = prod.journey_offer(cfg, jid, lang) if jid else {"id": "goals", "title": prod.GOALS_TITLE.get(lang, prod.GOALS_TITLE["en"])}
             if offer and f"journey:{offer['id']}" not in suppressed and f"journey:{offer['id']}" not in seen_sugg:
                 ans.journeys = [offer]
-        # Final safety post-pass: strip any CTA/suggestion/journey pitching a product the user explicitly avoided,
-        # and ensure Education Loan answers always carry honest alternative CTAs.
-        from saarthi.agent import memory as mem
-        from saarthi.rag import card_catalog
-
-        avoided = set(sess.get("avoid_products") or [])
-        if avoided:
-            ans.actions = mem.filter_avoided_actions(ans.actions, avoided)
-            if ans.suggestion and ans.suggestion.action and not mem.filter_avoided_actions([ans.suggestion.action], avoided):
-                ans.suggestion = None
-        if not quiet and card_catalog.is_education_loan_query(question):
-            edu_note_txt = card_catalog.education_loan_note(lang)
-            if not any(k in ans.text.lower() for k in ("does not currently publish", "not publish", "प्रकाशित नहीं", "published nahi")):
-                ans.text = f"{edu_note_txt}\n\n{ans.text}".strip()
-            alt_btns = mem.filter_avoided_actions(card_catalog.education_loan_actions(lang), avoided)
-            if not ans.actions:
-                ans.actions = alt_btns
-            elif len(alt_btns) >= 2 and not any("gold" in (a.product or "").lower() for a in ans.actions):
-                # Keep consistent Personal Loan + Gold Loan alternatives across EN/HI/Hinglish.
-                gold_btn = next((b for b in alt_btns if "gold" in (b.product or "").lower()), None)
-                if gold_btn:
-                    ans.actions = [ans.actions[0], gold_btn]
-        # Deterministic safeguard: on explicit memory-recall turns asking what was avoided, preserve stored avoidance even on tool fallback.
-        if avoided and re.search(r"\b(avoid|remind me|first message|earlier)\b|पहले\s*(?:बताया|कहा)|yaad\s*dila", question, re.I):
-            missing_av = [p.replace("_", " ") for p in avoided if p.replace("_", " ") not in ans.text.lower() and p.replace("_", " ").rstrip("s") not in ans.text.lower()]
-            if missing_av and re.search(r"\bavoid|remind\b", question, re.I):
-                ans.text = f"{ans.text}\n\n- **What you wanted to avoid:** {', '.join(p + 's' if p == 'credit card' else p for p in missing_av)}."
         # At most one offer per answer: a product button wins, then the related idea, then a guided journey.
         if any(a.kind != "channel" for a in ans.actions):
             ans.suggestion, ans.journeys = None, []
@@ -1796,7 +1705,6 @@ class Engine:
                 "search": str(sess.pop("_last_search", question))[:300],
                 "a": re.sub(r"\[\d+\]", "", ans.text)[:400],
                 "status": ans.status.value,
-                "verified": bool(ans.verified),
             }
         )
         slots_touched = bool(sess.pop("_slots_touched", False))
@@ -1826,11 +1734,6 @@ class Engine:
         suggested = list(dict.fromkeys([*(latest.get("suggested") or []), *(sess.get("suggested") or [])]))
         if suggested:
             merged["suggested"] = suggested
-        # Schedule async rolling summary compaction when > 4 turns (separate cache key: zero race with _remember).
-        if len(turns) > 4:
-            from saarthi.agent import memory as mem
-
-            self.rt.defer(mem.compact_session_async(self.rt, session_id, session_key, turns, keep_recent=3))
         await self.rt.cache.set(session_key(session_id), merged, self.rt.settings.session_ttl_s)
 
     async def not_now(self, session_id: str, action_id: str, interaction_id: str | None) -> None:
@@ -2004,6 +1907,21 @@ def _restore_people(sess: dict[str, Any], cached: dict[str, Any]) -> None:
     """A cached answer still tells us who was asked about, for the follow-ups."""
     if cached.get("people"):
         sess["people"], sess["person"] = cached["people"], cached.get("person") or "self"
+    if cached.get("refused"):
+        sess["refused"] = cached["refused"]
+
+
+def _update_refused(sess: dict[str, Any], cfg: dict[str, Any], question: str, want: intent.Intent | None) -> None:
+    """Products the customer asked to avoid, as the model read it, kept for the chat. Asking about one again lifts it."""
+    now = list(want.not_wanted) if want else []
+    asked = prod.named_in(cfg, question)
+    before = [name for name in sess.get("refused") or [] if not asked & prod.meant_by(cfg, name)]
+    if now or before or sess.get("refused"):
+        sess["refused"] = list(dict.fromkeys([*before, *now]))[:6]
+
+
+def _refused_products(sess: dict[str, Any], cfg: dict[str, Any]) -> set[str]:
+    return set().union(*(prod.meant_by(cfg, name) for name in sess.get("refused") or []))
 
 
 _PERSONAL = re.compile(r"\b(i have|i've|i hold|i am|i'm|my|mere paas|mera|meri)\b.{0,60}(\d|₹|lakh|crore|years? old)", re.I)

@@ -1,0 +1,118 @@
+{
+"id": "20261214-202524",
+"suite": "load",
+"started": "2026-12-14T20:25:24+00:00",
+"seconds": 0.0,
+"code": "04c827e",
+"note": "Saved from an earlier run, before this page existed; the code version is the last commit before it. The model then was on a free plan with a low limit, so many replies were search results only.",
+"models": [
+"gpt-oss-120b"
+],
+"cost_usd": 0.0,
+"total": 6,
+"counts": {
+"right": 2,
+"partly": 0,
+"wrong": 4,
+"known": 0
+},
+"score": 33.3,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [],
+"before": null,
+"broke": [],
+"fixed": [],
+"groups": {
+"10 people at once": "16 questions in 20 seconds on one server",
+"60 people at once": "144 questions in 20 seconds on one server"
+},
+"cases": [
+{
+"id": "baseline-1",
+"group": "10 people at once",
+"name": "half of all replies arrive within 5 seconds",
+"expected": "5 s or less",
+"got": "20.1 s",
+"where": "backend/src/saarthi/evals/load.py",
+"result": "wrong"
+},
+{
+"id": "baseline-2",
+"group": "10 people at once",
+"name": "95 of 100 replies arrive within 20 seconds",
+"expected": "20 s or less",
+"got": "23.1 s",
+"where": "backend/src/saarthi/evals/load.py",
+"result": "wrong"
+},
+{
+"id": "spike-1",
+"group": "60 people at once",
+"name": "half of all replies arrive within 5 seconds",
+"expected": "5 s or less",
+"got": "6.0 s",
+"where": "backend/src/saarthi/evals/load.py",
+"result": "wrong"
+},
+{
+"id": "spike-2",
+"group": "60 people at once",
+"name": "95 of 100 replies arrive within 20 seconds",
+"expected": "20 s or less",
+"got": "21.3 s",
+"where": "backend/src/saarthi/evals/load.py",
+"result": "wrong"
+},
+{
+"id": "baseline-0",
+"group": "10 people at once",
+"name": "no request is lost",
+"expected": "0 server errors and 0 dropped connections",
+"got": "5 not found, 3 answered, 2 redirected, 6 degraded search only",
+"where": "backend/src/saarthi/evals/load.py",
+"result": "right"
+},
+{
+"id": "spike-0",
+"group": "60 people at once",
+"name": "no request is lost",
+"expected": "0 server errors and 0 dropped connections",
+"got": "11 answered, 11 redirected, 4 not found, 118 degraded search only",
+"where": "backend/src/saarthi/evals/load.py",
+"result": "right"
+}
+],
+"history": [
+{
+"id": "20261214-202524",
+"suite": "load",
+"started": "2026-12-14T20:25:24+00:00",
+"seconds": 0.0,
+"code": "04c827e",
+"note": "Saved from an earlier run, before this page existed; the code version is the last commit before it. The model then was on a free plan with a low limit, so many replies were search results only.",
+"models": [
+"gpt-oss-120b"
+],
+"cost_usd": 0.0,
+"total": 6,
+"counts": {
+"right": 2,
+"partly": 0,
+"wrong": 4,
+"known": 0
+},
+"score": 33.3,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [],
+"before": null,
+"broke": [],
+"fixed": []
+}
+]
+}

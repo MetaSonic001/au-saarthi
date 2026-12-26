@@ -1,4 +1,4 @@
-"""Fixes from the demo review: offers, routes, rate categories, conflicts, citation leaks, key rotation, chips."""
+"""Offers, rate categories, conflicting pages, stray citations and suggested questions behave as reviewed."""
 
 from __future__ import annotations
 

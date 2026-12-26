@@ -1,3 +1,5 @@
+"""The console's figures: product interest, answer quality, questions a day in Indian time."""
+
 from saarthi.api.admin import _by_day, _pct, _product_interest, _quality
 
 

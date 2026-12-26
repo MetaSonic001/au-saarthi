@@ -1,3 +1,5 @@
+"""Reading a tenure from a question in English, Hindi or Hinglish, and picking the rate row it falls in."""
+
 import pytest
 
 from saarthi.rag.tenure import asked_tenure, matching_rows, row_band

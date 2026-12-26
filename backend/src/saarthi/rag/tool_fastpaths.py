@@ -1135,33 +1135,7 @@ async def build_monthly_income(
             item.effective = reg.effective
     kinds = await _payout_terms_by_kind(reader, [reg.url, m_reg.url if m_reg else "", *_terms_urls(cfg), *extra_urls[:5]])
     n_note = cites.add(*kinds[0]) if 0 in kinds else n_rate
-    _TERM_LOCAL = {
-        2: {
-            "hi": "मासिक ब्याज (Monthly Payout) FD केवल 3 महीने से अधिक की अवधि के लिए उपलब्ध है।",
-            "hinglish": "Monthly payout FD sirf 3 months se zyada tenure ke liye available hai.",
-        },
-        3: {
-            "hi": "मासिक ब्याज FD की दरें संचयी (cumulative) FD की तुलना में थोड़ी कम (discounted) होती हैं।",
-            "hinglish": "Monthly payout FD rates cumulative FD ke muqable thodi discounted hoti hain.",
-        },
-        4: {
-            "hi": "रिटेल FD (sweep-in और आंशिक निकासी सहित) को समय से पहले बंद करने पर 1% पेनल्टी लागू होती है।",
-            "hinglish": "Retail FD (sweep-in aur partial closure samet) ko premature close karne par 1% penalty lagti hai.",
-        },
-        5: {
-            "hi": "वरिष्ठ नागरिक दरें केवल 60 साल और उससे ऊपर के निवासी भारतीय नागरिकों के लिए लागू हैं।",
-            "hinglish": "Senior citizen rates sirf 60 saal ya usse upar ke resident Indian citizens ke liye applicable hain.",
-        },
-        6: {
-            "hi": "यदि वित्तीय वर्ष में ब्याज ₹50,000 (वरिष्ठ नागरिकों के लिए प्रकाशित सीमा के अनुसार) से अधिक है, तो TDS लागू होता है।",
-            "hinglish": "Agar financial year mein interest published threshold (₹50,000 regular) se zyada ho, toh TDS lagu hota hai.",
-        },
-    }
-    shown = [
-        (cites.add(*kinds[k]), (_TERM_LOCAL.get(k, {}).get(L) if L in ("hi", "hinglish") else None) or _clean_term(kinds[k][0].text))
-        for k in _TERMS_SHOWN
-        if k in kinds
-    ]
+    shown = [(cites.add(*kinds[k]), _clean_term(kinds[k][0].text)) for k in _TERMS_SHOWN if k in kinds]
     how_lines = "\n".join(f"- {t} [{n}]" for n, t in shown)
     how_head = {"en": "**Important things to know** (AU's terms):", "hi": "**ध्यान रखने वाली बातें** (AU की शर्तें):",
                 "hinglish": "**Dhyan rakhne wali baatein** (AU ki terms):"}[L]  # fmt: skip

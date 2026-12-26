@@ -64,6 +64,7 @@ export interface CalcAlternative {
   gain?: string | number | null;
   months?: number;
   rate_pct?: number;
+  years?: number; // the same loan over another tenure
 }
 
 export interface CalcInteractive {

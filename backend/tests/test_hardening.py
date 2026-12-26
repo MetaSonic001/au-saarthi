@@ -1,4 +1,4 @@
-"""Wave 1C hardening tests: correctness, safety, reliability, eval gates, and fact extraction."""
+"""Correct, safe and reliable under odd input: provider errors, limits, wrong amounts and changed facts."""
 
 from __future__ import annotations
 

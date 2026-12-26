@@ -1,4 +1,4 @@
-"""Comprehensive tests for backend/src/saarthi/calculators/ covering all verified vectors in audit 02 §7."""
+"""Every calculator (EMI, FD, RD, tax, eligibility) against values worked out separately."""
 
 from __future__ import annotations
 

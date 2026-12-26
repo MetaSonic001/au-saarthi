@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from collections.abc import Mapping
 
 from prometheus_client import Counter, Gauge, Histogram
 
@@ -31,24 +32,18 @@ def _norm(model: str) -> str:
     return m.split(":")[0].removesuffix("-1")
 
 
-def cost_usd(
-    prices: dict[str, tuple[float, float]],
-    model: str,
-    prompt_tokens: int,
-    completion_tokens: int,
-    cached_tokens: int = 0,
-) -> float:
+def cost_usd(prices: Mapping[str, tuple[float, ...]], model: str, prompt_tokens: int, completion_tokens: int, cached_tokens: int = 0) -> float:
+    """What a call cost. Prompt tokens the provider served from its cache are billed at the cached price, when the list has one."""
     if not model or not (prompt_tokens or completion_tokens):
         return 0.0
     nm = _norm(model)
     # Longest matching name wins, so "gpt-luna-mini" is not priced as "gpt-luna".
     key = next((k for k in sorted(prices, key=lambda k: -len(_norm(k))) if _norm(k) == nm or _norm(k) in nm), None)
     # An unknown model is priced at the dearest known rate, so the spend cap can never read zero by mistake.
-    pin, pout = prices[key] if key else max(prices.values(), key=lambda p: p[0] + p[1], default=(1.0, 4.0))
+    price = prices[key] if key else max(prices.values(), key=lambda p: p[0] + p[1], default=(1.0, 4.0))
+    pin, pout, pcached = price[0], price[1], price[2] if len(price) > 2 else price[0]
     cached = max(0, min(cached_tokens, prompt_tokens))
-    uncached = prompt_tokens - cached
-    # Prompt-cache reads are billed at 50% of base input rate (conservative ceiling across OpenAI tiers).
-    return (uncached * pin + cached * pin * 0.5) / 1e6 + completion_tokens / 1e6 * pout
+    return ((prompt_tokens - cached) * pin + cached * pcached + completion_tokens * pout) / 1e6
 
 
 class CircuitBreaker:

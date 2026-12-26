@@ -228,6 +228,24 @@ def _rate_matches(val: float, allowed: set[float], tol: float = 0.005) -> bool:
     return any(abs(val - a) < tol for a in allowed)
 
 
+def _published_for(name: str, args: dict[str, Any], ledger: EvidenceLedger) -> dict[str, Any] | None:
+    """The row AU publishes for the tenure and customer a maturity is worked out for, from the tables already looked up."""
+    product = {"calc_fd": "fd", "calc_rd": "rd", "rd_monthly_for_goal": "rd"}.get(name)
+    months = args.get("months")
+    if not product or not isinstance(months, (int, float)):
+        return None
+    for tid in reversed(ledger.tool_order):
+        ev = ledger.tools[tid]
+        d = ev.data or {}
+        if (
+            ev.tool == "lookup_rate"
+            and not ev.error
+            and (d.get("product"), d.get("category"), d.get("variant")) == (product, args.get("category") or "regular", "retail")
+        ):
+            return next((r for r in d["table_rows"] if r["months"][0] - 1e-6 <= months <= r["months"][1] + 1e-6), None)
+    return None
+
+
 def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[str, float, str] | None:
     """Return `(field_name, offending_rate, error_message)` if a rate argument lacks provenance, else None."""
     if name in _DEPOSIT_RATE_GATED_TOOLS:
@@ -247,6 +265,10 @@ def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple
                     val,
                     f"rate {val:g}% is not from AU's published table; call lookup_rate first (product, tenure, category)",
                 )
+        used = args.get("rate_pct")
+        row = _published_for(name, args, ctx.ledger)
+        if row and isinstance(used, (int, float)) and not _rate_matches(used, {row["rate"]} | _question_rates(ctx.question)):
+            return "rate_pct", float(used), f"AU's rate for {args['months']:g} months ({row['tenure']}) is {row['rate']:g}%, not {used:g}%; call again with it"
         return None
 
     if name in _LOAN_RATE_GATED_TOOLS:
@@ -366,6 +388,37 @@ def _best_by_term(tables: list[rtab.RateTable], product: str, ctx: ToolContext) 
     return Card(type="table", title=f"{product.upper()} rates (p.a.)", data={"columns": list(_TERM_HEAD.get(ctx.lang, _TERM_HEAD["en"])), "rows": cells}), out
 
 
+async def _bulk_rate(args: dict[str, Any], amount: float, ctx: ToolContext) -> ToolEvidence:
+    """A deposit of ₹3 crore or more has its own published rates, by amount and tenure."""
+    from saarthi.rag import rate_overview as ro
+
+    bulk = await ro.bulk_rates(ctx.reader, ctx.cfg, amount)
+    if bulk is None:
+        return ctx.ledger.add_tool("lookup_rate", args, "AU's bulk deposit rate for this amount was not found on its pages.", error="rate_not_found")
+    months = args.get("tenure_months") or (args["tenure_days"] / 30.4375 if args.get("tenure_days") else None)
+    row = bulk.at(float(months)) if months else bulk.best
+    if row is None:
+        return ctx.ledger.add_tool("lookup_rate", args, "AU's bulk deposit table has no rate for this tenure.", error="tenure_not_covered")
+    rate = row["rates"][bulk.slab]
+    hit = bulk.sentences.get(row["sentence_id"])
+    ids = [ctx.ledger.add_source(*hit, effective=bulk.table.effective)] if hit else []
+    data = {
+        "product": "fd",
+        "variant": "bulk",
+        "for": "non-financial depositors; financial institutions have a separate table",
+        "amount_slab": bulk.label,
+        "tenure_band": row["tenure"],
+        "rate_pct": rate,
+        "highest_for_this_amount": months is None,
+        "effective": bulk.table.effective,
+        "url": bulk.table.url,
+        "source_ids": ids,
+        "table_rows": [{"tenure": r["tenure"], "rate": r["rates"][bulk.slab]} for r in bulk.rows],
+    }
+    summary = f"AU bulk FD rate for {bulk.label}, {row['tenure']}: {rate:.2f}% p.a. (retail rates do not apply from ₹3 crore)."
+    return ctx.ledger.add_tool("lookup_rate", args, summary, data=data, verified_numbers={float(rate)}, source_ids=ids)
+
+
 async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
     product: str = args["product"]
     category: str = args.get("category") or "regular"
@@ -416,12 +469,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
 
     # FD / RD rate table lookup
     if amount is not None and amount >= rtab.RETAIL_FD_MAX_EXCLUSIVE and product == "fd":
-        return ctx.ledger.add_tool(
-            "lookup_rate",
-            args,
-            "Amount is ₹3 Crore or above (bulk deposit); retail FD rate table does not apply.",
-            error="bulk_deposit_not_retail",
-        )
+        return await _bulk_rate(args, float(amount), ctx)
 
     variant = payout if (product == "fd" and payout in ("monthly", "quarterly")) else "retail"
     tables = await rtab.tables_for(ctx.reader, ctx.cfg, product, ctx.extra_urls)
@@ -489,7 +537,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         "url": table.url,
         "source_id": sid,
         "source_ids": [sid],
-        "table_rows": [{"tenure": r.tenure, "rate": r.rate} for r in table.rows],
+        "table_rows": [{"tenure": r.tenure, "rate": r.rate, "months": list(r.band)} for r in table.rows],
     }
     card = None
     if tenure_months is None and tenure_days is None and amount is None:  # "what FDs do you have?": the range, not one row

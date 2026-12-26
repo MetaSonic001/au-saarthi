@@ -1,4 +1,4 @@
-"""Tests for new banking calculators: prepayment, post-tax return, effective yield, real return, simple/compound."""
+"""More calculators: loan prepayment, return after tax, effective yield, real return after inflation."""
 
 from __future__ import annotations
 

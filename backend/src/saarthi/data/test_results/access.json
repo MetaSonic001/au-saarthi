@@ -1,0 +1,114 @@
+{
+"id": "20261216-210305",
+"suite": "access",
+"started": "2026-12-16T21:03:05+00:00",
+"seconds": 0.0,
+"code": "a463e48",
+"note": "Saved from an earlier audit; the date is when its result was committed.",
+"models": [],
+"cost_usd": 0.0,
+"total": 6,
+"counts": {
+"right": 6,
+"partly": 0,
+"wrong": 0,
+"known": 0
+},
+"score": 100.0,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [],
+"before": null,
+"broke": [],
+"fixed": [],
+"groups": {
+"screens": "The chat open with an answer showing, against the WCAG 2.2 AA rules a tool can check",
+"keyboard": "Using the chat without a mouse"
+},
+"cases": [
+{
+"id": "keyboard Enter opens panel, focus moves inside",
+"group": "keyboard",
+"name": "Enter opens panel, focus moves inside",
+"expected": "works with the keyboard alone",
+"got": "works",
+"where": "scripts/a11y_audit.py",
+"result": "right"
+},
+{
+"id": "keyboard Escape closes panel",
+"group": "keyboard",
+"name": "Escape closes panel",
+"expected": "works with the keyboard alone",
+"got": "works",
+"where": "scripts/a11y_audit.py",
+"result": "right"
+},
+{
+"id": "keyboard focus returns to launcher",
+"group": "keyboard",
+"name": "Focus returns to launcher",
+"expected": "works with the keyboard alone",
+"got": "works",
+"where": "scripts/a11y_audit.py",
+"result": "right"
+},
+{
+"id": "keyboard launcher reachable by Tab",
+"group": "keyboard",
+"name": "Launcher reachable by Tab",
+"expected": "works with the keyboard alone",
+"got": "works",
+"where": "scripts/a11y_audit.py",
+"result": "right"
+},
+{
+"id": "screen desktop 1280x800",
+"group": "screens",
+"name": "No accessibility rule is broken on desktop 1280x800",
+"expected": "0 rules broken",
+"got": "21 rules passed, 0 broken\nto check by eye: color-contrast: Elements must meet minimum color contrast ratio thresholds (3 places)",
+"where": "scripts/a11y_audit.py",
+"result": "right"
+},
+{
+"id": "screen phone 375x812",
+"group": "screens",
+"name": "No accessibility rule is broken on phone 375x812",
+"expected": "0 rules broken",
+"got": "21 rules passed, 0 broken\nto check by eye: color-contrast: Elements must meet minimum color contrast ratio thresholds (3 places)",
+"where": "scripts/a11y_audit.py",
+"result": "right"
+}
+],
+"history": [
+{
+"id": "20261216-210305",
+"suite": "access",
+"started": "2026-12-16T21:03:05+00:00",
+"seconds": 0.0,
+"code": "a463e48",
+"note": "Saved from an earlier audit; the date is when its result was committed.",
+"models": [],
+"cost_usd": 0.0,
+"total": 6,
+"counts": {
+"right": 6,
+"partly": 0,
+"wrong": 0,
+"known": 0
+},
+"score": 100.0,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [],
+"before": null,
+"broke": [],
+"fixed": []
+}
+]
+}

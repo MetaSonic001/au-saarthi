@@ -1,0 +1,955 @@
+{
+"id": "20261214-213712",
+"suite": "languages",
+"started": "2026-12-14T21:37:12+00:00",
+"seconds": 0.0,
+"code": "04c827e",
+"note": "Saved from an earlier run, before this page existed; the code version is the last commit before it. It asked 60 of the 75 questions, with the older model named above.",
+"models": [
+"openai/gpt-oss-120b"
+],
+"cost_usd": 0.0368,
+"total": 60,
+"counts": {
+"right": 45,
+"partly": 0,
+"wrong": 15,
+"known": 0
+},
+"score": 75.0,
+"part": false,
+"error": "",
+"median_s": 1.43,
+"slowest_s": 7.98,
+"metrics": [
+{
+"name": "Facts right",
+"value": "75.0%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Made-up figures",
+"value": "0.0%",
+"note": "answers with a figure no source supports"
+},
+{
+"name": "Right page cited",
+"value": "74.8%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Knows when not to answer",
+"value": "–",
+"note": "declines or hands over when it should"
+}
+],
+"before": null,
+"broke": [],
+"fixed": [],
+"groups": {},
+"cases": [
+{
+"id": "par-tbl-fd-reg-120m-en",
+"group": "en",
+"name": "What is the FD interest rate for 10 years?",
+"lang": "en",
+"expected": "6.75%",
+"got": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got not found",
+"seconds": 0.61
+},
+{
+"id": "par-tbl-fd-reg-18m-en",
+"group": "en",
+"name": "What is the FD interest rate for 18 months?",
+"lang": "en",
+"expected": "7.00%",
+"got": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got not found",
+"seconds": 1.5
+},
+{
+"id": "par-tbl-fd-reg-36m-en",
+"group": "en",
+"name": "What is the FD interest rate for 3 years?",
+"lang": "en",
+"expected": "7.40%",
+"got": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got not found",
+"seconds": 1.48
+},
+{
+"id": "par-doc-cc-interest-hi",
+"group": "hi",
+"name": "क्रेडिट कार्ड के बकाया बैलेंस पर हर महीने कितना ब्याज लगता है?",
+"lang": "hi",
+"expected": "3.75%",
+"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.63
+},
+{
+"id": "par-tbl-fd-reg-120m-hi",
+"group": "hi",
+"name": "10 साल के लिए एफडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "6.75%",
+"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.84
+},
+{
+"id": "par-tbl-fd-reg-6m-hi",
+"group": "hi",
+"name": "6 महीने के लिए एफडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "5.25%",
+"got": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got not found",
+"seconds": 2.31
+},
+{
+"id": "par-tbl-fd-sr-30m-hi",
+"group": "hi",
+"name": "30 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
+"lang": "hi",
+"expected": "7.60%",
+"got": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got not found",
+"seconds": 1.17
+},
+{
+"id": "par-tbl-fd-sr-60m-hi",
+"group": "hi",
+"name": "5 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
+"lang": "hi",
+"expected": "7.25%",
+"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.41
+},
+{
+"id": "par-tbl-rd-24m-hi",
+"group": "hi",
+"name": "2 साल के लिए आरडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "7.00%",
+"got": "2 साल (24 महीने) की अवधि के लिए नियमित व्यक्तियों पर वार्षिक ब्याज दर **7.10%** है[1]।",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "an expected fact is missing",
+"seconds": 1.47
+},
+{
+"id": "par-tbl-rd-45m-hi",
+"group": "hi",
+"name": "45 महीने के लिए आरडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "7.00%",
+"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.61
+},
+{
+"id": "par-tbl-rd-sr-18m-hi",
+"group": "hi",
+"name": "18 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
+"lang": "hi",
+"expected": "7.50%",
+"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.52
+},
+{
+"id": "par-doc-cc-interest-hinglish",
+"group": "hinglish",
+"name": "credit card ke revolving balance par har mahine kitna interest lagta hai?",
+"lang": "hinglish",
+"expected": "3.75%",
+"got": "Revolving balance par interest monthly **1.99% se shuru** hota hai aur card variant ke hisaab se **maximum 3.49% per month** tak ja sakta hai.[1][2]",
+"pages": [
+"https://www.au.bank.in/pdf/commercial-credit-cards/commercial-document_tnc.pdf",
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "an expected fact is missing",
+"seconds": 1.95
+},
+{
+"id": "par-tbl-fd-reg-36m-hinglish",
+"group": "hinglish",
+"name": "3 saal ke liye FD ka interest rate kitna hai",
+"lang": "hinglish",
+"expected": "7.40%",
+"got": "Mujhe ye jaankari AU ki website par reliably nahi mili, isliye main guess nahi karunga. Ye pages sabse kareeb hain, ya aap AU ki team se baat kar sakte hain.",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got not found",
+"seconds": 1.1
+},
+{
+"id": "par-tbl-fd-reg-6m-hinglish",
+"group": "hinglish",
+"name": "6 mahine ke liye FD ka interest rate kitna hai",
+"lang": "hinglish",
+"expected": "5.25%",
+"got": "Saarthi abhi bahut busy hai. Ye sabse relevant pages hain; thodi der mein phir try kijiye.",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.12
+},
+{
+"id": "par-tbl-rd-24m-hinglish",
+"group": "hinglish",
+"name": "2 saal ke liye RD ka rate kitna hai",
+"lang": "hinglish",
+"expected": "7.00%",
+"got": "Saarthi abhi bahut busy hai. Ye sabse relevant pages hain; thodi der mein phir try kijiye.",
+"where": "evals/parity.jsonl",
+"result": "wrong",
+"why": "expected an answer, got search only",
+"seconds": 1.8
+},
+{
+"id": "par-doc-altura-waiver-en",
+"group": "en",
+"name": "How much do I need to spend on the Altura credit card to get the annual fee waived?",
+"lang": "en",
+"expected": "40,000",
+"got": "You need to spend **₹40,000 in a year** to get the Altura card’s annual fee waived for the next year[1][2]. For the first‑year waiver you must spend **₹10,000 within the first 90 days** of card setup[3][4].",
+"pages": [
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
+"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf",
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
+"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.99
+},
+{
+"id": "par-doc-cc-interest-en",
+"group": "en",
+"name": "What interest is charged on revolving credit card balances per month?",
+"lang": "en",
+"expected": "3.75%",
+"got": "The revolving credit charge is **3.75% per month** for AU Small Finance Bank retail credit cards[1].",
+"pages": [
+"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.46
+},
+{
+"id": "par-doc-locker-small-a-en",
+"group": "en",
+"name": "What is the annual rent for a small locker in a category A branch?",
+"lang": "en",
+"expected": "2000",
+"got": "The annual rent for a Small locker in a Category A branch is **₹2,000** per year.[1]",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.82
+},
+{
+"id": "par-doc-royale-dc-fee-en",
+"group": "en",
+"name": "What is the annual fee of the AU Royale debit card?",
+"lang": "en",
+"expected": "1399",
+"got": "The annual fee for an AU Royale debit card is **Rs. 1399** plus applicable taxes.[1][2]",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.45
+},
+{
+"id": "par-el-kids-card-en",
+"group": "en",
+"name": "From what age can a child get a debit card with the kids account?",
+"lang": "en",
+"expected": "10",
+"got": "A child can get a debit card with the AU Kids Savings Account once they are **above 10 years of age**.[1][2]",
+"pages": [
+"https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
+"https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.81
+},
+{
+"id": "par-el-sr-age-en",
+"group": "en",
+"name": "What is the minimum age for a senior citizen savings account?",
+"lang": "en",
+"expected": "60",
+"got": "You must be **60 years** old or older to open a Senior Citizen Savings Account.[1][2]",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.81
+},
+{
+"id": "par-lim-fd-min-en",
+"group": "en",
+"name": "What is the minimum amount to open a fixed deposit?",
+"lang": "en",
+"expected": "1,000",
+"got": "The minimum amount required to open a Fixed Deposit is **Rs 1,000**[1][2].",
+"pages": [
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/term-deposits-faq"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.32
+},
+{
+"id": "par-lim-gold-dc-en",
+"group": "en",
+"name": "What is the daily purchase limit on the AU Gold debit card?",
+"lang": "en",
+"expected": "₹75,000",
+"got": "The AU Gold debit card has a daily purchase limit of up to **₹75,000**.[1]",
+"pages": [
+"https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.98
+},
+{
+"id": "par-lim-od-80-en",
+"group": "en",
+"name": "How much can I borrow against my fixed deposit?",
+"lang": "en",
+"expected": "80%",
+"got": "You can borrow up to **80%** of the value of your fixed deposit.[1]",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.25
+},
+{
+"id": "par-lim-ts-80c-en",
+"group": "en",
+"name": "How much tax deduction can I claim on a tax saver FD?",
+"lang": "en",
+"expected": "1,50,000",
+"got": "You can claim a tax deduction of up to **₹1,50,000** per financial year on the amount invested in a Tax Saver FD under Section 80C of the Income Tax Act.[1][2][3][4]",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
+"https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work",
+"https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work",
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.66
+},
+{
+"id": "par-rate-mclr-1y-en",
+"group": "en",
+"name": "What is the current 1 year MCLR?",
+"lang": "en",
+"expected": "11.90%",
+"got": "The 1‑year MCLR is **11.90%** effective from 7 December 2026.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/mclr"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.72
+},
+{
+"id": "par-rate-rd-sr-extra-en",
+"group": "en",
+"name": "How much extra interest do senior citizens get on recurring deposits?",
+"lang": "en",
+"expected": "0.50%",
+"got": "Senior citizens receive an additional **0.50%** interest per annum on recurring deposits.[1][2][3]",
+"pages": [
+"https://www.au.bank.in/interest-rates",
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.24
+},
+{
+"id": "par-rate-sav-5l-en",
+"group": "en",
+"name": "What interest does a savings account earn on 5 lakh?",
+"lang": "en",
+"expected": "3.50%",
+"got": "A balance of **₹5 Lakhs** earns an interest rate of **3.50% per annum**.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/savings-account-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.68
+},
+{
+"id": "par-tbl-fd-sr-30m-en",
+"group": "en",
+"name": "What is the senior citizen FD rate for 30 months?",
+"lang": "en",
+"expected": "7.60%",
+"got": "The senior citizen fixed deposit rate for a 30‑month tenure is **7.60%** per annum.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.27
+},
+{
+"id": "par-tbl-fd-sr-60m-en",
+"group": "en",
+"name": "What is the senior citizen FD rate for 5 years?",
+"lang": "en",
+"expected": "7.25%",
+"got": "The senior citizen Fixed Deposit rate for a 5‑year (60 months) tenure is **7.25% per annum**.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.05
+},
+{
+"id": "par-tbl-rd-12m-en",
+"group": "en",
+"name": "What is the RD interest rate for 1 year?",
+"lang": "en",
+"expected": "6.35%",
+"got": "The interest rate for a 1‑year (12 months) Recurring Deposit is **6.35% per annum** for regular customers.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.3
+},
+{
+"id": "par-tbl-rd-sr-6m-en",
+"group": "en",
+"name": "What is the senior citizen RD rate for 6 months?",
+"lang": "en",
+"expected": "5.75%",
+"got": "The senior citizen recurring deposit rate for a 6‑month tenure is **5.75%** per annum.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.84
+},
+{
+"id": "par-doc-altura-waiver-hi",
+"group": "hi",
+"name": "Altura क्रेडिट कार्ड की सालाना फीस माफ़ कराने के लिए कितना खर्च करना होगा?",
+"lang": "hi",
+"expected": "40,000",
+"got": "Altura कार्ड की पहली साल की वार्षिक फीस को माफ़ करने के लिए कार्ड सेट‑अप के बाद पहले 90 दिनों में **₹10,000** का रिटेल खर्च करना होगा और अगले साल की फीस को माफ़ करने के लिए पिछले कार्ड वार्षिक वर्ष में **₹40,000** खर्च करना होगा।[1][2]",
+"pages": [
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.7
+},
+{
+"id": "par-doc-locker-small-a-hi",
+"group": "hi",
+"name": "category A शाखा में छोटे लॉकर का सालाना किराया कितना है?",
+"lang": "hi",
+"expected": "2000",
+"got": "Category A शाखा में छोटे (Small) लॉकर का वार्षिक किराया **₹ 2000** है।[1]",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.22
+},
+{
+"id": "par-doc-royale-dc-fee-hi",
+"group": "hi",
+"name": "AU Royale डेबिट कार्ड की सालाना फीस कितनी है?",
+"lang": "hi",
+"expected": "1399",
+"got": "AU Royale बचत‑खाते के तहत डेबिट कार्ड की वार्षिक फीस **₹499 + कर** है, जबकि सामान्य AU Royale डेबिट कार्ड (रॉयल खाते के अलावा) की वार्षिक फीस **₹1399 + कर** है।[1][2]",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.62
+},
+{
+"id": "par-el-kids-card-hi",
+"group": "hi",
+"name": "किड्स अकाउंट के साथ बच्चे को किस उम्र से डेबिट कार्ड मिल सकता है?",
+"lang": "hi",
+"expected": "10",
+"got": "AU Small Finance Bank के किड्स बचत खाते के साथ 10 साल की उम्र से बच्चे को VISA Gold डेबिट कार्ड मिल सकता है।[1][2][3]",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account",
+"https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.23
+},
+{
+"id": "par-el-sr-age-hi",
+"group": "hi",
+"name": "सीनियर सिटीजन सेविंग्स अकाउंट के लिए न्यूनतम उम्र कितनी है?",
+"lang": "hi",
+"expected": "60",
+"got": "सीनियर सिटीजन सेविंग्स अकाउंट खोलने के लिए न्यूनतम आयु **60 वर्ष** है[1][2]",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.21
+},
+{
+"id": "par-lim-fd-min-hi",
+"group": "hi",
+"name": "FD खोलने के लिए कम से कम कितनी राशि चाहिए?",
+"lang": "hi",
+"expected": "1,000",
+"got": "FD खोलने के लिए न्यूनतम राशि **₹100** है, लेकिन कुछ स्रोतों में कहा गया है कि न्यूनतम **₹1,000** भी हो सकता है।[1][2]",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits",
+"https://www.au.bank.in/term-deposits-faq"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.66
+},
+{
+"id": "par-lim-gold-dc-hi",
+"group": "hi",
+"name": "AU Gold डेबिट कार्ड पर रोज़ की खरीदारी की सीमा कितनी है?",
+"lang": "hi",
+"expected": "₹75,000",
+"got": "AU Gold डेबिट कार्ड पर दैनिक खरीदारी सीमा **₹75,000** तक है।[1]",
+"pages": [
+"https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.58
+},
+{
+"id": "par-lim-od-80-hi",
+"group": "hi",
+"name": "मैं अपनी FD पर कितना उधार ले सकता हूँ?",
+"lang": "hi",
+"expected": "80%",
+"got": "आप अपने फिक्स्ड डिपॉज़िट की राशि का **80%** तक ओवरड्राफ्ट के रूप में ले सकते हैं।[1]",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.64
+},
+{
+"id": "par-lim-ts-80c-hi",
+"group": "hi",
+"name": "टैक्स सेवर FD पर कितनी टैक्स छूट मिल सकती है?",
+"lang": "hi",
+"expected": "1,50,000",
+"got": "AU Bank के टैक्स सेवर FD से आप सालाना अधिकतम **₹1,50,000** तक टैक्स बचत कर सकते हैं[1][2]।",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
+"https://www.au.bank.in/term-deposits-faq"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.48
+},
+{
+"id": "par-rate-mclr-1y-hi",
+"group": "hi",
+"name": "अभी 1 साल का MCLR कितना है?",
+"lang": "hi",
+"expected": "11.90%",
+"got": "1 वर्ष का MCLR **11.90%** है।[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/mclr"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 7.98
+},
+{
+"id": "par-rate-rd-sr-extra-hi",
+"group": "hi",
+"name": "वरिष्ठ नागरिकों को रेकरिंग डिपॉज़िट पर कितना अतिरिक्त ब्याज मिलता है?",
+"lang": "hi",
+"expected": "0.50%",
+"got": "वरिष्ठ नागरिकों को रेकरिंग डिपॉज़िट पर **0.50%** अतिरिक्त ब्याज मिलता है।[1][2][3]",
+"pages": [
+"https://www.au.bank.in/interest-rates",
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.33
+},
+{
+"id": "par-rate-sav-5l-hi",
+"group": "hi",
+"name": "5 लाख रुपये पर सेविंग्स अकाउंट में कितना ब्याज मिलता है?",
+"lang": "hi",
+"expected": "3.50%",
+"got": "₹5 लाख की बचत खाते की शेष राशि पर वार्षिक ब्याज दर **3.50%** है[1][2]",
+"pages": [
+"https://www.au.bank.in/interest-rates/savings-account-interest-rates",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.51
+},
+{
+"id": "par-tbl-fd-reg-18m-hi",
+"group": "hi",
+"name": "18 महीने के लिए एफडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "7.00%",
+"got": "18 महीने की अवधि के लिए सामान्य (नॉन‑सीनियर) फिक्स्ड डिपॉज़िट पर ब्याज दर **7.00% प्रति वर्ष** है[1][2]।",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.95
+},
+{
+"id": "par-doc-altura-waiver-hinglish",
+"group": "hinglish",
+"name": "Altura credit card ki annual fee waive karane ke liye kitna spend karna padega?",
+"lang": "hinglish",
+"expected": "40,000",
+"got": "To get the annual fee waived on an Altura credit card, you need to spend **₹40,000** in a year. This spend is considered only on retail transactions.[1][2]",
+"pages": [
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
+"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.56
+},
+{
+"id": "par-doc-locker-small-a-hinglish",
+"group": "hinglish",
+"name": "category A branch mein small locker ka saalana kiraya kitna hai?",
+"lang": "hinglish",
+"expected": "2000",
+"got": "Category A branch mein Small locker ka annual rent **₹2000** hai.[1]",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.32
+},
+{
+"id": "par-doc-royale-dc-fee-hinglish",
+"group": "hinglish",
+"name": "AU Royale debit card ki annual fee kitni hai?",
+"lang": "hinglish",
+"expected": "1399",
+"got": "AU Royale debit card ka annual fee **Rs.1399 + applicable taxes** hai[1][2]. Kuch specific Royale accounts jaise Royale Salary, Royale World aur Royale Business ke liye ye fee waive ki ja sakti hai[3][4].",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/au-casa-service-fee.pdf",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.35
+},
+{
+"id": "par-el-kids-card-hinglish",
+"group": "hinglish",
+"name": "kids account mein bachche ko kis age se debit card mil sakta hai?",
+"lang": "hinglish",
+"expected": "10",
+"got": "AU Minor Savings Account ke liye debit card sirf 10 saal ki umar ke baad hi milta hai[1][2]",
+"pages": [
+"https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
+"https://www.au.bank.in/terms-and-conditions/terms-and-conditions-mitc-doc.pdf"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 2.57
+},
+{
+"id": "par-el-sr-age-hinglish",
+"group": "hinglish",
+"name": "senior citizen savings account ke liye minimum age kitni hai?",
+"lang": "hinglish",
+"expected": "60",
+"got": "Senior citizen Savings Account ke liye aapko **60 years** ki umra honi chahiye.[1][2]",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.49
+},
+{
+"id": "par-lim-fd-min-hinglish",
+"group": "hinglish",
+"name": "FD kholne ke liye minimum kitna amount chahiye?",
+"lang": "hinglish",
+"expected": "1,000",
+"got": "AU Small Finance Bank mein FD kholne ke liye minimum deposit amount **₹1,000** hai[1][2] aur kuch FD products ke liye **₹100** bhi chahiye[3].",
+"pages": [
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/personal-banking/term-deposits"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.38
+},
+{
+"id": "par-lim-gold-dc-hinglish",
+"group": "hinglish",
+"name": "AU Gold debit card ki daily purchase limit kitni hai?",
+"lang": "hinglish",
+"expected": "₹75,000",
+"got": "AU Gold debit card ka daily purchase limit **₹75,000** tak hai.[1]",
+"pages": [
+"https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.22
+},
+{
+"id": "par-lim-od-80-hinglish",
+"group": "hinglish",
+"name": "apni FD ke against kitna borrow kar sakta hoon?",
+"lang": "hinglish",
+"expected": "80%",
+"got": "Aap apne FD ka **80 %** tak instant overdraft ke roop mein borrow kar sakte hain.[1]",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.19
+},
+{
+"id": "par-lim-ts-80c-hinglish",
+"group": "hinglish",
+"name": "tax saver FD par kitna tax deduction claim kar sakte hain?",
+"lang": "hinglish",
+"expected": "1,50,000",
+"got": "Tax Saver FD ke liye aap Section 80C ke tahat **₹1,50,000** tak ka deduction claim kar sakte hain.[1][2][3]",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
+"https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.27
+},
+{
+"id": "par-rate-mclr-1y-hinglish",
+"group": "hinglish",
+"name": "abhi 1 saal ka MCLR kitna hai?",
+"lang": "hinglish",
+"expected": "11.90%",
+"got": "1 Year ka MCLR **11.90%** hai.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/mclr"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.98
+},
+{
+"id": "par-rate-rd-sr-extra-hinglish",
+"group": "hinglish",
+"name": "senior citizens ko RD par kitna extra interest milta hai?",
+"lang": "hinglish",
+"expected": "0.50%",
+"got": "Senior citizens ko Recurring Deposit par **0.50% extra interest** milta hai.[1][2][3]",
+"pages": [
+"https://www.au.bank.in/interest-rates",
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.48
+},
+{
+"id": "par-rate-sav-5l-hinglish",
+"group": "hinglish",
+"name": "5 lakh par savings account mein kitna interest milta hai?",
+"lang": "hinglish",
+"expected": "3.50%",
+"got": "Aapke ₹5 lakh ke balance par savings account ka interest rate **3.50% per annum** hai.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/savings-account-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.24
+},
+{
+"id": "par-tbl-fd-sr-60m-hinglish",
+"group": "hinglish",
+"name": "5 saal ke liye senior citizen FD rate kitna hai",
+"lang": "hinglish",
+"expected": "7.25%",
+"got": "Senior citizen Fixed Deposit ke liye 5 saal (60 mahine) ki tenure par per annum **7.25%** interest rate milta hai.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 1.5
+},
+{
+"id": "par-tbl-rd-12m-hinglish",
+"group": "hinglish",
+"name": "1 saal ke liye RD ka rate kitna hai",
+"lang": "hinglish",
+"expected": "6.35%",
+"got": "1 saal ke liye RD ka rate **6.35%** per annum hai.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 4.56
+},
+{
+"id": "par-tbl-rd-sr-18m-hinglish",
+"group": "hinglish",
+"name": "18 mahine ke liye senior citizen RD rate kitna hai",
+"lang": "hinglish",
+"expected": "7.50%",
+"got": "Senior citizen ke liye 18 mahine ke Recurring Deposit par ROI **7.50%** p.a. hai.[1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 3.56
+}
+],
+"history": [
+{
+"id": "20261214-213712",
+"suite": "languages",
+"started": "2026-12-14T21:37:12+00:00",
+"seconds": 0.0,
+"code": "04c827e",
+"note": "Saved from an earlier run, before this page existed; the code version is the last commit before it. It asked 60 of the 75 questions, with the older model named above.",
+"models": [
+"openai/gpt-oss-120b"
+],
+"cost_usd": 0.0368,
+"total": 60,
+"counts": {
+"right": 45,
+"partly": 0,
+"wrong": 15,
+"known": 0
+},
+"score": 75.0,
+"part": false,
+"error": "",
+"median_s": 1.43,
+"slowest_s": 7.98,
+"metrics": [
+{
+"name": "Facts right",
+"value": "75.0%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Made-up figures",
+"value": "0.0%",
+"note": "answers with a figure no source supports"
+},
+{
+"name": "Right page cited",
+"value": "74.8%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Knows when not to answer",
+"value": "–",
+"note": "declines or hands over when it should"
+}
+],
+"before": null,
+"broke": [],
+"fixed": []
+}
+]
+}

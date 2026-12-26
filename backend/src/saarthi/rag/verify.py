@@ -97,9 +97,6 @@ _SYNONYMS = {
     "education": ("education", "student", "study"),
     "property": ("property", "lap", "mortgage"),
     "fd": ("fixed deposit", "fd", "overdraft"),
-    "xpress": ("xpress", "xpress loan", "smartloan", "smart loan", "insta loan", "instaloan"),
-    "smartloan": ("smartloan", "smart loan", "xpress", "xpress loan"),
-    "smart": ("smartloan", "smart loan", "xpress", "xpress loan"),
 }
 
 

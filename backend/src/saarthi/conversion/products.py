@@ -60,14 +60,11 @@ def detect_product(cfg: dict[str, Any], question: str, rewritten: str = "", urls
     matches win ties, so "kids savings account" is the kids account, not savings accounts in general; a page
     counts only for the product whose URL pattern fits it best; and a product named in the question beats the
     products listed in its `beats` ("NRI savings account" is the NRI account)."""
-    from saarthi.agent.memory import strip_negated_clauses
-
-    q_clean = strip_negated_clauses(question)
     products = cfg.get("products") or {}
     scores: dict[str, float] = {}
     named: set[str] = set()
     for pid, p in products.items():
-        for text, weight in ((q_clean, 3.0), (rewritten, 2.0)):
+        for text, weight in ((question, 3.0), (rewritten, 2.0)):
             hit = max((m.end() - m.start() for pat in p.get("match", []) for m in [re.search(pat, text or "", re.I)] if m), default=0)
             if hit:
                 scores[pid] = scores.get(pid, 0.0) + weight + hit / 100
@@ -90,6 +87,32 @@ def detect_product(cfg: dict[str, Any], question: str, rewritten: str = "", urls
     if over:
         best = max(over, key=lambda k: scores[k])
     return (best, scores[best]) if scores[best] >= 2.0 else (None, scores[best])
+
+
+def named_in(cfg: dict[str, Any], text: str) -> set[str]:
+    """Every product the text names."""
+    return {pid for pid, p in (cfg.get("products") or {}).items() if any(re.search(pat, text or "", re.I) for pat in p.get("match", []))}
+
+
+def meant_by(cfg: dict[str, Any], name: str) -> set[str]:
+    """The products a customer means by a name of their own: "credit card" is one, "loan" is all of them."""
+    kinds = {pid for pid, p in (cfg.get("products") or {}).items() if re.search(rf"\b{re.escape(name)}s?\b", localize(p.get("name"), "en"), re.I)}
+    return named_in(cfg, name) | kinds
+
+
+def buttons_of(cfg: dict[str, Any], pids: set[str]) -> set[str]:
+    """Buttons that lead only to these products."""
+    ids = {pid: {p.get("start"), p.get("learn")} - {None} for pid, p in (cfg.get("products") or {}).items()}
+    mine: set[str] = set().union(*(v for k, v in ids.items() if k in pids))
+    return mine - set().union(*(v for k, v in ids.items() if k not in pids))
+
+
+def without(cfg: dict[str, Any], text: str, refused: set[str]) -> str:
+    """The text without the names of products the customer does not want: "FDs, no credit cards" is about FDs."""
+    for pid in refused:
+        for pat in ((cfg.get("products") or {}).get(pid) or {}).get("match", []):
+            text = re.sub(pat, " ", text or "", flags=re.I)
+    return text
 
 
 def first_named_product(cfg: dict[str, Any], text: str) -> str | None:

@@ -1,3 +1,5 @@
+"""Moving the crawled data between machines: private data left out, checksums verified, old exports cleared."""
+
 import json
 import os
 import sqlite3

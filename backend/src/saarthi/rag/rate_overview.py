@@ -14,6 +14,7 @@ If the table cannot be read, both return None and the normal model path answers.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from saarthi.conversion import journeys as jr
@@ -785,8 +786,25 @@ T_BULK = {
 }
 
 
-async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float, months: float | None, lang: Lang) -> Answer | None:
-    """An FD of ₹3 crore or more: AU's cited bulk rate for the amount's slab (never the retail table), and the maturity."""
+@dataclass(frozen=True)
+class BulkRates:
+    table: rtab.BulkFDTable
+    slab: tuple[float, float | None]
+    label: str
+    rows: list[dict[str, Any]]  # shortest tenure first
+    sentences: dict[str, tuple[Any, Any]]
+
+    def at(self, months: float) -> dict[str, Any] | None:
+        hits = [r for r in self.rows if r["band"][0] - 1e-6 <= months <= r["band"][1] + 1e-6]
+        return min(hits, key=lambda r: r["band"][1] - r["band"][0]) if hits else None
+
+    @property
+    def best(self) -> dict[str, Any]:
+        return max(self.rows, key=lambda r: (r["rates"][self.slab], -r["band"][0]))
+
+
+async def bulk_rates(reader: jr.PageReader, cfg: dict[str, Any], amount: float) -> BulkRates | None:
+    """AU's published rates for a deposit of this size (₹3 crore and above), from its bulk table."""
     url = ((cfg.get("rate_tables") or {}).get("fd_bulk") or {}).get("url")
     if not url:
         return None
@@ -807,9 +825,15 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
     if slab is None:
         return None
     label = next(lbl for k, lbl in tbl.slabs if k == slab)
-    rows = [r for r in tbl.rows if r["rates"].get(slab)]
-    if not rows:
+    rows = sorted((r for r in tbl.rows if r["rates"].get(slab)), key=lambda r: r["band"][0])
+    return BulkRates(tbl, slab, label, rows, sents) if rows else None
+
+
+async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float, months: float | None, lang: Lang) -> Answer | None:
+    """An FD of ₹3 crore or more: AU's cited bulk rate for the amount's slab (never the retail table), and the maturity."""
+    if (bulk := await bulk_rates(reader, cfg, amount)) is None:
         return None
+    tbl, slab, label, rows, sents = bulk.table, bulk.slab, bulk.label, bulk.rows, bulk.sentences
     L = lang.value
     tb = lambda k: T_BULK[k].get(L) or T_BULK[k]["en"]  # noqa: E731
     cites = jr.Cites()
@@ -819,17 +843,14 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
         return cites.add(*hit) if hit else None
 
     lines = [tb("lead").format(amt=inr(amount))]
-    at = None
-    if months:
-        hits = [r for r in rows if r["band"][0] - 1e-6 <= months <= r["band"][1] + 1e-6]
-        at = min(hits, key=lambda r: r["band"][1] - r["band"][0]) if hits else None
+    at = bulk.at(months) if months else None
     if at and months is not None:
         rate = at["rates"][slab]
         mat = rtab.maturity(amount, rate, months, 4 if months > 6 else 0)
         n = cite(at)
         lines.append(tb("at").format(t=_duration(months, L), slab=label, r=f"{rate:g}", amt=inr(amount), mat=inr(mat)) + (f" [{n}]" if n else ""))
     else:
-        best = max(rows, key=lambda r: (r["rates"][slab], -r["band"][0]))
+        best = bulk.best
         n = cite(best)
         lines.append(tb("best").format(slab=label, r=f"{best['rates'][slab]:g}", t=best["tenure"]) + (f" [{n}]" if n else ""))
     lines.append(tb("note"))
@@ -839,7 +860,7 @@ async def bulk_answer(reader: jr.PageReader, cfg: dict[str, Any], amount: float,
             "cells": [{"text": f"{r['rates'][slab]:g}%", "cite": cite(r)}],
             "highlight": r is at,
         }
-        for r in sorted(rows, key=lambda r: r["band"][0])
+        for r in rows
         if r["band"][1] >= 3
     ]
     src = {"title": tbl.title, "url": tbl.url, "effective": rtab.short_date(tbl.effective) if tbl.effective else None}

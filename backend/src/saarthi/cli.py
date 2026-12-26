@@ -391,6 +391,12 @@ def main(argv: list[str] | None = None) -> int:
     es.add_argument("--parallel", type=int, default=3)
     es.add_argument("--out", default=str(get_settings().data_dir / "reports"))
 
+    ts = sub.add_parser("tests", help="every test in one place, saved for the console's Tests page (list / run / keep)")
+    ts.add_argument("action", choices=["list", "run", "keep"])
+    ts.add_argument("suites", nargs="*", help="run: which ones (default: all but the load test)")
+    ts.add_argument("--api", help="the running server the load test asks, e.g. http://127.0.0.1:8000")
+    ts.add_argument("--limit", type=int, help="only this many cases of each, spread evenly")
+
     ej = sub.add_parser("eval-journeys", help="run every path of every guided journey against the index and check the results")
     ej.add_argument("--lang", help="comma-separated: en,hi,hinglish")
 
@@ -417,6 +423,10 @@ def main(argv: list[str] | None = None) -> int:
         from saarthi.evals.conversion import run_conversion
 
         return asyncio.run(run_conversion(args))
+    if args.cmd == "tests":
+        from saarthi.evals.suites import run_cli as run_tests
+
+        return asyncio.run(run_tests(args))
     if args.cmd == "eval-scenarios":
         from saarthi.evals.scenarios import run_scenarios
 

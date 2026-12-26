@@ -1,4 +1,4 @@
-"""Tests for the safe Decimal expression evaluator (`calculate` tool)."""
+"""The agent's general calculator works out safe arithmetic only and refuses anything else."""
 
 from __future__ import annotations
 

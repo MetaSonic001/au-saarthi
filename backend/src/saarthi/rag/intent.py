@@ -45,6 +45,8 @@ class Intent:
     person: str | None = None  # who it is for, when the question says (agent/people.py)
     facts: dict[str, Any] = field(default_factory=dict)
     scope: str = "bank"  # bank | scam | privacy | other
+    not_wanted: tuple[str, ...] = ()  # products they say they do not want, in their own terms ("credit card")
+    also: bool = False  # it asks for something else too, which a single-purpose shortcut would leave out
     followup: bool = False  # it continues the answer before (a change to it, or a question about it)
 
 
@@ -73,7 +75,8 @@ NEEDS = frozenset({"fact", "howto", "calculate", "advise", "compare"})
 
 
 def allows(intent: Intent | None, shortcut: str) -> bool:
-    return intent is None or intent.kind in SERVES[shortcut]
+    """A shortcut answers one thing: it is used only when that is what the customer wants, and all they asked."""
+    return intent is None or (intent.kind in SERVES[shortcut] and not intent.also)
 
 
 def amount_spans(q: str) -> list[tuple[int, int, float]]:
@@ -122,6 +125,8 @@ def parse(data: dict[str, Any], question: str) -> Intent | None:
         person,
         facts,
         scope,
+        tuple(str(x).strip().lower()[:40] for x in refused[:4] if str(x).strip()) if isinstance(refused := data.get("not_wanted"), list) else (),
+        data.get("asks_more") is True,
         data.get("is_followup") is True,
     )
 

@@ -1,8 +1,4 @@
-"""Regression tests for selectively merged answer-quality framework pieces:
-evidence.discover_tables, streamlined blocks.register/plan/cards (table + conditions only),
-router._asks_beyond, tenure age exclusion, rate_overview instalment->RD + yes/no senior lead + full sorted table,
-claims abbreviation-aware split, and lang.stem.
-"""
+"""Tables, conditions and rate rows inside an answer: the right rows, with their sources, in the right language."""
 
 from __future__ import annotations
 

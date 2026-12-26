@@ -6,6 +6,7 @@ import { Customers } from "./customers";
 import { Issues } from "./issues";
 import { startLive, useLive, usePulse } from "./live";
 import { Settings } from "./settings";
+import { Tests } from "./tests";
 import { type Go, Today } from "./today";
 import { Dialogs, Toasts } from "./ui";
 
@@ -17,6 +18,7 @@ const PAGES: [string, string][] = [
   ["customers", "Customers"],
   ["coverage", "What Saarthi knows"],
   ["issues", "Website issues"],
+  ["tests", "Tests"],
   ["settings", "Settings"],
 ];
 
@@ -163,6 +165,7 @@ function Admin() {
         {page === "customers" ? <Customers call={callKey} tab={at.tab} onTab={onTab} /> : null}
         {page === "coverage" ? <Coverage call={callKey} tab={at.tab} onTab={onTab} /> : null}
         {page === "issues" ? <Issues call={callKey} tab={at.tab} onTab={onTab} /> : null}
+        {page === "tests" ? <Tests call={callKey} suite={at.tab} open={(id) => go("tests", id)} /> : null}
         {page === "settings" ? <Settings call={callKey} tab={at.tab} onTab={onTab} /> : null}
       </main>
       <Dialogs />

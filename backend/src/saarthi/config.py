@@ -44,17 +44,17 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 20.0
     llm_max_concurrency: int = 16
     bedrock_region: str = "ap-south-1"
-    # USD per 1M tokens, (input, output); used for cost-per-interaction estimates.
-    llm_prices: dict[str, tuple[float, float]] = Field(
+    # USD per 1M tokens: (input, output) or (input, output, cached input). Used for the spend cap and cost per question.
+    # OpenAI's from its published price list, standard tier: https://developers.openai.com/api/docs/pricing
+    llm_prices: dict[str, tuple[float, float] | tuple[float, float, float]] = Field(
         default_factory=lambda: {
             "openai/gpt-oss-120b": (0.10, 0.50),
             "openai/gpt-oss-20b": (0.075, 0.30),
             "llama-3.1-8b-instant": (0.05, 0.08),
             "gpt-luna": (0.10, 0.80),
-            "gpt-6-luna": (0.10, 0.80),
-            "gpt-5.6-luna": (0.10, 0.80),
-            "gpt-5.4-mini": (0.15, 0.60),
-            "gpt-5.4-nano": (0.05, 0.20),
+            "gpt-6-luna": (0.10, 0.50, 0.01),
+            "gpt-5.6-luna": (0.20, 1.20, 0.02),
+            "gpt-5.4-mini": (0.75, 4.50, 0.075),
         }
     )
 
@@ -125,6 +125,8 @@ class Settings(BaseSettings):
     crawl_rest_ratio: float = 1.0  # rest as long as each embedding batch took
     # Rebuild the whole index inside the API process: only for a machine no customer is using.
     crawl_full_in_api: bool = False
+    # Let the console's Tests page run the tests here: only on a test machine (they use CPU and the model key).
+    test_runs: bool = False
     # ---- PDFs ----
     pdf_enabled: bool = True
     pdf_max_mb: float = 60.0

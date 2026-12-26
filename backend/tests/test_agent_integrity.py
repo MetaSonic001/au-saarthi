@@ -1,7 +1,4 @@
-"""Wave 3B integrity tests: rate provenance gate, `calculate` traceability,
-derived-number verifier, single-shot self-repair loop, Hindi/Indian grouping,
-`should_run_agent` triggers, and fallback card rendering.
-"""
+"""Honest figures from the agent: every rate comes from AU's table, and every number in a sum can be traced to a source."""
 
 from __future__ import annotations
 

@@ -552,6 +552,36 @@ export function normaliseCalcKind(kind: string): "fd" | "rd" | "emi" | "savings"
   return "";
 }
 
+/** The same loan over a few tenures, at the amount and rate now on the sliders: what the answer's text does not list. */
+function LoanTenures({ amount, rate, months, years, lang }: { amount: number; rate: number; months: number; years: number[]; lang: Lang }) {
+  const rows = [...new Set([...years.map((y) => Math.round(y * 12)), months])].sort((a, b) => a - b);
+  return (
+    <div class="tbl-scroll">
+      <table class="cmp calc-cmp">
+        <thead>
+          <tr>
+            <th scope="col">{t("colPeriod", lang)}</th>
+            <th scope="col" class="num">{t("emiLbl", lang)}</th>
+            <th scope="col" class="num">{t("totalInterest", lang)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => {
+            const e = emiCalc(amount, rate, m);
+            return (
+              <tr key={m} class={m === months ? "on" : undefined}>
+                <td>{localizeTenure(m % 12 ? `${m} months` : `${m / 12} years`, lang)}</td>
+                <td class="num">{inr(e.emi)}</td>
+                <td class="num">{inr(e.totalInterest)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Generic structured calculator result card (`card.type === "calc_result"`). */
 export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang; onCite: (n: number) => void }) {
   const res = (card.data ?? {}) as CalcResult;
@@ -768,6 +798,10 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
   const schedule = live ? live.schedule : res.schedule ?? [];
   const ts = res.tax_and_safety;
   const ru = res.rate_used;
+  // A loan shows one main figure and a table of tenures; the answer already says the rest.
+  const given = (res.alternatives ?? []).flatMap((a) => (a.years ? [a.years] : []));
+  const startYears = Math.max(1, Math.round(Number(inter?.months ?? 12) / 12));
+  const tenures = given.length ? [...given, startYears] : (startYears >= 10 ? [-5, 0, 5] : [-2, -1, 0]).map((d) => startYears + d).filter((y) => y >= 1 && y <= 30);
 
   return (
     <div class="card calc calc-res" role="group" aria-label={calcText(res.title || card.title, lang)}>
@@ -801,7 +835,12 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
       ) : null}
 
       {/* Headline KPI tiles */}
-      {kpis.length ? (
+      {isEmi && kpis.length ? (
+        <div class="calc-main" aria-live="polite">
+          <span>{kpis[0].label}</span>
+          <b>{kpis[0].value}</b>
+        </div>
+      ) : kpis.length ? (
         <div class="calc-kpis" aria-live="polite">
           {kpis.map((k, i) => (
             <div key={i} class={i === 0 ? "kpi main" : "kpi"}>
@@ -824,7 +863,7 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
       ) : null}
 
       {/* Principal vs interest SVG donut */}
-      {showDonut ? (
+      {showDonut && !isEmi ? (
         <SplitDonut
           principal={splitPrincipal}
           interest={splitInterest}
@@ -874,6 +913,7 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
               <NumberSlider label={t("loanAmount", lang)} value={amount} min={10000} max={inter.max_amount ?? 100000000} step={10000} prefix="₹" showHint onChange={(v) => (setAmount(v), setDirty(true))} />
               <NumberSlider label={t("annualRate", lang)} value={rate} min={inter.rate_min ?? 0} max={inter.rate_max ?? 40} step={0.25} unit="%" onChange={(v) => (setRate(v), setDirty(true))} />
               <NumberSlider label={t("calcMonths", lang)} value={months} min={1} max={360} step={1} unit={t("monthsShort", lang)} onChange={(v) => (setMonths(v), setDirty(true))} />
+              <LoanTenures amount={amount} rate={rate} months={months} years={tenures} lang={lang} />
             </>
           ) : null}
           {isSav ? (
@@ -883,7 +923,7 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
       ) : null}
 
       {/* Alternatives: more to earn on a deposit, or the same loan at other rates and tenures */}
-      {res.alternatives?.length ? (
+      {res.alternatives?.length && !isEmi ? (
         <div class="calc-alt" role="note">
           <span class="tag">{t(res.alternatives.some((a) => a.gain != null) ? "earnMore" : "otherOptions", lang)}</span>
           {res.alternatives.map((alt, i) => (
@@ -899,7 +939,7 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
       ) : null}
 
       {/* Collapsible schedule / amortisation */}
-      <ScheduleTable rows={schedule} lang={lang} />
+      {isEmi ? null : <ScheduleTable rows={schedule} lang={lang} />}
 
       {/* RateUsed footer with citation chip */}
       {ru ? (
@@ -917,6 +957,11 @@ export function CalcResultCard({ card, lang, onCite }: { card: Card; lang: Lang;
           <ul>
             {res.assumptions.map((a, i) => (
               <li key={i}>{renderInline(calcText(stripSourceIds(a), lang))}</li>
+            ))}
+            {(isEmi ? res.alternatives ?? [] : []).filter((a) => !a.years).map((a) => (
+              <li key={a.label}>
+                {calcText(a.label, lang)}: {calcText(a.detail ?? "", lang)}
+              </li>
             ))}
           </ul>
         </details>

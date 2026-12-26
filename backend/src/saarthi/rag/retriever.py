@@ -308,9 +308,7 @@ class Retriever:
             )
         return out
 
-    _HI_STOP = frozenset(
-        "है हैं था थी थे का की के को से में पर और या लिए नहीं क्या कैसे कब कहाँ कितना कितनी कितने यह वह इस उस आप हम मैं मेरा मेरी मेरे".split()
-    )
+    _HI_STOP = frozenset("है हैं था थी थे का की के को से में पर और या लिए नहीं क्या कैसे कब कहाँ कितना कितनी कितने यह वह इस उस आप हम मैं मेरा मेरी मेरे".split())
 
     @classmethod
     def _lexical_terms(cls, text: str) -> set[str]:

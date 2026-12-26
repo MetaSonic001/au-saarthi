@@ -155,6 +155,46 @@ describe("CalcResultCard", () => {
   });
 });
 
+describe("Loan card", () => {
+  const data: any = {
+    calculator: "loan_options",
+    title: "Personal loan: EMI for ₹15,00,000",
+    inputs: { amount: 1500000, months: 36 },
+    rate_used: { value: 20.01, text: "20.01% p.a." },
+    summary: { emi: 55433, total_interest: 496000, total_payable: 1996000 },
+    alternatives: [
+      { label: "2 years", detail: "EMI ₹76,044/month", years: 2 },
+      { label: "4 years", detail: "EMI ₹45,319/month", years: 4 },
+      { label: "At 26.00% p.a.", detail: "EMI ₹60,436/month" },
+    ],
+    assumptions: ["Processing fee, GST and insurance are not included."],
+    interactive: { kind: "emi", amount: 1500000, months: 36, rate: 20.01 },
+  };
+  const draw = () => {
+    const el = document.createElement("div");
+    render(h(CalcResultCard, { card: { type: "calc_result", title: data.title, data }, lang: "en", onCite: () => undefined }), el);
+    return el;
+  };
+  it("shows one main figure and one row per tenure, with the customer's own marked", () => {
+    const el = draw();
+    expect(el.querySelector(".calc-main")?.textContent).toBe("Monthly EMI₹55,433");
+    expect(el.querySelectorAll(".kpi, svg.calc-donut, .calc-alt")).toHaveLength(0);
+    expect([...el.querySelectorAll(".calc-cmp tbody tr")].map((r) => r.querySelector("td")?.textContent)).toEqual(["2 years", "3 years", "4 years"]);
+    expect(el.querySelector(".calc-cmp tr.on")?.textContent).toContain("3 years");
+    expect(el.querySelector(".calc-assump")?.textContent).toContain("At 26.00% p.a.: EMI ₹60,436/month");
+  });
+  it("reworks the main figure and every row when the amount changes", async () => {
+    const el = draw();
+    const before = el.querySelector(".calc-cmp tr.on")?.textContent;
+    const slider = el.querySelector('input[type="range"]') as HTMLInputElement;
+    slider.value = "1000000";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    expect(el.querySelector(".calc-main b")?.textContent).not.toBe("₹55,433");
+    expect(el.querySelector(".calc-cmp tr.on")?.textContent).not.toBe(before);
+  });
+});
+
 describe("TableCard", () => {
   it("renders caption, highlight row, notes, and source footer with citation & effective date", () => {
     const data: TableCardData = {

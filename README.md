@@ -124,10 +124,16 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 
 ## Tests and benchmark
 
-Tests: `cd backend; uv run pytest -q` (268, offline) · `cd widget; npm test` (31).
+Tests: `cd backend; uv run pytest -q` (offline) · `cd widget; npm test`.
 Test 1 results: 327-question benchmark routing 0.945, hit@5 0.957, answer-decision F1 0.966;
 broad rate questions 10/10. Details: [docs/RESULTS.md](docs/RESULTS.md).
 Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).
+**Every test in one place:** the console's Tests page (`/admin`, then Tests) lists each set, what it checks, its files and every
+result with the question, the expected answer and what came back. To run them from the page, start the server on a test machine
+with `SAARTHI_TEST_RUNS=true`; a server for customers only shows saved results. From a terminal, with that server stopped:
+`uv run saarthi tests list`, `uv run saarthi tests run unit security`, and `uv run saarthi tests keep` to ship the newest results
+with the code.
+
 Language parity: `uv run saarthi eval --api http://127.0.0.1:8000 --dataset ../evals/parity.jsonl --gap 30`.
 Benchmark: `uv run saarthi eval --retrieval-only` or `uv run saarthi eval --api http://127.0.0.1:8000 --judge --gap 20`.
 Buttons and journeys: `uv run saarthi eval-conversion` (add `--api URL` for end to end) · `uv run saarthi eval-journeys`.

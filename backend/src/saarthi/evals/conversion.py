@@ -20,6 +20,7 @@ import json
 import re
 import time
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import median
@@ -105,13 +106,36 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-async def _offline(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+async def next_step_row(engine: Any, cfg: dict[str, Any], it: dict[str, Any]) -> dict[str, Any]:
+    """One labelled question through the router, search and the next-step layer, without an LLM call."""
     from saarthi.domain import Answer, AnswerStatus, Intent
     from saarthi.lang import detect_lang
-    from saarthi.rag.engine import AskRequest, Engine, Usage
+    from saarthi.rag.engine import AskRequest, Usage
     from saarthi.rag.router import route
-    from saarthi.runtime import build_runtime
     from saarthi.security import pii
+
+    t = time.perf_counter()
+    masked = pii.mask(it["question"])
+    q = masked.text.strip()
+    d = route(q, cfg)
+    sid = uuid.uuid4().hex
+    if d.intent != Intent.INFORMATION or (d.journey_only and engine._journeys_on(cfg)) or (masked.has_credentials and len(q) < 30):
+        ans = await engine.ask(AskRequest(question=it["question"], session_id=sid, channel="test"))  # no LLM on these paths
+    else:
+        lang = detect_lang(q)
+        sq, _, _, lang = await engine._understand(AskRequest(question=q), q, lang, [], Usage(), False)
+        chunks = await engine.retriever.search([sq, q] if sq.lower() != q.lower() else [sq], sq, k=engine.rt.settings.context_k)
+        urls = list(dict.fromkeys(c.chunk.url for c in chunks))[:3]
+        ans = Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text="", search_results=[{"url": u} for u in urls], search_query=sq)
+        engine._next_steps(ans, q, d, cfg, {"minor": True} if d.minor else {}, quiet=masked.has_credentials)
+    r = score(it, observe(ans.model_dump(mode="json")))
+    r["latency_ms"] = round((time.perf_counter() - t) * 1000, 1)
+    return r
+
+
+async def _offline(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from saarthi.rag.engine import Engine
+    from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
     engine = Engine(rt)
@@ -120,29 +144,10 @@ async def _offline(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     try:
         _, cfg = await rt.config.active()
         for it in items:
-            t = time.perf_counter()
-            masked = pii.mask(it["question"])
-            q = masked.text.strip()
-            d = route(q, cfg)
-            sid = uuid.uuid4().hex
-            if d.intent != Intent.INFORMATION or (d.journey_only and engine._journeys_on(cfg)) or (masked.has_credentials and len(q) < 30):
-                ans = await engine.ask(AskRequest(question=it["question"], session_id=sid, channel="test"))  # no LLM on these paths
-                seen = observe(ans.model_dump(mode="json"))
-            else:
-                lang = detect_lang(q)
-                sq, _, _, lang = await engine._understand(AskRequest(question=q), q, lang, [], Usage(), False)
-                chunks = await engine.retriever.search([sq, q] if sq.lower() != q.lower() else [sq], sq, k=rt.settings.context_k)
-                urls = list(dict.fromkeys(c.chunk.url for c in chunks))[:3]
-                ans = Answer(
-                    status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text="", search_results=[{"url": u} for u in urls], search_query=sq
-                )
-                engine._next_steps(ans, q, d, cfg, {"minor": True} if d.minor else {}, quiet=masked.has_credentials)
-                seen = observe(ans.model_dump(mode="json"))
-            r = score(it, seen)
-            r["latency_ms"] = round((time.perf_counter() - t) * 1000, 1)
+            r = await next_step_row(engine, cfg, it)
             rows.append(r)
             print(
-                f"{r['id']} {r['lang']:8s} {r['category']:12s} ok={r['ok']!s:5s} product={seen['product']} start={seen['start']} journey={seen['journey_card']}",
+                f"{r['id']} {r['lang']:8s} {r['category']:12s} ok={r['ok']!s:5s} product={r['product']} start={r['start']} journey={r['journey_card']}",
                 flush=True,
             )
     finally:
@@ -207,85 +212,86 @@ async def run_conversion(args: argparse.Namespace) -> int:
 _BEST = re.compile(r"\b(best for you|recommended for you|you should (buy|open|take))\b|आपके लिए सबसे अच्छा", re.I)
 
 
+async def journey_rows(engine: Any, cfg: dict[str, Any], langs: list[str]) -> AsyncIterator[dict[str, Any]]:
+    """Every answer path of every guided journey, in every language, checked against the live index."""
+    from saarthi.conversion import journeys as jr
+
+    hosts = {engine.rt.rules.canonical_host} | set(cfg.get("link_hosts", []))
+    for j in jr.journeys(cfg):
+        steps = j["steps"]
+        for combo in itertools.product(*[[str(o["id"]) for o in s["options"]] for s in steps]):
+            answers = dict(zip([s["id"] for s in steps], combo, strict=True))
+            for lang in langs:
+                t = time.perf_counter()
+                problems: list[str] = []
+                try:
+                    a = await engine.journey(j["id"], answers, lang, uuid.uuid4().hex)
+                except Exception as exc:
+                    yield {"journey": j["id"], "answers": answers, "lang": lang, "ok": False, "problems": [f"error: {exc!r}"], "latency_ms": None}
+                    continue
+                ms = (time.perf_counter() - t) * 1000
+                ad = a.model_dump(mode="json")
+                tiles = [it for c in ad["cards"] if c["type"] == "products" for it in c["data"]["items"]]
+                minor = jr.flags(j, answers)["minor"]
+                if not tiles:
+                    problems.append("no product")
+                # links: approved hosts only, tagged
+                links = [b["url"] for b in ad["actions"]] + [it[k]["url"] for it in tiles for k in ("start", "learn") if it.get(k)]
+                for u in links:
+                    if (urlsplit(u).hostname or "") not in hosts:
+                        problems.append(f"unapproved link {u}")
+                    if "utm_source=" not in u:
+                        problems.append(f"untagged link {u}")
+                # minors: no offers at all
+                if minor and (ad["actions"] or any(it.get("start") for it in tiles)):
+                    problems.append("offer shown to a minor")
+                if not minor and tiles and not any(it.get("start") for it in tiles) and not ad["actions"]:
+                    problems.append("no next step")
+                # every citation quote is on its page; calculators use the cited rate
+                cites = {c["n"]: c for c in ad["citations"]}
+                for c in ad["citations"]:
+                    chunks = await engine.pages.chunks(c["url"])
+                    if not any(s.id == c["sentence_id"] and s.text == c["quote"] for ch in chunks for s in ch.sentences):
+                        problems.append(f"citation {c['n']} not found on its page")
+                for card in ad["cards"]:
+                    if card["type"] in ("fd_calculator", "rd_calculator"):
+                        q = cites.get(card["data"]["citation_n"], {}).get("quote", "")
+                        if card["data"]["rate_text"] not in q:
+                            problems.append("calculator rate is not in the cited row")
+                    for item in card["data"].get("items", []) if card["type"] in ("checklist", "steps") else []:
+                        if item.get("cite") not in cites:
+                            problems.append("uncited checklist item")
+                for m in re.findall(r"\[(\d+)\]", ad["text"]):
+                    if int(m) not in cites:
+                        problems.append(f"text cites missing [{m}]")
+                if _BEST.search(ad["text"]):
+                    problems.append("advice wording")
+                calc_expected = any(o.get("calculator") for o in jr.matched_outcomes(j, answers))
+                has_calc = any(c["type"] in ("fd_calculator", "rd_calculator") for c in ad["cards"])
+                if calc_expected and not has_calc:
+                    problems.append("calculator missing (rate row not found)")
+                yield {
+                    "journey": j["id"],
+                    "answers": answers,
+                    "lang": lang,
+                    "ok": not problems,
+                    "problems": problems,
+                    "latency_ms": round(ms, 1),
+                    "products": [it["name"] for it in tiles],
+                    "cards": [c["type"] for c in ad["cards"]],
+                    "citations": len(ad["citations"]),
+                }
+
+
 async def run_journeys(args: argparse.Namespace) -> int:
     from saarthi.config import get_settings
-    from saarthi.conversion import journeys as jr
     from saarthi.rag.engine import Engine
     from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
-    engine = Engine(rt)
-    rows: list[dict[str, Any]] = []
     try:
         _, cfg = await rt.config.active()
-        hosts = {rt.rules.canonical_host} | set(cfg.get("link_hosts", []))
-        langs = args.lang.split(",") if args.lang else ["en", "hi", "hinglish"]
-        for j in jr.journeys(cfg):
-            steps = j["steps"]
-            for combo in itertools.product(*[[str(o["id"]) for o in s["options"]] for s in steps]):
-                answers = dict(zip([s["id"] for s in steps], combo, strict=True))
-                for lang in langs:
-                    t = time.perf_counter()
-                    problems: list[str] = []
-                    try:
-                        a = await engine.journey(j["id"], answers, lang, uuid.uuid4().hex)
-                    except Exception as exc:
-                        rows.append({"journey": j["id"], "answers": answers, "lang": lang, "ok": False, "problems": [f"error: {exc!r}"], "latency_ms": None})
-                        continue
-                    ms = (time.perf_counter() - t) * 1000
-                    ad = a.model_dump(mode="json")
-                    tiles = [it for c in ad["cards"] if c["type"] == "products" for it in c["data"]["items"]]
-                    minor = jr.flags(j, answers)["minor"]
-                    if not tiles:
-                        problems.append("no product")
-                    # links: approved hosts only, tagged
-                    links = [b["url"] for b in ad["actions"]] + [it[k]["url"] for it in tiles for k in ("start", "learn") if it.get(k)]
-                    for u in links:
-                        if (urlsplit(u).hostname or "") not in hosts:
-                            problems.append(f"unapproved link {u}")
-                        if "utm_source=" not in u:
-                            problems.append(f"untagged link {u}")
-                    # minors: no offers at all
-                    if minor and (ad["actions"] or any(it.get("start") for it in tiles)):
-                        problems.append("offer shown to a minor")
-                    if not minor and tiles and not any(it.get("start") for it in tiles) and not ad["actions"]:
-                        problems.append("no next step")
-                    # every citation quote is on its page; calculators use the cited rate
-                    cites = {c["n"]: c for c in ad["citations"]}
-                    for c in ad["citations"]:
-                        chunks = await engine.pages.chunks(c["url"])
-                        if not any(s.id == c["sentence_id"] and s.text == c["quote"] for ch in chunks for s in ch.sentences):
-                            problems.append(f"citation {c['n']} not found on its page")
-                    for card in ad["cards"]:
-                        if card["type"] in ("fd_calculator", "rd_calculator"):
-                            q = cites.get(card["data"]["citation_n"], {}).get("quote", "")
-                            if card["data"]["rate_text"] not in q:
-                                problems.append("calculator rate is not in the cited row")
-                        for item in card["data"].get("items", []) if card["type"] in ("checklist", "steps") else []:
-                            if item.get("cite") not in cites:
-                                problems.append("uncited checklist item")
-                    for m in re.findall(r"\[(\d+)\]", ad["text"]):
-                        if int(m) not in cites:
-                            problems.append(f"text cites missing [{m}]")
-                    if _BEST.search(ad["text"]):
-                        problems.append("advice wording")
-                    calc_expected = any(o.get("calculator") for o in jr.matched_outcomes(j, answers))
-                    has_calc = any(c["type"] in ("fd_calculator", "rd_calculator") for c in ad["cards"])
-                    if calc_expected and not has_calc:
-                        problems.append("calculator missing (rate row not found)")
-                    rows.append(
-                        {
-                            "journey": j["id"],
-                            "answers": answers,
-                            "lang": lang,
-                            "ok": not problems,
-                            "problems": problems,
-                            "latency_ms": round(ms, 1),
-                            "products": [it["name"] for it in tiles],
-                            "cards": [c["type"] for c in ad["cards"]],
-                            "citations": len(ad["citations"]),
-                        }
-                    )
+        rows = [r async for r in journey_rows(Engine(rt), cfg, args.lang.split(",") if args.lang else ["en", "hi", "hinglish"])]
     finally:
         await rt.aclose()
     lat = [r["latency_ms"] for r in rows if r["latency_ms"] is not None]

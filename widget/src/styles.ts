@@ -547,6 +547,8 @@ details.card.fold[open] > summary::after { transform: rotate(180deg); }
 .calc-num:focus-within { border-color: var(--sa-primary); }
 .calc-hint { grid-column: 1 / -1; justify-self: end; font-size: 11px; color: var(--sa-muted); font-weight: 500; }
 .card .calc-field input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--sa-primary); min-height: 20px; padding: 0; border: 0; background: none; }
+.calc-main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sa-line); color: var(--sa-muted); font-size: 12.5px; }
+.calc-main b { font-size: 22px; color: var(--sa-primary); font-variant-numeric: tabular-nums; }
 .calc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
 .calc-kpis .kpi { background: #ffffff; border: 1px solid var(--sa-line); border-radius: 10px; padding: 8px 9px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .calc-kpis .kpi.main { border-left: 3px solid var(--sa-primary); }

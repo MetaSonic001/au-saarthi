@@ -1,3 +1,5 @@
+"""The database address is built safely from its separate parts."""
+
 from saarthi.config import Settings
 
 

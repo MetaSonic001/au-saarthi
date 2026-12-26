@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from saarthi.api import admin, public
+from saarthi.api import tests as tests_api
 from saarthi.api.security import SecurityHeaders
 from saarthi.config import Settings, get_settings
 from saarthi.ingest.recheck import close_orphan_runs, recheck_radar
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
     )
     app.include_router(public.router)
     app.include_router(admin.router)
+    app.include_router(tests_api.router)
     app.include_router(admin.capture_router)
     app.include_router(admin.login_router)
 

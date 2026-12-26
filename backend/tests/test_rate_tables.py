@@ -1,4 +1,4 @@
-"""Tests for upgraded rate_tables.py: RD compounding default, yield keying, payout split, savings slabs, bulk FD."""
+"""Reading AU's rate tables: regular, payout, savings slabs, RD and bulk deposits."""
 
 from __future__ import annotations
 

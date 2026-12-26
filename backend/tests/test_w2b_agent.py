@@ -1,6 +1,4 @@
-"""Wave 2B tests: tool-calling AgentRunner, ToolGuard, per-sentence [T#] provenance,
-session slot follow-ups, clarification chips, feature flag OFF, and LLM provider tool calling.
-"""
+"""The agent's loop: calling tools, stopping on limits, and a source for every sentence."""
 
 from __future__ import annotations
 

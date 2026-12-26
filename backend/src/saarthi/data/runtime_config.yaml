@@ -237,6 +237,10 @@ actions:
     label: { en: "Go to AU's Personal Loan page", hi: "AU का पर्सनल लोन पेज देखें", hinglish: "AU ka Personal Loan page dekhein" }
     url: "https://www.au.bank.in/personal-banking/personal-loan"
     topics: [personal loan]
+  - id: loans
+    label: { en: "See the loans AU offers", hi: "AU के सभी लोन देखें", hinglish: "AU ke saare loans dekhein" }
+    url: "https://www.au.bank.in/personal-banking/loans"
+    topics: [education loan]
   - id: gold_loan
     label: { en: "Go to AU's Gold Loan page", hi: "AU का गोल्ड लोन पेज देखें", hinglish: "AU ka Gold Loan page dekhein" }
     url: "https://www.au.bank.in/personal-banking/gold-loan"
@@ -482,6 +486,11 @@ products:
     urls: ["/personal-loan"]
     start: apply_pl
     learn: personal_loan
+  education_loan: # AU publishes its charges but has no product page or online form for it
+    name: { en: "Education Loan", hi: "एजुकेशन लोन", hinglish: "Education Loan" }
+    match: ["\\b(education|student|study) loans?\\b", "(एजुकेशन|शिक्षा|स्टूडेंट) (लोन|ऋण)"]
+    urls: ["schedule-of-charges-education"]
+    learn: loans
   gold_loan:
     name: { en: "Gold Loan", hi: "गोल्ड लोन", hinglish: "Gold Loan" }
     match: ["\\bgold loans?\\b", "गोल्ड लोन|सोने पर"]
