@@ -36,6 +36,20 @@ function Legend({ c }: { c: Counts }) {
   );
 }
 
+/** Is everything indexed on this server, and is it being used? */
+export function IndexCheck({ index: i, use: u, ready }: { index: any; use: any; ready: number }) {
+  if (!i) return null;
+  return (
+    <p class={i.ok ? "quiet" : "error"} role={i.ok ? undefined : "alert"}>
+      {i.ok
+        ? `Search index complete: all ${num(i.expected)} passages are in it.`
+        : `Search index does not match: ${num(i.expected)} passages were read, ${num(i.found)} are in it. Import the data snapshot again.`}{" "}
+      {num(i.sheets)} product fact sheets loaded. Name and address finder {i.name_finder ? "on" : "off: only the masking rules are working"}.{" "}
+      {u.answers ? `In ${u.days} days, ${plural(u.answers, "answer")} quoted ${num(u.pages)} of ${num(ready)} ready pages.` : `No answers in the last ${u.days} days yet.`}
+    </p>
+  );
+}
+
 const LEFT_OUT: [string, string][] = [
   ["duplicate", "repeat another page"],
   ["empty", "empty on AU's site"],
@@ -194,6 +208,7 @@ function ProductPages({ call, id, onClose }: { call: Call; id: string; onClose: 
             <th>Page</th>
             <th>State</th>
             <th>Read by Saarthi</th>
+            <th>Quoted in answers</th>
           </tr>
         </thead>
         <tbody>
@@ -212,6 +227,7 @@ function ProductPages({ call, id, onClose }: { call: Call; id: string; onClose: 
                   {r.why ? <small class="quiet">{r.why}</small> : null}
                 </td>
                 <td>{r.read_at ? ago(r.read_at) : "–"}</td>
+                <td>{r.used ? num(r.used) : "–"}</td>
               </tr>
             ))}
           />
@@ -299,6 +315,7 @@ export function Coverage({ call, tab, onTab }: { call: Call; tab?: string; onTab
               Not counted, nothing to do: {LEFT_OUT.filter(([k]) => t.not_needed?.[k]).map(([k, what]) => `${num(t.not_needed[k])} ${what}`).join(", ")}.
             </p>
           ) : null}
+          <IndexCheck index={t.index} use={t.use} ready={t.counts.ready} />
           <div class="filters">
             <input type="search" placeholder="Find a product" aria-label="Find a product" value={find} onInput={(e) => setFind((e.target as HTMLInputElement).value)} />
             <label class="check">

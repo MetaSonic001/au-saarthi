@@ -10,7 +10,8 @@ pages, pages AU left empty and addresses AU answers with "not found" need no act
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from collections import Counter
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
@@ -18,11 +19,12 @@ from sqlalchemy import select
 
 from saarthi.agent import catalog
 from saarthi.ingest.update import check
-from saarthi.storage.db import Page
+from saarthi.storage.db import Interaction, Page
 
 if TYPE_CHECKING:
     from saarthi.runtime import Runtime
 
+USED_DAYS = 30
 STATES = ("ready", "update", "waiting", "problem")
 _OTHER = "other"
 _GONE = re.compile(r"HTTP (?:404|410)\b")
@@ -66,6 +68,28 @@ def page_state(url: str, status: str, error: str | None, chunks: int, changed: b
     return "problem", error or "no readable text on the page"
 
 
+async def _used(rt: Runtime) -> tuple[dict[str, int], int]:
+    """How many answers of the last weeks quoted each page, and how many answers quoted any."""
+    async with rt.db.session() as s:
+        rows = (await s.execute(select(Interaction.citations).where(Interaction.at >= datetime.now(UTC) - timedelta(days=USED_DAYS)))).scalars().all()
+    quoted = [set(r) for r in rows if r]
+    return dict(Counter(u for q in quoted for u in q)), len(quoted)
+
+
+async def _index(rt: Runtime, expected: int) -> dict[str, Any]:
+    """Whether this server holds what it should: every passage in the search index, the product sheets, the name finder."""
+    from saarthi.factsheets import store
+
+    found = await rt.vectors.count()
+    return {
+        "expected": expected,
+        "found": found,
+        "ok": found == expected,
+        "sheets": len(await store.all_sheets(rt)),
+        "name_finder": rt.pii is not None,
+    }
+
+
 async def coverage(rt: Runtime) -> dict[str, Any]:
     plan = await check(rt, live=False)
     changed = {e.url for e in plan.changed}
@@ -83,8 +107,13 @@ async def coverage(rt: Runtime) -> dict[str, Any]:
             continue
         state, why = page_state(url, status, error, chunks or 0, url in changed)
         pages[url] = {"url": url, "title": title or "", "state": state, "why": why, "read_at": crawled, "au_changed": lastmod, "passages": chunks or 0}
+    used, answers = await _used(rt)
+    for url, row in pages.items():
+        row["used"] = used.get(url, 0)
     for e in plan.new:
-        pages.setdefault(e.url, {"url": e.url, "title": "", "state": "waiting", "why": None, "read_at": None, "au_changed": e.lastmod, "passages": 0})
+        pages.setdefault(
+            e.url, {"url": e.url, "title": "", "state": "waiting", "why": None, "read_at": None, "au_changed": e.lastmod, "passages": 0, "used": 0}
+        )
 
     departments: dict[str, dict[str, Any]] = {}
     for d in catalog.tree():
@@ -113,6 +142,7 @@ async def coverage(rt: Runtime) -> dict[str, Any]:
             p["counts"] = count(p["pages"])
             newest: list[datetime] = [r["read_at"] for r in p["pages"] if r["read_at"]]
             p["read_at"] = max(newest) if newest else None
+            p["used"] = sum(r["used"] for r in p["pages"])
         if d["id"] == _OTHER:
             prods.sort(key=lambda p: -p["counts"]["total"])
         out.append({"id": d["id"], "name": d["name"], "products": prods, "counts": count([r for p in prods for r in p["pages"]])})
@@ -120,6 +150,8 @@ async def coverage(rt: Runtime) -> dict[str, Any]:
         "departments": out,
         "counts": count(list(pages.values())),
         "not_needed": quiet,
+        "use": {"days": USED_DAYS, "answers": answers, "pages": sum(r["used"] > 0 for r in pages.values())},
+        "index": await _index(rt, sum(r["passages"] for r in pages.values())),
         "on_site": plan.on_site,
         "site_map_read_at": plan.checked_at,
         "gone": plan.gone[:200],

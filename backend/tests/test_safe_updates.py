@@ -247,3 +247,22 @@ async def test_removing_a_page_does_not_scan_the_whole_index(indexed, monkeypatc
     assert await indexed.vectors.count() == before - mine and not await indexed.vectors.scroll_page(page_id(FD))
     await indexed.vectors.delete_pages([page_id(FD)])  # nothing left: nothing asked of the store
     assert len(seen) == 1
+
+
+async def test_coverage_says_whether_the_index_is_whole_and_which_pages_are_quoted(indexed) -> None:  # type: ignore[no-untyped-def]
+    """The console can tell a complete import from a partial one, and counts a page once per answer that quotes it."""
+    from saarthi.storage.db import Interaction
+
+    async with indexed.db.session() as s:
+        for i in range(2):
+            s.add(Interaction(id=f"u{i}", session_hash="h", lang="en", intent="fact", status="answered", question_masked="q", citations=[FD, FD]))
+        await s.commit()
+    tree = await coverage(indexed)
+    pages = [r for d in tree["departments"] for p in d["products"] for r in p["pages"]]
+    assert tree["use"]["answers"] == 2 and next(r for r in pages if r["url"] == FD)["used"] == 2
+    ix = tree["index"]
+    assert ix["ok"] and ix["found"] == ix["expected"] > 0 and ix["sheets"] > 0
+    async with indexed.db.session() as s:
+        (await s.execute(select(Page).where(Page.url == FD))).scalar_one().chunk_count += 5
+        await s.commit()
+    assert not (await coverage(indexed))["index"]["ok"]
