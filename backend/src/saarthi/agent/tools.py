@@ -154,6 +154,30 @@ class ToolContext:
     plan: list[dict[str, Any]] = field(default_factory=list)  # the calculation behind the last answer
     seen_calls: dict[str, ToolEvidence] = field(default_factory=dict)
     per_call_timeout_s: float = 5.0
+    term_given: bool = True  # False: the customer has not said how long the money can stay
+
+
+def _best_term(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], str]:
+    """The customer gave no time and the model picked a term AU pays less for: work out AU's best-paying term instead, and
+    say so. Done once, so a second call with a term the money really needs goes through."""
+    product = {"calc_fd": "fd", "calc_fd_payout": "fd", "calc_rd": "rd"}.get(name)
+    if ctx.term_given or not product or not isinstance(args.get("months"), (int, float)):
+        return args, ""
+    for tid in reversed(ctx.ledger.tool_order):
+        ev = ctx.ledger.tools[tid]
+        top = (ev.data or {}).get("highest_band")
+        if ev.tool == "lookup_rate" and not ev.error and top and ev.data.get("product") == product:
+            lo, hi = top["months"]
+            if lo - 1e-6 <= args["months"] <= hi + 1e-6:
+                return args, ""
+            ctx.term_given = True
+            fld = "quarterly_rate_pct" if name == "calc_fd_payout" else "rate_pct"
+            return (
+                {**args, "months": round(hi), fld: top["rate_pct"], "tenure_band": top["tenure"]},
+                f"The customer gave no time, so this is for {round(hi)} months, where AU pays most, not {args['months']:g}. "
+                f"Call again with {args['months']:g} only if they named that time or need it. ",
+            )
+    return args, ""
 
 
 def _question_rates(question: str) -> set[float]:
@@ -561,7 +585,12 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         vnums.add(float(better.rate))
     top = max(table.rows, key=lambda r: r.rate)
     if top.rate > row.rate:  # so that a customer who gave no time hears AU's best rate, not a term nobody asked for
-        data["highest_band"] = {"tenure": top.tenure, "rate_pct": top.rate, "source_id": ctx.ledger.add_source(top.sentence, top.chunk)}
+        data["highest_band"] = {
+            "tenure": top.tenure,
+            "rate_pct": top.rate,
+            "months": list(top.band),
+            "source_id": ctx.ledger.add_source(top.sentence, top.chunk),
+        }
         data["source_ids"].append(data["highest_band"]["source_id"])
         vnums.add(float(top.rate))
     card = None
@@ -608,6 +637,7 @@ async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence
 
 
 async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    args, note = _best_term(name, args, ctx)
     if name == "calc_fd_payout" and (args.get("payout") or "monthly") == "monthly" and (paid := _published_for(name, args, ctx.ledger, "monthly")):
         # AU prints the rate for monthly payouts, already lowered: use it as it is, never lower it a second time
         full = _published_for(name, args, ctx.ledger)
@@ -689,9 +719,10 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
         "tax_and_safety": res.tax_and_safety,
         "alternatives": res.alternatives,
         "source_ids": list(dict.fromkeys(backing_sids)),
+        **({"best_term": True} if note else {}),
     }
     summary_parts = [f"{k}={v}" for k, v in res.summary.items() if isinstance(v, (int, float, str))]
-    summary = f"{res.title}: " + ", ".join(summary_parts[:8])
+    summary = f"{note}{res.title}: " + ", ".join(summary_parts[:8])
     return ctx.ledger.add_tool(
         name,
         args,
@@ -765,6 +796,7 @@ async def execute_agent_tool(
             error="execution_error",
         )
 
-    if ev.error not in ("rate_not_grounded", "untraceable_number"):
+    # a term we put in place of the model's is not the answer to its own call: asked again, that one is worked out
+    if ev.error not in ("rate_not_grounded", "untraceable_number") and not ev.data.get("best_term"):
         ctx.seen_calls[checked.dedup_key] = ev
     return ev

@@ -1,5 +1,5 @@
 {
- "made_at": "2026-12-26T17:46:07+00:00",
+ "made_at": "2026-12-26T18:03:24+00:00",
  "sheets": [
   {
    "id": "fd",
@@ -5547,6 +5547,13 @@
      "url": "https://www.au.bank.in/personal-banking/personal-loan",
      "sentence_id": "9dbdf508b3ae0e286e14:3",
      "quote": "Combine multiple high-interest debts into one personal loan, at a lower, more manageable rate"
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Overdue interest: 3% per month on the outstanding amount.",
+     "url": "https://www.au.bank.in/personal-banking/personal-loan",
+     "sentence_id": "ba9574403e778e19a732:5",
+     "quote": "Overdue interest: 3% per month on the outstanding amount"
     }
    ],
    "pages": {
@@ -5897,6 +5904,13 @@
      "url": "https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/new-commercial-car-loan",
      "sentence_id": "acdb068657aa13dbd266:3",
      "quote": "In addition, the Bank will charge some amount which can be 5% of outstanding principal if foreclosed within 12 months of the date of disbursement, and 3% of outstanding principal if foreclosed after 12 months from the date of disbursement of the loan."
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Overdue interest charges: 3% per month on outstanding amount",
+     "url": "https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/new-commercial-car-loan",
+     "sentence_id": "5fdbfe2a9b3e7d73d38a:5",
+     "quote": "Overdue interest charges- 3% per month on outstanding amount"
     }
    ],
    "pages": {
@@ -6225,6 +6239,13 @@
      "url": "https://www.au.bank.in/business-banking/vehicle-loan/car-loan/used-commercial-car-loans",
      "sentence_id": "289edf32040aa1ed6d15:2",
      "quote": "Associations with used car dealers, valuers, and RTO agents to ease the process and fulfil refinance needs"
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Penal charge on installment default: Rs 0.65 per Rs 1000 (or every part thereof) daily on overdue installment.",
+     "url": "https://www.au.bank.in/business-banking/vehicle-loan/car-loan/used-commercial-car-loans",
+     "sentence_id": "e1b047ae64c7b791cc2f:5",
+     "quote": "Penal Charges on installment default | Rs 0.65 per Rs 1000 (or every part thereof) will be charged daily on overdue installment"
     }
    ],
    "pages": {
@@ -6535,6 +6556,13 @@
      "url": "https://www.au.bank.in/personal-banking/vehicle-loan/construction-equipment-loan/used-construction-equipment-loan",
      "sentence_id": "75c7bdb6de84878b1fbb:7",
      "quote": "We offer this facility for various equipments including"
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Overdue interest charges: 3% per month on outstanding amount.",
+     "url": "https://www.au.bank.in/personal-banking/vehicle-loan/construction-equipment-loan/used-construction-equipment-loan",
+     "sentence_id": "c6bc86bdabeb73ae0306:8",
+     "quote": "3% per month on outstanding amount"
     }
    ],
    "pages": {
@@ -6616,6 +6644,13 @@
      "url": "https://www.au.bank.in/personal-banking/vehicle-loan/used-commercial-vehicle-loans",
      "sentence_id": "7d2fdb63529b241aa0de:7",
      "quote": "Prepayment/Fore-closure charges | 4% of Balance amount, if paid after 12 months"
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Penal charges: Rs 0.65 per Rs 1000 (or every part thereof) daily on overdue installment",
+     "url": "https://www.au.bank.in/personal-banking/vehicle-loan/used-commercial-vehicle-loans",
+     "sentence_id": "7d2fdb63529b241aa0de:5",
+     "quote": "Penal Charges on installment default | Rs 0.65 per Rs 1000 (or every part thereof) will be charged daily on overdue installment"
     }
    ],
    "pages": {
@@ -6727,6 +6762,13 @@
      "url": "https://www.au.bank.in/business-banking/vehicle-loan/commercial-vehicle-loan/new-commercial-vehicle-loan",
      "sentence_id": "f98c6298a1fc33a776e8:1",
      "quote": "No cancellation fee is charged by the Bank before disbursement of the loan amount."
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Overdue interest charges: 3% per month on outstanding amount",
+     "url": "https://www.au.bank.in/business-banking/vehicle-loan/commercial-vehicle-loan/new-commercial-vehicle-loan",
+     "sentence_id": "3ae6f054ea165168da88:5",
+     "quote": "Overdue interest charges- 3% per month on outstanding amount"
     }
    ],
    "pages": {
@@ -6834,6 +6876,13 @@
      "url": "https://www.au.bank.in/business-banking/vehicle-loan/tractor-loan/new-tractor-loan",
      "sentence_id": "51aea026aba3cd9afaf9:1",
      "quote": "Loan Processing Charges – New Vehicles | Up to 2% of Loan Amount"
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Penal charges of Rs 0.65 per Rs 1000 (or every part thereof) daily on overdue installment",
+     "url": "https://www.au.bank.in/business-banking/vehicle-loan/tractor-loan/new-tractor-loan",
+     "sentence_id": "51aea026aba3cd9afaf9:5",
+     "quote": "Penal Charges on installment default | Rs 0.65 per Rs 1000 (or every part thereof) will be charged daily on overdue installment"
     }
    ],
    "pages": {
@@ -6910,6 +6959,13 @@
      "url": "https://www.au.bank.in/business-banking/vehicle-loan/tractor-loan/used-tractor-loan",
      "sentence_id": "0ce1c5095169d888f007:1",
      "quote": "Customised EMI structures based on your needs and seasonal nature of your business"
+    },
+    {
+     "attribute": "late_payment",
+     "value": "Penal charges of Rs 0.65 per Rs 1000 (or every part thereof) daily on overdue instalment.",
+     "url": "https://www.au.bank.in/business-banking/vehicle-loan/tractor-loan/used-tractor-loan",
+     "sentence_id": "aad0d514c207771a4bcf:5",
+     "quote": "Penal Charges on installment default | Rs 0.65 per Rs 1000 (or every part thereof) will be charged daily on overdue installment"
     }
    ],
    "pages": {

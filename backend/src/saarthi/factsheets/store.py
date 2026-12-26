@@ -37,7 +37,7 @@ ATTRIBUTES: dict[str, tuple[str, ...]] = {
     "card": ("joining_fee", "annual_fee", "fee_waiver", "forex_markup", "rewards", "lounge", "fuel", "milestone", "insurance", "offers", "eligibility", "secured_by"),
     "account": ("minimum_balance", "eligibility", "debit_card", "free_transactions", "charges", "lounge", "insurance", "benefits"),
     "deposit": ("minimum_amount", "tenure", "eligibility", "payout", "withdrawal", "tax", "benefits"),
-    "loan": ("purpose", "amount", "tenure", "eligibility", "documents", "processing_fee", "prepayment", "share_of_value", "benefits"),
+    "loan": ("purpose", "amount", "tenure", "eligibility", "documents", "processing_fee", "prepayment", "late_payment", "share_of_value", "benefits"),
     "protect": ("purpose", "cover", "eligibility", "premium", "benefits", "provider"),
     "invest": ("purpose", "minimum_amount", "eligibility", "charges", "tax", "benefits"),
     "service": ("purpose", "charges", "limits", "eligibility", "benefits"),

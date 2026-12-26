@@ -935,8 +935,12 @@ class Engine:
         by_words = ag.should_run_agent(question, search_query, is_slot_followup=is_slot_fu)
         need = want.need if want else ""
         # "I live in the USA... can AU help me with this?": a situation to advise on, however the model labelled it
+        # "What if I miss an EMI?": the answer differs from loan to loan and they named none, so all of them are compared
+        # instead of quoting whichever loan's page came up first.
+        any_of = want.area if want and want.area in ("loans", "cards") and need in ("fact", "howto") else ""
         use_agent = (
             continuing
+            or bool(any_of and not any(p.area == any_of for p in catalog.find(f"{search_query} {question}")))
             or bool(reply_in)
             or budget
             or (bool(note) and want is not None)

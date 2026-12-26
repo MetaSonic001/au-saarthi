@@ -300,3 +300,45 @@ async def test_every_card_shows_its_foreign_markup_whatever_words_were_asked(mon
     got: Any = await bank_tools._list_products(bank_tools.ListProductsInput(kind="credit card", need="international lounge"), ctx)  # type: ignore[arg-type]
     shown = [x.split(":")[0] for x in got["items"][0]["facts"]]
     assert "forex_markup" in shown and len(set(shown[:4])) == 4
+
+
+def _looked_up(rows: list[tuple[str, float, float, float]], variant: str) -> Any:
+    from saarthi.agent.ledger import EvidenceLedger
+    from saarthi.agent.tools import ToolContext
+
+    ledger = EvidenceLedger()
+    top = max(rows, key=lambda r: r[3])
+    data = {
+        "product": "fd",
+        "category": "regular",
+        "variant": variant,
+        "table_rows": [{"tenure": t, "months": [lo, hi], "rate": r} for t, lo, hi, r in rows],
+        "highest_band": {"tenure": top[0], "rate_pct": top[3], "months": [top[1], top[2]], "source_id": "S1"},
+    }
+    ledger.add_tool("lookup_rate", {}, "", data=data, verified_numbers={r[3] for r in rows})
+    return ToolContext(reader=None, retriever=None, cfg=default_config(), ledger=ledger, question="earn from my 15 lakh")  # type: ignore[arg-type]
+
+
+async def test_a_term_nobody_asked_for_is_worked_out_at_the_best_paying_one() -> None:
+    """No time given and the model picks 10 years: AU's best-paying term is used and said, in the same step. A second call, or a
+    time the customer did give, is left alone."""
+    from saarthi.agent.tools import _run_calc_tool
+
+    rows = [("24 Months 1 Day to 30 Months", 24.03, 30.0, 7.55), ("60 Months to 120 Months", 60.0, 120.0, 6.71)]
+    ask = {"principal": 1_500_000, "months": 120, "quarterly_rate_pct": 6.71, "payout": "monthly", "category": "regular"}
+    ctx = _looked_up(rows, "monthly")
+    ctx.term_given = False
+    ev = await _run_calc_tool("calc_fd_payout", ask, ctx)
+    assert not ev.error and "gave no time" in ev.summary and "9437.5" in ev.summary and "30 months" in ev.summary
+    again = await _run_calc_tool("calc_fd_payout", ask, ctx)
+    assert not again.error and "gave no time" not in again.summary and "120 months" in again.summary
+    told = await _run_calc_tool("calc_fd_payout", ask, _looked_up(rows, "monthly"))
+    assert "120 months" in told.summary and "gave no time" not in told.summary
+
+
+def test_a_term_is_read_with_a_hyphen_too() -> None:
+    """The English search query says "one-year" for a question asked in Tamil: that customer did give a time."""
+    from saarthi.agent.state import extract_slots_from_text
+
+    assert extract_slots_from_text("fixed deposit interest rates for a one-year tenure").tenure_months == 12
+    assert extract_slots_from_text("I want to earn from my 15 lakh").tenure_months is None

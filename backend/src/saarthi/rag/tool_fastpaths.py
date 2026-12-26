@@ -71,7 +71,9 @@ _WORD_NUMBERS = {
     "बीस": 20,
 }
 _WORD_TENURE = re.compile(
-    r"(?<![\w\u0900-\u097f])(" + "|".join(_WORD_NUMBERS.keys()) + r")\s+(years?|yrs?|saal|months?|mos?|mahine|mahina|साल|वर्ष|महीने|महीना)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])("
+    + "|".join(_WORD_NUMBERS.keys())
+    + r")[\s-]+(years?|yrs?|saal|months?|mos?|mahine|mahina|साल|वर्ष|महीने|महीना)(?![\w\u0900-\u097f])",
     re.I,
 )
 _HALF_YEAR = re.compile(r"\b(half\s+a?\s*year|six\s+months|6\s+months|dedh\s+saal|1\.5\s+years?)\b", re.I)

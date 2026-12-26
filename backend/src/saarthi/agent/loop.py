@@ -13,6 +13,7 @@ import structlog
 
 from saarthi.agent.bank_tools import customer_figures, same_tenure, stems
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
+from saarthi.agent.state import extract_slots_from_text
 from saarthi.agent.tools import ToolContext, agent_tool_schemas, build_tool_guard, execute_agent_tool
 from saarthi.conversion import journeys as jr
 from saarthi.domain import Answer, AnswerStatus, Card, Intent, Lang
@@ -571,9 +572,11 @@ class AgentRunner:
             plan=list(plan or []),
             extra_urls=list(extra_urls or []),
             per_call_timeout_s=self.per_call_timeout_s,
+            # the English search query too: "ஒரு வருடத்தில்" is a year there
+            term_given=bool(plan) or any(extract_slots_from_text(t).tenure_months for t in (question, search_query, customer_text) if t),
         )
         outcome = AgentOutcome()
-        repairs_done = 0
+        repairs_done, told = 0, False
         fallback: Answer | None = None  # the first try without its failing line, should the second try fail too
 
         for step in range(self.max_steps):
@@ -653,6 +656,15 @@ class AgentRunner:
                 spent = repairs_done >= 1 or time.monotonic() - t0 > self.total_timeout_s * 0.6  # no time for another try: keep what is right
                 ans, problems = self._finalize_with_problems(res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx), salvage=spent)
                 if ans is not None:
+                    done = next((t for t in reversed(ledger.tool_order) if ledger.tools[t].calc_result is not None), None)
+                    if not told and done and "[T" not in said and NOT_STATED.search(said):
+                        # "I can't confirm the amount", with the amount worked out one step earlier: ask for it once
+                        told, fallback = True, fallback or ans
+                        messages.append({"role": "assistant", "content": said})
+                        messages.append(
+                            {"role": "user", "content": f"[{done}] has the figure you say you cannot give. Write the whole answer as new, with it."}
+                        )
+                        continue
                     outcome.answer = ans
                     return outcome
                 # One bounded self-repair turn when verification fails and steps/time remain.

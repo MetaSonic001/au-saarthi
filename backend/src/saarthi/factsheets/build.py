@@ -202,6 +202,14 @@ async def build(rt: Runtime, *, only: str = "", force: bool = False, ship: bool 
         rt._sheets = (0.0, [])  # type: ignore[attr-defined]
         if ship:
             SHIPPED.write_text(body + "\n", encoding="utf-8")
-    out = {"products": len(got), "made": made, "kept": kept, "facts": sum(len(s.facts) for s in got), "failed": failed}
+    now = {s.url for s in got}
+    out = {
+        "products": len(got),
+        "gone": [s.name for u, s in have.items() if u not in now],
+        "made": made,
+        "kept": kept,
+        "facts": sum(len(s.facts) for s in got),
+        "failed": failed,
+    }
     log.info("factsheets.built", **out)
     return out
