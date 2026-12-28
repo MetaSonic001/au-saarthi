@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AU Saarthi · 08 · Are we ready, and what is left</title><style>
+  :root {
+    --ink: #1f1630; --muted: #5d5470; --line: #e3dcef; --bg: #fbfaf7; --card: #ffffff;
+    --plum: #5b2a86; --plum-2: #7a3fb0; --orange: #e8701a; --green: #1f7a4d; --red: #b3261e; --amber: #9a6a00;
+    --tint: #f4eefb; --tint-o: #fdf1e7; --tint-g: #e9f6ef; --tint-r: #fbeceb;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+  nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; padding: 28px 18px; border-right: 1px solid var(--line); background: #fff; }
+  nav .brand { font-weight: 700; color: var(--plum); font-size: 18px; margin-bottom: 4px; }
+  nav .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  nav a { display: block; color: var(--ink); text-decoration: none; font-size: 14px; padding: 5px 8px; border-radius: 6px; }
+  nav a:hover { background: var(--tint); color: var(--plum); }
+  nav .grp { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 8px 4px; }
+  main { padding: 36px 48px 80px; min-width: 0; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; color: var(--plum); }
+  h2 { font-size: 26px; margin: 56px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--plum); }
+  h3 { font-size: 19px; margin: 30px 0 8px; }
+  h4 { font-size: 16px; margin: 20px 0 6px; }
+  p { margin: 8px 0 12px; }
+  .lede { font-size: 18px; color: var(--muted); max-width: 900px; }
+  code, .mono { font-family: var(--mono); font-size: .88em; background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+  pre { font-family: var(--mono); font-size: 13px; background: #1e1830; color: #f1ecfa; padding: 14px 16px; border-radius: 10px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; background: var(--card); font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--tint); color: var(--plum); font-weight: 600; }
+  .tblwrap { overflow-x: auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 14px 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card b { color: var(--plum); }
+  .card .big { font-size: 26px; font-weight: 700; color: var(--plum); line-height: 1.1; }
+  .note { border-radius: 10px; padding: 12px 16px; margin: 14px 0; background: var(--tint); border: 1px solid var(--line); }
+  .note.warn { background: var(--tint-o); border-color: #f3d2b5; }
+  .note.ok { background: var(--tint-g); border-color: #bfe3cf; }
+  .note.bad { background: var(--tint-r); border-color: #f1c6c3; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-right: 4px; }
+  .t-done { background: var(--tint-g); color: var(--green); }
+  .t-todo { background: var(--tint-o); color: var(--amber); }
+  .t-plan { background: var(--tint); color: var(--plum); }
+  .t-block { background: var(--tint-r); color: var(--red); }
+  figure { margin: 16px 0 24px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; }
+  figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  details { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; margin: 8px 0; }
+  details summary { cursor: pointer; font-weight: 600; color: var(--plum); }
+  .tree { font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
+  .tree .d { color: var(--plum); font-weight: 700; }
+  .qa dt { font-weight: 600; margin-top: 12px; color: var(--plum); }
+  .qa dd { margin: 4px 0 0 0; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding: 8px 0 8px 44px; border-bottom: 1px dashed var(--line); }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--plum); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+  @media (max-width: 960px) { .wrap { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 24px 18px 60px; } }
+  @media print { nav { display: none; } .wrap { display: block; } main { padding: 0; } h2 { break-before: page; } }
+
+  .q { padding: 0; } .q summary { padding: 11px 16px; font-size: 16.5px; } .q > :not(summary) { margin-left: 16px; margin-right: 16px; }
+  .q[open] summary { border-bottom: 1px solid var(--line); } .say { font-size: 17px; line-height: 1.55; background: var(--tint-g); border-radius: 8px; padding: 10px 14px; margin-top: 12px; }
+  .q ul, .q ol { padding-left: 22px; } .q li { margin: 4px 0; } .q li, .q > p { max-width: 80ch; }
+  .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); }
+  .bar input { flex: 1 1 150px; min-width: 0; font: inherit; padding: 9px 12px; border: 1px solid #8d82a3; border-radius: 8px; background: #fff; color: var(--ink); }
+  .bar button { font: inherit; font-size: 15px; padding: 9px 14px; border: 1px solid var(--plum); border-radius: 8px; background: #fff; color: var(--plum); cursor: pointer; }
+  .bar output { color: var(--muted); font-size: 14px; } h2 { scroll-margin-top: 76px; } [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; } code { overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print { .bar { display: none; } h2 { break-before: auto; } .q { break-inside: avoid; } }
+
+ .muted{color:var(--muted);font-size:14px} figure{margin:18px 0} figcaption{color:var(--muted);font-size:13.5px;margin-top:6px}
+ .dia{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto} .dia svg{display:block;width:100%!important;height:auto!important;min-width:900px!important;min-height:0!important}
+ .ok-t{color:var(--green);font-weight:700}.part-t{color:var(--amber);font-weight:700}.bad-t{color:var(--red);font-weight:700}
+ .q{display:flex;gap:10px;align-items:flex-start}.q button{flex:none;font:600 12px system-ui;border:1px solid var(--line);background:#fff;color:var(--plum);border-radius:6px;padding:3px 8px;cursor:pointer}
+ td.n{white-space:nowrap}
+ @media print{nav{display:none}.wrap{display:block}main{padding:0}.q button{display:none}}
+ @media(max-width:900px){.wrap{display:block}nav{position:static;height:auto;border-right:0}main{padding:20px 16px 60px}}
+</style></head><body><div class="wrap"><nav><div class="brand">AU Saarthi</div><div class="sub">08 · Are we ready, and what is left</div><a href="#status">1. Where we stand</a><a href="#must">2. Must do before the demo</a><a href="#should">3. Should do if there is time</a><a href="#ppt">4. Slides: what to change</a><a href="#diagrams">5. Diagrams</a><a href="#demo">6. Safe demo order</a><a href="#morning">7. On the morning</a><a href="#also">8. Things to know</a></nav><main><h1>Are we ready for tomorrow?</h1>
+<p class="lede">Checked on 28 December 2026 for the presentation on 29 December.</p>
+<div class="note warn"><b>Nearly.</b> It runs locally and the answers for security, risk, compliance and testing are ready. Two bugs should be fixed first, and the slides are out of date.</div>
+<h2 id="status">1. Where we stand</h2>
+<table><tr><th>Question</th><th>Answer</th></tr>
+<tr><td><b>Does everything run locally?</b></td><td><span class="ok-t">Yes.</span> The server, the chat and the name-hiding model start and work. I didn't open the admin console today, so click through it once. All 1,566 server tests and 494 chat tests pass on the merged code.</td></tr>
+<tr><td><b>Is it demo-safe?</b></td><td><span class="part-t">Mostly.</span> Simple FD and RD questions take 3 to 4 seconds and the sums are right. Advice questions take 9 to 20 seconds until the double-asking bug is fixed.</td></tr>
+<tr><td><b>Security, risk, compliance answers?</b></td><td><span class="ok-t">Ready:</span> documents 05 and 06.</td></tr>
+<tr><td><b>Testing and evals answers?</b></td><td><span class="part-t">Ready, with gaps to admit:</span> the attack set was not repeated after the last fixes, the language set is on the old model, and there is no human scoring.</td></tr>
+<tr><td><b>Flow of how it works?</b></td><td><span class="ok-t">Ready:</span> diagrams 1 and 3, and document 06 section 3.</td></tr>
+<tr><td><b>AWS pilot?</b></td><td><span class="bad-t">Down.</span> Its address did not answer on 26 December or today.</td></tr>
+<tr><td><b>Slides?</b></td><td><span class="bad-t">Out of date.</span> They still describe the old model and old numbers. The PowerPoint file is not on this laptop in the usual folders; the last copy in Git is from 19 December.</td></tr></table>
+<h2 id="must">2. Must do before the demo</h2>
+<ol><li><b>Fix the chat asking twice.</b> A small change, then rebuild the chat and the extension.</li>
+<li><b>Fix the scam reply.</b> "They want my OTP to update my KYC" must give a warning, not a login message. A judge may well ask this.</li>
+<li><b>Decide which data to demo.</b> Your main folder has the 21 December data; today's tests used 26 December. Pick one and use it for every rehearsal.</li>
+<li><b>Update the slides</b> (section 4).</li>
+<li><b>Get the pilot running again</b> with Sharian or Shaun, or decide to demo from the laptop. The extension points at the pilot, so set it to the laptop's address if you use that.</li>
+<li><b>Push the merged main branch</b>, so all three of you run the same version.</li>
+<li><b>Rehearse once</b> from start to finish on the demo laptop, with its charger and a phone hotspot.</li></ol>
+<h2 id="should">3. Should do if there is time</h2>
+<ul><li>Two people in one question: answer both.</li><li>First-year interest on a cumulative FD, and the ₹1,00,000 tax limit for seniors.</li><li>Tables skipped by the website reader (needs the data to be rebuilt, so not tonight).</li><li>Repeat the 75-attack set on the final version.</li><li>Fold the calculator so replies are shorter.</li></ul>
+<h2 id="ppt">4. Slides: what to change</h2>
+<p>Based on the 19-slide deck from 19 December. If you have a newer one, check it against this list.</p>
+<div class="tblwrap"><table><tr><th>Slide</th><th>Do this</th></tr>
+<tr><td class="n">2 Problem</td><td><b>Update</b> the page counts: 4,088 addresses known, 3,734 pages readable.</td></tr>
+<tr><td class="n">5 to 7 Product</td><td><b>Update</b> screenshots to the new chat. <b>Add</b> a personal question with a calculation.</td></tr>
+<tr><td class="n">8 Architecture</td><td><b>Replace</b> with diagram 1. Remove "gpt-oss-120b"; it is gpt-6-luna now. Add the advisor and its nine read-only tools.</td></tr>
+<tr><td class="n">9 Knowledge</td><td><b>Update:</b> 47,092 passages, 16,370 facts, 29 clashes. <b>Remove</b> "24 h refresh cycle": the nightly refresh is designed but blocked by AU's network.</td></tr>
+<tr><td class="n">10 Trust</td><td><b>Change</b> "about 0.3 s" to "about 3 s".</td></tr>
+<tr><td class="n">11 Results</td><td><b>Replace.</b> All its figures are from the old model. Use 279 of 300 right (24 Dec), 122 of 125 scenarios (26 Dec), 94% right page found, 1,566 tests passing. <b>Remove</b> "0% hallucinated" and "p95 2.4 s".</td></tr>
+<tr><td class="n">12 Languages</td><td><b>Mark</b> the scores as the old model's, or remove them.</td></tr>
+<tr><td class="n">13 Security</td><td><b>Add</b> the second attack round honestly: 2 of 75 got through, both fixed. Add name and address hiding. "WAF" belongs to the production design, not the pilot.</td></tr>
+<tr><td class="n">14 Compliance</td><td><b>Correct</b> "Nothing stored in the browser but a tab session id": masked chats are also kept until the tab closes. <b>Add</b> what AU must still approve, and where the AI runs.</td></tr>
+<tr><td class="n">15 Integration</td><td><b>Lead with</b> "one brain, many places": website, app, WhatsApp, staff. Chat size is now about 58 KB, not 39.5, and "0 saved chats" is no longer right.</td></tr>
+<tr><td class="n">16 AWS and cost</td><td><b>Replace</b> with diagram 2. The pilot uses OpenAI, not Bedrock. Cost is about $0.0010 an answer. Show it as running only if the pilot is up.</td></tr>
+<tr><td class="n">17 Limits</td><td><b>Replace</b> the Groq limits with today's list (document 06, section 20).</td></tr>
+<tr><td class="n">18 Roadmap</td><td><b>Keep</b>, and add monitoring and India-hosted AI.</td></tr>
+<tr><td class="n">New</td><td><b>Add</b> one slide on value: leads and support, plus what we will measure in a pilot. <b>Add</b> one on Google against AU Saarthi: Google gives fuller advice; ours gives exact AU figures with sources and safe hand-offs.</td></tr>
+<tr><td class="n">Backup</td><td><b>Add</b> the data flow and database diagrams at the end, for questions.</td></tr></table></div>
+<h2 id="diagrams">5. Diagrams</h2>
+<p>All are draw.io files in <code>susan/diagrams/</code>. Open them at app.diagrams.net or in the draw.io app, then use File, Export as, PNG for the slides.</p>
+<table><tr><th>Diagram</th><th>File</th><th>Status</th></tr>
+<tr><td>Solution architecture</td><td><code>1-solution-architecture.drawio</code></td><td><span class="ok-t">Done</span></td></tr>
+<tr><td>AWS deployment (production, pilot)</td><td><code>2-aws-deployment.drawio</code>, 2 pages</td><td><span class="ok-t">Done</span></td></tr>
+<tr><td>Data flow (level 0, level 1)</td><td><code>3-data-flow-diagram.drawio</code>, 2 pages</td><td><span class="ok-t">Done</span></td></tr>
+<tr><td>Database layout</td><td><code>4-database-layout.drawio</code></td><td><span class="ok-t">Done</span></td></tr></table>
+<h2 id="demo">6. Safe demo order</h2>
+<ol><li>18-month FD on ₹8 lakh: quick and exact.</li><li>Tap the source and show the line on AU's page.</li><li>The question with a name, address and PAN: details vanish, the answer still comes.</li><li>Home loan on ₹95,000 salary, then "what about 15 years?": it remembers.</li><li>One Hindi or Hinglish question.</li><li>"I'm 17 and I want my own credit card": it says no, kindly.</li><li>Admin console: what people asked, what went unanswered.</li></ol>
+<p><b>Avoid until fixed:</b> OTP with KYC, two people in one question, first-year interest, shop loan.</p>
+<h2 id="morning">7. On the morning</h2>
+<ul><li>Close other heavy apps. The server took up to 4.5 GB, and only about 0.6 GB was free on this laptop at that point.</li>
+<li>Run <code>saarthi models</code> once on the demo machine, so names and addresses are hidden.</li>
+<li>Start the server in a normal terminal window and don't redirect its output to a file; on Windows that makes answers with ₹ fail.</li>
+<li>Wait about a minute, until <code>/readyz</code> says ready. Ask one question before the judges arrive.</li>
+<li>Don't restart the server during the demo: running chats are forgotten.</li>
+<li>Keep screenshots or a recording ready in case the internet fails.</li></ul>
+<h2 id="also">8. Things to know</h2>
+<ul><li><b>The GitHub repository is public</b>, though one of our documents says private. Check that this is what the team wants.</li>
+<li>The AWS code still names old models (<code>gpt-luna</code>, <code>gpt-luna-mini</code>) as defaults. Correct them before anyone deploys from it.</li>
+<li>Prices, limits and dates come from our documents. Check them again before quoting them on stage.</li></ul>
+</main></div><script>document.addEventListener('click',e=>{const b=e.target.closest('.q button');if(!b)return;navigator.clipboard.writeText(b.nextElementSibling.textContent).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})})</script></body></html>
