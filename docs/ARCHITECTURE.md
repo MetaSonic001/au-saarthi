@@ -7,10 +7,10 @@ source sentence on the page, and ends with an approved official next step. It ne
 ## Design principles
 
 1. **Grounded or silent.** Every answer is built from retrieved sentences. Every number in an answer must
-   appear verbatim in a cited sentence (number check). If verification fails twice, the user gets
+   appear verbatim in a cited sentence (number check). If nothing passes the checks, the user gets
    "I couldn't find this reliably" plus the right official page — never a guess.
-2. **Verify before showing.** Answers are generated in full, verified, then sent. The UI streams progress
-   states (understanding → searching → checking) so the wait feels short, but no unverified text reaches a customer.
+2. **Verify before showing.** The answer is streamed sentence by sentence, and each sentence is checked before it is
+   shown, so the first words come early and no unverified text reaches a customer.
 3. **Ports and adapters.** Every external dependency sits behind a small interface, chosen by config:
 
 | Port | Local (dev) | AWS ap-south-1 (prod) |
@@ -31,22 +31,49 @@ source sentence on the page, and ends with an approved official next step. It ne
    a router that skips the LLM for secure-channel, attack and out-of-scope requests, a retrieval-confidence
    gate that skips generation when nothing relevant was found, and an answer cache keyed on index + config version.
 
-## Request flow
+## Request flow (`saarthi/assist/`)
 
 ```
-widget ──POST /v1/chat (SSE)──► API
-  1. guard: size limits, rate limit, credential firewall (mask OTP/card/Aadhaar/PAN/account), kill switch
-  2. understand: rules router (secure channel, human, attack, out-of-scope, minors) → small-LLM rewrite
-     (language, English search query, sub-questions, follow-up resolution from session memory)
-  3. retrieve: hybrid dense+BM25 (Qdrant RRF) per sub-question and per query variant → cross-encoder
-     rerank → per-page diversity → authority boost → confidence gate
-  4. generate: answer JSON with [S#] sentence citations, follow-ups, approved action ids, optional card
-  5. verify: citation validity, number check, link allow-list, policy check (no advice/transaction claims,
-     no urgency, no "best for you") → regenerate once → else safe fallback
-  6. compose: citations (URL + sentence for highlight), cards (FD calculator from cited rate, comparison,
-     checklist, steps), approved buttons, labelled suggestion slot (off for minors and fraud flows)
-  7. log: masked interaction, nudge log, cost, latency, metrics
+question → guard: size and rate limits, credential mask, kill switch, attacks
+  → fixed replies: lost card, distress, a person, other banks, privacy
+  → AU's tables, when they answer it outright: rates, deposit and EMI sums, savings goals, monthly income (no model)
+  → evidence: search + the named products' facts + a table of every product when one must be chosen
+              + the points on which AU's own documents disagree
+  → one streamed model call; it may ask for a lookup or a sum (3 calls at most)
+  → the gate: each whole sentence or table is checked, then shown
+  → next step, follow-up questions, masked log, cost, metrics
 ```
+
+| Module | What it does |
+| --- | --- |
+| `assistant.py` | The way in: the question's fields and `build(rt)` |
+| `assist/service.py` | The order of the steps above, the chat's memory, the answer cache, fallbacks |
+| `assist/gather.py` | Reads the question, the exact table answers, collects the evidence |
+| `assist/prompt.py` | The model's instructions |
+| `assist/gate.py` | Checks every claim before it is shown |
+| `assist/situation.py` | Payment problems and fraud: what the model read, turned into advice by code |
+| `assist/identity.py` | Which product a source is about |
+| `assist/shelf.py` | Product facts kept ready in memory |
+| `assist/offers.py`, `record.py` | The next step; the log and the memory |
+
+- **The gate** shows nothing unchecked. A sentence without a source waits for the one that completes it, so a claim and its condition
+  are judged together. It checks figures and their unit, sources, "lowest" and "more than" against the real figures, and contradictions
+  with what was already shown. What fails is held back; the opening, a table or a recommendation is written again once, anything else
+  is left out and the customer is told when a figure is missing. Recommendations are shown whole.
+- **Scams and payment problems.** Words alone no longer decide. The model reads what happened (what was asked for, what was shared,
+  whether money left, whether the customer made the payment) and writes it as one line of facts. Code then decides what must be said and
+  which channels are shown. The payment's state (failed, pending, sent to the wrong person, not delivered) and the danger (a scam
+  attempt, details shared, a payment they did not make) are judged separately, so a failed payment is not called fraud and a fraud is
+  never treated as a delay. Reversal times are quoted from AU's compensation policy, never promised. A lost card, distress and attacks
+  still get their fixed reply at once. If the words of a fraud are there but the model read none, the safety advice is added anyway.
+- **The right product's rule.** A tax or eligibility rule about NRE, NRO or FCNR deposits must come from a sentence about that product.
+  A source about another product is refused, and the right one is used when it is in the evidence.
+- **Whose money is what.** An income is never used as a loan amount or a deposit. The tools refuse it, whatever the model asks for.
+- **Disagreeing documents** (`factsheets/governance.py`): AU's charge disclosures (MITC, Schedule of Charges) govern over a product
+  page, and a page over a guide. A newer edition replaces an older one only in the same series. If two documents of the same rank
+  differ, both figures are given with their documents. This covers credit cards' yearly fee, waiver spend and forex markup.
+- **Without a model** (outage, budget used up, kill switch) the exact table answers and fixed replies still work; other questions get
+  the closest pages.
 
 ## Ingestion flow (nightly and on demand)
 
@@ -96,34 +123,22 @@ robots.txt → sitemap index → sitemaps → URL normalise + exclusion rules + 
 - **Admin SSO:** `GET /v1/auth/config` exposes the IdP endpoints; the console signs in with OIDC code + PKCE.
   The API checks the ID token (issuer, audience, `saarthi-admin` group). The console page has a strict CSP.
 
-## Answer framework (December 2026)
+## Answer standard
 
-Rate and calculation answers follow [ANSWER_STANDARD.md](ANSWER_STANDARD.md):
-- complete source tables (`rag/evidence.py`);
-- an LLM answer plan with table, calculation and conditions blocks (`rag/blocks.py`);
-- deterministic calculations (`rag/calc.py`);
-- generic widget renderers.
-
-The investigation, benchmark and results are in [ANSWER_QUALITY_REPORT.md](ANSWER_QUALITY_REPORT.md).
+What a good answer contains is in [ANSWER_STANDARD.md](ANSWER_STANDARD.md). The first investigation and its benchmark are in
+[ANSWER_QUALITY_REPORT.md](ANSWER_QUALITY_REPORT.md).
 
 ## The advisor
 
 Search answers "what does AU's page say about X". It cannot answer "which card suits my trip", because no page compares them.
-Four small parts do that:
 
 - **Product map and fact sheets** (`factsheets/`, `data/product_tree.yaml`): department → family → product → facts (fee, forex, lounge,
   who can get it). The model reads each product page once, after a crawl, and only when the page changed. Code keeps a fact only
-  when its sentence is on the page and holds every figure in it, and checks again before each use. `list_products` compares all
-  products of a kind from these sheets in one step.
-- **Aim** (`session["aim"]`): a line of what the customer is trying to get done, rewritten with each message. "I have ₹15 lakh saved too"
-  after a home-loan question is read as the down payment.
-- **Next step, chosen by the agent**: a product's page, a guided journey that opens with the customer's own answers filled in, or
-  nothing. Code checks that the product or journey exists and that offers are allowed (not for minors, not after "not now").
-- **One wrong line no longer costs the answer**: a failed check is sent back once with the reason. If a line still fails, that line is left
-  out and the rest is checked again; the first sentence must stand.
-
-The keyword rules in front now only handle safety (attacks, credentials, lost cards) and plain rate or sum questions. The model decides
-everything else.
+  when its sentence is on the page and holds every figure in it, and checks again before each use.
+- **Choosing**: the evidence then holds every product of the kind, one line each, with fees and limits in order. Cards for a closed group
+  (chartered accountants, NRIs) come last and are suggested only with that said.
+- **Next step** (`assist/offers.py`): the page or start button of the product the answer is about, a guided journey, or nothing. Never for
+  minors, and not after "not now".
 
 - **Privacy** (`privacy/`): one module, `mask(text)`. Rules and number checks always run; a small model for names and addresses runs
   when the console switch is on. The browser mirrors the rules in `firewall.ts`; both are tested from one case file.

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from saarthi.conversion.products import button, localize
+from saarthi.conversion.products import button
 from saarthi.domain import ActionButton, Card, Citation, Suggestion
 
 _FD_Q = re.compile(r"\b(fd|fixed deposit|term deposit|एफडी|सावधि)\b", re.I)
@@ -29,20 +29,6 @@ def pick_actions(ids: list[str], cfg: dict[str, Any], *, suppressed: set[str], l
         if len(out) >= limit:
             break
     return out
-
-
-def candidate_actions(query: str, topic: str, cfg: dict[str, Any], limit: int = 6) -> list[dict[str, str]]:
-    """Pre-filter approved actions by topic overlap so the model sees a short, relevant list."""
-    text = f"{query} {topic}".lower()
-    scored = []
-    for a in cfg.get("actions", []):
-        score = sum(1 for t in a.get("topics", []) if t in text)
-        label = localize(a["label"], "en")
-        score += sum(0.3 for w in re.findall(r"\w+", label.lower()) if len(w) > 3 and w in text)
-        if score > 0:
-            scored.append((score, a))
-    scored.sort(key=lambda x: -x[0])
-    return [{"id": a["id"], "label": localize(a["label"], "en")} for _, a in scored[:limit]]
 
 
 def channel_card(secure_intent: dict[str, Any], cfg: dict[str, Any]) -> tuple[Card, list[ActionButton]]:
@@ -112,27 +98,6 @@ def fd_calculator_card(question: str, search_query: str, citations: list[Citatio
             },
         )
     return None
-
-
-def eligibility_card(cfg: dict[str, Any], lang: str) -> Card:
-    e = cfg.get("eligibility", {})
-    labels = e.get("option_labels", {})
-    qs = []
-    for q in e.get("questions", []):
-        qs.append(
-            {
-                "id": q["id"],
-                "label": q["label"].get(lang, q["label"]["en"]),
-                "options": [{"id": o, "label": labels.get(o, {}).get(lang, labels.get(o, {}).get("en", o))} for o in q["options"]],
-            }
-        )
-    return Card(
-        type="eligibility",
-        title={"hi": "आप किन खातों के लिए पात्र हो सकते हैं", "hinglish": "Aap kin accounts ke liye eligible ho sakte hain"}.get(
-            lang, "Accounts you may be eligible for"
-        ),
-        data={"questions": qs, "note": "3 quick taps · no personal details · general information, not advice"},
-    )
 
 
 def match_eligibility(cfg: dict[str, Any], answers: dict[str, str]) -> list[dict[str, Any]]:

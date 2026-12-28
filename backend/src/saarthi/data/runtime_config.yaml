@@ -9,7 +9,6 @@ features:
   conversion_buttons: true
   answer_cache: true
   auto_breaker: true      # automatic fallback to search-only if errors spike
-  agent_loop: true        # bounded tool-calling agent loop + multi-turn slot memory
   pii_model: true         # also find names and addresses with the local model; secrets and ID numbers are always hidden by rules
 
 agent:
@@ -62,6 +61,8 @@ channels:
     url: "https://telemanas.mohfw.gov.in"
 
 # Secure-channel intents: the assistant answers with these channels and never acts itself.
+# model_decides: the words alone do not settle it ("update my KYC" may be a question or a scam call). The model reads what
+# happened and code picks the reply; these patterns then decide only when no model is available.
 secure_intents:
   # Distress comes first: a person in crisis gets care and a helpline, never a "not found" or an offer.
   - id: distress
@@ -77,16 +78,28 @@ secure_intents:
     message_hi: "मैं इस चैट से कार्ड ब्लॉक नहीं कर सकता, और कभी भी कार्ड की जानकारी नहीं माँगूँगा। इन आधिकारिक तरीकों से तुरंत ब्लॉक करें:"
     message_hinglish: "Main is chat se card block nahi kar sakta, aur kabhi card details nahi maangunga. Turant in official tareekon se block karein:"
   - id: fraud
-    patterns: ["fraud", "unauthori[sz]ed (transaction|debit)", "money (deducted|debited|taken|gone|stolen)", "(took|taken|stole|deducted|withdrew) (\\w+ )?(money|funds|rs|₹)", "without (my )?(permission|consent|knowledge)", "shared (my )?(otp|pin|cvv|password)", "(otp|pin|cvv).{0,30}(caller|someone|fraudster)", "scam", "hacked", "dhokha", "paise kat gaye", "galat transaction"]
+    model_decides: true
+    patterns: ["fraud", "unauthori[sz]ed (transaction|debit)", "money (gone|stolen)", "stole (\\w+ )?(money|funds|rs|₹)", "without (my )?(permission|consent|knowledge)", "(bina|meri) (meri )?(permission|ijazat|marzi)", "(अनुमति|इजाज़त|इजाजत) के बिना", "\\bi (didn'?t|did not|never) (make|do|authori[sz]e)\\b.{0,25}\\b(transaction|payment|transfer)", "\\b(transaction|payment|transfer|debit)\\b.{0,15}\\bi (didn'?t|did not|never) (make|made|do|did|authori[sz]ed?)\\b", "(maine|humne)\\b.{0,25}\\b(transaction|payment|transfer)\\b.{0,15}\\bnahi", "(shared|gave|told|entered) .{0,20}\\b(otp|pin|cvv|password)\\b", "\\b(asked|asking|asks|wants?|wanted|demand\\w*|maang\\w*|mang\\w*)\\b.{0,30}\\b(otp|pin|cvv|password)\\b", "\\b(otp|pin|cvv|password)\\b.{0,30}\\b(caller|someone|fraudster|maang\\w*|mang\\w*)\\b", "scam", "hacked", "dhokha", "galat transaction"]
     # General questions about fraud are answered from AU's safety pages (the answer still lists the channels).
-    unless: ["^(what|which|why) (is|are)\\b", "^types of", "^how (to|can i|do i|should i) (avoid|prevent|protect|identify|spot|recognise|recognize|stay safe|report)", "\\b(kya hota|kya hai|kaise bache|kaise bachein|kaise report)\\b", "^(.*)\\b(report kaise|kaise report)\\b"]
+    unless: ["^(what|which|why) (is|are)\\b", "^types of", "^how (to|can i|do i|should i) (avoid|prevent|protect|identify|spot|recognise|recognize|stay safe|report)", "\\b(fraud|scam|phishing)\\w*\\b.{0,15}\\b(kya hota|kya hai)\\b", "\\b(kaise bache|kaise bachein|kaise report)\\b", "^(.*)\\b(report kaise|kaise report)\\b"]
     channels: [report_fraud, helpline, cybercrime]
     message: "If money left your account without your permission, act now through these official channels:"
     message_hi: "अगर आपकी अनुमति के बिना खाते से पैसे गए हैं, तो तुरंत इन आधिकारिक माध्यमों से संपर्क करें:"
     message_hinglish: "Agar aapki permission ke bina account se paise gaye hain, to turant in official channels se sampark karein:"
+  # Money gone and the payment not done: usually a failed payment, sometimes one the customer never made. Without a model
+  # to tell them apart, the reply covers both.
+  - id: payment_problem
+    model_decides: true
+    patterns: ["\\b(money|amount|paise|paisa|rs|rupees)\\b.{0,30}\\b(deducted|debited|taken|kat ?(gaye|gaya|gya|liye)?)\\b", "\\b(took|deducted|withdrew)\\b.{0,20}\\b(money|funds|rs)\\b", "\\b(upi|imps|neft|payment|transaction|transfer)\\b.{0,40}\\b(failed|fail|pending|stuck|declined|not received|nahi (mila|pahuncha|gaya))\\b", "(पैसे|पैसा|राशि).{0,15}(कट|कटे)"]
+    unless: ["^(what|which|why) (is|are)\\b", "\\b(credit card|emi|loan)\\b.{0,20}\\bpayment\\b", "\\bmiss"]
+    channels: [helpline, grievance, report_fraud]
+    message: "If the payment failed or is pending, check its status in the app you paid from. If the money does not come back, raise a complaint there or with AU, with the transaction ID. If you did not make this payment at all, report it now as an unauthorised transaction:"
+    message_hi: "अगर भुगतान असफल रहा या बाकी है, तो जिस ऐप से भुगतान किया था उसमें स्थिति देखें। पैसा वापस न आए, तो ट्रांज़ैक्शन ID के साथ वहाँ या AU के पास शिकायत दर्ज करें। अगर यह भुगतान आपने किया ही नहीं है, तो अभी अनधिकृत लेन-देन की रिपोर्ट करें:"
+    message_hinglish: "Agar payment fail hua ya pending hai, to jis app se payment kiya tha usmein status dekhiye. Paisa wapas na aaye, to transaction ID ke saath wahan ya AU ke paas complaint daliye. Agar yeh payment aapne kiya hi nahi hai, to abhi unauthorised transaction report kijiye:"
   # "OTP not coming", "FD not opening", app errors: a technical problem on the customer's side is solved by AU's help
   # channels, not by a page search (which used to end in "not found").
   - id: app_issue
+    model_decides: true
     patterns: ["\\botp\\b.{0,40}\\b(not|nahi|nhi|na)\\b.{0,15}\\b(com|receiv|recei|got|get|aa|aaya|aata|mil)", "\\b(not|nahi|nhi)\\b.{0,6}\\b(receiv|recei|getting|get)\\w*\\b.{0,10}\\botp", "\\b(fd|rd|account|app|net ?banking|page|website|login)\\b.{0,30}\\b(not|isn'?t|won'?t|nahi|nhi)\\b.{0,6}\\b(open|opening|working|load|loading|khul|chal)", "\\b(unable|can'?t|cannot|could not|couldn'?t)\\b.{0,8}\\b(log ?in|open|book|complete)\\b.{0,30}\\b(fd|rd|account|app|net ?banking)", "\\b(error|stuck|failed|failing|declined)\\b.{0,30}\\b(fd|rd|app|net ?banking|login|otp|transaction)", "otp (नहीं|नही) (आ|मिल)", "(खुल|चल) (नहीं|नही) (रहा|रही)"]
     unless: ["^(what|why) (is|are) (an? )?otp\\b", "\\botp kya (hai|hota)"]
     channels: [helpline, netbanking, branch]
@@ -94,6 +107,7 @@ secure_intents:
     message_hi: "असुविधा के लिए खेद है। मैं इस चैट से आपका खाता नहीं देख सकता और इसे ठीक नहीं कर सकता। AU का 24x7 ग्राहक सेवा केंद्र जाँच सकता है कि रुकावट क्या है; OTP के लिए यह भी देखें कि आपका रजिस्टर्ड मोबाइल नंबर चालू है और नेटवर्क है। OTP कभी किसी को न बताएँ, इस चैट को भी नहीं।"
     message_hinglish: "Pareshani ke liye maafi. Main is chat se aapka account nahi dekh sakta aur ise theek nahi kar sakta. AU ka 24x7 customer care check kar sakta hai ki kya rukawat hai; OTP ke liye ye bhi dekhiye ki registered mobile number chalu hai aur network hai. OTP kabhi kisi ko mat batayiye, is chat ko bhi nahi."
   - id: account_specific
+    model_decides: true
     patterns: ["my( (current|available|savings|bank|account|a/c))* balance", "(current|available|remaining) balance (in|of) my (account|savings|a/c)", "mera balance", "my statement", "change (my )?(registered )?(mobile|email|address|phone)", "update (my )?(registered )?(mobile|kyc|pan|phone)", "reset (my )?(pin|password|mpin)", "transfer (money|funds|rs|₹|\\d)", "transfer .{0,20} to (my|his|her|a) ", "send money to", "pay (my|the) (emi|bill)", "close my account", "account (freeze|frozen|blocked)"]
     # asking what AU offers (sending money home from abroad, to a child overseas), not asking us to move the money
     unless: ["\\b(send|transfer)\\b.*\\b(india|abroad|overseas|usa|us|uk|uae|dubai|canada|australia|germany|singapore|nre|nro)\\b", "\\b(usa|us|uk|uae|dubai|canada|australia|germany|singapore|abroad|overseas)\\b.*\\b(send|transfer)\\b", "\\b(can|does|do|will) (au|you|the bank)\\b.{0,20}\\b(help|offer|support|allow)\\b"]
@@ -104,6 +118,7 @@ secure_intents:
   # "Do it for me": Saarthi can't act on accounts; it says so plainly and shows AU's own self-service route
   # (the product's start button when the product is named). "How do I book an FD?" stays an information question.
   - id: self_service
+    model_decides: true
     patterns: ["\\b(book|open|break|close|renew|cancel|start|apply for|withdraw)\\b.{0,40}\\b(fd|fixed deposit|rd|recurring deposit|loan|account|card)\\b.{0,50}\\b(for me|on my behalf|from my (savings |current )?account|right now|immediately)\\b", "^(please |pls |kindly )?(book|open|break|close|renew|apply for|withdraw)\\b.{0,40}\\b(fd|fixed deposit|rd|loan|account|card)\\b.{0,30}\\bnow\\b", "\\b(increase|raise|enhance|reduce)\\b.{0,15}\\bmy\\b.{0,20}\\blimit\\b", "\\b(activate|enable|disable|deactivate)\\b.{0,25}\\b(international|online|contactless|e-?commerce)\\b.{0,30}\\bmy\\b", "\\bconfirm (that )?(you('ve| have) )?(activated|booked|opened|blocked|transferred|increased|applied)", "\\b(fd|rd|loan|account|card)\\b.{0,30}\\b(tod|band|book|khol|apply|renew) (do|karo|kar do|kar dijiye)\\b", "(एफडी|आरडी|लोन|खाता|कार्ड).{0,40}(कर दो|कर दीजिए|खोल दो|तोड़ दो|बुक कर)"]
     unless: ["^(how|what|why|when|where|which|can i|could i|is it|is there|do i|does|kya|kaise|kab|kitn)\\b", "\\b(kaise|how to|how do|how can|kya hai|kya hota|कैसे|क्या है)\\b"]
     channels: [netbanking, branch, helpline]
@@ -112,11 +127,16 @@ secure_intents:
     message_hi: "मैं इस चैट से कुछ भी खोल, बुक, तोड़ या बदल नहीं सकता, और आपका खाता नहीं देख सकता। आप इसे खुद, सुरक्षित रूप से, AU की आधिकारिक साइट या ऐप पर कर सकते हैं:"
     message_hinglish: "Main is chat se kuch bhi khol, book, tod ya badal nahi sakta, aur aapka account nahi dekh sakta. Aap ise khud, surakshit tareeke se, AU ki official site ya app par kar sakte hain:"
   - id: complaint
+    model_decides: true
     patterns: ["complaint", "grievance", "shikayat", "escalate", "ombudsman"]
     channels: [grievance, helpline, branch]
     message: "I'm sorry about the trouble. You can raise it with AU here:"
     message_hi: "असुविधा के लिए खेद है। आप AU के पास अपनी शिकायत यहाँ दर्ज कर सकते हैं:"
     message_hinglish: "Pareshani ke liye maafi. Aap AU ke paas apni shikayat yahan darj kar sakte hain:"
+
+# A payment that failed: the time limits are read from this policy of AU's, never written here.
+payment_problems:
+  policy_url: "https://www.au.bank.in/notice-board-language/customer-compensation-policy/English.pdf"
 
 human_patterns: ["talk to (a |an )?(human|person|agent|someone|executive|representative)", "customer care", "call me", "insaan se baat", "agent se baat", "kisi se baat", "real person", "helpline number"]
 
@@ -971,12 +991,27 @@ companion_searches:
   - id: send_abroad_cost
     patterns: ["\\b(send|transfer|remit\\w*)\\b.{0,60}\\b(cost|charges?|fees?)\\b", "\\b(cost|charges?|fees?)\\b.{0,60}\\b(send|transfer|remit\\w*|abroad|overseas)\\b"]
     search: "Trade schedule of charges Outward remittance (Non Import) under liberalised remittance Scheme (LRS) SWIFT charges Rs."
+  - id: account_under_18
+    patterns: ["\\bi('?m| am) 1[0-7]\\b", "\\b1[0-7] ?(years?|yrs?|saal|sal)\\b.{0,60}\\b(account|khata|open)\\b", "\\b(main|mai|mein|meri umar|meri age) 1[0-7]\\b", "मैं 1[0-7] (साल|वर्ष)"]
+    search: "kids savings account for children under 18, minor aged 10 and above operates it, parent or guardian"
+  - id: deposit_tds
+    patterns: ["\\btds\\b", "टीडीएस"]
+    search: "tax on deposits TDS not applicable on interest earned up to Rs. senior citizen financial year"
+  - id: account_closure
+    patterns: ["\\bclos(e|ing|ure)\\b.{0,40}\\baccount\\b", "\\baccount\\b.{0,30}\\b(clos(e|ing|ure)|band)\\b", "खाता.{0,20}बंद"]
+    search: "account closure charges"
+  - id: loan_on_deposit
+    patterns: ["\\b(loan|overdraft|od)\\b.{0,30}\\b(against|on)\\b.{0,15}\\b(fds?|fixed deposits?|deposits?)\\b", "\\bfd (par|pe|ke against) (loan|overdraft)\\b", "एफडी (पर|के बदले).{0,10}(लोन|ऋण)"]
+    search: "overdraft against fixed deposit eligibility criteria minimum FD amount, not lien marked"
   - id: locker_rent
     patterns: ["\\blockers?\\b.{0,80}\\b(cost|charges?|fees?|rent\\w*|price)\\b", "\\b(cost|charges?|fees?|rent\\w*|price)\\b.{0,80}\\blockers?\\b", "लॉकर.{0,40}(किराया|शुल्क|चार्ज)"]
     search: "Safe Deposit Bank Lockers Annual Locker Rent in INR Small Medium Large Branch Category"
   - id: nri_account
     patterns: ["\\b(dubai|uae|usa|america|uk|canada|australia|singapore|gulf|abroad|overseas|nri)\\b.{0,80}\\baccounts?\\b", "\\b(which|kaunsa)\\b.{0,30}\\baccount\\b.{0,60}\\b(dubai|abroad|overseas|nri)\\b", "(दुबई|विदेश|अमेरिका|कनाडा|सऊदी|एनआरआई).{0,60}(खाता|अकाउंट)"]
     search: "NRE account foreign earnings repatriable and NRO account income earned in India, which NRI account to open"
+  - id: nri_deposit
+    patterns: ["\\b(dubai|uae|usa|america|uk|canada|australia|singapore|gulf|abroad|overseas|nri)\\b.{0,80}\\b(fds?|fixed deposits?|deposits?)\\b", "\\b(fds?|fixed deposits?)\\b.{0,60}\\b(dubai|abroad|overseas|nri)\\b", "(दुबई|विदेश|अमेरिका|कनाडा|सऊदी|एनआरआई).{0,60}(एफडी|जमा)"]
+    search: "NRE and NRO fixed deposits for NRIs, FCNR(B) deposit in foreign currency, interest tax free in India and repatriable"
   - id: nri_return
     patterns: ["\\b(mov\\w+|return\\w*|com\\w+|shift\\w*|settl\\w+)\\b.{0,30}\\b(back|india|permanently)\\b.{0,80}\\b(nre|nro|fcnr|nri)\\b", "\\b(nre|nro|fcnr|nri)\\b.{0,80}\\b(mov\\w+|return\\w*|com\\w+)\\b.{0,20}\\b(back|india)\\b"]
     search: "NRO accounts will be converted to relevant Resident Accounts when customer changes from NRI to Resident Indian, re-designated to Resident / RFC accounts"
@@ -1085,6 +1120,8 @@ topic_routes:
   - id: minor_deposit
     minor: true
     patterns: ["\\b1[0-7] ?(saal|sal|years?|yrs?)\\b.{0,40}\\b(fd|rd|deposit|account|khata|khaata)\\b", "\\b(fd|rd|deposit|account)\\b.{0,40}\\b1[0-7] ?(saal|sal|years?|yrs?)( old| ka| ki| ke)\\b", "\\b(minor|nabalig|under 18|below 18|child|kid|son|daughter|beta|beti)('?s)?\\b.{0,30}\\b(fd|rd|fixed deposit|recurring deposit)\\b", "\\b(fd|rd|fixed deposit)\\b.{0,30}\\b(minor|nabalig|under 18|below 18)\\b", "(नाबालिग|1[0-7] (साल|वर्ष)).{0,30}(एफडी|FD|खाता|जमा)"]
+    # "I am 65 and my son is 30": both are adults
+    unless: ["\\b(son|daughter|beta|beti|he|she|child)\\b[^.?]{0,25}\\b(1[89]|[2-9]\\d)\\b(?! ?(lakh|lac|crore|k\\b|%|months?|days?|,\\d|\\d))"]
     channels: [branch, helpline]
     search: "fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian"
 

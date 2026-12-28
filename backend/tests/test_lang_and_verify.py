@@ -100,32 +100,11 @@ def test_verify_rejects_untrusted_links_and_policy_violations() -> None:
     assert not _verify("Hurry, this offer ends today [S1].").ok
 
 
-def test_citation_normalisation() -> None:
-    from saarthi.rag.engine import normalize_citations
-
-    assert normalize_citations("penalty hai [ S2 ].") == "penalty hai [S2]."
-    assert normalize_citations("a [S1, S3] b [S4;S5]") == "a [S1][S3] b [S4][S5]"
-    assert normalize_citations("x 【S7】") == "x [S7]"
-
-
 def test_percent_in_column_header_counts_as_a_percentage() -> None:
     from saarthi.rag.verify import number_values
 
     pct, _, _ = number_values("Tenor: 1 Year | MCLR (%): 11.90")
     assert 11.9 in pct
-
-
-def test_hinglish_answer_must_not_be_plain_english() -> None:
-    from saarthi.lang import Lang
-    from saarthi.rag.engine import _is_table_row, _language_problem
-
-    english = "A balance of 5 lakh earns interest at 3.50% per annum on the incremental slab for that range."
-    hinglish = "5 lakh balance par aapko 3.50% per annum interest milega, jo incremental slab par lagta hai."
-    assert _language_problem(english, Lang.HINGLISH)
-    assert _language_problem(hinglish, Lang.HINGLISH) is None
-    assert _language_problem(english, Lang.EN) is None
-    assert _is_table_row("Tenures: 18 months 1 days to 24 months | Interest Rates (Per annum): 7.50%")
-    assert not _is_table_row("Senior citizens get an extra 0.50% p.a. on deposits.")
 
 
 def test_fd_illustration_uses_the_asked_tenure() -> None:

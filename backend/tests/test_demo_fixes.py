@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from saarthi.domain import Intent, Lang
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest
+from saarthi.domain import Intent
 from saarthi.ingest.facts import Fact, find_conflicts, pages_agree
 from saarthi.ops.config_store import default_config
 from saarthi.providers.llm import KeyPool, api_keys
-from saarthi.rag.engine import AskRequest, Engine, _renumber_card
 from saarthi.rag.retriever import internal_list
 from saarthi.rag.router import route
 from saarthi.rag.tenure import asked_category, row_category
@@ -21,8 +22,8 @@ def cfg() -> dict:
 
 
 @pytest.fixture
-async def engine(indexed) -> Engine:  # type: ignore[no-untyped-def]
-    e = Engine(indexed)
+async def engine(indexed) -> Assistant:  # type: ignore[no-untyped-def]
+    e = Assistant(indexed)
     await e.refresh_conflicts()
     return e
 
@@ -122,7 +123,7 @@ def test_minor_deposit_route(cfg: dict, q: str) -> None:
     assert d.topic and d.topic["id"] == "minor_deposit" and d.minor
 
 
-async def test_topic_routes_through_the_engine(engine: Engine) -> None:
+async def test_topic_routes_through_the_engine(engine: Assistant) -> None:
     a = await engine.ask(AskRequest(question="Where is the schedule of charges?", session_id="fx1"))
     assert a.actions and a.actions[0].id == "schedule_of_charges"
     m = await engine.ask(AskRequest(question="16 saal ka hoon FD kholni hai", session_id="fx2"))
@@ -133,16 +134,6 @@ async def test_topic_routes_through_the_engine(engine: Engine) -> None:
 
 
 # ---------------------------------------------------------------- display
-def test_citation_ids_never_leak_into_card_cells() -> None:
-    card = {
-        "type": "comparison",
-        "columns": ["", "Regular [S4]"],
-        "rows": [{"label": "Rate", "cells": [{"text": "7.25% [S4]", "cite": ""}, {"text": "7.75% 【S138】", "cite": "S138"}]}],
-    }
-    data = _renumber_card(card, {"S4": 1, "S138": 2})
-    assert data["columns"][1] == "Regular"
-    cells = data["rows"][0]["cells"]
-    assert cells[0] == {"text": "7.25%", "cite": 1} and cells[1] == {"text": "7.75%", "cite": 2}
 
 
 def test_spreadsheets_and_internal_lists_are_not_shown() -> None:
@@ -151,14 +142,9 @@ def test_spreadsheets_and_internal_lists_are_not_shown() -> None:
     assert not internal_list("https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates")
 
 
-async def test_default_chips_follow_the_reply_language(engine: Engine, cfg: dict) -> None:
-    hi = engine._default_prompts(cfg, None, Lang.HI)
-    assert hi and all(any("ऀ" <= ch <= "ॿ" for ch in p) for p in hi)
-    hl = engine._default_prompts(cfg, None, Lang.HINGLISH)
-    assert hl and hl != engine._default_prompts(cfg, None, Lang.EN)
 
 
-async def test_related_idea_is_shown_once_per_chat(engine: Engine) -> None:
+async def test_related_idea_is_shown_once_per_chat(engine: Assistant) -> None:
     seen = []
     for q in ["What is a recurring deposit?", "How does a recurring deposit work?", "Tell me about recurring deposits"]:
         a = await engine.ask(AskRequest(question=q, session_id="once1"))
@@ -195,14 +181,6 @@ def test_special_slab_tables_only_when_asked() -> None:
     assert not special_slab("Applicable Interest Rates on Fixed Deposits less than INR 3 Crores w.e.f. 16th December, 2026", "FD rate 2 years")
     assert special_slab("Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores", "FD rate 2 years")
     assert special_slab("Domestic & NRE**/NRO Non-Financial FD Rate for amount INR 3 Crore and Above with Premature Withdrawal", "FD rate 2 years")
-
-
-def test_answer_style_words_are_not_searched() -> None:
-    from saarthi.rag.engine import _STYLE
-
-    assert _STYLE.sub(" ", "What is MCLR in simple words?").strip(" ?") == "What is MCLR"
-    assert _STYLE.sub(" ", "MCLR kya hai aasan bhasha mein").strip() == "MCLR kya hai"
-    assert _STYLE.sub(" ", "simple interest on FD") == "simple interest on FD"
 
 
 def test_normal_fd_is_a_product_not_the_regular_customer_rate() -> None:

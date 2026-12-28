@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from functools import lru_cache
 
 import yaml
@@ -18,7 +19,8 @@ _LATIN_WORD = re.compile(r"[A-Za-z]+")
 @lru_cache
 def _lexicon() -> dict[str, str]:
     data = yaml.safe_load((DATA_DIR / "hinglish_lexicon.yaml").read_text(encoding="utf-8"))
-    return {str(k).lower(): str(v) for k, v in data["words"].items()}
+    words = {str(k).lower(): str(v) for k, v in data["words"].items()}
+    return {**{_plain_hindi(k): v for k, v in words.items()}, **words}
 
 
 @lru_cache
@@ -65,17 +67,22 @@ def correct_spelling(text: str) -> str:
     return "".join(out)
 
 
+def _plain_hindi(word: str) -> str:
+    """Without the dot under a letter, which many people leave out: ज़्यादा and ज्यादा are one word."""
+    return unicodedata.normalize("NFD", word).replace("\u093c", "")
+
+
 def hinglish_to_english(text: str) -> str:
     """Rule-based gloss of Hinglish words into English search terms (used offline and as a second query)."""
     lex = _lexicon()
     # Devanagari words as whole runs (vowel signs are not \w, so \w+ would cut words apart)
-    words = re.findall(r"[\u0900-\u097F]+|\w+|[^\w\u0900-\u097F]+", text)
+    words = re.findall(r"[\u0900-\u0963\u0966-\u097F]+|\w+|[^\w\u0900-\u0963\u0966-\u097F]+", text)
     out = []
     vocab = set(_banking_vocab())
     markers = _hinglish_markers()
     for w in words:
         low = w.lower()
-        repl = lex.get(low)
+        repl = lex.get(low) or lex.get(_plain_hindi(low))
         if repl is None and _DEVANAGARI.match(w):
             repl = " "  # unknown Hindi word (के, लिए, है): drop it from the English search query
         elif repl is None and low.isalpha() and len(low) >= 4 and low not in vocab:

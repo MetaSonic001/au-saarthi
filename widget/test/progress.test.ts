@@ -41,6 +41,13 @@ describe("progress steps", () => {
     expect([a.text, seen, fetch.mock.calls.length]).toEqual(["ok", ["new-step"], 1]);
   });
 
+  it("passes on the checked parts of an answer, and the full answer replaces them", async () => {
+    const parts: string[] = [];
+    const fetch = vi.fn(async () => stream(`data: {"type":"text","text":"The fee is ₹499. [1] "}\n\n`, `data: {"type":"text","text":"It can be waived."}\n\n`, ANSWER));
+    const a = await new SaarthiApi("", fetch).ask({ question: "q", sessionId: "s", lang: "en", onText: (x) => parts.push(x) });
+    expect([a.text, parts]).toEqual(["ok", ["The fee is ₹499. [1] ", "It can be waived."]]);
+  });
+
   it("asks again only when the connection is lost, with the same id", async () => {
     const lost = new ReadableStream({ start: (c) => c.error(new TypeError("network")) });
     for (const first of [() => new Response(lost), () => stream(`data: {"type":"status","stage":"searching"}\n\n`), () => Promise.reject(new TypeError("network"))]) {

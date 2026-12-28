@@ -27,38 +27,34 @@ when rates or pages change.
   1. Firewall (in the browser, then again on the server)
      OTP / PIN / CVV / card / Aadhaar / PAN numbers are masked before anything is sent or logged.
         │
-  2. Router (rules, no AI, ~1 ms)
-     Lost card / fraud / account problem → official secure channels only, no offers.
-     Prompt-injection or jailbreak       → polite refusal.
-     Unrelated topic / advice            → "I can only help with AU's website".
-     Minor detected                      → no offers for the rest of the session.
+  2. Fixed replies (rules, no AI, ~1 ms)
+     Lost card, distress, an attack → the right reply and official channels at once.
+     Minor detected                 → no offers for the rest of the session.
         │
-  3. Understand (small, cheap LLM call)
-     Language detection, Hinglish → English search query, typo fixes, follow-up resolution
-     ("and for 3 years?" → "senior citizen FD rate 3 years").
+  3. AU's own tables (no AI)
+     Rates, deposit and EMI sums, savings goals, monthly income: answered outright from the published rows.
         │
   4. Search (CPU only, no AI cost)
      Hybrid search: meaning (multilingual e5 vectors) + keywords (BM25), fused, then re-scored.
-     Rate questions prefer the official rate pages. Admin-approved "pins" can boost the right page.
-     Output: the best passages + a ranked list of every page about the question.
+     Hindi and Hinglish are put into English search words by a built-in banking dictionary.
+     Admin-approved "pins" can boost the right page.
         │
-  5. Gate: if nothing relevant enough was found → "couldn't find this reliably" + closest pages.
-     (No LLM call; a calibrated threshold.)
+  5. Evidence: the best passages, the facts of the products named, every product when one must be chosen.
         │
-  6. Answer (one LLM call), then **verify before showing**:
-     • every number in the answer must appear in a cited sentence (7.50% must really be on that row),
-     • every sentence must carry a citation, links must be AU's own,
+  6. Answer (one AI call, up to two more if it needs a rate or a sum), **each sentence checked before it is shown**:
+     • every number must be in the cited sentence or a calculation (7.50% must really be on that row),
+     • the source must be about the product named; links must be AU's own,
      • the reply must be in the user's language.
-     Fails → one retry with the problems listed → still fails → "couldn't find this reliably".
+     A sentence that fails is left out. Nothing left → "couldn't find this reliably" + closest pages.
+     A scam or a payment problem → the AI reads what happened, fixed rules give the advice and channels.
         │
-  7. Compose: citations with "Show on page" links, FD calculator card when useful,
-     ONE official button + "Explore other options" + "Not now", a labelled "Suggestion",
-     follow-up questions, "Talk to a person", and the "Pages about this" list.
+  7. Around it: citations with "Show on page" links, a calculator card when useful, ONE official button +
+     "Explore other options" + "Not now", a labelled "Suggestion", follow-up questions, "Talk to a person".
         │
   8. Log (masked): question, answer, pages shown, cited quotes, cost, latency. Kept 30 days.
 ```
 
-The user sees progress ("Searching AU's pages…", "Checking every number against the source…") while this runs.
+The answer appears sentence by sentence as each one passes.
 No unverified text is ever shown.
 
 ---
@@ -81,18 +77,19 @@ No unverified text is ever shown.
 | Versioned index | A full rebuild creates a new index version; switching back is one click (rollback). |
 
 ### 3.2 The answer engine
-Most questions are facts and take the short path: search, answer, verify. If the first pages don't state something, the
-model names what is missing, one more search is made for exactly that, and it answers again.
+Plain rate questions, sums and savings goals are answered from AU's tables without the AI model, usually in under a second.
 
-Questions that need working out go to the **agent**: "I earn ₹80,000, what home loan can I afford?", "I need ₹20 lakh in
-5 years", "personal loan or gold loan for ₹3 lakh?", in any language. A router picks at most nine fitting tools
-(loan budget, EMI options, purchase plan, study, gold, SIP, FD, RD, savings, eligibility, product facts, search). The
-agent has five steps and 18 seconds. Its inputs must be the customer's own figures or AU's; every figure in the answer
-must match a tool or a source, or the answer is not shown.
+For everything else, Saarthi first collects the evidence: the pages that fit, the facts of the products named, and, when one must be
+chosen, every product of that kind. The model then writes the answer in one go. If it needs a rate or a sum, it asks a tool: at most nine
+fitting ones are offered (loan budget, EMI options, purchase plan, gold, SIP, FD, RD, savings, product facts, search). At most three model
+calls are made for a question.
 
-**Memory.** What the customer says about themselves and about others is kept apart: "for my mother, 65" and then "and for
-me?" use different facts. A follow-up ("what if my wife earns ₹60,000 too?", "and over 15 years?") changes the plan it
-was about instead of starting again.
+Each sentence is checked before the customer sees it: its source, its numbers, its product. A sentence that fails is left out.
+
+**Scams and payment problems.** The model reads what happened; fixed rules decide the advice. "He wants my OTP to update KYC" is
+treated as a scam, "how do I update my KYC?" as an ordinary question, and a failed UPI payment as a failed payment.
+
+**Memory.** A follow-up ("and for senior citizens?", "and over 15 years?") changes the last question or sum instead of starting again.
 
 Also: voice input (Whisper), "explain simply", read-aloud, a circuit breaker to search-only, an answer cache and a kill
 switch.
@@ -272,7 +269,6 @@ can go well under $150 a month.
 ### 7.2 Per question (variable)
 | Part | Cost |
 | --- | --- |
-| Understand step (small model, ~600 tokens) | ~$0.0001 |
 | Answer step (~3,500 prompt + ~400 output tokens) | ~$0.0005–0.0009 (measured on Groq gpt-oss-120b: $0.0003–0.0008) |
 | Embeddings, search, re-scoring, verification | $0 extra (CPU already paid for) |
 | Router-handled questions (lost card, attacks, out-of-scope), "not found" gate, cache hits | **no LLM call** |

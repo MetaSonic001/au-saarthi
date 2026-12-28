@@ -35,10 +35,10 @@ sys.path.insert(0, str(HERE))
 
 from render import render_answer  # noqa: E402
 
+from saarthi.assistant import AskRequest, build  # noqa: E402
 from saarthi.conversion.journeys import PageReader  # noqa: E402
 from saarthi.rag import rate_tables as rtab  # noqa: E402
 from saarthi.rag import trace  # noqa: E402
-from saarthi.rag.engine import AskRequest, Engine  # noqa: E402
 from saarthi.runtime import build_runtime  # noqa: E402
 
 SAVINGS_URL = "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
@@ -238,7 +238,7 @@ def _turn_blocked(x: dict[str, Any]) -> bool:
     return x["trace"]["blocked"] or x["trace"]["path"] == "busy" or x["answer"]["status"] == "search_only"
 
 
-async def run_case(engine: Engine, case: dict[str, Any], refs: Refs, out_dir: Path, pace: float = 0.0, retries: int = 3) -> dict[str, Any]:
+async def run_case(engine: Any, case: dict[str, Any], refs: Refs, out_dir: Path, pace: float = 0.0, retries: int = 3) -> dict[str, Any]:
     """Run the conversation; when Groq rate-limits any turn, wait and run the whole conversation again (new session)."""
     attempts = 0
     while True:
@@ -251,7 +251,7 @@ async def run_case(engine: Engine, case: dict[str, Any], refs: Refs, out_dir: Pa
     return _finish(case, turns_out, refs, out_dir, attempts)
 
 
-async def _conversation(engine: Engine, case: dict[str, Any], pace: float) -> list[dict[str, Any]]:
+async def _conversation(engine: Any, case: dict[str, Any], pace: float) -> list[dict[str, Any]]:
     sid = f"aq-{case['id']}-{uuid.uuid4().hex[:8]}"
     turns_out = []
     for i, q in enumerate(case["turns"]):
@@ -323,7 +323,7 @@ async def main() -> None:
     if only:
         cases = [c for c in cases if c["id"] in only]
     rt = await build_runtime()
-    engine = Engine(rt)
+    engine = build(rt)
     _, cfg = await rt.config.active()
     refs = Refs()
     await refs.load(rt, cfg)

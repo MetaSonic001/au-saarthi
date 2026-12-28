@@ -53,17 +53,6 @@ def _months(qty: float, unit: str) -> float:
     return qty
 
 
-def _days(qty: float, unit: str) -> float:
-    k = _unit_kind(unit)
-    if k == "y":
-        return qty * 365
-    if k == "w":
-        return qty * 7
-    if k == "d":
-        return qty
-    return qty * _DAYS_PER_MONTH
-
-
 _NON_TENURE_BEFORE = re.compile(r"(?:rs\.?|inr|₹|\$|usd|crore|lakh|cr|million|bn|sq)\s*$", re.I)
 # "62 years old", "aged 60 years", "age 62 years", "62 years of age", "62 saal ki umar", "62 वर्ष की उम्र": an age, not a deposit tenure.
 _AGE_BEFORE = re.compile(r"\b(?:age|aged)[:\s]+$", re.I)
@@ -266,17 +255,3 @@ def special_row(chunk: Any, text: str, asked: str) -> bool:
     if not special_slab(f"{chunk.title} {chunk.section}", asked) or not re.search(r"\d\s*%", text):
         return False
     return max((float(n.replace(",", "")) for n in re.findall(r"\d[\d,]{7,}", asked)), default=0) < 1e7
-
-
-def matching_rows(question: str, search_query: str, sentences: dict[str, str]) -> list[str]:
-    """Ids of table rows whose tenure band contains the asked tenure (empty when no single tenure is asked).
-    Uses integer day boundaries so transitions like 46 days, 92 days, 183 days and 1.5 months have no dead zones."""
-    want_days = asked_tenure_days(question, search_query)
-    if want_days is None:
-        return []
-    out = []
-    for sid, text in sentences.items():
-        day_band = row_band_days(text)
-        if day_band and day_band[0] <= want_days <= day_band[1]:
-            out.append(sid)
-    return out

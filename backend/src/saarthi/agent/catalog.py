@@ -70,10 +70,6 @@ def for_url(url: str) -> Product | None:
     return best[1] if best else None
 
 
-def in_area(area: str) -> list[Product]:
-    return [p for p in products() if p.area == area]
-
-
 def tree() -> list[dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for p in products():

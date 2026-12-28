@@ -192,11 +192,11 @@ def _sample(items: list[dict[str, Any]], limit: int | None, seed: int) -> list[d
 
 
 async def _run_inprocess(items: list[dict[str, Any]], args: argparse.Namespace) -> list[dict[str, Any]]:
-    from saarthi.rag.engine import AskRequest, Engine, session_key
+    from saarthi.assistant import AskRequest, build, session_key
     from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
-    engine = Engine(rt)
+    engine = build(rt)
     sem = asyncio.Semaphore(max(1, args.concurrency))
     try:
 
@@ -206,10 +206,10 @@ async def _run_inprocess(items: list[dict[str, Any]], args: argparse.Namespace) 
                     sid = str(uuid.uuid4())
                     prior_turns = []
                     for prev in it.get("turns") or []:  # follow-ups need earlier turn context without invoking the LLM
-                        pp = await engine.probe(prev, sid, use_llm=False)
+                        pp = await engine.probe(prev, sid)
                         prior_turns.append({"q": prev[:300], "search": str(pp.get("search_query") or prev)[:300], "a": "", "status": pp["status"]})
                         await rt.cache.set(session_key(sid), {"turns": prior_turns[-6:]}, rt.settings.session_ttl_s)
-                    p = await engine.probe(it["question"], sid, use_llm=False)
+                    p = await engine.probe(it["question"], sid)
                     out = {"status": p["status"], "text": "", "citations": [], "timings_ms": {}, "cost_usd": 0.0}
                     r = score(it, out, p["urls"])
                     r["gate_pass"], r["top_score"], r["search_query"] = p["status"] == "answered", p["top"], p.get("search_query")

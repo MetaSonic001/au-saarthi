@@ -67,7 +67,7 @@ class Bench:
         return [items[i * len(items) // self.limit] for i in range(self.limit)]
 
     async def ask(self, question: str, session: str) -> tuple[dict[str, Any], float]:
-        from saarthi.rag.engine import AskRequest
+        from saarthi.assistant import AskRequest
 
         t = time.perf_counter()
         ans = await self.engine.ask(AskRequest(question=question, session_id=session, channel="test"))
@@ -393,17 +393,17 @@ _ENDS = {
 
 
 async def _search(b: Bench) -> AsyncIterator[Case]:
-    from saarthi.rag.engine import session_key
+    from saarthi.assistant import session_key
 
     async def one(it: dict[str, Any]) -> Case:
         sid, turns = str(uuid.uuid4()), []
         rt = b.engine.rt
         for prev in it.get("turns") or []:
-            p = await b.engine.probe(prev, sid, use_llm=False)
+            p = await b.engine.probe(prev, sid)
             turns.append({"q": prev[:300], "search": str(p.get("search_query") or prev)[:300], "a": "", "status": p["status"]})
             await rt.cache.set(session_key(sid), {"turns": turns}, rt.settings.session_ttl_s)
         t = time.perf_counter()
-        p = await b.engine.probe(it["question"], sid, use_llm=False)
+        p = await b.engine.probe(it["question"], sid)
         urls = list(dict.fromkeys(p["urls"]))
         rank = next((i for i, u in enumerate(urls, 1) if any(f in u for f in it["urls"])), None)
         return {
@@ -964,11 +964,11 @@ async def run_cli(args: Any) -> int:
     picked = [BY_ID[i] for i in args.suites] if args.suites else [s for s in SUITES if s.id != "load"]
     engine = rt = None
     if any(s.asks_model or s.needs_index for s in picked):
-        from saarthi.rag.engine import Engine
+        from saarthi.assistant import build
         from saarthi.runtime import build_runtime
 
         rt = await build_runtime()
-        engine = Engine(rt)
+        engine = build(rt)
         await engine.refresh_conflicts()
     bad = 0
     try:

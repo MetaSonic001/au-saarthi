@@ -284,6 +284,8 @@ export interface Turn {
   text: string;
   answer?: Answer;
   pending?: string; // status stage while working
+  /** The checked part of an answer that is still being written. */
+  writing?: string;
   reading?: SourcePreview[]; // pages being read while the answer is checked
   speak?: boolean; // read this reply aloud when it arrives
   error?: string;

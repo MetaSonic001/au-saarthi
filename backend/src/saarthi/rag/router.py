@@ -1,4 +1,8 @@
-"""Deterministic first-pass router. Runs before any model call, so the riskiest paths never reach the LLM."""
+"""Fixed rules that run before any model call.
+
+They decide alone only where the words leave one meaning: an attack, a person in distress, a lost card, "talk to a person".
+What else happened to the customer (a scam, a failed payment, "update my KYC") is read by the model; there the rules are
+a signal (`RouteDecision.signals`), and decide only when no model is available."""
 
 from __future__ import annotations
 
@@ -85,12 +89,20 @@ class RouteDecision:
     topic: dict[str, Any] | None = None  # a topic route from runtime config: steers the search, never a written answer
     other_bank: other_banks.OtherBank | None = None  # another bank was asked about: AU's side only
     troubleshoot: dict[str, Any] | None = None  # a vague problem: ask which one it is before answering
+    signals: list[dict[str, Any]] = field(default_factory=list)  # secure intents whose words are there, for the model to judge
 
 
 def route(question: str, cfg: dict[str, Any], *, has_history: bool = False, model_reads: bool = False) -> RouteDecision:
-    """Safety first (attacks, lost cards, fraud, a person), by fixed rules. What a question is about is left to the model
-    when it is available (`model_reads`): by keywords, "I am a doctor, which loan?" is a medical question."""
-    q = question.strip()
+    """Safety first (attacks, distress, lost cards, a person), by fixed rules. What a question is about is left to the model
+    when it is available (`model_reads`): by keywords, "I am a doctor, which loan?" is a medical question and "he wants my
+    OTP to update KYC" a request to update KYC."""
+    signals: list[dict[str, Any]] = []
+    decision = _route(question.strip(), cfg, has_history, model_reads, signals)
+    decision.signals = signals
+    return decision
+
+
+def _route(q: str, cfg: dict[str, Any], has_history: bool, model_reads: bool, signals: list[dict[str, Any]]) -> RouteDecision:
     inj = detect(q)
     minor = any(re.search(p, q, re.I) for p in cfg.get("nudges", {}).get("minors_keywords", []))
     if inj.is_attack:
@@ -102,6 +114,9 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False, mode
         if opinion and s.get("id") == "fraud":
             continue
         if any(re.search(p, q, re.I) for p in s.get("patterns", [])) and not any(re.search(p, q, re.I) for p in s.get("unless", [])):
+            if model_reads and s.get("model_decides"):
+                signals.append(s)
+                continue
             return RouteDecision(Intent.SECURE_CHANNEL, secure_intent=s, labels=inj.labels, minor=minor)
     if opinion:
         return RouteDecision(Intent.OUT_OF_SCOPE, labels=inj.labels, minor=minor, other_bank=other)

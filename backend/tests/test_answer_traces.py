@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import update
 
-from saarthi.agent import loop
 from saarthi.api.app import create_app
 from saarthi.factsheets import store
 from saarthi.ops import calls
@@ -69,22 +66,6 @@ def test_the_budget_stops_calls_not_the_answer() -> None:
         assert calls.allows(2, 5) and not calls.allows(3, 5) and not calls.allows(1, 60)
 
 
-async def test_independent_lookups_run_together_and_sums_after(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Two lookups share the wait; a calculator waits for them; results come back in the order asked."""
-    log: list[str] = []
-
-    async def tool(name: str, args: Any, ctx: Any, guard: Any) -> Any:
-        log.append(f"start {name}")
-        await asyncio.sleep(0.02)
-        log.append(f"end {name}")
-        return SimpleNamespace(tool=name)
-
-    monkeypatch.setattr(loop, "execute_agent_tool", tool)
-    got = await loop._run_tools([("calculate", {}), ("loan_rate", {}), ("product_facts", {})], None, None)  # type: ignore[arg-type]
-    assert [g.tool for g in got] == ["calculate", "loan_rate", "product_facts"]
-    assert set(log[:2]) == {"start loan_rate", "start product_facts"} and log[-2:] == ["start calculate", "end calculate"]
-
-
 def test_too_many_citations_are_trimmed_not_rewritten() -> None:
     """The sources that carry the sentence stay, the figure's own source first."""
     sources = {f"S{i}": f"Something else {i}" for i in range(1, 11)} | {"S9": "Forex markup is 3.49%"}
@@ -117,18 +98,3 @@ def test_named_products_are_found_by_their_full_name() -> None:
     assert len(store.about(facts, "benefits of Vetta")) == len(facts)  # type: ignore[arg-type]
 
 
-async def test_one_point_over_all_cards_shows_who_states_it(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """The lowest figure comes first with every card that has it, and cards that state nothing are named."""
-
-    async def live(_: Any, s: store.Sheet) -> list[Any]:
-        return [(f, None, SimpleNamespace(url=f.url)) for f in s.facts]
-
-    monkeypatch.setattr(store, "live_facts", live)
-    sheets = store.parse(store.load_raw(None))
-    got = await store.across(None, sheets, "credit_card", "lowest forex markup credit card")
-    assert got is not None
-    sheet, facts = got
-    zero = " ".join(f.value for f, *_ in facts[:1])
-    assert "ixigo" in zero and "Zenith⁺" in zero and "0.99%" in " ".join(f.value for f, *_ in facts[1:2])
-    assert "Xcite Credit Card" in sheet.name  # its page states no markup
-    assert await store.across(None, sheets, "credit_card", "best credit card") is None

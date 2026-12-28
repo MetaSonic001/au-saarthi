@@ -5,7 +5,6 @@ import pytest
 from saarthi.agent.state import _EXCLUDE_CALC_CLARIFY, extract_category
 from saarthi.conversion.cards import fd_calculator_card
 from saarthi.domain import Citation, Lang
-from saarthi.rag import intent
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import savings_overview as so
 from saarthi.rag import tool_fastpaths as tf
@@ -89,39 +88,6 @@ def test_bank_name_is_not_a_claim_word() -> None:
 
 
 @pytest.mark.parametrize(
-    "q,principal,target,months",
-    [
-        ("Can you guarantee that I'll receive ₹6 lakh at maturity if I put ₹5 lakh in an FD?", 500000, 600000, None),
-        ("How long will it take to double ₹2 lakh in an FD?", 200000, 400000, None),
-        ("Will ₹5 lakh in an FD for 2 years become ₹6 lakh?", 500000, 600000, 24),
-        ("I need ₹10 lakh in 3 years. How much should I put in an FD now?", None, 1000000, 36),
-        ("agar main 3 lakh FD mein daalu to kab 4 lakh ban jayega?", 300000, 400000, None),
-    ],
-)
-def test_goal_questions_are_recognised_in_any_wording(q: str, principal: float | None, target: float, months: float | None) -> None:
-    from saarthi.rag.goal_fastpath import GoalAsk
-
-    assert goal_asked(q) == GoalAsk(principal, target, months)
-
-
-@pytest.mark.parametrize(
-    "q",
-    [
-        "What is the FD rate for 2 years?",
-        "I have ₹15 lakh and want monthly income",
-        "I have ₹11 lakh, savings or FD for 1 year?",
-        "What will I get on ₹5 lakh FD for 2 years?",
-        "I can save 5000 every month, will I reach 2 lakh?",
-        "₹2 lakh FD or RD for 2 years?",
-        "EMI on 50 lakh loan for 20 years",
-    ],
-)
-def test_other_questions_are_not_goal_questions(q: str) -> None:
-
-    assert goal_asked(q) is None
-
-
-@pytest.mark.parametrize(
     "q,cat",
     [
         ("I am 66. Can my ₹4 lakh FD grow to ₹5 lakh?", "senior"),
@@ -146,7 +112,6 @@ import yaml  # noqa: E402
 from saarthi.domain import Chunk, Sentence  # noqa: E402
 from saarthi.rag import loan_rates  # noqa: E402
 from saarthi.rag.compare import facets  # noqa: E402
-from saarthi.rag.goal_fastpath import goal_asked, rd_goal_asked  # noqa: E402
 from saarthi.rag.retriever import _is_own_page  # noqa: E402
 from saarthi.rag.router import route  # noqa: E402
 from saarthi.rag.verify import MAX_CITES_PER_SENTENCE, verify_answer  # noqa: E402
@@ -224,21 +189,6 @@ def test_a_sentence_citing_a_pile_of_sources_is_rejected() -> None:
     ok = verify_answer("Fact one [S1][S2].", **_vargs(srcs))
     assert any("sources" in p for p in bad.problems)
     assert not any("cites" in p for p in ok.problems)
-
-
-@pytest.mark.parametrize(
-    ("q", "want"),
-    [
-        ("I want 2 lakh in 2 years through an RD. How much should I save every month?", (200000.0, 24.0)),
-        ("RD se 3 saal mein 5 lakh chahiye, har mahine kitna jama karun?", (500000.0, 36.0)),
-        ("I can save 5000 every month in RD for 3 years, how much will I get?", None),
-        ("What are RD rates?", None),
-        ("If I deposit ₹5,000 per month in an RD for 24 months, how much will I get?", None),
-        ("I need 3 lakh in 3 years. How much should I deposit monthly in an RD?", (300000.0, 36.0)),
-    ],
-)
-def test_rd_goal_questions(q: str, want: tuple[float, float] | None) -> None:
-    assert rd_goal_asked(q) == want
 
 
 class _Reader:
@@ -320,34 +270,6 @@ def test_a_time_word_or_guarantee_alone_is_not_a_rate_question(q: str, want: str
 
 
 @pytest.mark.parametrize(
-    "q",
-    [
-        "I have 5 lakh, can I open an FD of 2 lakh?",
-        "I have 5 lakh and want to make an FD of 2 lakh for 1 year",
-        "I have 10 lakh in savings and want to make an FD of 4 lakh for 1 year",
-        "My salary is 1 lakh, how much will 3 lakh in an FD earn in 2 years?",
-        "mere paas 8 lakh hai, 3 lakh ki FD 2 saal ke liye karu to kitna milega?",
-    ],
-)
-def test_two_amounts_are_not_a_goal_unless_one_becomes_the_other(q: str) -> None:
-    assert goal_asked(q) is None
-    assert tf.savings_vs_fd_asked(intent.focus(q, None)) is None
-
-
-@pytest.mark.parametrize(
-    ("q", "want"),
-    [
-        ("I have 5 lakh and want to make an FD of 2 lakh for 1 year", ("fd", 200000.0, 12.0)),
-        ("I have 10 lakh in savings and want to make an FD of 4 lakh for 1 year", ("fd", 400000.0, 12.0)),
-        ("My salary is 1 lakh, how much will 3 lakh in an FD earn in 2 years?", ("fd", 300000.0, 24.0)),
-        ("I want to open an FD of 2 lakh for 1 year, what documents are needed?", None),
-    ],
-)
-def test_the_fd_amount_is_calculated_not_the_money_held(q: str, want: tuple[str, float, float] | None) -> None:
-    assert ro.calc_asked(intent.focus(q, None)) == want
-
-
-@pytest.mark.parametrize(
     ("q", "senior"),
     [
         ("I am 62 what is the FD rate", True),
@@ -363,37 +285,6 @@ def test_the_fd_amount_is_calculated_not_the_money_held(q: str, want: tuple[str,
 )
 def test_only_an_age_is_read_as_an_age(q: str, senior: bool) -> None:
     assert (extract_category(q) == "senior") is senior
-
-
-def test_an_unforeseen_wording_is_read_by_the_model_and_a_plain_one_is_not() -> None:
-    for q in ("Is my FD guaranteed by DICGC?", "I have 5 lakh, can I open an FD of 2 lakh?", "Can I break my FD in future?"):
-        assert intent.needs_reading(q), q
-    for q in ("What is the FD interest rate for 1 year?", "FD ka rate kya hai?", "एफडी पर ब्याज दर क्या है?", "Where is the nearest branch?"):
-        assert not intent.needs_reading(q), q
-
-
-def test_the_models_reading_never_adds_a_figure_the_customer_did_not_write() -> None:
-    q = "I am 100 percent sure, put 2 lakh in an FD"
-    got = intent.parse({"intent": "maturity", "deposit_amount": 200000, "goal_amount": 900000, "age": 61}, q)
-    assert got == intent.Intent("maturity", 200000.0, None, None)
-    assert intent.parse({"intent": "sell_shares"}, q) is None
-    assert intent.parse({}, q) is None
-
-
-def test_a_question_read_as_something_else_reaches_no_shortcut() -> None:
-    other = intent.Intent("other")
-    assert not any(intent.allows(other, s) for s in intent.SERVES)
-    assert all(intent.allows(None, s) for s in intent.SERVES)  # no model: the strict patterns decide
-    read = intent.Intent("maturity", deposit=400000.0)
-    q = intent.focus("I have 10 lakh in savings, 4 lakh I would lock away for a year in a fixed deposit", read)
-    assert "10 lakh" not in q and "4 lakh" in q
-
-
-def test_every_intent_in_the_prompt_is_known() -> None:
-    from saarthi.rag import prompts
-
-    assert all(f'"{k}"' in prompts.UNDERSTAND_SYSTEM for k in intent.INTENTS)
-    assert set().union(*intent.SERVES.values()) == intent.INTENTS - {"other"}
 
 
 @pytest.mark.parametrize("lang", list(Lang))

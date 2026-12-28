@@ -140,14 +140,6 @@ async def discover_slabs_for(
     return [], []
 
 
-def _format_worked_breakdown(res: CalcResult) -> str:
-    parts: list[str] = []
-    for row in res.schedule:
-        if row.principal and row.principal > 0 and row.rate_pct is not None:
-            parts.append(f"{ro.inr(row.principal)} × {row.rate_pct:.2f}% = {ro.inr(row.interest)}")
-    return " + ".join(parts)
-
-
 def enrich_calc_result_for_widget(
     res: CalcResult,
     *,

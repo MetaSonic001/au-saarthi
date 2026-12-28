@@ -255,6 +255,18 @@ def calc_tds(
     )
 
 
+def fd_by_year(principal: float, rate_pct: float, years: float, compounding: int = 4) -> list[dict[str, float]]:
+    """Each year of a deposit that pays at the end: what it stood at, the interest of that year, and what it grew to. The
+    same compounding as the maturity value, so the years add up to it."""
+    out: list[dict[str, float]] = []
+    opening, year = principal, 1
+    while opening and year - 1 < years - 1e-9:
+        closing = _fd_maturity_exact(principal, rate_pct, min(float(year), years), compounding)
+        out.append({"year": year, "opening": _r2(opening), "interest": _r2(closing - opening), "closing": _r2(closing)})
+        opening, year = closing, year + 1
+    return out
+
+
 def calc_fd(
     principal: float,
     rate_pct: float,

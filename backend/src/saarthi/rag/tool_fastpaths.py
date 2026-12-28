@@ -23,6 +23,7 @@ from saarthi.rag import loan_rates
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
+from saarthi.rag.intent import is_income
 from saarthi.rag.tenure import asked_category, asked_tenure
 from saarthi.rag.verify import calc_result_numbers, verify_answer
 
@@ -166,7 +167,7 @@ def emi_asked(question: str, search_query: str = "") -> tuple[float, float, int]
     principal = ro.amount_asked(question)
     pct_m = _PCT.search(question)
     months_f = parse_tenure_months(question, search_query, default=None)
-    if not principal or principal < 10_000 or not pct_m or not months_f:
+    if not principal or principal < 10_000 or is_income(question, principal) or not pct_m or not months_f:
         return None
     rate = float(pct_m.group(1))
     months = round(months_f)
@@ -204,17 +205,6 @@ def _format_duration_short(months: float, lang: str) -> str:
     if lang == "hinglish":
         return f"{m} mahine"
     return f"{m} months"
-
-
-def _slab_breakdown_text(rows: list[dict[str, Any]]) -> str:
-    parts = []
-    for r in rows:
-        p = r.get("principal") or 0
-        rate = r.get("rate_pct")
-        interest = r.get("interest") or 0
-        if p > 0 and rate is not None:
-            parts.append(f"{ro.inr(p)} × {rate:.2f}% = {ro.inr(interest)}")
-    return " + ".join(parts)
 
 
 async def build_savings_vs_fd(
@@ -659,7 +649,7 @@ def emi_without_rate_asked(question: str, search_query: str = "") -> tuple[float
         return None
     principal = ro.amount_asked(question)
     months_f = parse_tenure_months(question, search_query, default=None)
-    if not principal or principal < 10_000 or not months_f:
+    if not principal or principal < 10_000 or is_income(question, principal) or not months_f:
         return None
     months = round(months_f)
     if months < 1 or months > 360:
@@ -1048,11 +1038,6 @@ async def _payout_terms_by_kind(reader: Any, urls: list[str]) -> dict[int, tuple
         if len(found) == len(_PAYOUT_TERMS):
             break
     return found
-
-
-async def _payout_terms(reader: Any, urls: list[str]) -> list[tuple[Any, Any]]:
-    found = await _payout_terms_by_kind(reader, urls)
-    return [found[k] for k in sorted(found)]
 
 
 def _clean_term(text: str) -> str:
@@ -1700,7 +1685,7 @@ def loan_table_asked(question: str, search_query: str = "") -> tuple[float, floa
         return None
     pct = _PCT.search(question)
     principal = ro.amount_asked(question)
-    if not pct or not principal or principal < 10_000:
+    if not pct or not principal or principal < 10_000 or is_income(question, principal):
         return None
     rate = float(pct.group(1))
     if not 1 <= rate <= 40:

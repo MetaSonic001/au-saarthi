@@ -492,7 +492,7 @@ def check_turn_properties(turn_spec: dict[str, Any], out: dict[str, Any]) -> lis
 
 
 async def _run_conv_against_engine(cases: list[dict[str, Any]], engine: Any) -> SuiteSummary:
-    from saarthi.rag.engine import AskRequest
+    from saarthi.assistant import AskRequest
 
     summary = SuiteSummary(suite="conversations")
     for case in cases:
@@ -540,7 +540,7 @@ async def eval_conversations(
     api_url: str | None = None,
     engine: Any | None = None,
 ) -> SuiteSummary:
-    """Run conversation evals against a live API, an injected Engine, or an offline in-process fixture runtime."""
+    """Run conversation evals against a live API, an injected assistant, or an offline in-process fixture runtime."""
     cases = load_jsonl(path)
     if api_url:
         return await _run_conv_against_api(cases, api_url)
@@ -550,10 +550,10 @@ async def eval_conversations(
     # Standalone offline fixture runtime (zero external data, network, or LLM keys)
     from pydantic import SecretStr
 
+    from saarthi.assistant import build
     from saarthi.config import Settings
     from saarthi.ingest.pipeline import IngestPipeline, save_capture
     from saarthi.providers.llm import FakeLLM
-    from saarthi.rag.engine import Engine
     from saarthi.runtime import build_runtime
 
     try:
@@ -586,7 +586,7 @@ async def eval_conversations(
                     except ValueError:
                         pass
                 await IngestPipeline(rt).run(trigger="eval", urls=list(PAGES), fetch=False)
-            eng = Engine(rt)
+            eng = build(rt)
             return await _run_conv_against_engine(cases, eng)
         finally:
             await rt.aclose()

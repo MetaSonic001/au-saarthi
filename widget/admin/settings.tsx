@@ -4,7 +4,6 @@ import { act, confirmWith, Head, More, num, Tabs, useData, Wait, when } from "./
 
 const FEATURE: Record<string, [string, string]> = {
   generation: ["AI answers", "Off: customers see search results and AU's official links only"],
-  agent_loop: ["Calculations and planning", "Personal figures such as loan size, EMI and savings goals"],
   conversion_buttons: ["Product buttons", "Buttons that lead to AU's product pages and forms"],
   suggestions: ["Suggestions", "One labelled suggestion under some answers"],
   voice_input: ["Voice questions", "The microphone in the chat"],

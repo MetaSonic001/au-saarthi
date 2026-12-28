@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -60,30 +60,44 @@ def tried(ms: float, result: str) -> None:
         tries.append({"ms": round(ms), "result": result})
 
 
-async def call(llm: Any, purpose: str, messages: list[dict[str, Any]], *, reason: str = "", timeout: float, total: float | None = None, **kw: Any) -> Any:
-    """Ask the model within the question's budget. `timeout` is for one request, `total` for the call with its retry."""
+async def stream(llm: Any, purpose: str, messages: list[dict[str, Any]], *, reason: str = "", timeout: float, **kw: Any) -> AsyncIterator[Any]:
+    """Ask the model within the question's budget and pass its reply on as it is written. `timeout` is for one request.
+    Every call is recorded with its reason, tokens, tries and when its first words came."""
+    from saarthi.providers.llm import stream_whole
+
     b = _BUDGET.get()
     if not allows():
         raise OutOfBudget(purpose)
-    whole = min(total or 2 * timeout + 1, b.left_s() if b else 1e9)
     tries: list[dict[str, Any]] = []
     span: dict[str, Any] = {"purpose": purpose, "reason": reason, "model": kw.get("model"), "start_ms": round((time.perf_counter() - b.t0) * 1000) if b else 0}
     if b:
         b.calls.append(span)
-    token, t = _TRIES.set(tries), time.perf_counter()
+    t = time.perf_counter()
+    end = t + (b.left_s() if b else 1e9)
+    own = getattr(llm, "stream", None)
+    token = _TRIES.set(tries)
     try:
-        res = await asyncio.wait_for(llm.chat(messages, timeout=min(timeout, whole), **kw), whole)
-        span.update(
-            prompt=res.prompt_tokens,
-            cached=res.cached_tokens,
-            completion=res.completion_tokens,
-            reasoning=res.reasoning_tokens,
-            tools=[c.name for c in res.tool_calls],
-        )
-        return res
+        pieces = own(messages, timeout=timeout, **kw) if own else stream_whole(llm, messages, timeout=timeout, **kw)
+        async with asyncio.timeout(end - t):
+            async for piece in pieces:
+                if isinstance(piece, str):
+                    span.setdefault("first_ms", round((time.perf_counter() - t) * 1000))
+                else:
+                    span.update(
+                        prompt=piece.prompt_tokens,
+                        cached=piece.cached_tokens,
+                        completion=piece.completion_tokens,
+                        reasoning=piece.reasoning_tokens,
+                        tools=[c.name for c in piece.tool_calls],
+                    )
+                yield piece
     except BaseException as exc:
         span["error"] = type(exc).__name__
         raise
     finally:
-        _TRIES.reset(token)
+        # the reader may stop early from another context, where this token means nothing
+        try:
+            _TRIES.reset(token)
+        except ValueError:
+            pass
         span.update(ms=round((time.perf_counter() - t) * 1000), tries=tries)

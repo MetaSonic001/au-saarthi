@@ -25,9 +25,9 @@ from typing import Any
 import httpx
 from pydantic import SecretStr
 
+from saarthi.assistant import AskRequest, build
 from saarthi.config import get_settings
 from saarthi.evals.judge import judge_one
-from saarthi.rag.engine import AskRequest, Engine
 from saarthi.runtime import build_llm, build_runtime
 
 # Questions the model has to answer (rate-table questions skip the model, so they are left out), with a fact a
@@ -91,12 +91,12 @@ async def run(specs: list[str], fast: str | None, prices: dict[str, tuple[float,
     judge_llm, judge_settings = rt.llm, base
     results: dict[str, list[dict[str, Any]]] = {}
     # Untimed warm-up (models load on first use; a rate-table question needs no LLM call).
-    await Engine(rt).ask(AskRequest(question="What are the FD interest rates?", session_id=str(uuid.uuid4())))
+    await build(rt).ask(AskRequest(question="What are the FD interest rates?", session_id=str(uuid.uuid4())))
     try:
         for spec in specs:
             s = variant(base, spec, fast)
             rt.settings, rt.llm = s, build_llm(s) if spec != "groq" else judge_llm
-            engine = Engine(rt)
+            engine = build(rt)
             rows = []
             for q, expect in QUESTIONS[:limit]:
                 t = time.perf_counter()

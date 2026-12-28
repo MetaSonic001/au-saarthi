@@ -11,6 +11,22 @@ import { renderInline, stripMarkdown } from "./markdown";
 import { ICalc, ICheck, ICopy, IDoc, IDown, IExternal, IPin, IShare, ISpeaker, IUp } from "./icons";
 import { speak, stopSpeaking, ttsSupported } from "../voice";
 
+/** An answer that is still being written: its text without source numbers, which come with the finished answer. */
+export function Writing({ text, label }: { text: string; label: string }) {
+  return (
+    <div class="msg bot">
+      <span class="au-mark sm" aria-hidden="true">AU</span>
+      <div class="bot-body" aria-busy="true">
+        <div class="answer">{renderText(text.replace(/ ?\[\d+\]/g, "").trim(), null)}</div>
+        <div class="status-line">
+          <span class="spinner" aria-hidden="true"></span>
+          {label}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface Props {
   answer: Answer;
   lang: Lang;

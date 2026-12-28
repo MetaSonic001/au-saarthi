@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import json
 import operator
 from decimal import Decimal
 from typing import Any
@@ -11,22 +10,13 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
 
-from saarthi.agent import (
-    AgentRunner,
-    EvidenceLedger,
-    build_tool_guard,
-    execute_agent_tool,
-    should_run_agent,
-)
-from saarthi.agent.loop import _render_tool_fallback
+from saarthi.agent import EvidenceLedger, build_tool_guard, execute_agent_tool
 from saarthi.agent.tools import ToolContext
+from saarthi.assist.service import Assistant
 from saarthi.calculators.deposits import calc_fd
 from saarthi.calculators.registry import TOOL_REGISTRY, ToolSpec
 from saarthi.calculators.schemas import CalcResult
-from saarthi.domain import Lang
 from saarthi.ops.config_store import default_config
-from saarthi.providers.llm import FakeLLM, LLMResult, ToolCall
-from saarthi.rag.engine import Engine
 from saarthi.rag.verify import calc_result_numbers, verify_answer
 
 
@@ -99,92 +89,10 @@ def ensure_calculate_tool(monkeypatch: pytest.MonkeyPatch) -> bool:
 
 
 # ------------------------------------------------------------------ 1. Deposit rate provenance gate
-async def test_deposit_rate_gate_blocks_invented_rate_then_recovers(indexed: Any) -> None:
-    fd = calc_fd(principal=500_000, rate_pct=7.50, months=24, compounding=4, category="senior")
-    mat = round(fd.summary["maturity"])
-    interest = round(fd.summary["total_interest"])
-
-    script: list[LLMResult | dict[str, Any]] = [
-        # 1. Invented rate -> must be rejected by rate gate
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[
-                ToolCall(
-                    id="c_bad",
-                    name="calc_fd",
-                    arguments={"principal": 500_000, "rate_pct": 7.1, "months": 24, "category": "senior"},
-                )
-            ],
-        ),
-        # 2. Recovers by calling lookup_rate
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[
-                ToolCall(
-                    id="c_rate",
-                    name="lookup_rate",
-                    arguments={"product": "fd", "tenure_months": 24, "category": "senior"},
-                )
-            ],
-        ),
-        # 3. Calls calc_fd with the real rate from lookup_rate
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[
-                ToolCall(
-                    id="c_ok",
-                    name="calc_fd",
-                    arguments={"principal": 500_000, "rate_pct": 7.50, "months": 24, "compounding": 4, "category": "senior"},
-                )
-            ],
-        ),
-        # 4. Final answer citing T2 and T3
-        LLMResult(
-            text=json.dumps(
-                {
-                    "answerable": True,
-                    "answer": (
-                        "AU's 24-month senior citizen FD rate is **7.50% p.a.** [T2]. "
-                        f"On **₹5,00,000**, maturity is **₹{mat:,.0f}** with **₹{interest:,.0f}** in interest [T3]."
-                    ),
-                    "followups": [],
-                }
-            ),
-            model="fake",
-            finish_reason="stop",
-        ),
-    ]
-
-    engine = Engine(indexed)
-    runner = AgentRunner(FakeLLM(tool_script=script), engine.pages, engine.retriever, max_steps=6)
-    ledger = EvidenceLedger()
-    outcome = await runner.run(
-        question="Calculate maturity for a ₹5 lakh senior citizen FD for 24 months",
-        search_query="senior citizen FD 5 lakh 24 months",
-        lang=Lang.EN,
-        model="fake",
-        cfg=default_config(),
-        ledger=ledger,
-        trusted_link=indexed.rules.is_trusted_link,
-    )
-
-    assert not outcome.fell_back
-    assert outcome.answer is not None and outcome.answer.verified is True
-    assert outcome.tool_trace[0]["error"] == "rate_not_grounded"
-    assert "7.1%" in ledger.tools["T1"].summary
-    assert "lookup_rate" in ledger.tools["T1"].summary
-    assert outcome.tool_trace[1]["tool"] == "lookup_rate" and not outcome.tool_trace[1]["error"]
-    assert outcome.tool_trace[2]["tool"] == "calc_fd" and not outcome.tool_trace[2]["error"]
 
 
 async def test_deposit_rate_gate_retry_not_poisoned_by_dedupe(indexed: Any) -> None:
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     guard = build_tool_guard()
     ledger = EvidenceLedger()
     ctx = ToolContext(
@@ -210,7 +118,7 @@ async def test_deposit_rate_gate_retry_not_poisoned_by_dedupe(indexed: Any) -> N
 
 
 async def test_deposit_rate_gate_ladder_premature_and_maturity_date(indexed: Any) -> None:
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     guard = build_tool_guard()
     ledger = EvidenceLedger(sources=[{"id": "S1", "text": "FD rates: 12 months 6.35% p.a., 24 months 7.25% p.a."}])
     ctx = ToolContext(
@@ -252,7 +160,7 @@ async def test_deposit_rate_gate_ladder_premature_and_maturity_date(indexed: Any
 
 # ------------------------------------------------------------------ 2. Loan rate provenance gate
 async def test_loan_rate_gate_user_given_passes_invented_fails(indexed: Any) -> None:
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     guard = build_tool_guard()
     cfg = default_config()
 
@@ -294,7 +202,7 @@ async def test_loan_rate_gate_user_given_passes_invented_fails(indexed: Any) -> 
 # ------------------------------------------------------------------ 3. `calculate` traceability
 async def test_calculate_traceability_blocks_laundered_and_allows_traceable(indexed: Any, ensure_calculate_tool: bool) -> None:
     _ = ensure_calculate_tool
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     guard = build_tool_guard()
     ledger = EvidenceLedger()
     ctx = ToolContext(
@@ -411,141 +319,6 @@ def test_verifier_agent_mode_rejects_ungrounded_inr_and_pct() -> None:
 
 
 # ------------------------------------------------------------------ 5. Self-repair loop
-async def test_repair_loop_calls_calculate_and_passes(indexed: Any, ensure_calculate_tool: bool) -> None:
-    _ = ensure_calculate_tool
-    fd_reg = calc_fd(principal=500_000, rate_pct=7.00, months=24, compounding=4, category="regular")
-    fd_sen = calc_fd(principal=500_000, rate_pct=7.50, months=24, compounding=4, category="senior")
-    reg_mat = round(fd_reg.summary["maturity"])
-    sen_mat = round(fd_sen.summary["maturity"])
-    diff = sen_mat - reg_mat
-
-    script: list[LLMResult | dict[str, Any]] = [
-        # Step 1: lookup_rate (senior table includes regular/senior rows)
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[ToolCall(id="c1", name="lookup_rate", arguments={"product": "fd", "tenure_months": 24, "category": "senior"})],
-        ),
-        # Step 2: calculate both regular & senior FD (using source-grounded rates)
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[
-                ToolCall(id="c2", name="calc_fd", arguments={"principal": 500_000, "rate_pct": 7.00, "months": 24, "compounding": 4, "category": "regular"}),
-                ToolCall(id="c3", name="calc_fd", arguments={"principal": 500_000, "rate_pct": 7.50, "months": 24, "compounding": 4, "category": "senior"}),
-            ],
-        ),
-        # Step 3: draft answer computes diff MENTALLY -> verifier rejects & triggers repair!
-        LLMResult(
-            text=json.dumps(
-                {
-                    "answerable": True,
-                    "answer": (
-                        f"Regular maturity is **₹{reg_mat:,.0f}** [T2] and senior maturity is **₹{sen_mat:,.0f}** [T3]. "
-                        f"Senior citizens earn **₹{diff:,.0f}** more [T3]."
-                    ),
-                    "followups": [],
-                }
-            ),
-            model="fake",
-            finish_reason="stop",
-        ),
-        # Step 4: after repair message, model calls `calculate`
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[
-                ToolCall(
-                    id="c4",
-                    name="calculate",
-                    arguments={"expression": "sen - reg", "variables": {"sen": sen_mat, "reg": reg_mat}, "label": "Extra for senior citizen"},
-                )
-            ],
-        ),
-        # Step 5: final answer cites [T4] for the diff -> PASSES!
-        LLMResult(
-            text=json.dumps(
-                {
-                    "answerable": True,
-                    "answer": (
-                        f"Regular maturity is **₹{reg_mat:,.0f}** [T2] and senior maturity is **₹{sen_mat:,.0f}** [T3]. "
-                        f"Senior citizens earn **₹{diff:,.0f}** more [T4]."
-                    ),
-                    "followups": [],
-                }
-            ),
-            model="fake",
-            finish_reason="stop",
-        ),
-    ]
-
-    engine = Engine(indexed)
-    llm = FakeLLM(tool_script=script)
-    runner = AgentRunner(llm, engine.pages, engine.retriever, max_steps=6)
-    ledger = EvidenceLedger(sources=[{"id": "S1", "text": "24 month FD: regular 7.00%, senior citizen 7.50%."}])
-    outcome = await runner.run(
-        question="Compare ₹5 lakh FD for 24 months regular vs senior citizen — how much extra does senior earn?",
-        search_query="compare FD regular vs senior 24 months 5 lakh",
-        lang=Lang.EN,
-        model="fake",
-        cfg=default_config(),
-        ledger=ledger,
-        trusted_link=indexed.rules.is_trusted_link,
-    )
-
-    assert not outcome.fell_back
-    assert outcome.repairs == 1
-    assert outcome.answer is not None and outcome.answer.verified is True
-    assert any(t["tool"] == "calculate" and not t["error"] for t in outcome.tool_trace)
-    # Confirm the repair prompt actually mentioned derived number + calculate
-    repair_msgs = [
-        m["content"] for call in llm.calls for m in call["messages"] if m.get("role") == "user" and "failed verification" in str(m.get("content", ""))
-    ]
-    assert repair_msgs
-    assert "derived number" in repair_msgs[0]
-    assert "calculate" in repair_msgs[0]
-
-
-async def test_repair_loop_happens_at_most_once(indexed: Any) -> None:
-    fd = calc_fd(principal=500_000, rate_pct=7.50, months=24, compounding=4, category="senior")
-    bad_ans = json.dumps({"answerable": True, "answer": "You earn **₹9,99,999** [T2].", "followups": []})
-    script: list[LLMResult | dict[str, Any]] = [
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[ToolCall(id="c1", name="lookup_rate", arguments={"product": "fd", "tenure_months": 24, "category": "senior"})],
-        ),
-        LLMResult(
-            text="",
-            model="fake",
-            finish_reason="tool_calls",
-            tool_calls=[ToolCall(id="c2", name="calc_fd", arguments={"principal": 500_000, "rate_pct": 7.50, "months": 24, "category": "senior"})],
-        ),
-        LLMResult(text=bad_ans, model="fake", finish_reason="stop"),
-        # Second bad answer after the single repair -> must NOT repair a second time!
-        LLMResult(text=bad_ans, model="fake", finish_reason="stop"),
-    ]
-
-    engine = Engine(indexed)
-    runner = AgentRunner(FakeLLM(tool_script=script), engine.pages, engine.retriever, max_steps=6)
-    outcome = await runner.run(
-        question="Calculate ₹5 lakh senior citizen FD for 24 months",
-        search_query="senior FD 5 lakh 24 months",
-        lang=Lang.EN,
-        model="fake",
-        cfg=default_config(),
-        ledger=EvidenceLedger(),
-    )
-
-    assert outcome.repairs == 1
-    assert outcome.reason == "verify_failed_tool_fallback"
-    assert outcome.answer is not None and outcome.answer.verified is True
-    assert "5,80,111" in outcome.answer.text
-    assert round(fd.summary["maturity"]) == 580_111
 
 
 # ------------------------------------------------------------------ 6. Hindi / Indian grouping
@@ -586,49 +359,6 @@ def test_hindi_indian_grouping_and_devanagari_verify() -> None:
 
 
 # ------------------------------------------------------------------ 7. `should_run_agent` triggers & fallback card
-@pytest.mark.parametrize(
-    ("question", "expected"),
-    [
-        ("What is the total after tax on ₹5 lakh?", True),
-        ("What is the difference on 10 lakh?", True),
-        ("How long to double ₹1 lakh?", True),
-        ("₹10 lakh par kitne saal lagenge?", True),
-        ("₹5 lakh ka kitna milega?", True),
-        ("₹2 lakh टैक्स के बाद?", True),
-        ("₹50000 बचत कितनी?", True),
-        ("Effective yield on 7.5% FD", True),
-        ("Prepay ₹2 lakh on my home loan", True),
-        ("What is inflation?", False),
-        ("Tell me about AU Bank branches", False),
-    ],
-)
-def test_should_run_agent_broadened_triggers(question: str, expected: bool) -> None:
-    assert should_run_agent(question) is expected
-
-
-def test_fallback_card_prefers_non_expression_and_includes_calculate_bullet(ensure_calculate_tool: bool) -> None:
-    _ = ensure_calculate_tool
-    ledger = EvidenceLedger()
-    fd = calc_fd(principal=500_000, rate_pct=7.50, months=24, compounding=4, category="senior")
-    ledger.add_tool("calc_fd", {"principal": 500_000, "rate_pct": 7.50, "months": 24}, fd.title, calc_result=fd)
-    expr = TOOL_REGISTRY["calculate"].fn(expression="80111 - 37000", label="Extra over savings")
-    ledger.add_tool("calculate", {"expression": "80111 - 37000", "label": "Extra over savings"}, expr.title, calc_result=expr)
-
-    ans = _render_tool_fallback(ledger, Lang.EN, lambda _u: True)
-    assert ans is not None
-    assert ans.verified is True
-    assert fd.title in ans.text
-    assert "**Extra over savings:**" in ans.text
-    assert "43,111" in ans.text
-
-
-def test_should_run_agent_live_regression_queries() -> None:
-    assert should_run_agent("I have ₹15 lakh and want monthly income.") is True
-    assert should_run_agent("What is monthly income?") is False
-    assert should_run_agent("What is my post-tax return on a ₹5 lakh 1-year FD if I am in the 30% tax slab?") is True
-    assert should_run_agent("Calculate the effective annual yield on AU's 2-year FD") is True
-    assert should_run_agent("What is the real return on AU's 2-year FD if inflation is 6%?") is True
-    assert should_run_agent("If I prepay ₹2 lakh after 1 year on my ₹20 lakh home loan at 9% for 20 years, how much does my EMI drop?") is True
 
 
 def test_missing_slots_for_excludes_advanced_calculators() -> None:
@@ -673,52 +403,6 @@ def test_verify_answer_accepts_inr_for_plain_question_amount() -> None:
         require_citation=True,
     )
     assert res.ok, f"expected ok, got {res.problems}"
-
-
-def test_render_tool_fallback_formats_all_new_calculators(ensure_calculate_tool: bool) -> None:
-    _ = ensure_calculate_tool
-    from saarthi.calculators.interest import calc_effective_yield
-    from saarthi.calculators.loans import calc_loan_prepayment
-    from saarthi.calculators.tax import calc_post_tax_return, calc_real_return
-
-    # Real return with tiny decimal expression output must show 1.90% and never ₹0.02.
-    ledger_rr = EvidenceLedger()
-    rr = calc_real_return(nominal_rate_pct=7.0, inflation_pct=5.0)
-    ledger_rr.add_tool("calc_real_return", {"nominal_rate_pct": 7.0, "inflation_pct": 5.0}, rr.title, calc_result=rr)
-    expr = TOOL_REGISTRY["calculate"].fn(expression="(1.07 / 1.05) - 1", label="inflation-adjusted real return")
-    ledger_rr.add_tool("calculate", {"expression": "(1.07 / 1.05) - 1", "label": "inflation-adjusted real return"}, expr.title, calc_result=expr)
-    ans_rr = _render_tool_fallback(ledger_rr, Lang.EN, lambda _u: True)
-    assert ans_rr is not None
-    assert "1.90%" in ans_rr.text
-    assert "₹0.02" not in ans_rr.text
-
-    # Prepayment fallback shows interest_saved and months_saved.
-    ledger_pp = EvidenceLedger()
-    pp = calc_loan_prepayment(principal=2_000_000, annual_rate_pct=9.0, months=240, prepayment_amount=200_000, prepayment_after_month=12, mode="both")
-    ledger_pp.add_tool("calc_loan_prepayment", {}, pp.title, calc_result=pp)
-    ans_pp = _render_tool_fallback(ledger_pp, Lang.EN, lambda _u: True)
-    assert ans_pp is not None
-    assert "Interest saved" in ans_pp.text
-    assert "Months saved" in ans_pp.text
-    assert "50 months" in ans_pp.text
-
-    # Post-tax return fallback shows post-tax interest and yield.
-    ledger_pt = EvidenceLedger()
-    pt = calc_post_tax_return(interest=31_750, principal=500_000, months=12, tax_slab_pct=30)
-    ledger_pt.add_tool("calc_post_tax_return", {}, pt.title, calc_result=pt)
-    ans_pt = _render_tool_fallback(ledger_pt, Lang.EN, lambda _u: True)
-    assert ans_pt is not None
-    assert "Post-tax interest" in ans_pt.text
-    assert "Post-tax yield" in ans_pt.text
-    assert "%" in ans_pt.text
-
-    # Effective yield fallback shows effective annual yield.
-    ledger_ey = EvidenceLedger()
-    ey = calc_effective_yield(rate_pct=7.25, compounding=4, months=12)
-    ledger_ey.add_tool("calc_effective_yield", {}, ey.title, calc_result=ey)
-    ans_ey = _render_tool_fallback(ledger_ey, Lang.EN, lambda _u: True)
-    assert ans_ey is not None
-    assert "7.45%" in ans_ey.text
 
 
 def test_ledger_cards_filters_helper_expression_when_primary_exists(ensure_calculate_tool: bool) -> None:
@@ -776,20 +460,6 @@ async def test_calc_real_return_rate_gate(ensure_calculate_tool: bool) -> None:
     assert ev_ok.calc_result.summary["real_rate_pct"] == pytest.approx(1.90, abs=0.01)
 
 
-def test_finalize_strips_generic_headings_and_bolds_custom_headings() -> None:
-    dummy_reader: Any = object()
-    dummy_retriever: Any = object()
-    runner = AgentRunner(FakeLLM([]), dummy_reader, dummy_retriever)
-    ledger = EvidenceLedger()
-    ledger.add_tool("calc_effective_yield", {}, "Effective Yield", verified_numbers={7.25, 7.45})
-    raw = "## Result\n\n### Summary breakdown\n- Effective yield is **7.45%** on **7.25%** nominal. [T1]"
-    ans, probs = runner._finalize_with_problems(raw, ledger, "7.25% effective yield", Lang.EN, lambda _u: True)
-    assert ans is not None, f"unexpected problems: {probs}"
-    assert "##" not in ans.text
-    assert "**Summary breakdown**" in ans.text
-    assert "7.45%" in ans.text
-
-
 async def test_monthly_payout_uses_aus_printed_rate_once(indexed: Any) -> None:
     """AU prints 7.55% for monthly payouts on a 30-month FD, already lowered from 7.60%. ₹15 lakh must pay ₹9,437.50 a month, also
     when the model passes 7.55% as if it were the full rate (it used to be lowered twice, to ₹9,379)."""
@@ -800,7 +470,7 @@ async def test_monthly_payout_uses_aus_printed_rate_once(indexed: Any) -> None:
         rows = [{"tenure": "24 Months 1 Day to 30 Months", "rate": rate, "months": [24.03, 30.0]}]
         data = {"product": "fd", "category": "regular", "variant": variant, "rate_pct": rate, "table_rows": rows}
         ledger.add_tool("lookup_rate", {"payout": variant}, "", data=data, verified_numbers={rate})
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     ctx = ToolContext(reader=engine.pages, retriever=engine.retriever, cfg=default_config(), ledger=ledger, question="monthly income from 15 lakh")
     ev = await _run_calc_tool("calc_fd_payout", {"principal": 1_500_000, "months": 30, "quarterly_rate_pct": 7.55, "payout": "monthly"}, ctx)
     assert not ev.error and ev.calc_result is not None

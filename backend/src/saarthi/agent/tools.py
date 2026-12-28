@@ -13,11 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from saarthi.agent import bank_tools
 from saarthi.agent.guard import ToolGuard
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
+from saarthi.calculators.deposits import fd_by_year
 from saarthi.calculators.registry import TOOL_REGISTRY, export_tool_schemas, run_tool
 from saarthi.conversion import journeys as jr
 from saarthi.domain import Card
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
+from saarthi.rag.intent import INCOME_AS_LOAN, is_income
 from saarthi.rag.retriever import Retriever
 from saarthi.rag.tenure import special_row
 from saarthi.rag.verify import _normalize_digits, calc_result_numbers, number_values
@@ -118,8 +120,8 @@ def agent_tool_schemas(names: list[str] | None = None) -> list[dict[str, Any]]:
                 "name": "lookup_rate",
                 "description": (
                     "Look up AU Small Finance Bank's official published interest rate, tenure band, compounding, "
-                    "effective date, and citation from AU's indexed rate tables. Always call this before running "
-                    "FD/RD/savings calculators instead of guessing a rate."
+                    "effective date, and citation from AU's indexed rate tables. For a question about the rate itself: "
+                    "calc_fd and calc_rd find the rate on their own."
                 ),
                 "parameters": LookupRateInput.model_json_schema(),
             },
@@ -484,7 +486,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
             sc = so._find_sentence_chunk(chunks, s.sentence_id)
             if sc:
                 source_ids.append(ctx.ledger.add_source(sc[0], sc[1], effective=s.effective))
-        data = {
+        data: dict[str, Any] = {
             "product": "savings",
             "category": category,
             "matched_slab": matched.label,
@@ -558,7 +560,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         vnums.add(float(tenure_days))
     if yld is not None:
         vnums.add(float(yld))
-    for tok in row.tenure.replace(",", "").split():
+    for tok in f"{row.tenure} {table.effective or ''}".replace(",", "").split():  # the date the rate applies from, too
         try:
             vnums.add(float(tok))
         except ValueError:
@@ -580,7 +582,11 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
     }
     asked = float(tenure_months) if tenure_months is not None else (tenure_days or 0) / 30.4375
     if better := _next_band(table.rows, row, asked):  # 6 months earns 5.25%, 6 months and 1 day 6.35%
-        data["next_band"] = {"tenure": better.tenure, "rate_pct": better.rate, "source_id": ctx.ledger.add_source(better.sentence, better.chunk)}
+        data["next_band"] = {
+            "tenure": better.tenure,
+            "rate_pct": better.rate,
+            "source_id": ctx.ledger.add_source(better.sentence, better.chunk, effective=table.effective),
+        }
         data["source_ids"].append(data["next_band"]["source_id"])
         vnums.add(float(better.rate))
     top = max(table.rows, key=lambda r: r.rate)
@@ -589,7 +595,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
             "tenure": top.tenure,
             "rate_pct": top.rate,
             "months": list(top.band),
-            "source_id": ctx.ledger.add_source(top.sentence, top.chunk),
+            "source_id": ctx.ledger.add_source(top.sentence, top.chunk, effective=table.effective),
         }
         data["source_ids"].append(data["highest_band"]["source_id"])
         vnums.add(float(top.rate))
@@ -636,7 +642,40 @@ async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence
     return ctx.ledger.add_tool("search_au", args, summary, data={"hits": hits}, source_ids=source_ids)
 
 
+def _row_used(looked: ToolEvidence, args: dict[str, Any]) -> list[str]:
+    """The one row of a looked-up table whose rate a deposit was worked out with, not the bands beside it."""
+    d = looked.data
+    if d.get("category") != (args.get("category") or "regular"):
+        return []
+    rows = [(d.get("rate_pct"), d.get("source_id")), *((b.get("rate_pct"), b.get("source_id")) for b in (d.get("next_band"), d.get("highest_band")) if b)]
+    return next(([str(sid)] for rate, sid in rows if sid and rate == args.get("rate_pct")), [])
+
+
+async def _published_rate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], ToolEvidence | None]:
+    """AU's own rate for a deposit whose rate the model left out: one call then does the lookup and the sum. Returns the
+    completed arguments, or the lookup that found none."""
+    row = _published_for(name, args, ctx.ledger)
+    if row is None or args.get("days"):
+        tenure = {"tenure_days": args["days"]} if args.get("days") else {"tenure_months": args.get("months")}
+        looked = await _run_lookup_rate({"product": "fd" if name == "calc_fd" else "rd", "category": args.get("category") or "regular", **tenure}, ctx)
+        if looked.error:
+            return args, looked
+        found = {"rate": looked.data["rate_pct"], "tenure": looked.data["tenure_band"], "compounding": looked.data["compounding"]}
+    else:
+        table = next(
+            t for i in reversed(ctx.ledger.tool_order) if (t := ctx.ledger.tools[i]).tool == "lookup_rate" and row in (t.data or {}).get("table_rows", [])
+        )
+        found = {**row, "compounding": table.data["compounding"]}
+    return {**args, "rate_pct": found["rate"], "tenure_band": found["tenure"], "compounding": found["compounding"]}, None
+
+
 async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    if name in ("calc_fd", "calc_rd", "rd_monthly_for_goal") and args.get("rate_pct") is None:
+        args, failed = await _published_rate(name, args, ctx)
+        if failed is not None:
+            return failed
+    if name == "calc_emi" and is_income(ctx.customer_text or ctx.question, float(args.get("principal") or 0)):
+        return ctx.ledger.add_tool(name, args, INCOME_AS_LOAN, data={"error_code": "income_as_loan"}, error="income_as_loan")
     args, note = _best_term(name, args, ctx)
     if name == "calc_fd_payout" and (args.get("payout") or "monthly") == "monthly" and (paid := _published_for(name, args, ctx.ledger, "monthly")):
         # AU prints the rate for monthly payouts, already lowered: use it as it is, never lower it a second time
@@ -701,17 +740,22 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
     vnums = calc_result_numbers(res)
     # Attach rate citation(s) from any earlier lookup_rate calls (and discovered savings slabs) in this same turn.
     backing_sids: list[str] = list(live_slab_sids)
+    effective = None  # the date AU's table gives itself
     for prev_tid in ctx.ledger.tool_order:
         prev = ctx.ledger.tools[prev_tid]
         if prev.tool == "lookup_rate" and not prev.error and prev.source_ids:
-            backing_sids.extend(prev.source_ids)
+            own = _row_used(prev, args) if name in ("calc_fd", "calc_rd") else []
+            backing_sids = own or [*backing_sids, *prev.source_ids]
+            effective = prev.data.get("effective") if own else effective
+            if own:
+                break
     backing_sids = list(dict.fromkeys(backing_sids))
     interactive_kind = "emi" if name == "calc_emi" else "savings" if name == "calc_savings_interest" else None
     card_data = so.enrich_calc_result_for_widget(res, slabs=live_slabs if name == "calc_savings_interest" else None, interactive_kind=interactive_kind)
     if backing_sids:
         card_data["backing_source_ids"] = backing_sids
     card = Card(type="calc_result", title=res.title, data=card_data)
-    data = {
+    data: dict[str, Any] = {
         "calculator": res.calculator,
         "title": res.title,
         "summary": res.summary,
@@ -721,8 +765,11 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
         "source_ids": list(dict.fromkeys(backing_sids)),
         **({"best_term": True} if note else {}),
     }
+    if name == "calc_fd" and res.inputs["months"] > 12:
+        data["by_year"] = fd_by_year(res.inputs["principal"], res.inputs["rate_pct"], (res.inputs["months"]) / 12, res.inputs["compounding"])
+        vnums |= {float(v) for y in data["by_year"] for v in y.values()} | {float(round(v)) for y in data["by_year"] for v in y.values()}
     summary_parts = [f"{k}={v}" for k, v in res.summary.items() if isinstance(v, (int, float, str))]
-    summary = f"{note}{res.title}: " + ", ".join(summary_parts[:8])
+    summary = f"{note}{res.title}: " + ", ".join(summary_parts[:8]) + (f", AU's rate effective {effective}" if effective else "")
     return ctx.ledger.add_tool(
         name,
         args,

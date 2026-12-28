@@ -55,7 +55,9 @@ class _ToolInput(BaseModel):
 
 class CalcFdInput(_ToolInput):
     principal: float = Field(..., gt=0, le=1e10, description="Deposit amount in INR (₹1,000 to < ₹3 crore for retail FD).")
-    rate_pct: float = Field(..., ge=0, le=25, description="Annual interest rate in percent (e.g. 7.25).")
+    rate_pct: float | None = Field(
+        default=None, ge=0, le=25, description="Leave out to use AU's published rate for this tenure and category. Only a rate the customer named goes here."
+    )
     months: float | None = Field(default=None, gt=0, le=120, description="Tenure in months (up to 120).")
     days: int | None = Field(default=None, ge=1, le=3650, description="Exact tenure in days (7 to 3650).")
     compounding: _Compounding = 4
@@ -85,7 +87,9 @@ class CalcFdPayoutInput(_ToolInput):
 class CalcRdInput(_ToolInput):
     monthly_deposit: float = Field(..., ge=100, le=500_000, description="Monthly instalment in INR.")
     months: int = Field(..., ge=3, le=120, description="Whole number of months (3 to 120).")
-    rate_pct: float = Field(..., ge=0, le=25, description="Annual RD interest rate in percent.")
+    rate_pct: float | None = Field(
+        default=None, ge=0, le=25, description="Leave out to use AU's published rate for this tenure and category. Only a rate the customer named goes here."
+    )
     compounding: _Compounding = 4
     category: Literal["regular", "senior"] = Field(default="regular")
     tenure_band: str = Field(default="")
@@ -95,7 +99,7 @@ class CalcRdInput(_ToolInput):
 class RdGoalInput(_ToolInput):
     target: float = Field(..., ge=1_000, le=1e10, description="Target maturity amount in INR.")
     months: int = Field(..., ge=3, le=120, description="Whole number of months (3 to 120).")
-    rate_pct: float = Field(..., ge=0, le=25, description="Annual RD interest rate in percent.")
+    rate_pct: float | None = Field(default=None, ge=0, le=25, description="Annual RD interest rate. Leave out for AU's published rate.")
     compounding: _Compounding = 4
     category: Literal["regular", "senior"] = Field(default="regular")
     tenure_band: str = Field(default="")
@@ -300,7 +304,8 @@ class ToolSpec:
 TOOL_REGISTRY: dict[str, ToolSpec] = {
     "calc_fd": ToolSpec(
         name="calc_fd",
-        description="Calculate cumulative Fixed Deposit maturity value, interest, schedule, TDS estimate, and DICGC cover.",
+        description="Fixed Deposit paid out at the end: maturity value, total interest and the interest of each year, at AU's published rate. One call is enough. "
+        "Several people or deposits: one call each, together, each with its own amount, tenure and category ('senior' only for a depositor aged 60 or more).",
         input_model=CalcFdInput,
         fn=calc_fd,
     ),
@@ -437,4 +442,7 @@ def run_tool(name: str, arguments: dict[str, Any]) -> CalcResult:
     """Validate `arguments` against the tool's Pydantic model and execute the deterministic calculator."""
     spec = get_tool(name)
     validated = spec.input_model.model_validate(arguments)
-    return spec.fn(**validated.model_dump())
+    given = validated.model_dump()
+    if name in ("calc_fd", "calc_rd", "rd_monthly_for_goal") and given["rate_pct"] is None:
+        raise ValueError("rate_pct is needed: AU's published rate for this tenure and category")
+    return spec.fn(**given)

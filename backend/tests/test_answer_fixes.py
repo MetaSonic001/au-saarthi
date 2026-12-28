@@ -3,7 +3,6 @@ bulk deposits, wrong claims, products a customer wants to avoid, and what a mode
 
 from __future__ import annotations
 
-import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,24 +10,17 @@ import pytest
 
 from saarthi.agent import catalog
 from saarthi.agent.ledger import EvidenceLedger
-from saarthi.agent.loop import _sanitize_markdown
 from saarthi.agent.tools import ToolContext, _check_rate_gate, _run_lookup_rate
 from saarthi.config import Settings
 from saarthi.conversion import products as prod
 from saarthi.ops.config_store import default_config
 from saarthi.ops.metrics import cost_usd
-from saarthi.rag import goal_fastpath, intent
 from saarthi.rag import rate_tables as rtab
-from saarthi.rag.engine import _refused_products, _update_refused
 from saarthi.rag.hindi_units import hindi_units
 from saarthi.rag.retriever import Retriever
 from saarthi.rag.tool_fastpaths import parse_tenure_months
 
 CFG = default_config()
-
-
-def _want(question: str, *not_wanted: str) -> intent.Intent | None:
-    return intent.parse({"intent": "other", "need": "advise", "not_wanted": list(not_wanted)}, question)
 
 
 def test_hindi_answers_have_hindi_dates_and_crore() -> None:
@@ -44,21 +36,10 @@ def test_tenure_written_in_hindi_words() -> None:
     assert parse_tenure_months("do saal ke liye RD") == 24.0
 
 
-def test_rd_plan_in_hindi_does_not_mention_an_fd() -> None:
-    """The estimate note under an RD plan names no other product."""
-    assert "FD" not in goal_fastpath.T["estimate"]["hi"]
-
-
 def test_search_counts_hindi_words() -> None:
     """The quick relevance score counts Hindi content words, not only English ones, and skips Hindi filler words."""
     terms = Retriever._lexical_terms("पर्सनल लोन की ब्याज दर क्या है?")
     assert {"पर्सनल", "लोन", "ब्याज"} <= terms and not {"की", "क्या", "है"} & terms
-
-
-def test_short_table_row_is_filled() -> None:
-    """A table row with a cell missing is completed, so the chat still draws the table."""
-    fixed = _sanitize_markdown("| | Vetta | Altura Plus |\n|---|---|---|\n| Approval | May approve [7] |")
-    assert fixed.splitlines()[-1].count("|") == 4
 
 
 def test_model_calls_are_priced_with_cached_tokens() -> None:
@@ -88,40 +69,6 @@ def test_education_loan_leads_to_the_loans_page() -> None:
 
 
 # ---------------------------------------------------------------- products the customer does not want
-def test_refused_product_is_kept_and_its_buttons_go() -> None:
-    """ "I want to avoid credit cards" is remembered for the chat, and only the buttons for cards are taken away."""
-    sess: dict[str, Any] = {}
-    q = "I prefer low risk and want to avoid credit cards"
-    _update_refused(sess, CFG, q, _want(q, "credit card"))
-    refused = _refused_products(sess, CFG)
-    assert sess["refused"] == ["credit card"] and refused == {"credit_card"}
-    assert prod.buttons_of(CFG, refused) == {"apply_cc", "credit_cards"}
-    assert not re.search("credit card", prod.without(CFG, q, refused), re.I)
-    _update_refused(sess, CFG, "What are the FD rates?", _want("What are the FD rates?"))
-    assert sess["refused"] == ["credit card"]
-
-
-def test_refusing_loans_covers_every_loan() -> None:
-    """ "मुझे लोन नहीं चाहिए" covers every kind of loan, but a form shared with current accounts stays available."""
-    refused = prod.meant_by(CFG, "loan")
-    assert {"home_loan", "personal_loan", "gold_loan"} <= refused and "current_account" not in refused
-    assert "apply_now" not in prod.buttons_of(CFG, refused)
-
-
-def test_asking_about_it_again_lifts_the_refusal() -> None:
-    """A customer who later asks about credit cards gets them again."""
-    sess: dict[str, Any] = {"refused": ["credit card"]}
-    _update_refused(sess, CFG, "OK, show me your credit cards", _want("OK, show me your credit cards"))
-    assert sess["refused"] == []
-
-
-def test_only_the_models_reading_refuses_a_product() -> None:
-    """ "I never got my credit card" is not a refusal: no word list decides it, the model's reading does."""
-    sess: dict[str, Any] = {}
-    for q in ("I never got my credit card", "How do I avoid late fees on my credit card?"):
-        _update_refused(sess, CFG, q, _want(q))
-    assert "refused" not in sess
-    assert intent.parse({"intent": "other", "not_wanted": "credit card"}, "x").not_wanted == ()  # type: ignore[union-attr]
 
 
 # ---------------------------------------------------------------- the rate tool

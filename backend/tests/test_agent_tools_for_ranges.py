@@ -10,7 +10,6 @@ import pytest
 from saarthi.agent import accounts, catalog
 from saarthi.calculators import planning as pl
 from saarthi.domain import Chunk, Sentence
-from saarthi.rag import intent
 
 
 def _page(slug: str, *lines: str) -> list[Chunk]:
@@ -48,16 +47,6 @@ def test_a_budget_is_an_emi_not_a_loan_amount():
         pl.plan_loan_budget("home", rate_pct=9.0)
 
 
-def test_the_model_reads_the_budget_and_the_scope():
-    read = intent.parse({"intent": "other", "need": "calculate", "area": "loans", "facts": {"emi_budget": 25000}}, "I can pay 25,000 a month, what loan?")
-    assert read and read.facts == {"emi_budget": 25000.0} and read.scope == "bank"
-    invented = intent.parse({"intent": "other", "need": "calculate", "facts": {"emi_budget": 40000}}, "What home loan can I get?")
-    assert invented and not invented.facts
-    assert intent.parse({"intent": "other", "need": "howto", "scope": "other"}, "Plan a 3-day Goa trip for me").scope == "other"
-    # a loan for the trip names a product: never refused
-    assert intent.parse({"intent": "other", "need": "advise", "scope": "other", "area": "loans"}, "A loan for my Goa trip").scope == "bank"
-
-
 async def test_every_account_is_listed_once(monkeypatch):
     from saarthi.agent import bank_tools
     from saarthi.agent.ledger import EvidenceLedger
@@ -83,21 +72,6 @@ async def test_every_account_is_listed_once(monkeypatch):
     assert [r["keep_inr"] for r in ev.data["accounts"]] == [0.0, 100000.0] and ev.data["not_stated"] == ["Kids Savings Account"]
     assert "3 savings accounts" in ev.summary and "1 of the 2" in ev.summary
     assert ev.card and ev.card.data["rows"][0] == ["Digital Savings Account", "No minimum balance required"]
-
-
-@pytest.mark.parametrize(
-    ("text", "kept", "asked"),
-    [
-        ("₹34 lakh. [T1]\n\nFollowups:\n- What EMI?\n- Which documents?", "₹34 lakh. [T1]", ["What EMI?", "Which documents?"]),
-        ("₹21 lakh. [T1]\n\nTell me your income.\nWhat documents?\nWhat rate?", "₹21 lakh. [T1]\n\nTell me your income.", ["What documents?", "What rate?"]),
-        ("Zero balance. [S1]\n\nWhich matters most? \nWhat are the rates?", "Zero balance. [S1]\n\nWhich matters most?", ["What are the rates?"]),
-        ("₹20,000 a month. [T1]\n\nAny other EMI?", "₹20,000 a month. [T1]\n\nAny other EMI?", []),
-    ],
-)
-def test_next_questions_written_in_the_answer_become_chips(text, kept, asked):
-    from saarthi.agent.loop import _split_followups
-
-    assert _split_followups(text) == (kept, asked)
 
 
 async def test_a_range_of_deposits_gets_its_best_rate_per_term():

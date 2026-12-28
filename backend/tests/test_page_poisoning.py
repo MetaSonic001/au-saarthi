@@ -45,17 +45,6 @@ def test_implausible_deposit_rate_is_flagged() -> None:
     assert implausible_deposit_rate("Personal loan interest starts at 10.50% p.a.") is None  # not a deposit
 
 
-async def test_years_are_searched_as_months(rt) -> None:  # type: ignore[no-untyped-def]
-    from saarthi.lang import Lang
-    from saarthi.rag.engine import AskRequest, Engine, Usage
-
-    e = Engine(rt)
-    sq, *_ = await e._understand(AskRequest(question="FD rate for 1 year?"), "FD rate for 1 year?", Lang.EN, [], Usage(), False)
-    assert sq.endswith("12 months")
-    sq, *_ = await e._understand(AskRequest(question="FD rate for 18 months?"), "FD rate for 18 months?", Lang.EN, [], Usage(), False)
-    assert "months months" not in sq and sq.count("18") == 1
-
-
 def test_growth_figures_are_not_deposit_rates() -> None:
     from saarthi.security.injection import implausible_deposit_rate
 

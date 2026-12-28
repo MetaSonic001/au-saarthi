@@ -1,8 +1,7 @@
-"""Wave 2B agentic layer: bounded tool-calling loop, tool guard, evidence ledger, and session slots."""
+"""The tools the model may call, the guard on them, the record of evidence, and what a chat remembers."""
 
 from saarthi.agent.guard import GuardResult, ToolGuard
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
-from saarthi.agent.loop import AgentOutcome, AgentRunner, should_run_agent
 from saarthi.agent.state import (
     BankingSlots,
     PendingClarification,
@@ -19,8 +18,6 @@ from saarthi.agent.state import (
 from saarthi.agent.tools import LookupRateInput, SearchAuInput, ToolContext, agent_tool_schemas, build_tool_guard, execute_agent_tool
 
 __all__ = [
-    "AgentOutcome",
-    "AgentRunner",
     "BankingSlots",
     "EvidenceLedger",
     "GuardResult",
@@ -42,5 +39,4 @@ __all__ = [
     "merge_slots",
     "missing_slots_for",
     "save_slots",
-    "should_run_agent",
 ]

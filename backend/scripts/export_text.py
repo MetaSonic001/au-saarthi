@@ -64,7 +64,10 @@ async def main(out_dir: Path) -> Path:
             ]
             for c in cs:
                 body += [f"## {c.get('section') or ''}".rstrip(), c.get("text") or "", ""]
-                jl.write(json.dumps({k: c.get(k) for k in ("url", "title", "section", "position", "page_type", "crawled_at", "lang", "text")}, ensure_ascii=False) + "\n")
+                jl.write(
+                    json.dumps({k: c.get(k) for k in ("url", "title", "section", "position", "page_type", "crawled_at", "lang", "text")}, ensure_ascii=False)
+                    + "\n"
+                )
             name = _file_for(url)
             text = "\n".join(body)
             z.writestr(name, text)

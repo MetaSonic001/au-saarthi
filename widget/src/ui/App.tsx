@@ -7,7 +7,7 @@ import { clearPage, highlightQuote, pendingHighlightId } from "../highlight";
 import { LANGS, stageText, t } from "../i18n";
 import { purgeLegacyHistory } from "../privacy";
 import type { Answer, Card, Lang, Turn, WidgetConfig } from "../types";
-import { Message } from "./Message";
+import { Message, Writing } from "./Message";
 import { dedupeSuggestion, scrollToTurn } from "./logic";
 import { stripMarkdown } from "./markdown";
 import { IChat, IChevDown, IClose, IExpand, IGlobe, IHistory, IMic, IMore, INew, IPeople, IPercent, ISearch, ISend, IShield, ISpeaker, IUser } from "./icons";
@@ -355,6 +355,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
           setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: stage } : x)));
           setAnnouncement(stageText(stage, lang));
         },
+        onText: (text) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, writing: (x.writing ?? "") + text } : x))),
         onSources: (pages) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, reading: pages } : x))),
       });
       if (!langPinned && a.lang !== lang) setLang(a.lang);
@@ -364,7 +365,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
       const hid = a.question_masked;
       setTurns((ts) =>
         ts.map((x) =>
-          x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt, fresh: true } : hid && x.id === id + "u" ? { ...x, text: hid } : x,
+          x.id === id ? { ...x, pending: undefined, answer: shown, text: a.text, speak: speakIt, fresh: !x.writing, writing: undefined } : hid && x.id === id + "u" ? { ...x, text: hid } : x,
         ),
       );
       setAnnouncement(stripMarkdown(a.text).slice(0, 180));
@@ -375,7 +376,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         return;
       }
       const message = localizedError(err, lang);
-      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message, retryQuestion: q, retryOpts: { ...opts, requestId } } : x)));
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, writing: undefined, error: message, retryQuestion: q, retryOpts: { ...opts, requestId } } : x)));
       setAnnouncement(message);
     } finally {
       if (abortRef.current === ctrl) setBusy(false);
@@ -793,6 +794,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
               </div>
               <HiddenNote text={tr.text} lang={lang} />
             </Fragment>
+          ) : tr.pending && tr.writing?.trim() ? (
+            <Writing key={tr.id} text={tr.writing} label={stageText("checking", lang)} />
           ) : tr.pending ? (
             <div key={tr.id} class="msg bot status" role="status">
               <div class="status-line">

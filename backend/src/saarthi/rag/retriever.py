@@ -55,6 +55,8 @@ def is_pdf_toc(chunk: Chunk) -> bool:
     return False
 
 
+# Letters to customers about one past event, still online with the tax limits of that year (₹40,000 and ₹50,000)
+_PAST_LETTER = re.compile(r"/tnc/tds-recovery", re.I)
 _INTERNAL = re.compile(r"\.(xlsx?|csv)(\?|$)|recovery[-_ ]?agent|list[-_ ]of[-_ ](recovery|agents|dsa|vendors|empanel)|empanel", re.I)
 
 
@@ -244,6 +246,8 @@ class Retriever:
                 # Investor material (AGM transcripts, annual reports, disclosures, press) records what was said to
                 # shareholders, not the terms a customer gets: "our rate should be 0.5% more than other banks" in an AGM
                 # transcript is not an offer. It answers only questions about the bank itself.
+                boost -= 3.0
+            if _PAST_LETTER.search(chunk.url):
                 boost -= 3.0
             if "/fincare/" in chunk.url.lower():
                 boost -= 1.0  # price lists of accounts no longer sold since the merger: today's accounts answer first

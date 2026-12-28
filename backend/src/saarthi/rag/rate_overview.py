@@ -259,23 +259,6 @@ _OTHER_SUBJECT = re.compile(
     r"nominat\w*|renew\w*|eligib\w*|process|procedure|branch|tds|tax\w*|charges?|fees?|options?|how\s+(?:do|can|to))\b|दस्तावे|तोड़|जुर्माना|सुरक्षित|नॉमिनी",
     re.I,
 )
-STANCE_LEAD = {
-    "future": {
-        "en": "AU publishes only the rates in force today; it doesn't announce future rates, and rates can change at any time. Today's rates:",
-        "hi": "AU सिर्फ़ आज लागू दरें ही बताता है; आगे की दरें घोषित नहीं होतीं और दरें कभी भी बदल सकती हैं। आज की दरें:",
-        "hinglish": "AU sirf aaj ki lagu rates publish karta hai; future rates announce nahi hoti aur rates kabhi bhi badal sakti hain. Aaj ki rates:",
-    },
-    "guarantee": {
-        "en": "A figure worked out here is an estimate, not a guarantee: the rate is fixed when the deposit is booked, and the bank's own figure at booking is final. Today's rates:",
-        "hi": "यहाँ का आँकड़ा एक अनुमान है, गारंटी नहीं: दर जमा बुक होते समय तय होती है और बैंक का आँकड़ा ही अंतिम है। आज की दरें:",
-        "hinglish": "Yahan ka figure ek estimate hai, guarantee nahi: rate deposit book hote waqt fix hoti hai aur bank ka figure hi final hai. Aaj ki rates:",
-    },
-    "conflict": {
-        "en": "When two AU pages show different rates, the one with the latest effective date applies; older PDFs and notices can show earlier rates. The current table, with its effective date:",
-        "hi": "जब AU के दो पेज अलग दरें दिखाएँ, तो सबसे नई प्रभावी तारीख वाली दर लागू होती है; पुराने PDF और नोटिस पहले की दरें दिखा सकते हैं। मौजूदा तालिका:",
-        "hinglish": "Jab AU ke do pages alag rates dikhayein, to sabse nayi effective date wali rate lagu hoti hai; purane PDF aur notices pehle ki rates dikha sakte hain. Current table:",
-    },
-}
 
 
 _STANCE_OF = {"future_rates": "future", "guaranteed_return": "guarantee"}

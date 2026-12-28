@@ -18,6 +18,9 @@ from pydantic import SecretStr
 from saarthi import privacy as pii
 from saarthi.api.app import create_app
 from saarthi.api.security import hash_password
+from saarthi.assist import record
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest, session_key
 from saarthi.domain import Answer, AnswerStatus, Card, Chunk, Intent, Lang, Sentence
 from saarthi.evals.runner import check_thresholds
 from saarthi.ingest.facts import extract_facts
@@ -28,15 +31,8 @@ from saarthi.ops.logging import setup_logging
 from saarthi.providers.cache import MemoryCache, RedisCache
 from saarthi.providers.embeddings import SparseVec
 from saarthi.providers.llm import FakeLLM, LLMResult
-from saarthi.rag.engine import (
-    AskRequest,
-    Engine,
-    _cache_norm,
-    _restore_cached_answer,
-    reason_code,
-    session_key,
-)
 from saarthi.rag.router import route
+from saarthi.rag.verify import reason_code
 from saarthi.runtime import build_runtime
 from saarthi.security.injection import implausible_deposit_rate, scan_document_text
 from saarthi.storage.vectors import VectorStore, _Mirror
@@ -47,57 +43,18 @@ from tests.conftest import make_settings
 # ---------------------------------------------------------------------------
 
 
-def test_b01_devanagari_cache_key_preserves_matras_and_symbols() -> None:
-    assert _cache_norm("बचत खाता दर") != _cache_norm("बचत खेती दर")
-    assert _cache_norm("1.5% penalty") == "1.5% penalty"
-    assert _cache_norm("₹1,00,000 FD") != _cache_norm("1,00,000 FD")
-
-
-def test_b02_restore_cached_answer_preserves_notices_and_search_query() -> None:
-    ans = Answer(
-        status=AnswerStatus.ANSWERED,
-        intent=Intent.INFORMATION,
-        lang=Lang.EN,
-        text="Test answer [1].",
-        notices=["General information, not personal advice."],
-        verified=True,
-    )
-    wrapped = {"answer": ans.model_dump(mode="json"), "search_query": "fd rate 2 years"}
-    restored = _restore_cached_answer(wrapped)
-    assert restored.notices == ["General information, not personal advice."]
-    assert restored.search_query == "fd rate 2 years"
-
-    # Legacy flat dict format remains readable.
-    legacy = _restore_cached_answer(ans.model_dump(mode="json"))
-    assert legacy.notices == ["General information, not personal advice."]
-    assert legacy.search_query is None
-
-
 async def test_b03_breaker_does_not_record_success_after_llm_error(indexed, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
-    e = Engine(indexed)
+    class Down(FakeLLM):
+        async def chat(self, *a: Any, **k: Any) -> LLMResult:
+            raise RuntimeError("upstream down")
+
+    indexed.llm = Down(tool_script=["x"])
+    e = Assistant(indexed)
     recorded: list[bool] = []
-    monkeypatch.setattr(e, "_breaker", lambda ok, cfg: recorded.append(ok))
-
-    async def boom(_msgs: Any) -> LLMResult:
-        raise RuntimeError("upstream down")
-
-    monkeypatch.setattr(e, "_generate", boom)
-    res = await e.ask(AskRequest(question="What is the senior citizen FD rate for 2 years?", session_id="brk1"))
-    assert res.status in (AnswerStatus.ANSWERED, AnswerStatus.SEARCH_ONLY)
-    assert True not in recorded
-
-
-async def test_b03_breaker_does_not_record_success_after_bad_json(indexed, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
-    e = Engine(indexed)
-    recorded: list[bool] = []
-    monkeypatch.setattr(e, "_breaker", lambda ok, cfg: recorded.append(ok))
-
-    async def bad_json(_msgs: Any) -> LLMResult:
-        return LLMResult(text="not json at all", model="fake", prompt_tokens=1, completion_tokens=1, latency_ms=1.0)
-
-    monkeypatch.setattr(e, "_generate", bad_json)
-    await e.ask(AskRequest(question="What documents are needed for KYC?", session_id="brk2"))
-    assert True not in recorded
+    monkeypatch.setattr(e, "_note_health", lambda ok, cfg: recorded.append(ok))
+    res = await e.ask(AskRequest(question="Tell me about overdue interest on a personal loan and how it is charged", session_id="brk1"))
+    assert res.status in (AnswerStatus.NOT_FOUND, AnswerStatus.SEARCH_ONLY)
+    assert recorded == [False]
 
 
 async def test_b06_long_question_rejected_with_clear_error_and_engine_notice(indexed) -> None:  # type: ignore[no-untyped-def]
@@ -110,19 +67,19 @@ async def test_b06_long_question_rejected_with_clear_error_and_engine_notice(ind
             assert r1.status_code == 422 and str(indexed.settings.max_question_chars) in r1.json()["detail"]
             assert r2.status_code == 422 and str(indexed.settings.max_question_chars) in r2.json()["detail"]
 
-    e = Engine(indexed)
+    e = Assistant(indexed)
     ans = await e.ask(AskRequest(question="What is FD? " + "x" * indexed.settings.max_question_chars, session_id="trunc1"))
     assert any(str(indexed.settings.max_question_chars) in n for n in ans.notices)
 
 
 async def test_b07_remember_merges_concurrent_not_now_and_minor_flags(indexed) -> None:  # type: ignore[no-untyped-def]
-    e = Engine(indexed)
+    e = Assistant(indexed)
     sid = "race-sess-1"
     stale_sess: dict[str, Any] = {"turns": [], "_simple_req": True, "_last_search": "fd rate", "not_now": ["btn_a"]}
     # Simulate a concurrent eligibility/not_now update while ask() was awaiting the LLM.
     await indexed.cache.set(session_key(sid), {"turns": [], "minor": True, "not_now": ["btn_b"], "start_shown": {"fd_start": 2}}, 600)
     ans = Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=Lang.EN, text="Answer [1].")
-    await e._remember(sid, stale_sess, "FD rate?", ans)
+    await record.remember(indexed, sid, stale_sess, "FD rate?", "FD rate", ans)
     saved = await e._session(sid)
     assert saved["minor"] is True
     assert set(saved["not_now"]) == {"btn_a", "btn_b"}
@@ -372,35 +329,6 @@ def test_injection_negation_and_400_char_bypass() -> None:
     assert implausible_deposit_rate(padded) == 15.0
 
 
-def test_verify_reason_code_is_bounded() -> None:
-    allowed = {
-        "unknown_cite",
-        "no_cite",
-        "unsupported_number",
-        "wrong_tenure",
-        "wrong_category",
-        "product_mismatch",
-        "bad_link",
-        "wrong_language",
-        "policy_violation",
-        "claim_mismatch",
-        "too_many_cites",
-        "bad_json",
-        "other",
-    }
-    samples = [
-        "unknown citation S99",
-        "numbers not in cited sources: ['₹9,99,999']",
-        "sentence cites wrong tenure row",
-        "'AU Royale' is about a different product",
-        "untrusted link https://evil.example",
-        "the answer must be written in Hindi",
-        "weird dynamic verifier message xyz 12345",
-    ]
-    for s in samples:
-        assert reason_code(s) in allowed
-
-
 # ---------------------------------------------------------------------------
 # evals/runner.py thresholds
 # ---------------------------------------------------------------------------
@@ -457,3 +385,41 @@ def test_u5_fd_row_still_extracts_rate_and_yield() -> None:
     )
     facts = extract_facts(chunk, "fd", datetime(2026, 12, 21, tzinfo=UTC))
     assert [f.value for f in facts if f.unit == "%"] == ["7.50%", "7.71%"]
+
+
+async def test_a_cached_answer_belongs_to_the_exact_words(indexed) -> None:  # type: ignore[no-untyped-def]
+    a = Assistant(indexed)
+    key = lambda q: a._cache_key(q, Lang.HI, 1)  # noqa: E731
+    assert key("बचत खाता दर") != key("बचत खेती दर") and key("₹1,00,000 FD") != key("1,00,000 FD")
+    assert key("FD rate?") == key("fd rate")
+
+
+
+
+def testreason_code_is_bounded() -> None:
+    allowed = {
+        "unknown_cite",
+        "no_cite",
+        "unsupported_number",
+        "wrong_tenure",
+        "wrong_category",
+        "product_mismatch",
+        "bad_link",
+        "wrong_language",
+        "policy_violation",
+        "claim_mismatch",
+        "too_many_cites",
+        "bad_json",
+        "other",
+    }
+    samples = [
+        "unknown citation S99",
+        "numbers not in cited sources: ['₹9,99,999']",
+        "sentence cites wrong tenure row",
+        "'AU Royale' is about a different product",
+        "untrusted link https://evil.example",
+        "the answer must be written in Hindi",
+        "weird dynamic verifier message xyz 12345",
+    ]
+    for s in samples:
+        assert reason_code(s) in allowed

@@ -222,12 +222,12 @@ async def _human(args: argparse.Namespace) -> int:
 
 
 async def _ask(args: argparse.Namespace) -> int:
-    from saarthi.rag.engine import AskRequest, Engine
+    from saarthi.assistant import AskRequest, build
     from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
     try:
-        eng = Engine(rt)
+        eng = build(rt)
         await eng.refresh_conflicts()
         for q in args.question:
             ans = await eng.ask(AskRequest(question=q, session_id=args.session or "cli"))

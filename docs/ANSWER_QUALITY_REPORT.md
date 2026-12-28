@@ -4,6 +4,9 @@ Scope: how Saarthi answers financial questions, especially savings slabs, FD/RD 
 multi-turn follow-ups. This report covers how the pipeline was mapped, a measured baseline, the root causes, the
 changes, and the measured result. The standard that came out of it is [ANSWER_STANDARD.md](ANSWER_STANDARD.md).
 
+This is a record of that investigation. The modules it names (`rag/engine.py`, `rag/evidence.py`, `rag/blocks.py`, `rag/calc.py`) have since
+been replaced by `saarthi/assist/`; see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Constraints kept throughout:
 - The existing Groq configuration: answer `openai/gpt-oss-120b`, fallback and fast `openai/gpt-oss-20b`. No other
   provider, no model change.

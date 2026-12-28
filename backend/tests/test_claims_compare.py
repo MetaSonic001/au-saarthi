@@ -230,40 +230,6 @@ def test_calculation_questions_use_the_row_for_that_tenure() -> None:
     assert asyncio.run(calculate(_Reader(), cfg, ("fd", 500000.0, 200.0), Lang.EN, None)) is None  # type: ignore[arg-type]
 
 
-def test_card_cells_count_as_citations_and_are_checked() -> None:
-    from saarthi.rag.engine import _card_fully_cited, _card_text
-
-    card = {
-        "type": "comparison",
-        "columns": ["Feature", "AU Royale", "AU Digital"],
-        "rows": [{"label": "Opening", "cells": [{"text": "VISA Signature debit card", "cite": "S1"}, {"text": "Opens with video KYC", "cite": "S3"}]}],
-    }
-    assert _card_fully_cited(card)
-    ok = verify_answer(
-        "Here is how they compare, from AU's pages:",
-        extra_texts=[_card_text(card)],
-        sources=SRC,
-        neighbours={},
-        question=Q,
-        trusted_link=lambda u: True,
-        context=CTX,
-        card=card,
-    )
-    assert ok.ok, ok.problems
-    card["rows"][0]["cells"][1] = {"text": "Free airport lounge passes", "cite": "S1"}  # Digital claim citing a Royale sentence
-    bad = verify_answer(
-        "Here is how they compare, from AU's pages:",
-        extra_texts=[_card_text(card)],
-        sources=SRC,
-        neighbours={},
-        question=Q,
-        trusted_link=lambda u: True,
-        context=CTX,
-        card=card,
-    )
-    assert not bad.ok
-
-
 def test_round_tenures_are_answered_from_the_table_row() -> None:
     import asyncio
 
@@ -304,17 +270,6 @@ def test_fixed_tenure_variant_needs_a_deposit_question():
 
     # no FD in the question: never touches the rate tables (reader would raise if it were used)
     assert asyncio.run(ro.fixed_tenure_variant(None, {}, "How is interest on a kids savings account taxed?", "", Lang.EN, None)) is None  # type: ignore[arg-type]
-
-
-def test_prompts_are_defined_once_with_the_current_rate_rule() -> None:
-    """A duplicated prompt block once left the old 'never list a table' rule live while the new one sat in dead code."""
-    import inspect
-
-    from saarthi.rag import prompts
-
-    src = inspect.getsource(prompts)
-    assert src.count("\nANSWER_SYSTEM = ") == 1 and src.count("\nUNDERSTAND_SYSTEM = ") == 1
-    assert "Never mix tables" in prompts.ANSWER_SYSTEM and "never list a whole table" not in prompts.ANSWER_SYSTEM
 
 
 def test_tenure_rate_question_is_read_from_the_question_when_the_rewrite_drifts() -> None:

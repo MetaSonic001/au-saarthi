@@ -3,6 +3,126 @@
 markers: [kya, kaise, kaisa, kaun, kaunsa, kaunse, kaunsi, kitna, kitni, kitne, kab, kahan, kyun, kyon, hai, hain, ho, hoga, hogi, kar, karo, karna, karein, karu, karun, kare, mera, meri, mere, mujhe, muje, humko, hume, aap, aapka, apna, apne, tum, tera, ka, ki, ke, ko, se, mein, pe, aur, nahi, nahin, chahiye, chahie, bata, batao, bataye, batayein, sakta, sakti, sakte, milta, milti, milega, lagega, lagta, wala, wali, wale, kholna, kholo, khulega, toh, bhi, abhi, kuch, sab, sabse, accha, achha, theek, thik, zyada, jyada, kam, paisa, paise, rupaye, saal, mahine, mahina, din, byaj, khata, kis, liye, lie, dena, lena, hoti, hota, raha, rahi, gaya, gayi, kho, jaye, jaaye, kaunsa, matlab, samjhao, samjha, krna, krke, hoon]
 words:
   # Hindi (Devanagari) banking words: used when the LLM query step is unavailable
+  लाख: lakh
+  करोड़: crore
+  हजार: thousand
+  रुपये: rupees
+  रुपए: rupees
+  पैसे: money
+  पैसा: money
+  रकम: amount
+  अकाउंट: account
+  खातों: accounts
+  सेविंग्स: savings
+  सेविंग: savings
+  फिक्स्ड: fixed
+  रेकरिंग: recurring
+  रिकरिंग: recurring
+  डिपॉज़िट: deposit
+  सैलरी: salary
+  वेतन: salary
+  आय: income
+  कमाई: income
+  उम्र: age
+  आयु: age
+  सालाना: yearly
+  वार्षिक: annual
+  मासिक: monthly
+  ईएमआई: EMI
+  किस्त: instalment
+  सबसे: most
+  अच्छा: best
+  अच्छी: best
+  बेहतर: better
+  कम: low
+  ज़्यादा: high
+  अधिक: high
+  सस्ता: cheap
+  मुफ़्त: free
+  फ्री: free
+  बिना: without
+  नहीं: not
+  तुलना: compare
+  अंतर: difference
+  विदेश: abroad
+  विदेशी: foreign
+  यात्रा: travel
+  फ़ॉरेक्स: forex
+  मार्कअप: markup
+  लाउंज: lounge
+  रिवॉर्ड: reward
+  पॉइंट: points
+  पॉइंट्स: points
+  कैशबैक: cashback
+  ऑफर: offer
+  माफ: waived
+  छूट: waiver
+  लेट: late
+  चूक: miss
+  पेमेंट: payment
+  बिल: bill
+  खर्च: spend
+  ब्लॉक: block
+  खो: lost
+  चोरी: stolen
+  आवेदन: apply
+  अप्लाई: apply
+  खोलें: open
+  खोल: open
+  तोड़: break
+  तोड़ूँ: break
+  पेनल्टी: penalty
+  गृह: home
+  घर: home
+  वाहन: vehicle
+  टू: two
+  व्हीलर: wheeler
+  ट्रैक्टर: tractor
+  कृषि: agriculture
+  एजुकेशन: education
+  पढ़ाई: education
+  प्रॉपर्टी: property
+  संपत्ति: property
+  गिरवी: mortgage
+  गहने: jewellery
+  बिज़नेस: business
+  व्यवसाय: business
+  व्यापार: business
+  दुकान: shop
+  कमर्शियल: commercial
+  बीमा: insurance
+  इंश्योरेंस: insurance
+  प्रीमियम: premium
+  स्वास्थ्य: health
+  जीवन: life
+  मोटर: motor
+  म्यूचुअल: mutual
+  फंड: fund
+  पेंशन: pension
+  योजना: scheme
+  योजनाएँ: schemes
+  ट्रेड: trade
+  निवेश: invest
+  रिटर्न: return
+  ऑनलाइन: online
+  बैंक: bank
+  शून्य: zero
+  नाबालिग: minor
+  महिलाओं: women
+  नागरिकों: citizens
+  एनआरआई: NRI
+  नॉमिनी: nominee
+  प्रोसेसिंग: processing
+  ट्रांसफर: transfer
+  भेजने: send
+  भेजना: send
+  निकालने: withdraw
+  निकालना: withdraw
+  एटीएम: ATM
+  यूपीआई: UPI
+  चेक: cheque
+  पासबुक: passbook
+  स्टेटमेंट: statement
   क्या: what
   कैसे: how
   कितना: how much
@@ -161,8 +281,8 @@ words:
   lie: for
   se: from
   mein: in
-  par: on
-  pe: on
+  par: "on"  # quoted: a bare on is read as true
+  pe: "on"
   aur: and
   ya: or
   nahi: not

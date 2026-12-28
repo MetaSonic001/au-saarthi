@@ -1,82 +1,15 @@
-"""What the customer wants, decided before any shortcut answers.
+"""How the amounts and words of a question are read, by its wording alone.
 
-The deterministic paths (rate tables, maturity, goals, EMI) are right about figures but recognise questions by their
-words, and words mislead: "Is my FD guaranteed by DICGC?" is about deposit insurance, "I have ₹5 lakh, can I open an FD
-of ₹2 lakh?" is not a savings goal. So the fast model reads the question (in the same call that rewrites it for search)
-and returns an `Intent`; a shortcut may answer only when it serves that intent. The model never supplies a figure:
-an amount or age it names is used only if the customer wrote it, and all arithmetic stays in the calculators.
-
-`plain_ask` keeps the cost down: a question made only of rate/amount/tenure words has one reading and needs no model
-call. Anything else is read by the model, so an unforeseen wording is not guessed at. Without a model (outage, budget
-cap) the intent is None and the shortcuts fall back to their own, strict patterns.
+`plain_ask` says when a question is made only of rate, amount and tenure words: it then has one reading, and AU's tables
+answer it without a model. The rest tells which amount is which: what they earn, what they put in, what they want to end with.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from typing import Any
 
 from saarthi.rag import rate_overview as ro
 from saarthi.rag.tenure import asked_tenure
-
-INTENTS = frozenset({"rates", "future_rates", "guaranteed_return", "maturity", "goal", "monthly_income", "compare", "emi", "other"})
-
-# Which intents each shortcut serves. "other" is in none of them: the answer path (search, then generate) handles it.
-SERVES: dict[str, frozenset[str]] = {
-    "compare_products": frozenset({"compare"}),
-    "emi": frozenset({"emi"}),
-    "goal": frozenset({"goal", "guaranteed_return"}),
-    "income": frozenset({"monthly_income", "goal", "maturity"}),
-    "loan_rates": frozenset({"rates", "compare"}),
-    "maturity": frozenset({"maturity", "guaranteed_return", "compare"}),
-    "rates": frozenset({"rates", "maturity", "compare", "future_rates", "guaranteed_return"}),
-}
-
-
-@dataclass(frozen=True)
-class Intent:
-    kind: str
-    deposit: float | None = None  # the amount being deposited / borrowed, as the customer wrote it
-    goal: float | None = None  # the amount they want to end up with
-    age: int | None = None
-    need: str = ""  # fact | howto | calculate | advise | compare
-    area: str = ""  # product area, for choosing the agent's tools (agent/router.py)
-    person: str | None = None  # who it is for, when the question says (agent/people.py)
-    facts: dict[str, Any] = field(default_factory=dict)
-    scope: str = "bank"  # bank | scam | privacy | other
-    not_wanted: tuple[str, ...] = ()  # products they say they do not want, in their own terms ("credit card")
-    also: bool = False  # it asks for something else too, which a single-purpose shortcut would leave out
-    followup: bool = False  # it continues the answer before (a change to it, or a question about it)
-
-
-_CHANGES_IT = re.compile(
-    r"^\W*(?:and|or|what if|what about|how about|if|make it|over|for|with|but|aur|agar|toh?|और|अगर|तो)(?![\w\u0900-\u097f])|\binstead\b|\bke bajaye\b|के बजाय|"
-    r"^\W*[\d०-९]+\s*(?:years?|yrs?|months?|saal|mahine|साल|महीने)",
-    re.I,
-)
-_NEW_SUBJECT = re.compile(r"\b(?:fds?|rds?|deposits?|savings?|account|cards?|insurance|sip|locker|upi|forget)\b|एफडी|आरडी|खाता|कार्ड|बीमा|लॉकर", re.I)
-_LOAN_WORD = re.compile(r"\b(?:loan|emi)\b|लोन|ऋण|ईएमआई", re.I)
-
-
-def changes_plan(question: str, plan: list[dict[str, Any]]) -> bool:
-    """A short change to the calculation before ("and over 15 years instead of 20?"), told by its wording alone.
-
-    The model's own `followup` reading is sometimes missing, and then a shortcut would read the question without the
-    figures it changes. A question that names another product, or a loan with its own amount, starts afresh."""
-    # "What would the EMI be over 7 years?": a loan sum with a new tenure and no amount of its own changes the last one
-    retimed = bool(_LOAN_WORD.search(question) and re.search(r"\d\s*(?:years?|yrs?|months?|saal|mahine|साल|महीने)", question, re.I))
-    if not plan or len(question.split()) > 14 or not (_CHANGES_IT.search(question) or retimed) or _NEW_SUBJECT.search(question):
-        return False
-    return not (_LOAN_WORD.search(question) and amount_spans(question))
-
-
-NEEDS = frozenset({"fact", "howto", "calculate", "advise", "compare"})
-
-
-def allows(intent: Intent | None, shortcut: str) -> bool:
-    """A shortcut answers one thing: it is used only when that is what the customer wants, and all they asked."""
-    return intent is None or (intent.kind in SERVES[shortcut] and not intent.also)
 
 
 def amount_spans(q: str) -> list[tuple[int, int, float]]:
@@ -84,58 +17,26 @@ def amount_spans(q: str) -> list[tuple[int, int, float]]:
     return [(m.start(), m.end(), v) for m in ro._AMOUNT.finditer(q) if (v := ro.amount_asked(m.group(0))) and v >= 1000]
 
 
-def _num(v: Any) -> float | None:
-    try:
-        return float(str(v).replace(",", "")) if v not in (None, "") else None
-    except ValueError:
-        return None
+_INCOME_BEFORE = re.compile(
+    r"(?:\b(?:salary|income|earn(?:s|ing)?|take[- ]home|in[- ]hand|kama\w*|tankhwah|pagar)\b(?!\s+(?:on|from))|सैलरी|वेतन|तनख़?्वाह|कमाता|कमाती|आय)[^\d₹.?!]{0,25}(?:₹|rs\.?|inr)?\s*$",
+    re.I,
+)
+_INCOME_AFTER = re.compile(
+    r"^\s*(?:rs\.?|rupees|rupaye|रुपये)?\s*(?:(?:a|per|every|har|/|हर|प्रति)\s*)?(?:months?|mahin\w*|महीन\w*)?\s*(?:is|ki|ka|की|का|as|of|in)?\s*(?:my |meri |मेरी )?"
+    r"(?:monthly |take[- ]home |in[- ]hand )?(?:salary|income|tankhwah|pagar|kama(?:ta|ti|te)|सैलरी|वेतन|आय|कमाता|कमाती)",
+    re.I,
+)
+INCOME_AS_LOAN = "That amount is what the customer earns, not a loan. Use plan_loan_budget with it as monthly_income."
 
 
-def parse(data: dict[str, Any], question: str) -> Intent | None:
-    """The model's reading, kept only as far as the question supports it."""
-    kind = str(data.get("intent") or "").strip().lower()
-    if kind not in INTENTS:
-        # a word of its own for the intent, but a clear reading otherwise: keep the reading
-        if str(data.get("need") or "").strip().lower() not in NEEDS:
-            return None
-        kind = "other"
-    said = [v for _, _, v in amount_spans(question)]
-
-    def stated(key: str) -> float | None:
-        v = _num(data.get(key))
-        return next((x for x in said if v is not None and abs(x - v) < 1), None)
-
-    area = str(data.get("area") or "").strip().lower()
-    scope = str(data.get("scope") or "bank").strip().lower()
-    if scope == "other" and (area or said):
-        scope = "bank"  # it names a product or a sum, so it is ours to answer
-    age = _num(data.get("age"))
-    known = age is not None and 0 < age <= 120 and re.search(rf"(?<!\d){int(age)}(?!\d)", question)
-    from saarthi.agent import people
-
-    person, facts = people.read(data, question)
-    need = str(data.get("need") or "").strip().lower()
-    return Intent(
-        kind,
-        stated("deposit_amount"),
-        stated("goal_amount"),
-        int(age) if known and age is not None else None,
-        need if need in NEEDS else "",
-        area,
-        person,
-        facts,
-        scope,
-        tuple(str(x).strip().lower()[:40] for x in refused[:4] if str(x).strip()) if isinstance(refused := data.get("not_wanted"), list) else (),
-        data.get("asks_more") is True,
-        data.get("is_followup") is True,
-    )
+def is_income(text: str, amount: float) -> bool:
+    """Whether the customer named this amount only as what they earn. It is then never the amount of a loan or a deposit."""
+    said = [(a, b) for a, b, v in amount_spans(text) if abs(v - amount) < 1]
+    said = said or [m.span() for m in re.finditer(r"(?<![\d.,])\d{4,8}(?![\d.,]*\d)", text) if abs(int(m[0]) - amount) < 1]  # "my salary is 95000"
+    return bool(said) and all(_INCOME_BEFORE.search(text[:a]) or _INCOME_AFTER.search(text[b:]) for a, b in said)
 
 
 # ---------------------------------------------------------------- when the model must be asked
-_TOPIC = re.compile(
-    r"\b(fds?|rds?|deposits?|savings?|loans?|emi|invest\w*|interest|rates?|returns?|byaj)\b|एफडी|आरडी|जमा|बचत|लोन|ऋण|ब्याज|ईएमआई|निवेश",
-    re.I,
-)
 _PLAIN = frozenset(
     """a an the of for on in at to by from with and or vs versus per is are was am be do does did can will would should i me my we
     you your it its this that there what whats which how much many get gets getting give gives offer offers offered pay pays
@@ -163,11 +64,6 @@ def plain_ask(question: str) -> bool:
     if not _FIGURE.search(q) and asked_tenure(q) is None:
         return False
     return len(amount_spans(question)) < 2 and all(w in _PLAIN or len(w) == 1 for w in _WORD.findall(q))
-
-
-def needs_reading(question: str) -> bool:
-    """A shortcut could pick this question up, and its words leave room for another meaning."""
-    return bool(_TOPIC.search(question) or amount_spans(question)) and not plain_ask(question)
 
 
 # ---------------------------------------------------------------- which amount is which, by the wording alone
@@ -198,36 +94,3 @@ def target_stated(q: str) -> tuple[float, float] | None:
     if principal is None or _IS_DEPOSIT.search(q[e:]) or not (_TARGET_BEFORE.search(q[:s]) or _TARGET_AFTER.search(q[e:])):
         return None
     return principal, target
-
-
-_OF_DEPOSIT = re.compile(r"\b(?:fds?|rds?|fixed\s+deposits?|recurring\s+deposits?)\s+(?:of|for|with|worth)\s*$", re.I)
-_IN_DEPOSIT = re.compile(
-    r"^\s*(?:(?:rs\.?|rupees|rupaye)\s*)?(?:(?:ka|ki|का|की)\s+)?(?:(?:in|into|mein|me|में)\s+)?(?:(?:an?|the|au)\s+)*"
-    r"(?:fds?|rds?|fixed\s+deposits?|recurring\s+deposits?|एफडी)(?!\w)",
-    re.I,
-)
-
-
-def deposit_stated(q: str) -> float | None:
-    """The amount tied to the deposit by the wording: "an FD of ₹4 lakh", "₹4 lakh in an FD"."""
-    hits = [v for s, e, v in amount_spans(q) if _OF_DEPOSIT.search(q[:s]) or _IN_DEPOSIT.search(q[e:])]
-    return hits[0] if len(hits) == 1 else None
-
-
-def focus(question: str, intent: Intent | None) -> str:
-    """The question as the shortcuts read it: with two amounts, only the one being deposited (never for a goal, which
-    needs both), and without a number the model read as something other than the customer's age."""
-    q = question
-    if intent is not None and intent.age is None:
-        from saarthi.agent.state import _AGE
-
-        q = _AGE.sub(" ", q)
-    spans = amount_spans(q)
-    is_goal = intent.kind in SERVES["goal"] if intent is not None else target_stated(q) is not None
-    if len(spans) >= 2 and not is_goal:
-        keep = intent.deposit if intent is not None and intent.deposit is not None else deposit_stated(q)
-        if keep is not None:
-            for s, e, v in reversed(spans):
-                if v != keep:
-                    q = f"{q[:s]} {q[e:]}"
-    return re.sub(r"\s{2,}", " ", q).strip() if q != question else question

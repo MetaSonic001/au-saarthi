@@ -13,7 +13,7 @@ import json
 import random
 import re
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -101,6 +101,14 @@ class LLM(Protocol):
     ) -> LLMResult: ...
 
     async def aclose(self) -> None: ...
+
+
+async def stream_whole(llm: LLM, messages: list[dict[str, Any]], **kw: Any) -> AsyncIterator[str | LLMResult]:
+    """`stream` for a provider that only answers in one piece."""
+    res = await llm.chat(messages, **kw)
+    if res.text:
+        yield res.text
+    yield res
 
 
 def parse_json(text: str) -> dict[str, Any]:
@@ -335,6 +343,88 @@ class OpenAICompatLLM:
             tool_calls=_parse_tool_calls(msg.get("tool_calls")),
             cached_tokens=int(prompt_details.get("cached_tokens", 0) or 0),
             reasoning_tokens=int(comp_details.get("reasoning_tokens", 0) or 0),
+        )
+
+    async def stream(  # type: ignore[no-untyped-def]
+        self, messages, *, model, max_tokens=700, timeout=None, max_wait=2.0, tools=None, tool_choice=None
+    ) -> AsyncIterator[str | LLMResult]:
+        """The reply as it is written: pieces of text, then the whole result (tool calls and token counts) as the last item.
+        Tried again only while nothing has arrived; `timeout` is the longest silence allowed."""
+        body: dict[str, Any] = {"model": model, "messages": messages, "stream": True, "stream_options": {"include_usage": True}}
+        openai = self.settings.llm_vendor == "openai"
+        body["max_completion_tokens" if openai else "max_tokens"] = max_tokens
+        if "temperature" not in self._unsupported.get(model, ()):
+            body["temperature"] = 0.0
+        if effort := reasoning_effort(self.settings.llm_reasoning_effort, model, self.settings.llm_vendor):
+            body["reasoning_effort"] = "none" if openai else effort  # thinking first would keep the customer waiting
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = tool_choice or "auto"
+        t0, text, raw_calls, usage, finish = time.perf_counter(), [], {}, {}, "stop"  # type: ignore[var-annotated]
+        async with self._sem:
+            for attempt in range(3 + len(self.pool.keys)):
+                i, wait_s = self.pool.pick(model)
+                if wait_s > max_wait or attempt > 2 + len(self.pool.keys):
+                    raise RateLimited(wait_s)
+                if wait_s > 0:
+                    calls.tried(wait_s * 1000, "waited for rate limit")
+                    await asyncio.sleep(wait_s + 0.1)
+                t = time.perf_counter()
+                began = False
+                try:
+                    async with self._client.stream(
+                        "POST", "/chat/completions", json=body, headers={"Authorization": f"Bearer {self.pool.keys[i]}"}, timeout=timeout
+                    ) as r:
+                        if not r.is_success:
+                            await r.aread()
+                            calls.tried((time.perf_counter() - t) * 1000, str(r.status_code))
+                            if r.status_code == 429:
+                                self.pool.rest(i, _reset_seconds(r) or 10.0, model)
+                                continue
+                            if r.status_code in _TRANSIENT and attempt == 0:
+                                continue
+                            if r.status_code == 400 and (p := _refused_param(r.text, body)):
+                                self._unsupported.setdefault(model, set()).add(p)
+                                body.pop(p, None)
+                                continue
+                            r.raise_for_status()
+                        async for line in r.aiter_lines():
+                            if not line.startswith("data:") or line.endswith("[DONE]"):
+                                continue
+                            data = json.loads(line[5:])
+                            usage = data.get("usage") or (data.get("x_groq") or {}).get("usage") or usage
+                            for choice in data.get("choices") or []:
+                                finish = choice.get("finish_reason") or finish
+                                delta = choice.get("delta") or {}
+                                for tc in delta.get("tool_calls") or []:
+                                    began = True
+                                    into = raw_calls.setdefault(tc.get("index", 0), {"id": "", "function": {"name": "", "arguments": ""}})
+                                    into["id"] = tc.get("id") or into["id"]
+                                    fn = tc.get("function") or {}
+                                    into["function"]["name"] += fn.get("name") or ""
+                                    into["function"]["arguments"] += fn.get("arguments") or ""
+                                if piece := delta.get("content"):
+                                    began = True
+                                    text.append(piece)
+                                    yield piece
+                    calls.tried((time.perf_counter() - t) * 1000, "ok")
+                    break
+                except httpx.TransportError as exc:  # timeouts included
+                    calls.tried((time.perf_counter() - t) * 1000, type(exc).__name__)
+                    if began or attempt:
+                        raise
+            else:
+                raise RateLimited(self.pool.pick(model)[1])
+        yield LLMResult(
+            text="".join(text),
+            model=model,
+            prompt_tokens=int(usage.get("prompt_tokens", 0)),
+            completion_tokens=int(usage.get("completion_tokens", 0)),
+            latency_ms=(time.perf_counter() - t0) * 1000,
+            finish_reason=str(finish),
+            tool_calls=_parse_tool_calls([raw_calls[k] for k in sorted(raw_calls)]),
+            cached_tokens=int((usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0),
+            reasoning_tokens=int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens", 0) or 0),
         )
 
     async def classify(self, text: str, model: str) -> dict[str, Any]:

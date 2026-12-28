@@ -7,8 +7,9 @@ import pytest
 from sqlalchemy import select
 
 from saarthi.api.app import create_app
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest
 from saarthi.ingest.pipeline import IngestPipeline, save_capture
-from saarthi.rag.engine import AskRequest, Engine
 from saarthi.storage.db import CrawlEvent
 from tests.fixtures.site import BASE, PAGES
 
@@ -25,7 +26,7 @@ async def client(indexed) -> AsyncIterator[httpx.AsyncClient]:  # type: ignore[n
 
 
 async def test_rate_change_is_logged_old_to_new_and_cache_retired(indexed) -> None:  # type: ignore[no-untyped-def]
-    eng = Engine(indexed)
+    eng = Assistant(indexed)
     q = "What is the senior citizen FD rate for 18 months 1 day to 24 months?"
     a1 = await eng.ask(AskRequest(question=q, session_id=""))
     assert "7.50%" in a1.text

@@ -17,10 +17,11 @@ from sqlalchemy import select, update
 from saarthi import privacy as pii
 from saarthi.api.once import Once
 from saarthi.api.security import rate_limit
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest, session_key
 from saarthi.conversion import journeys as jr
 from saarthi.conversion.cards import match_eligibility
 from saarthi.domain import Answer
-from saarthi.rag.engine import AskRequest, Engine, session_key
 from saarthi.runtime import Runtime
 from saarthi.storage.db import FactRow, Interaction, NudgeLog, PageFeedback, utcnow
 
@@ -85,7 +86,7 @@ def _rt(request: Request) -> Runtime:
     return request.app.state.rt
 
 
-def _engine(request: Request) -> Engine:
+def _engine(request: Request) -> Assistant:
     return request.app.state.engine
 
 

@@ -8,9 +8,10 @@ import pytest
 from sqlalchemy import select
 
 from saarthi.api.app import create_app
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest
 from saarthi.evals.judge import overall, run_nightly
 from saarthi.providers.llm import FakeLLM
-from saarthi.rag.engine import AskRequest, Engine
 from saarthi.rag.pins import PinStore
 from saarthi.storage.db import AuditLog, Interaction, PageFeedback, RankingPin
 
@@ -27,7 +28,7 @@ async def client(indexed) -> AsyncIterator[httpx.AsyncClient]:  # type: ignore[n
 
 
 async def test_answer_lists_ranked_pages_with_cited_first(indexed) -> None:  # type: ignore[no-untyped-def]
-    a = await Engine(indexed).ask(AskRequest(question=Q, session_id="p1"))
+    a = await Assistant(indexed).ask(AskRequest(question=Q, session_id="p1"))
     assert a.pages, "answer should list the pages about the question"
     assert a.pages[0].cited and a.pages[0].url == a.citations[0].url
     assert [p.rank for p in a.pages] == list(range(1, len(a.pages) + 1))
@@ -105,7 +106,7 @@ def test_judge_score_weights_groundedness() -> None:
 
 
 async def test_nightly_judge_flags_low_scores(indexed) -> None:  # type: ignore[no-untyped-def]
-    a = await Engine(indexed).ask(AskRequest(question=Q, session_id="j1"))
+    a = await Assistant(indexed).ask(AskRequest(question=Q, session_id="j1"))
     assert a.status == "answered"
     seen: list[str] = []
 

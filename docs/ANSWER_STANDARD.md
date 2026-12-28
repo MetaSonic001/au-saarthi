@@ -1,154 +1,62 @@
-# AU Saarthi answer standard and response contract
+# AU Saarthi answer standard
 
-This is how Saarthi turns a question into an answer, especially questions about rates, slabs, charges and "how much
-will I get". It is the standard every answer path follows. The measurements behind it are in
-[ANSWER_QUALITY_REPORT.md](ANSWER_QUALITY_REPORT.md).
+What a good answer contains and which part of the code guarantees it. The flow itself is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Principles
 
-1. **Evidence first.** Every fact comes from a cited sentence on an AU page. A table is used whole, never as a few
-   stray rows.
-2. **The model plans, the engine does the work.** The model decides what the answer needs: which table, which
-   calculation and inputs, which conditions. It never retypes a table and never does arithmetic. Tables come from
-   the source data and figures from the calculation engine. Both are rendered by generic widget components.
-3. **Direct answer first.** One sentence answers the question: a yes or no, the figure, or the result reference.
-   Conditions, the table and the working follow.
-4. **Show the working.** Every calculation shows its inputs, the rows it used (cited), each step, the method and its
-   assumptions.
-5. **No special cases.** Nothing in code or prompts names a product, a rate or a question. Tables are found from
-   their structure, calculations work on any slab or tenure table, and the widget renders any table.
-6. **Fail safe.** If a block can't be built (unknown table, wrong kind of table, missing input) the answer is
-   regenerated. If the wording fails verification twice on a rate question whose table was found, the published
-   table is shown on its own. Otherwise Saarthi says it couldn't find the answer and shows the closest pages. It
-   never shows a half-built answer.
+1. **Evidence first.** Every fact comes from a cited sentence on an AU page.
+2. **The model words the answer, code does the sums.** Rates come from AU's own table rows and every worked-out figure from a
+   calculator. The model never does arithmetic.
+3. **Direct answer first.** One sentence answers the question; conditions follow.
+4. **Show the working.** A calculation shows its inputs, the rate row it used (cited), the method and its assumptions.
+5. **No answer is written for one question.** Tables are found from their structure, and the calculators work on any tenure or
+   slab table. Settings hold search hints and AU's own page addresses, never answers.
+6. **Fail safe.** A line that fails its check is left out. If nothing passes, Saarthi says it could not find the answer and shows
+   the closest pages.
 
-## 2. Pipeline
+## 2. Answer by question type
 
-```
-question
-  → PII mask → route (secure / human / troubleshoot / journey / information)
-  → understand: rewrite to a product-and-facts search query; personal amounts and ages are kept out of the
-    search, and an age is never read as a tenure
-  → hybrid retrieval (dense + BM25, rerank, gate)
-  → deterministic rate paths (FD/RD overview, rate at a tenure, maturity, RD instalments, best tenure)
-  → otherwise:
-      evidence.select_tables   complete source tables for the question (rebuilt across chunks)
-      blocks.register          every table row, note and effective-date line gets a citable id
-      LLM answer plan          answer text + blocks (table / calculation / conditions), JSON
-      blocks.plan              check every block; run the calculations (rag/calc.py)
-      verify_answer            citations, numbers in the cited sources, claims, policy, language
-      (one regeneration with the problems; published-table fallback; quote-row fallback)
-      compose                  fill {C1.total}-style references with computed values; build the cards
-```
+| Question | Answer | Model used |
+| --- | --- | --- |
+| "What are the rates / slabs?" | The range and effective date, then the complete table | No |
+| Rate at a tenure, maturity, EMI with a rate | The figure, the row it came from, a calculator | No |
+| "₹20,000 a month: how much to deposit?", "how long to double ₹5 lakh?", "how much a month for ₹5 lakh in 3 years?" | The amount or time, and the table by tenure | No |
+| Savings or FD, FD or RD | Both sums for the same amount and period | No |
+| Several people or deposits | One calculation for each, at the rate for their age | Yes |
+| "Interest in the first year" | The year's own figure from the yearly breakdown | Yes |
+| "How much loan on my salary?" | A comfortable and an upper estimate; the salary is never the loan amount | Yes |
+| "Which card is best for…?" | A pick from every product of the kind, its cost, one alternative | Yes |
+| Tax on NRE, NRO or FCNR deposits | That product's own rule | Yes |
+| A payment that failed, is pending or went to the wrong person | What AU's policy says about it, what to do, the official channels | Yes |
+| Someone asks for an OTP, or money left without the customer | What to do now, and the channels to report it | Yes |
+| Lost card, distress, attack | A fixed reply at once | No |
+| Balance, transfer, account action | AU's own secure channels; nothing is done or claimed | Only to understand it |
 
-## 3. Evidence layer (`backend/src/saarthi/rag/evidence.py`)
+## 3. Calculations
 
-- The extractor stores each HTML table row as one sentence, `Column: value | Column: value`. Long tables are
-  split across chunks.
-- `discover_tables(chunks)` puts a page's tables back together:
-  - consecutive row sentences in one section that share their first column label make one table;
-  - the section's "w.e.f." / "effective" line becomes the table's effective date;
-  - its short sentences become notes.
-- A column whose cells are long prose (a methodology paragraph repeated on every row) moves out of the grid into the
-  notes, once.
-- `select_tables(...)` ranks the tables on the top retrieved pages:
-  - by whether the retriever touched one of the table's rows;
-  - by term overlap with the question;
-  - by page rank;
-  - special variants (non-callable, bulk, ≥ ₹1 crore) need the question to name them.
-- It returns up to four tables, with ids T1…T4.
-- The answer model receives them as `TABLES`. Table rows are then removed from `SOURCES`, so each row is sent only
-  once.
+- **Fixed deposit**: the rate of the band that contains the tenure. Compounding follows AU's published yearly yield, else quarterly,
+  and this is stated. Whole periods compound; a part-period earns simple interest.
+- **Recurring deposit**: each instalment compounds quarterly from its deposit month.
+- **Monthly payout**: AU's own monthly-payout rate where it is published.
+- **Savings**: each part of the balance earns its own slab's rate.
+- **Loans**: AU's published average rate for that loan and quarter, with the range; the customer's own rate is set at approval.
 
-## 4. Response contract
+A rate may be used in a sum only if AU publishes it or the customer gave it.
 
-The model returns JSON:
+## 4. Checks on every sentence
 
-```json
-{
-  "answerable": true,
-  "answer": "Direct answer first sentence with {C1.total} references and [S#] citations. …",
-  "simple": "one plain line, no new numbers",
-  "followups": ["…"],
-  "action_ids": ["…"],
-  "blocks": [
-    {"type": "table", "table": "T1", "highlight": ["S14"]},
-    {"type": "calculation", "id": "C1", "kind": "balance_interest", "table": "T1",
-     "inputs": {"balance": 1100000, "days": 365, "method": "incremental"}, "cite": "S19"},
-    {"type": "conditions", "items": [{"text": "…", "cite": "S20"}]}
-  ],
-  "card": null
-}
-```
+- its source exists and is about the product named;
+- every number is in that source or in a calculation, with the right unit;
+- "lowest", "highest" and "more than" hold for the real figures;
+- it does not contradict what was already shown;
+- no promise, no pressure, no claim of having done something;
+- the reply is in the customer's language.
 
-| Block | Built from | Widget card | Checks |
-| --- | --- | --- | --- |
-| text (`answer`) | model, cited | message text | citations exist; every number is in a cited sentence; claims match their source; no advice or promises; language |
-| table | the complete `SourceTable` | `table` (scrolls sideways on narrow screens, highlighted rows, source line with the effective date) | table id exists |
-| calculation | `rag/calc.py` on the table's rows | `calculation`: result, inputs, rows used, "Show the working" steps, method, assumptions, source | table kind fits the calculation; inputs present; every calculation is referred to in `answer`; references are real results |
-| highlighted result | the calculation result | top of the `calculation` card; `rate_highlight` in the deterministic paths | computed |
-| conditions | model, one cited sentence each | `conditions` | the cite exists; the text is verified with the answer |
-| comparison | model (products side by side), cited cells | `comparison` | every cell cited; claims check |
-| citation | the cited sentences | numbered markers that open the evidence panel | ids exist |
-| follow-ups | model | suggestion chips | at most 3, never the question just asked |
+## 5. Adding something new
 
-Result references are filled in after verification, so the model can't slip an uncited number into the text through
-them. A reference to a calculation that doesn't exist sends the answer back for regeneration.
-
-## 5. Calculation engine (`backend/src/saarthi/rag/calc.py`)
-
-All rates are read from the cited table rows. Inputs come from the customer's own words.
-
-**`balance_interest`** (a table of amount slabs):
-- *Incremental* (the table's notes say so): each part of the balance earns its own slab's rate.
-  `Interest = Σ (part × rate × days) / 365`.
-- *Flat*: the whole balance earns its slab's rate.
-- It also shows the effect of monthly credit (each month's interest earning interest) and the effective annual rate.
-- Assumptions shown: a constant daily balance; before tax.
-
-**`deposit_maturity`** (a lump sum, a table of tenure bands):
-- The rate of the band that contains the tenure.
-- Compounding per year is what the table's annualised-yield column implies (`rate_tables.implied_compounding`), else
-  quarterly, and this is stated.
-- Whole periods compound; any part-period earns simple interest. This is the same formula the widget's calculator
-  uses.
-
-**`recurring_deposit`**: monthly instalments, each compounding quarterly from its deposit month to maturity.
-
-**`periodic_payout`**: `amount × rate / 12` (or `/ 4`), from the payout table when the page has one. A table with
-several rate columns (resident, senior citizen) takes `"column"`.
-
-The deterministic FD/RD paths in `rate_overview.py` use the same formulas:
-- RD maturity is now computed and stated, not left to the calculator.
-- A monthly instalment ("₹10,000 every month") is an RD.
-- An amount stated earlier in the conversation carries over to a follow-up that names only a new tenure.
-
-## 6. Response structure by question type
-
-| Question | Answer shape |
-| --- | --- |
-| "What are the rates / slabs?" | One-line direct answer (range, how it applies) and effective date → complete `table` → conditions |
-| "I have ₹X, what will I earn / which rate?" | First sentence gives `{C1.total}` → `calculation` (rows used, steps) → conditions; the table when it helps |
-| "Will the whole amount earn X%?" | "No / Yes …" first, why (how slabs apply), then the calculation for the stated amount |
-| "Are senior rates different?" | "Yes: … more at each tenure" (worked out row by row) → full table with both columns |
-| Savings vs FD | Both calculations for the same amount and period, side by side; liquidity and premature-withdrawal conditions; no recommendation |
-| Rate at a tenure / maturity | `rate_highlight` + calculator (deterministic path) |
-| Process / documents | Steps / checklist |
-| Account action, balance, transfer | Secure-channel card; nothing is done or claimed |
-
-## 7. Routing rules this standard relies on
-
-- A guided journey opens only when the message just states a goal ("I am a senior citizen", "Which account is right
-  for me?"). Once the journey's trigger is taken out, if the rest still asks something ("I am an NRI. What deposit
-  options…?", "What if I am a senior citizen?"), it is answered.
-- Questions told through the customer's situation ("I have ₹11 lakh…", "I am 62…") are always rewritten. The search
-  names the products and facts needed, not the personal figures.
-
-## 8. Adding a new kind of table or calculation
-
-- A new table needs no code. Any table whose rows are extracted as `Column: value` sentences is discovered.
-- A table whose first column is an amount or tenure range can be used by the existing calculations.
-- A new calculation is a function in `calc.py` returning a `Calculation`, one branch in `blocks._run`, and one line
-  of the prompt's rule 13.
-- Add benchmark cases to `evals/answer_quality/cases.yaml`. Their checks read the reference figures from the index,
-  never from the case file.
+- A new rate table needs no code: rows are stored as `Column: value` sentences and found by their structure.
+- A new calculation is a function in `calculators/`, an entry in `calculators/registry.py`, and a line in `agent/router.py` saying when to
+  offer it.
+- If the right page is not found because it uses other words than customers do, add a `companion_searches` entry in
+  `data/runtime_config.yaml`.
+- Add a test with the question that showed the need.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from saarthi.domain import source_kind
 from saarthi.ingest.pdf import PdfPolicy, _family, extract_pdf, language_of, select_pdfs, text_quality
-from saarthi.rag.engine import highlight_url
+from saarthi.rag.links import highlight_url
 
 HOST = "www.au.bank.in"
 B = f"https://{HOST}"
@@ -98,15 +98,6 @@ def test_select_pdfs_policy() -> None:
     assert _family(f"{B}/a/SOC_Home_Loan_20_02_2019.pdf") == _family(f"{B}/a/old/SOC_Home_Loan_01_04_2024.pdf")
 
 
-def test_pdf_citation_links_open_the_page() -> None:
-    assert highlight_url(f"{B}/pdf/soc.pdf", "INR 349", "c1:3", page=2) == f"{B}/pdf/soc.pdf#page=2"
-    assert highlight_url(f"{B}/pdf/soc.pdf", "INR 349", "c1:3") == f"{B}/pdf/soc.pdf"
-    assert "#saarthi=" in highlight_url(f"{B}/savings-account", "Annual fee", "c2:1")
-    assert source_kind(f"{B}/pdf/soc.pdf") == "pdf"
-    assert source_kind(f"{B}/blogs/fd-vs-rd") == "blog"
-    assert source_kind(f"{B}/savings-account") == "page"
-
-
 def test_embedding_device_selection() -> None:
     from saarthi.providers.embeddings import onnx_providers
 
@@ -150,3 +141,12 @@ def test_title_version_groups_reissued_documents():
     assert title_version("Letter MITC_V-2.18_ MagniFi 3rd Dec25")[0] != a[0]  # a different product's MITC
     assert title_version("Terms and Conditions") is None
     assert _title({}, [], "https://x/soc-locker-fees-soc-locker-fees.pdf") == "Soc Locker Fees"
+
+
+def test_pdf_citation_links_open_the_page() -> None:
+    assert highlight_url(f"{B}/pdf/soc.pdf", "INR 349", "c1:3", page=2) == f"{B}/pdf/soc.pdf#page=2"
+    assert highlight_url(f"{B}/pdf/soc.pdf", "INR 349", "c1:3") == f"{B}/pdf/soc.pdf"
+    assert "#saarthi=" in highlight_url(f"{B}/savings-account", "Annual fee", "c2:1")
+    assert source_kind(f"{B}/pdf/soc.pdf") == "pdf"
+    assert source_kind(f"{B}/blogs/fd-vs-rd") == "blog"
+    assert source_kind(f"{B}/savings-account") == "page"

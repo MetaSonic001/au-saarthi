@@ -6,8 +6,7 @@ import re
 
 import pytest
 
-from saarthi.agent import catalog, people, router
-from saarthi.agent.loop import _CITE_RUN, _TRAILING_FOLLOWUPS
+from saarthi.agent import catalog, router
 from saarthi.agent.tools import agent_tool_schemas
 from saarthi.calculators import planning as pl
 from saarthi.ops.config_store import default_config
@@ -97,30 +96,6 @@ def test_purchase_study_gold_and_sip() -> None:
         pl.study_loan_plan(500_000, 11, own_funds=600_000)
 
 
-# ---------- people ----------
-def test_facts_are_kept_per_person_and_only_when_said() -> None:
-    sess: dict = {}
-    who, facts = people.read({"person": "mother", "facts": {"age": 65, "monthly_income": 90_000}}, "FD rate for my mother, she is 65")
-    assert who == "mother" and facts == {"age": 65}, "an income nobody mentioned is not a fact"
-    assert people.update(sess, who, facts) and people.category(people.current(sess)) == "senior"
-    # "and for me?" must not keep the mother's senior rate
-    assert people.update(sess, *people.read({"person": "self", "facts": {}}, "and for me?"))
-    assert people.current(sess) == {} and people.category(people.current(sess)) is None
-    # back to her: still 65
-    people.update(sess, "mother", {})
-    assert people.current(sess)["age"] == 65
-
-
-def test_yearly_income_becomes_monthly_and_nri_seniors_get_no_senior_rate() -> None:
-    _, facts = people.read({"facts": {"monthly_income": 100_000}}, "I earn 12 lakh a year")
-    assert facts["monthly_income"] == 100_000
-    assert people.category({"age": 70, "residency": "nri"}) == "regular"
-    assert people.category({"age": 59}) == "regular"
-
-
-def test_a_turnover_is_not_an_income_or_an_amount() -> None:
-    _, facts = people.read({"facts": {"turnover": 4_000_000}}, "I run a kirana shop, turnover 40 lakh")
-    assert facts == {"turnover": 4_000_000}
 
 
 # ---------- checks ----------
@@ -149,8 +124,3 @@ def test_an_nre_answer_may_cite_the_savings_page() -> None:
 )
 def test_process_steps_pass_but_asking_for_secrets_does_not(text: str, bad: bool) -> None:
     assert any(re.search(p, text, re.I) for p, why in _POLICY if why == "asks_credentials") is bad
-
-
-def test_answer_tidying() -> None:
-    assert _TRAILING_FOLLOWUPS.search('Text. [S1]\nfollowups: ["a b c", "d"]')
-    assert _CITE_RUN.search("Fact [S1][S2][S3][S4]") and not _CITE_RUN.search("Fact [S1][S2]")

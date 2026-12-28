@@ -22,6 +22,7 @@ from saarthi.domain import Card, Chunk, Sentence, source_kind
 from saarthi.factsheets import store
 from saarthi.factsheets.store import Sheet
 from saarthi.rag import loan_rates, named_pages
+from saarthi.rag.intent import INCOME_AS_LOAN, is_income
 from saarthi.rag.named_pages import CATEGORY, stems
 from saarthi.rag.verify import calc_result_numbers, number_values
 
@@ -429,6 +430,8 @@ async def _plan(name: str, a: Any, ctx: ToolContext) -> ToolEvidence:
             data={"error_code": "input_not_given", "field": missing},
             error="input_not_given",
         )
+    if is_income(ctx.customer_text or ctx.question, float(args.get("amount") or args.get("wanted_loan") or 0)):
+        return ctx.ledger.add_tool(name, args, INCOME_AS_LOAN, data={"error_code": "income_as_loan"}, error="income_as_loan")
     sids: list[str] = []
     rate, others, note = args.get("rate_pct"), [], ""
     if rate is not None and not any(abs(rate - x) < 0.005 for x in number_values(ctx.customer_text or ctx.question)[0]):

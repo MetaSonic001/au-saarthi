@@ -7,9 +7,9 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from saarthi.assistant import AskRequest, build
 from saarthi.config import get_settings
 from saarthi.ingest.pipeline import IngestPipeline, save_capture
-from saarthi.rag.engine import AskRequest, Engine
 from saarthi.runtime import build_runtime
 from tests.fixtures.site import PAGES
 
@@ -36,7 +36,7 @@ async def main() -> None:
             except ValueError:
                 pass
         await IngestPipeline(rt).run(trigger="live", urls=list(PAGES), fetch=False)
-        eng = Engine(rt)
+        eng = build(rt)
         for q in QS:
             a = await eng.ask(AskRequest(question=q, session_id="live"))
             print(f"\nQ: {q}\n  [{a.status.value} {a.lang.value} {a.timings_ms.get('total')}ms ${a.cost_usd}] {a.text}")

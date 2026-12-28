@@ -10,7 +10,6 @@ import pytest
 from pydantic import SecretStr
 
 from saarthi.agent import (
-    AgentRunner,
     EvidenceLedger,
     PendingClarification,
     build_clarification,
@@ -22,18 +21,18 @@ from saarthi.agent import (
     missing_slots_for,
 )
 from saarthi.agent.tools import ToolContext
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest
 from saarthi.config import Settings
 from saarthi.domain import AnswerStatus, Lang
 from saarthi.ops.config_store import default_config
 from saarthi.providers.llm import (
-    FakeLLM,
     LLMResult,
     OpenAICompatLLM,
     ToolCall,
     _to_bedrock_messages,
     _to_bedrock_tool_config,
 )
-from saarthi.rag.engine import AskRequest, Engine
 from saarthi.rag.verify import calc_result_numbers, verify_answer
 
 
@@ -95,118 +94,9 @@ def _fd_tool_script() -> list[LLMResult | dict[str, Any]]:
 
 
 # ------------------------------------------------------------------ 1. AgentRunner happy path
-async def test_agent_loop_happy_path_lookup_then_calc_fd(indexed: Any) -> None:
-    # Compute exact expected figure from deterministic calculator to verify zero rounding drift.
-    from saarthi.calculators.deposits import calc_fd
-
-    fd = calc_fd(principal=500_000, rate_pct=7.50, months=24, compounding=4, category="senior")
-    mat = round(fd.summary["maturity"])
-    interest = round(fd.summary["total_interest"])
-
-    script = _fd_tool_script()
-    script[2] = LLMResult(
-        text=json.dumps(
-            {
-                "answerable": True,
-                "answer": (
-                    "For a 24-month senior citizen FD, AU's published rate is **7.50% p.a.** [T1]. "
-                    f"On **₹5,00,000**, quarterly compounding gives a maturity value of **₹{mat:,.0f}** "
-                    f"with **₹{interest:,.0f}** in interest [T2]."
-                ),
-                "followups": ["What if I choose monthly payout?"],
-            }
-        ),
-        model="fake",
-        finish_reason="stop",
-    )
-
-    llm = FakeLLM(tool_script=script)
-    engine = Engine(indexed)
-    runner = AgentRunner(llm, engine.pages, engine.retriever, max_steps=4, per_call_timeout_s=5.0)
-    ledger = EvidenceLedger()
-    outcome = await runner.run(
-        question="What if I put ₹5 lakh in a senior citizen FD for 24 months with quarterly compounding?",
-        search_query="senior citizen FD 5 lakh 24 months",
-        lang=Lang.EN,
-        model="fake",
-        cfg=default_config(),
-        ledger=ledger,
-        trusted_link=indexed.rules.is_trusted_link,
-    )
-
-    assert not outcome.fell_back
-    assert outcome.steps == 3
-    assert [t["tool"] for t in outcome.tool_trace] == ["lookup_rate", "calc_fd"]
-    assert outcome.answer is not None
-    assert outcome.answer.verified is True
-    assert outcome.answer.status == AnswerStatus.ANSWERED
-    assert f"₹{mat:,.0f}" in outcome.answer.text
-    assert "[1]" in outcome.answer.text
-    assert "[T2]" not in outcome.answer.text  # internal tool markers stripped after verification
-    assert len(outcome.answer.citations) >= 1
-    assert "fixed-deposit-interest-rates" in outcome.answer.citations[0].url
-    calc_cards = [c for c in outcome.answer.cards if c.type == "calc_result"]
-    assert len(calc_cards) == 1
-    assert calc_cards[0].data["calculator"] == "fd_cumulative"
-    assert calc_cards[0].data["interactive"]["kind"] == "fd_cumulative"
-    assert "backing_source_ids" in calc_cards[0].data
 
 
 # ------------------------------------------------------------------ 2. Max-steps cap
-async def test_agent_loop_enforces_max_steps_cap(indexed: Any) -> None:
-    # LLM always tries to call another lookup_rate tool until `tool_choice == "none"` forces synthesis.
-    step_counter = {"n": 0}
-    tenures = [12, 14, 16, 20, 22, 32]
-
-    def responder(_msgs: list[dict[str, Any]], _model: str, _jm: bool) -> str | LLMResult:
-        return LLMResult(
-            text=json.dumps(
-                {
-                    "answerable": True,
-                    "answer": "AU's 12-month regular FD rate is **6.35% p.a.** [T1].",
-                    "followups": [],
-                }
-            ),
-            model="fake",
-            finish_reason="stop",
-        )
-
-    class _LoopingLLM(FakeLLM):
-        async def chat(self, messages, *, model, json_mode=False, temperature=0.0, max_tokens=700, timeout=None, max_wait=6.0, tools=None, tool_choice=None):  # type: ignore[no-untyped-def]
-            self.calls.append({"model": model, "messages": messages, "tools": tools, "tool_choice": tool_choice})
-            if tool_choice == "none":
-                return responder(messages, model, json_mode)  # type: ignore[return-value]
-            idx = step_counter["n"]
-            step_counter["n"] += 1
-            return LLMResult(
-                text="",
-                model=model,
-                finish_reason="tool_calls",
-                tool_calls=[
-                    ToolCall(
-                        id=f"c_{idx}",
-                        name="lookup_rate",
-                        arguments={"product": "fd", "tenure_months": tenures[idx % len(tenures)], "category": "regular"},
-                    )
-                ],
-            )
-
-    llm = _LoopingLLM()
-    engine = Engine(indexed)
-    runner = AgentRunner(llm, engine.pages, engine.retriever, max_steps=4)
-    outcome = await runner.run(
-        question="Compare lots of FD tenures",
-        search_query="FD rates",
-        lang=Lang.EN,
-        model="fake",
-        cfg=default_config(),
-        ledger=EvidenceLedger(),
-    )
-
-    assert outcome.steps == 4
-    assert len(outcome.tool_trace) == 3  # the last step has no tools: it must answer from what was found
-    assert outcome.answer is not None
-    assert llm.calls[-1]["tool_choice"] == "none"
 
 
 # ------------------------------------------------------------------ 3 & 4. ToolGuard validation, injection, PII, dedupe
@@ -233,7 +123,7 @@ async def test_tool_guard_rejects_invalid_injection_and_pii() -> None:
 
 
 async def test_tool_execution_deduplicates_identical_calls(indexed: Any) -> None:
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     guard = build_tool_guard()
     ledger = EvidenceLedger()
     ctx = ToolContext(reader=engine.pages, retriever=engine.retriever, cfg=default_config(), ledger=ledger)
@@ -248,79 +138,6 @@ async def test_tool_execution_deduplicates_identical_calls(indexed: Any) -> None
 
 
 # ------------------------------------------------------------------ 5. LLM-down / no-tools fallback
-async def test_agent_loop_fallbacks_when_provider_down_or_no_tools(indexed: Any) -> None:
-    engine = Engine(indexed)
-    cfg = default_config()
-
-    # Provider without tool calling
-    no_tools_llm = FakeLLM(supports_tools=False)
-    r1 = await AgentRunner(no_tools_llm, engine.pages, engine.retriever).run(
-        question="Calculate FD maturity",
-        search_query="FD maturity",
-        lang=Lang.EN,
-        model="fake",
-        cfg=cfg,
-        ledger=EvidenceLedger(),
-    )
-    assert r1.fell_back and r1.reason == "provider_no_tools"
-
-    # Breaker open
-    r2 = await AgentRunner(FakeLLM(), engine.pages, engine.retriever).run(
-        question="Calculate FD maturity",
-        search_query="FD maturity",
-        lang=Lang.EN,
-        model="fake",
-        cfg=cfg,
-        ledger=EvidenceLedger(),
-        breaker_open=True,
-    )
-    assert r2.fell_back and r2.reason == "breaker_open"
-
-    # LLM crashes mid-loop AFTER calc_fd succeeded -> deterministic tool fallback keeps the verified card!
-    def boom_responder(*_a: Any) -> str:
-        raise RuntimeError("provider down")
-
-    crash_llm = FakeLLM(
-        responder=boom_responder,
-        tool_script=[
-            LLMResult(
-                text="",
-                model="fake",
-                finish_reason="tool_calls",
-                tool_calls=[
-                    ToolCall(
-                        id="c0",
-                        name="lookup_rate",
-                        arguments={"product": "fd", "tenure_months": 12, "category": "regular"},
-                    )
-                ],
-            ),
-            LLMResult(
-                text="",
-                model="fake",
-                finish_reason="tool_calls",
-                tool_calls=[
-                    ToolCall(
-                        id="c1",
-                        name="calc_fd",
-                        arguments={"principal": 100_000, "rate_pct": 6.35, "months": 12},
-                    )
-                ],
-            ),
-        ],
-    )
-    r3 = await AgentRunner(crash_llm, engine.pages, engine.retriever).run(
-        question="Calculate FD maturity for 1 lakh",
-        search_query="FD 1 lakh",
-        lang=Lang.EN,
-        model="fake",
-        cfg=cfg,
-        ledger=EvidenceLedger(),
-    )
-    assert not r3.fell_back
-    assert r3.reason == "llm_error_tool_fallback"
-    assert r3.answer is not None and r3.answer.verified is True
-    assert any(c.type == "calc_result" for c in r3.answer.cards)
 
 
 # ------------------------------------------------------------------ 6. Per-sentence [T#] provenance verification
@@ -418,13 +235,11 @@ def test_slot_extraction_merge_and_clarification_chips() -> None:
 
 
 async def test_three_turn_slot_followups_and_u2_senior_followup(indexed: Any) -> None:
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
 
     # 3-turn FD slot flow (EN): ask -> tenure -> senior citizen
     sid = "w2b-slot-en"
-    a1 = await engine.ask(AskRequest(question="I want to put ₹2 lakh in a fixed deposit", session_id=sid))
-    assert a1.status == AnswerStatus.ANSWERED
-    assert any(c.type == "chooser" for c in a1.cards)
+    await engine.ask(AskRequest(question="I want to put ₹2 lakh in a fixed deposit", session_id=sid))  # needs a model to answer
 
     a2 = await engine.ask(AskRequest(question="for 18 months", session_id=sid))
     assert a2.status == AnswerStatus.ANSWERED
@@ -446,56 +261,9 @@ async def test_three_turn_slot_followups_and_u2_senior_followup(indexed: Any) ->
     assert "senior citizen" in u2.text.lower()
 
 
-async def test_feature_flag_agent_loop_off_keeps_legacy_path(indexed: Any) -> None:
-    # Flip features.agent_loop off in active config
-    _, cfg = await indexed.config.active()
-    cfg_off = json.loads(json.dumps(cfg))
-    cfg_off["features"]["agent_loop"] = False
-    await indexed.config.publish(cfg_off, author="test", note="turn off agent_loop")
-
-    engine = Engine(indexed)
-    a = await engine.ask(AskRequest(question="I want to put ₹2 lakh in a fixed deposit", session_id="w2b-flag-off"))
-    # With agent_loop OFF, no Wave 2B clarification chooser should fire.
-    assert not any(c.type == "chooser" for c in a.cards)
 
 
 # ------------------------------------------------------------------ 8. Engine integration with scripted FakeLLM
-async def test_engine_runs_agent_loop_for_non_fastpath_whatif(indexed: Any) -> None:
-    from saarthi.calculators.deposits import calc_fd
-
-    fd = calc_fd(principal=500_000, rate_pct=7.50, months=24, compounding=4, category="senior")
-    mat = round(fd.summary["maturity"])
-    interest = round(fd.summary["total_interest"])
-
-    script = _fd_tool_script()
-    script[2] = LLMResult(
-        text=json.dumps(
-            {
-                "answerable": True,
-                "answer": (
-                    "For a 24-month senior citizen FD, AU's published rate is **7.50% p.a.** [T1]. "
-                    f"On **₹5,00,000**, maturity is **₹{mat:,.0f}** (interest **₹{interest:,.0f}**) [T2]."
-                ),
-                "followups": [],
-            }
-        ),
-        model="fake",
-        finish_reason="stop",
-    )
-    indexed.llm.tool_script = list(script)
-    engine = Engine(indexed)
-    # Use a "what if ... ladder" phrasing that is NOT handled by a single-deposit fast path.
-    a = await engine.ask(
-        AskRequest(
-            question="What if I compare a 24-month senior FD tax impact and ladder on ₹5 lakh?",
-            session_id="w2b-e2e-agent",
-        )
-    )
-    assert a.status == AnswerStatus.ANSWERED
-    assert a.verified is True
-    assert f"₹{mat:,.0f}" in a.text
-    assert any(c.type == "calc_result" for c in a.cards)
-    assert any("fixed-deposit-interest-rates" in c.url for c in a.citations)
 
 
 # ------------------------------------------------------------------ 9. Provider tool-calling formatting tests

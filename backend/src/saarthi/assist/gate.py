@@ -1,0 +1,611 @@
+"""The gate between the model and the customer: nothing is shown before it is checked.
+
+The model's text arrives in pieces. The gate waits for a whole sentence, bullet or table, and lets it through only when
+
+1. every figure and product claim is backed by the source it cites (rag/verify.py, rag/claims.py);
+2. a "lowest", "more" or "cheaper" agrees with the figures of the products it speaks of;
+3. it does not contradict a sentence already shown;
+4. it does not choose a figure on which AU's own documents disagree (factsheets/governance.py): that is said instead.
+
+A sentence without a source waits for the one that completes it, so a claim and its condition are judged together. What
+fails is held back, with the reason; the caller may have it written again once. When the text ends, conditions that belong
+to a recommended product and were not said ("only for NRIs") are added with their source.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from functools import partial
+from typing import Any
+
+from saarthi.agent.ledger import EvidenceLedger
+from saarthi.assist import identity
+from saarthi.domain import Citation
+from saarthi.factsheets import governance as gov
+from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
+from saarthi.factsheets.store import Sheet
+from saarthi.lang import content_terms
+from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI
+from saarthi.rag.named_pages import stems
+from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, few_citations, number_values, source_numbers, verify_answer
+
+_ABBREV = r"(?<!\bp\.a\.)(?<!\bRs\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bapprox\.)(?<!\bNo\.)(?<!\bvs\.)(?<!\bw\.e\.f\.)"
+_CITES = r"(?:[ \t]*[\[【][^\]】\n]{1,60}[\]】])*"
+# A sentence ends with its mark and the ids after it, before the next word; an id may also stand before the mark
+_END = re.compile(rf"(?<=[.!?।]){_ABBREV}{_CITES}[ \t]+(?=[^\s\[【])|(?<=[\]】])[ \t]+(?=[A-Z₹\u0900-\u097F])")
+_FREE = re.compile(
+    r"\b(?:life\s?time[- ]free|lifetime free|no (?:annual|yearly|joining)[^.]{0,20}fee|zero (?:annual|yearly) fee|free card)\b|आजीवन मुफ़?्त|लाइफ़?टाइम फ्री", re.I
+)
+
+_NOTHING = re.compile(r"\bnil\b|\bfree\b|\bno (?:joining|annual|yearly)|\bzero\b", re.I)
+_ZERO = re.compile(r"(?:₹|Rs\.?)\s*0(?![\d,.]*\d)")
+
+_POINT = {
+    FOREX: re.compile(r"mark-?\s?up|forex|मार्कअप|फ़?ॉरेक्स", re.I),
+    WAIVER_LATER: re.compile(r"waiv|माफ|maaf", re.I),
+    ANNUAL_FEE: re.compile(r"\bfees?\b|फ़?ीस|शुल्क|\bfree\b", re.I),
+    "lounge": re.compile(r"lounge|लाउंज", re.I),
+}
+_FIRST_YEAR = re.compile(
+    r"\b(?:first|1st)\s+year|within\s+(?:the\s+)?(?:first\s+)?\d+\s+days|first\s+\d+\s+days|joining|pehle\s+(?:saal|\d+\s+din)|पहले\s+(?:साल|\d+\s+दिन)|\d+\s+(?:days|din|दिन)",
+    re.I,
+)
+_LOWEST = re.compile(r"\b(?:lowest|least|cheapest|smallest|sabse\s+(?:kam|sasta|sasti))\b|सबसे\s+(?:कम|सस्त)", re.I)
+_HIGHEST = re.compile(r"\b(?:highest|most(?!\s+(?:suitable|people|of))|largest|sabse\s+(?:zyada|jyada))\b|सबसे\s+(?:ज़?्यादा|अधिक)", re.I)
+_THAN = re.compile(r"\b(?:(lower|less|cheaper|fewer|smaller)|(more|higher|greater|larger))\b(?!\s+than\s+(?:₹|rs|\d))[^.]{0,80}?\b(?:than|compared)\b", re.I)
+_AMONG_FREE = re.compile(r"(?:among|of|in)\b[^.]{0,30}\b(?:free|no[- ]fee)\b|without\s+(?:a|any)\s+(?:yearly|annual)?\s*fee", re.I)
+
+MAX_IDS = 5  # sources shown at one place
+
+SAY = {
+    "differ": {
+        "en": "AU's own documents differ on {name}'s {point}: {values}. Please confirm it with AU before you rely on it.",
+        "hi": "{name} के {point} पर AU के अपने दस्तावेज़ अलग-अलग बात कहते हैं: {values}। इस पर भरोसा करने से पहले AU से पक्का कर लें।",
+        "hinglish": "{name} ke {point} par AU ke apne documents alag-alag baat kehte hain: {values}. Is par bharosa karne se pehle AU se confirm kar lein.",
+    },
+    "says": {"en": "{value} in its {doc}", "hi": "{doc} में {value}", "hinglish": "{doc} mein {value}"},
+    "page": {"en": "card's own page", "hi": "कार्ड के अपने पेज", "hinglish": "card ke apne page"},
+    "and": {"en": " and ", "hi": " और ", "hinglish": " aur "},
+    "only_for": {"en": "{name} is only for {group}.", "hi": "{name} सिर्फ़ {group} के लिए है।", "hinglish": "{name} sirf {group} ke liye hai."},
+}  # fmt: skip
+
+
+@dataclass
+class Held:
+    text: str
+    problems: list[str]
+
+
+@dataclass
+class Context:
+    """What the claims are checked against."""
+
+    question: str
+    about: str  # the English search query
+    lang: str  # en | hi | hinglish: the language of our own lines
+    trusted_link: Any
+    reply_in: str = ""  # another language's name
+    products: list[Sheet] = field(default_factory=list)  # those in the evidence
+    asked: list[Sheet] = field(default_factory=list)  # those the customer named
+    rulings: list[Ruling] = field(default_factory=list)
+    figures: dict[tuple[str, str], float] = field(default_factory=dict)
+    own: set[float] = field(default_factory=set)  # the customer's own amounts in this chat
+    choosing: bool = False
+
+
+def states(source: str, rupees: set[float], others: set[float]) -> bool:
+    """Whether a source states all these figures in their own unit: "₹750 Crores" does not state ₹750."""
+    _, inr, plain = number_values(source)
+    bare = {v for v in plain if v not in _scaled(source)}
+    return rupees <= inr | bare and others <= source_numbers(source)
+
+
+def _scaled(text: str) -> set[float]:
+    """Numbers that stand only before "lakh", "crore" or "%"."""
+    counted = {float(m[1].replace(",", "")) for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(?:lakhs?|lacs?|crores?|cr\b|%|लाख|करोड़)", text, re.I)}
+    alone = {
+        float(m[1].replace(",", ""))
+        for m in re.finditer(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\d)(?!\s*(?:lakhs?|lacs?|crores?|cr\b|%|लाख|करोड़))", text, re.I)
+    }
+    return counted - alone
+
+
+_GENERIC = frozenset({"savings", "current", "salary", "fixed deposit", "recurring deposit", "deposit", "demat"})
+
+
+def own_names(sheet: Sheet) -> list[str]:
+    """How a product is named in a sentence: "Vetta" for the Vetta Credit Card, both names of "ABC Nxt & ABC Flex"."""
+    drop = {"au", "the", "credit", "debit", "card", "cards", "account", "metal"}
+    parts = re.split(r"&|\band\b", re.sub(r"[+⁺]", " plus ", sheet.name.lower()))
+    if " ".join(w for w in re.findall(r"[^\W_]+", sheet.name.lower()) if w not in drop) in _GENERIC:
+        return [" ".join(re.findall(r"[^\W_]+", sheet.name.lower()))]  # "savings" alone means any savings account
+    return [n for p in parts if (n := " ".join(w for w in re.findall(r"[^\W_]+", p) if w not in drop))]
+
+
+def named_in(sheets: list[Sheet], text: str) -> list[Sheet]:
+    """The products a sentence names, in the order it names them; "Altura Plus" is not also "Altura"."""
+    flat = f" {' '.join(re.findall(r'[^\W_]+', re.sub(r'[+⁺]', ' plus ', CITE_ANY.sub(' ', text).lower())))} "
+    at: dict[str, tuple[int, Sheet]] = {}
+    for name, s in sorted(((n, sheet) for sheet in sheets for n in own_names(sheet)), key=lambda x: -len(x[0])):
+        if (i := flat.find(f" {name} ")) >= 0:
+            at[s.id] = min(at.get(s.id, (i, s)), (i, s), key=lambda x: x[0])
+            flat = flat.replace(f" {name} ", " " + "·" * len(name) + " ")
+    return [s for _, s in sorted(at.values(), key=lambda x: x[0])]
+
+
+def normalize(text: str) -> str:
+    """ "[S1, T2]", "【S1】" and "[S5–S7]" as "[S1][T2]" …"""
+
+    def spread(m: re.Match[str]) -> str:
+        a, b = int(m[2]), int(m[3])
+        return "".join(f"[{m[1]}{i}]" for i in range(a, min(b, a + 2) + 1))
+
+    text = re.sub(r"[【〔]\s*([ST]\d+(?:\s*[,;–-]\s*[ST]?\d+)*)\s*[】〕]", r"[\1]", text)
+    text = re.sub(r"\[\s*([ST])(\d+)\s*[-–]\s*\1?(\d+)\s*\]", spread, text)
+    return re.sub(
+        r"\[\s*([ST]\d+(?:\s*[-–,;/& ]\s*[ST]\d+)+|\s*[ST]\d+\s*)\s*\]", lambda m: "".join(f"[{x}]" for x in dict.fromkeys(re.findall(r"[ST]\d+", m[1]))), text
+    )
+
+
+def tidy(text: str) -> str:
+    """Only paragraphs, "- " bullets, tables and **bold** reach the customer."""
+    out = []
+    for raw in text.split("\n"):
+        ln = re.sub(r"^\s*#{1,6}\s*(.+?)\s*$", r"**\1**", raw)
+        ln = re.sub(r"^\s*(?:[*•·–]|\d{1,2}[.)])\s+", "- ", ln)
+        ln = re.sub(r"\bthe tool[’']s ", "the ", ln)
+        ln = re.sub(r"\bthe evidence\b", "AU's published information", ln.replace("`", ""), flags=re.I)
+        if ln.count("**") % 2:
+            ln = ln.replace("**", "")
+        out.append(ln)
+    return "\n".join(out)
+
+
+class Gate:
+    def __init__(self, ledger: EvidenceLedger, ctx: Context) -> None:
+        self.ledger, self.ctx = ledger, ctx
+        self.shown: list[str] = []  # as checked, with [S#] and [T#]
+        self.held: list[Held] = []
+        self.held_first = False  # the opening sentence was among them
+        self._buffer = ""
+        self._waiting = ""  # an introduction or a sentence without a source, until the one that completes it
+        self._said: dict[tuple[str, str, str], set[float]] = {}  # (product, point, condition) → the figures shown for it
+        self._told: set[tuple[str, str]] = set()  # disagreements already explained
+        self._order: dict[str, int] = {}
+
+    # ------------------------------------------------------------------ text in, checked text out
+    def feed(self, piece: str) -> str:
+        """Add what the model wrote; returns what may be shown now, ready for the customer."""
+        self._buffer += piece
+        out = []
+        while unit := self._next():
+            out.append(self._judge(unit))
+        return "".join(out)
+
+    def close(self) -> str:
+        """The text is complete: judge what is left."""
+        out = [self.feed("\n")] if self._buffer.strip() else []
+        if self._buffer.strip():  # a table that ended with the text
+            unit, self._buffer = self._buffer, ""
+            out.append(self._judge(unit))
+        if self._waiting.strip():
+            out.append(self._last_words())
+        self._waiting = self._buffer = ""
+        return "".join(out)
+
+    def _next(self) -> str:
+        """The next whole sentence, line or table of the buffer, or ""."""
+        buf = self._buffer
+        lead = len(buf) - len(buf.lstrip("\n"))
+        body = buf[lead:]
+        if body.startswith("|"):
+            m = re.search(r"\n(?!\|)", body)  # the first line that is not a row ends the table
+            if not m or m.end() >= len(body):
+                return ""
+            end = lead + m.end()
+        else:
+            line = body.find("\n")
+            stop = _END.search(body)
+            if stop and (line < 0 or stop.end() <= line):
+                end = lead + stop.end()
+            elif line >= 0:
+                end = lead + line + 1
+            else:
+                return ""
+        unit, self._buffer = buf[:end], buf[end:]
+        return unit
+
+    # ------------------------------------------------------------------ one claim
+    def _judge(self, unit: str) -> str:
+        if unit.lstrip().startswith("@"):
+            return ""  # one of the words meant for us, written again further down
+        whole = self._waiting + unit
+        self._waiting = ""
+        if not whole.strip():
+            self._space(whole)
+            return whole if self.shown else ""
+        text = self._cited(normalize(whole))
+        plain = CITE_ANY.sub("", text).strip()
+        if not CITE_ANY.search(text) and not self._needs_no_source(plain):
+            self._waiting = whole
+            return ""
+        if not CITE_ANY.search(text) and re.search(r"[:：]\s*(?:\*\*)?\s*$", plain):
+            self._waiting = whole  # an introduction is shown with the first thing it introduces
+            return ""
+        return self._decide(text)
+
+    def _decide(self, text: str) -> str:
+        if self._chooses(text):
+            text = self._both_figures(text)
+            if not text:
+                return ""
+        problems = self.problems(text)
+        if problems and (better := self._better_source(text)):
+            text, problems = better, []
+        if problems:
+            self.held_first |= not self.shown
+            self.held.append(Held(CITE_ANY.sub("", text).strip(), problems))
+            return ""
+        return self._show(text)
+
+    def show_fixed(self, text: str) -> str:
+        """Words of ours, chosen by code, with the sources they were filled from."""
+        self.shown.append(text)
+        return self.render(text)
+
+    def _show(self, text: str) -> str:
+        self._remember(text)
+        self.shown.append(text)
+        return self.render(text)
+
+    def _space(self, text: str) -> None:
+        if self.shown:
+            self.shown.append(text)
+
+    def _last_words(self) -> str:
+        """What still waits for a source at the end: a closing question may be shown, a statement may not."""
+        text = self._waiting
+        if text.strip().endswith((":", "：")):
+            return ""
+        parts = re.split(r"(?<=[.!?।])\s+", text)
+        out = []
+        for p in parts:
+            if p.strip().endswith("?") and not self.problems(p, cite=False):
+                out.append(self._show(p if p.endswith(("\n", " ")) else p + " "))
+            elif p.strip():
+                self.held.append(Held(p.strip(), ["it names no source: add the id of the sentence that states it, or leave it out"]))
+        return "".join(out)
+
+    def _needs_no_source(self, plain: str) -> bool:
+        """A heading, a question, or saying that AU's pages do not state something. None of them may bring a figure of its own."""
+        new = set().union(*number_values(plain)) - set().union(*number_values(self.ctx.question)) - self.ctx.own
+        if {v for v in new if v > 10 or v != int(v)}:
+            return False
+        head = re.fullmatch(r"(?:[-*#\s]*)\*{0,2}[^.|]{1,80}[:：]?\*{0,2}[:：]?", plain) and (plain.endswith((":", "：", "**", ":**")))
+        return bool(head or plain.endswith("?") or NOT_STATED.search(plain) or NOT_STATED_HI.search(plain))
+
+    def problems(self, text: str, cite: bool = True) -> list[str]:
+        ctx = self.ctx
+        shares = {a * p / 100 for a in ctx.own if a >= 1000 for p in number_values(text)[0] if 0 < p <= 100}
+        sources = self.ledger.sources_text_map()
+        for sid, v in self.ledger.sid_map.items():
+            if v.get("effective"):  # the date stands above the table, not in its row
+                sources[sid] = f"{sources[sid]} | Effective from {v['effective']}"
+        free = any(_NOTHING.search(sources.get(s, "")) for s in CITE_S.findall(text))
+        res = verify_answer(
+            _ZERO.sub("free", text) if free else text,  # AU writes "NIL" or "lifetime free" where an answer says ₹0
+            extra_texts=[],
+            sources=sources,
+            neighbours=self.ledger.neighbours,
+            question=ctx.question,
+            trusted_link=ctx.trusted_link,
+            context=self.ledger.context_map(),
+            lang=ctx.reply_in or ctx.lang,
+            about=ctx.about,
+            tool_numbers=self.ledger.tool_numbers_map(),
+            trusted_numbers=ctx.own | shares,
+            require_citation=cite and bool(CITE_ANY.search(text)),
+        )
+        letters = [c for c in CITE_ANY.sub("", text) if c.isalpha()]
+        wrong_script = ctx.lang == "hi" and not ctx.reply_in and len(letters) > 40 and not any("\u0900" <= c <= "\u097f" for c in letters) and "|" not in text
+        language = ["it must be written in Hindi (Devanagari)"] if wrong_script else []
+        backing = " ".join(sources.get(s, "") for s in CITE_S.findall(text))
+        odd = sorted(v for v in number_values(CITE_ANY.sub(" ", text))[1] - ctx.own if v in _scaled(backing) and v not in number_values(backing)[1])
+        unit = [f"₹{v:g} is not what the source says: there the number counts lakhs, crores or per cent" for v in odd if not CITE_T.search(text)]
+        cited = [(sources.get(s, ""), self.ledger.context_map().get(s, "")) for s in dict.fromkeys(CITE_S.findall(text))]
+        wrong = identity.problem(CITE_ANY.sub("", text), f"{ctx.question} {ctx.about}", cited)
+        return [*res.problems, *([wrong] if wrong else []), *unit, *language, *self._comparison(text), *self._contradiction(text)]
+
+    # ------------------------------------------------------------------ sources
+    def _cited(self, text: str) -> str:
+        """Ids the model left out or put too broadly, where the record settles them: a lookup's id becomes the sentence it
+        found, and a figure without an id gets the calculation or the page that states it."""
+        tools = self.ledger.tools
+        numbers = self.ledger.tool_numbers_map()
+        text = CITE_T.sub(lambda m: m[0] if m[1] in numbers else "", text)
+        text = CITE_S.sub(lambda m: m[0] if m[1] in self.ledger.sid_map else "", text)
+        lines = []
+        for line in text.split("\n"):
+            plain = CITE_ANY.sub(" ", line)
+            words, nums = stems(plain), set().union(*number_values(plain))
+            for tid in dict.fromkeys(CITE_T.findall(line)):
+                if tools[tid].calc_result is None and tools[tid].source_ids:
+                    fit = partial(self._fit, nums, words)
+                    best = [s for s in sorted(tools[tid].source_ids, key=fit, reverse=True)[:2] if fit(s)]
+                    line = line.replace(f"[{tid}]", "".join(f"[{s}]" for s in best) or f"[{tid}]")
+            asked = set().union(*number_values(self.ctx.question)) | self.ctx.own
+            have = asked | source_numbers(" ".join(str(self.ledger.sid_map[s]["text"]) for s in CITE_S.findall(line)))
+            for t in CITE_T.findall(line):
+                have |= numbers.get(t, set())
+            add = []
+            for v in sorted(v for v in nums - have if v > 10 or v != int(v)):
+                near = lambda n, v=v: abs(n - v) <= (0.005 * v if v >= 1e5 and v % 1e3 == 0 else 0.011)  # noqa: E731  (34,47,832 said as ₹34.5 lakh)
+                if tid := next((t for t in reversed(self.ledger.tool_order) if t in numbers and tools[t].calc_result and any(near(n) for n in numbers[t])), ""):
+                    add.append(tid)
+                elif sid := self._stating(v, v in number_values(plain)[1], words, CITE_S.findall(line)):
+                    add.append(sid)
+            if ids := "".join(f"[{i}]" for i in dict.fromkeys(add) if f"[{i}]" not in line):
+                bare = line.rstrip()
+                line = f"{bare[:-1].rstrip()} {ids} |" if bare.startswith("|") and bare.endswith("|") else bare + ids + line[len(bare) :]
+            lines.append(line)
+        return few_citations("\n".join(lines), self.ledger.sources_text_map())
+
+    def _better_source(self, text: str) -> str:
+        """The same text with the source that does support it: the model often writes the right fact and cites the line next to
+        it. Only sources that state every figure of the text are tried, and each must pass every check."""
+        plain = CITE_ANY.sub(" ", text)
+        pct, inr, others = (part - self.ctx.own for part in number_values(plain))
+        figures = {v for v in pct | inr | others if v > 10 or v != int(v)}
+        if "|" not in text and not figures and (rule := identity.asked_rule(f"{plain} {self.ctx.question}")):
+            return self._own_product(text, *rule)
+        if "|" in text or not figures:
+            return ""
+        fit = partial(self._fit, figures, stems(plain))
+        fits = [sid for sid, v in self.ledger.sid_map.items() if f"[{sid}]" not in text and states(str(v["text"]), figures & inr, figures - inr)]
+        bare = text.rstrip()
+        for sid in sorted(fits, key=fit, reverse=True)[:3]:
+            tried = f"{bare} [{sid}]{text[len(bare) :]}"
+            if not self.problems(tried):
+                return tried
+        return ""
+
+    def _own_product(self, text: str, who: set[str], kind: str) -> str:
+        """The same claim on a sentence about that very product, when the evidence has one: the model cited a neighbour of it."""
+        bare = CITE_ANY.sub("", text).rstrip()
+        places, words = self.ledger.context_map(), stems(bare)
+        about = [s for s, v in self.ledger.sid_map.items() if all(identity.is_about(str(v["text"]), places[s], w, kind) for w in who)]
+        for sid in sorted(about, key=partial(self._fit, set(), words), reverse=True)[:4]:
+            tried = f"{bare} [{sid}]{text[len(text.rstrip()) :] or ' '}"
+            if identity.asked_rule(f"{self.ledger.sid_map[sid]['text']} {' '.join(who)}") and not self.problems(tried):
+                return tried
+        return ""
+
+    def _fit(self, nums: set[float], words: set[str], sid: str) -> int:
+        """How well one source sentence backs a line: its figures count most, then its words."""
+        source = str(self.ledger.sid_map[sid]["text"])
+        return 3 * len(nums & source_numbers(source)) + len(words & stems(source))
+
+    def _stating(self, figure: float, money: bool, words: set[str], cited: list[str]) -> str:
+        """The sentence in the evidence that states this figure about the same thing: a page already cited needs one word in
+        common, any other page three."""
+        pages = {self.ledger.sid_map[s]["chunk"].url for s in cited}
+        best, score = "", (False, 0)
+        for sid, v in self.ledger.sid_map.items():
+            if states(str(v["text"]), {figure} if money else set(), set() if money else {figure}):
+                same, n = v["chunk"].url in pages, len(words & stems(str(v["text"])))
+                if (same, n) > score and n >= (1 if same else 3):
+                    best, score = sid, (same, n)
+        return best
+
+    # ------------------------------------------------------------------ AU's documents disagree
+    def _points(self, text: str) -> set[str]:
+        out = {p for p, pat in _POINT.items() if pat.search(text)}
+        if WAIVER_LATER in out:
+            out.discard(ANNUAL_FEE)
+            if _FIRST_YEAR.search(text):
+                out.add(WAIVER_FIRST)
+        return out
+
+    def _subject(self, text: str) -> list[Sheet]:
+        return named_in(self.ctx.products, text) or (self.ctx.asked if len(self.ctx.asked) == 1 else [])
+
+    def _one_sided(self, text: str) -> list[Ruling]:
+        """The open disagreements this text takes a side on: it gives one of the figures and not the others."""
+        points, ids = self._points(text), {s.id for s in self._subject(text)}
+        pct, inr, plain = number_values(CITE_ANY.sub(" ", text))
+        said = pct | inr | plain
+        return [
+            r for r in self.ctx.rulings if r.unresolved and r.product.id in ids and r.attribute in points and said & set(r.values) and not set(r.values) <= said
+        ]
+
+    def _chooses(self, text: str) -> bool:
+        if "|" in text:
+            points = self._points(text)
+            return any(r.unresolved and r.attribute in points and set(r.values) & self._row_figures(text, r) for r in self.ctx.rulings)
+        return bool(self._one_sided(text))
+
+    def _row_figures(self, table: str, r: Ruling) -> set[float]:
+        """The figures a table gives for this product and point, read by row and by column."""
+        rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in table.split("\n") if ln.strip().startswith("|")]
+        out: set[float] = set()
+        for row in rows[1:]:
+            for j, cell in enumerate(row[1:], 1):
+                place = f"{row[0]} {rows[0][j] if j < len(rows[0]) else ''}"
+                if r.product in named_in(self.ctx.products, place) and r.attribute in self._points(f"{place} {cell}"):
+                    out |= set().union(*number_values(CITE_ANY.sub(" ", cell)))
+        return out if not set(r.values) <= out else set()
+
+    def _both_figures(self, text: str) -> str:
+        """The same text with the disagreement in it. A sentence is replaced; a table keeps its other cells."""
+        if "|" not in text:
+            open_ = self._one_sided(text)
+            lines = [self._differ(r) for r in open_ if (r.product.id, r.attribute) not in self._told]
+            for r in open_:
+                self._told.add((r.product.id, r.attribute))
+            bullet = "- " if text.lstrip().startswith("- ") else ""
+            end = "\n" if text.endswith("\n") else " "
+            return "".join(f"{bullet}{ln}{end}" for ln in lines)
+        points = self._points(text)
+        notes = []
+        for r in self.ctx.rulings:
+            if not r.unresolved or r.attribute not in points or not set(r.values) & self._row_figures(text, r):
+                continue
+            both = "/".join(r.shown(v) for v in r.values)
+            sids = "".join(f"[{self.ledger.add_source(s.sentence, s.chunk)}]" for s in r.sources())
+            table = text.split("\n")
+            head = [c.strip() for c in table[0].strip().strip("|").split("|")] if table else []
+            for i, ln in enumerate(table):
+                cells = ln.split("|")
+                for j in range(2, len(cells) - 1):
+                    place = f"{cells[1]} {head[j - 1] if j - 1 < len(head) else ''}"
+                    if r.product in named_in(self.ctx.products, place) and r.attribute in self._points(f"{place} {cells[j]}"):
+                        for v in r.values:
+                            if v in set().union(*number_values(cells[j])):
+                                cells[j] = re.sub(rf"(?:₹|Rs\.?|INR)?\s*{_spelled(v)}", f" {both}", cells[j], count=1, flags=re.I)
+                                cells[j] = f"{CITE_ANY.sub('', cells[j]).rstrip()} {sids} "
+                                break
+                table[i] = "|".join(cells)
+            text = "\n".join(table)
+            if (r.product.id, r.attribute) not in self._told:
+                self._told.add((r.product.id, r.attribute))
+                notes.append(self._differ(r))
+        return f"{text.rstrip()}\n\n{' '.join(notes)}\n" if notes else text
+
+    def _differ(self, r: Ruling) -> str:
+        """Both figures, each with the document that states it."""
+        lang = self.ctx.lang
+        parts = [
+            SAY["says"][lang].format(value=r.shown(s.value), doc=s.series if s.rank == gov.DISCLOSURE else SAY["page"][lang])
+            + f" [{self.ledger.add_source(s.sentence, s.chunk)}]"
+            for s in r.sources()
+        ]
+        name = re.sub(r"\s*(?:Metal\s+)?Credit Card$", "", r.product.name)
+        return SAY["differ"][lang].format(name=name, point=LABELS[r.attribute][lang], values=SAY["and"][lang].join(parts))
+
+    # ------------------------------------------------------------------ claims that depend on other claims
+    def _value(self, sheet: Sheet, point: str) -> float | None:
+        return self.ctx.figures.get((sheet.id, point))
+
+    def _comparison(self, text: str) -> list[str]:
+        """ "Lowest", "most" and "more than" are worked out from the figures, never taken from the model."""
+        if "|" in text or not self.ctx.figures:
+            return []
+        plain = CITE_ANY.sub(" ", text)
+        out = []
+        for sent in re.split(r"(?<=[.!?।;])\s+", plain):
+            low, high, than = _LOWEST.search(sent), _HIGHEST.search(sent), _THAN.search(sent)
+            if not (low or high or than):
+                continue
+            kinds = [k for k in ("domestic", "international", "railway") if re.search(rf"\b{k}\b", sent, re.I)]
+            clause = sent if than else sent[max(0, (low or high).start() - 60) : (low or high).end() + 60]  # type: ignore[union-attr]
+            points = [p for p in (FOREX, ANNUAL_FEE) if _POINT[p].search(clause)][:1]
+            if not points and _POINT["lounge"].search(clause):
+                points = [f"lounge_{k}" for k in kinds] or ["lounge"]
+            names = named_in(self.ctx.products, sent) or self.ctx.asked[:1]
+            if not points or not names or WAIVER_LATER in self._points(sent):
+                continue
+            for point in points:
+                mine = self._value(names[0], point)
+                if than and len(names) > 1:
+                    other = self._value(names[1], point)
+                    if mine is None or other is None:
+                        out.append(
+                            f"the figures do not settle whether {names[0].name} has more or less than {names[1].name}: give each figure instead of comparing"
+                        )
+                    elif (mine < other) != bool(than[1]) or mine == other:
+                        out.append(f"the comparison is wrong: {names[0].name} has {mine:g} and {names[1].name} has {other:g}")
+                elif low or high:
+                    pool = [s for s in self.ctx.products if not _AMONG_FREE.search(sent) or self._value(s, ANNUAL_FEE) == 0]
+                    known = {s.name: v for s in pool if (v := self._value(s, point)) is not None}
+                    if mine is None or len(known) < 2:
+                        out.append(f"the figures do not settle which has the {'lowest' if low else 'highest'}: give each figure instead of ranking")
+                    elif mine != (min if low else max)(known.values()):
+                        best = (min if low else max)(known, key=lambda n: known[n])
+                        out.append(f"the ranking is wrong: {best} has {known[best]:g} and {names[0].name} has {mine:g}")
+        return out
+
+    def _facts_in(self, text: str) -> list[tuple[tuple[str, str, str], set[float]]]:
+        """What a sentence states about one product's fee, waiver or markup, by the condition it gives."""
+        if "|" in text:
+            return []
+        out = []
+        for sent in re.split(r"(?<=[.!?।;])\s+", CITE_ANY.sub(" ", text)):
+            who = self._subject(sent)
+            if len(who) != 1:
+                continue
+            pct, inr, _ = number_values(sent)
+            points = self._points(sent)
+            if points == {FOREX} and pct:
+                out.append(((who[0].id, FOREX, ""), pct))
+            elif WAIVER_LATER in points and inr:
+                out.append(((who[0].id, WAIVER_LATER, "first year" if _FIRST_YEAR.search(sent) else ""), inr))
+            elif points == {ANNUAL_FEE}:
+                when = "first year" if _FIRST_YEAR.search(sent) else ""
+                if _FREE.search(sent) and not inr:
+                    out.append(((who[0].id, ANNUAL_FEE, when), {0.0}))
+                elif inr and re.search(r"\b(?:annual|yearly|membership|renewal)\b|सालाना", sent, re.I):
+                    out.append(((who[0].id, ANNUAL_FEE, when), inr))
+        return out
+
+    def _contradiction(self, text: str) -> list[str]:
+        out = []
+        for key, values in self._facts_in(text):
+            before = self._said.get(key)
+            if before and not before & values:
+                out.append(f"it contradicts an earlier sentence, which gave {sorted(before)} for the same point")
+        return out
+
+    def _remember(self, text: str) -> None:
+        for key, values in self._facts_in(text):
+            self._said.setdefault(key, set()).update(values)
+        for r in self.ctx.rulings:  # both figures given: it needs no second explanation
+            if r.unresolved and r.product in self._subject(text) and set(r.values) <= set().union(*number_values(CITE_ANY.sub(" ", text))):
+                self._told.add((r.product.id, r.attribute))
+
+    def owed(self) -> str:
+        """Conditions a claim leaves out, called once after the last text. A product suggested without saying that only some people can have it."""
+        if not self.ctx.choosing:
+            return ""
+        said = CITE_ANY.sub(" ", "".join(self.shown))
+        out = []
+        for s in named_in(self.ctx.products, said):
+            if not s.only_for or s in self.ctx.asked:
+                continue
+            group = content_terms(s.only_for)
+            if (
+                group & content_terms(said)
+                or re.search(re.escape(s.only_for.rstrip("s")), said, re.I)
+                or (self.ctx.lang == "hi" and re.search("एनआरआई|NRI|चार्टर्ड|सेक्रेटरी", said))
+            ):
+                continue
+            source = next((sid for sid, v in self.ledger.sid_map.items() if v["chunk"].url == s.url and group & content_terms(str(v["text"]))), "")
+            line = SAY["only_for"][self.ctx.lang].format(name=s.name, group=s.only_for) + (f"[{source}]" if source else "")
+            out.append(self._show(f"\n{line}"))
+        return "".join(out)
+
+    # ------------------------------------------------------------------ for the customer
+    def render(self, text: str) -> str:
+        """[S#] and [T#] as the numbers of the source list, in the order they first appear."""
+
+        def numbers(m: re.Match[str]) -> str:
+            ids = [i for x in CITE_ANY.findall(m[0]) for i in ([x] if x.startswith("S") else self._backing(x))]
+            shown = [f"[{self._order.setdefault(i, len(self._order) + 1)}]" for i in list(dict.fromkeys(ids))[:MAX_IDS]]
+            return "".join(shown) + (" " if m[0].endswith(" ") else "")
+
+        text = re.sub(r"(?:\[[ST]\d+\][ \t]*)+", numbers, text)
+        return re.sub(r"[ \t]+([.,;:।])", r"\1", tidy(text))
+
+    def _backing(self, tid: str) -> list[str]:
+        ev = self.ledger.tools.get(tid)
+        return [] if ev is None else ev.source_ids if ev.calc_result is not None else ev.source_ids[:2]
+
+    def citations(self) -> list[Citation]:
+        return self.ledger.build_citations(sorted(self._order, key=lambda i: self._order[i]))[0]
+
+
+def _spelled(v: float) -> str:
+    """A pattern for a rupee amount as people write it: 1,50,000 · 150,000 · 1.5 lakh."""
+    n = r",?".join(str(int(v)))
+    lakh = rf"|{re.escape(f'{v / 1e5:g}')}\s*(?:lakhs?|lacs?|लाख)" if v >= 1e5 else ""
+    return rf"(?:{n}{lakh})(?!\d)"

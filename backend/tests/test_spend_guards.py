@@ -44,8 +44,8 @@ async def make_client(indexed):  # type: ignore[no-untyped-def]
 
 async def test_daily_budget_switches_to_search_only(make_client, indexed) -> None:  # type: ignore[no-untyped-def]
     c = await make_client(llm_daily_budget_usd=0.5)
-    q = {"question": "What documents are needed for KYC?"}
-    assert (await c.post("/v1/chat", json={**q, "session_id": "b1"})).json()["status"] == "answered"
+    indexed.llm.tool_script = ["@NOT_FOUND", "@NOT_FOUND"]  # the pretend model is called, so the question has a cost
+    assert (await c.post("/v1/chat", json={"question": "What documents are needed for KYC?", "session_id": "b1"})).status_code == 200
     assert await spend.today(indexed) > 0  # the answer's model cost was counted
     await spend.add(indexed, 1.0)  # the day's budget is now used up
     body = (await c.post("/v1/chat", json={"question": "What is the FD penalty?", "session_id": "b2"})).json()

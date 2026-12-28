@@ -9,6 +9,8 @@ export interface AskOptions {
   onStatus?: (stage: string) => void;
   /** The pages being read, sent before the answer is checked. */
   onSources?: (pages: SourcePreview[]) => void;
+  /** The next part of the answer. The server has already checked it; the full answer that follows replaces it all. */
+  onText?: (text: string) => void;
   signal?: AbortSignal;
   /** One id per question asked; sent again only to continue the same question. */
   requestId?: string;
@@ -88,6 +90,7 @@ export class SaarthiApi {
         if (ev?.type === "error") throw new ApiError(ev.message || "Something went wrong.", 500, ev.code === "timeout" ? "timeout" : "server");
         // Progress only: anything unknown is ignored, and a fault in showing it never touches the question.
         if (ev?.type === "status") quietly(() => o.onStatus?.(String(ev.stage)));
+        else if (ev?.type === "text") quietly(() => o.onText?.(String(ev.text ?? "")));
         else if (ev?.type === "sources") quietly(() => o.onSources?.((ev.pages || []) as SourcePreview[]));
       }
     }

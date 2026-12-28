@@ -1,8 +1,8 @@
 """Benchmark scoring: numbers compare by value, hallucinated figures are caught, retrieval probe mirrors the engine."""
 
+from saarthi.assist.service import Assistant
 from saarthi.evals.dataset import _typo, table_items
 from saarthi.evals.runner import _has_fact, score, summarise
-from saarthi.rag.engine import Engine
 
 ITEM = {
     "id": "x",
@@ -85,7 +85,7 @@ def test_table_items_take_rate_and_tenure_from_the_same_row(tmp_path) -> None:  
 
 
 async def test_probe_routes_and_retrieves_like_the_engine(indexed) -> None:  # type: ignore[no-untyped-def]
-    e = Engine(indexed)
+    e = Assistant(indexed)
     p = await e.probe("What is the FD interest rate for senior citizens?")
     assert p["status"] == "answered" and any("fixed-deposit" in u for u in p["urls"])
     assert (await e.probe("my debit card is lost, block it"))["status"] == "redirected"

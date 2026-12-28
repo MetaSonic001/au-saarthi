@@ -5,10 +5,11 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest
 from saarthi.domain import Intent
 from saarthi.lang import hinglish_to_english
 from saarthi.ops.config_store import default_config
-from saarthi.rag.engine import AskRequest, Engine, companions
 from saarthi.rag.router import route
 from saarthi.storage.db import Interaction
 
@@ -40,16 +41,10 @@ def test_every_chooser_option_routes_somewhere_useful(cfg: dict) -> None:
 
 
 async def test_chooser_answer_states_no_facts_and_shows_channels(indexed) -> None:  # type: ignore[no-untyped-def]
-    a = await Engine(indexed).ask(AskRequest(question="My debit card isn't working", session_id="ts1"))
+    a = await Assistant(indexed).ask(AskRequest(question="My debit card isn't working", session_id="ts1"))
     kinds = [c.type for c in a.cards]
     assert kinds[0] == "chooser" and "channels" in kinds
     assert len(a.cards[0].data["options"]) >= 3 and not a.citations and not a.suggestion
-
-
-def test_condition_searches_join_matching_questions_only(cfg: dict) -> None:
-    assert companions("What is the penalty for breaking an FD early?", "FD premature withdrawal penalty", cfg)[1:]
-    assert companions("FD todne par kya hota hai", "FD break", cfg)[1:]
-    assert companions("What is the FD rate for 2 years?", "FD rate 2 years", cfg) == []
 
 
 def test_hinglish_gloss_reads_typos_and_drops_filler() -> None:
@@ -60,12 +55,12 @@ def test_hinglish_gloss_reads_typos_and_drops_filler() -> None:
 
 
 async def test_each_logged_answer_records_what_produced_it(indexed) -> None:  # type: ignore[no-untyped-def]
-    a = await Engine(indexed).ask(AskRequest(question="What is the FD interest rate?", session_id="v1"))
+    a = await Assistant(indexed).ask(AskRequest(question="What is the FD interest rate?", session_id="v1"))
     await indexed.drain()
     async with indexed.db.session() as s:
         it = (await s.execute(select(Interaction).where(Interaction.id == a.interaction_id))).scalar_one()
     v = it.versions or {}
-    for k in ("config", "prompt", "index", "content", "answer_model", "fast_model", "embedder"):
+    for k in ("config", "prompt", "index", "content", "answer_model", "embedder"):
         assert k in v, k
     assert v["index"] and v["prompt"]
 

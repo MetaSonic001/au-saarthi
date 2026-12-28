@@ -119,28 +119,6 @@ def test_products_that_are_not_aus_own_are_named_as_such(about, said):
     assert bool(third_party.notice(about, Lang.HI)) == bool(said)
 
 
-def test_a_question_back_needs_no_source_only_when_a_tool_found_the_detail_missing():
-    from saarthi.agent.ledger import EvidenceLedger
-    from saarthi.agent.loop import _asks_for_detail
-
-    ask = "AU doesn't publish an education-loan rate. What rate were you quoted for ₹12 lakh?"
-    ledger = EvidenceLedger()
-    assert not _asks_for_detail(ask, ledger)
-    ledger.add_tool("loan_emi_options", {}, "no rate", error="rate_not_published")
-    assert _asks_for_detail(ask, ledger)
-    assert not _asks_for_detail("AU's education loan is available for study abroad.", ledger)
-    assert not _asks_for_detail("Your rate is 11%. Shall I go on?", ledger)
-
-
-def test_a_json_object_after_the_prose_never_reaches_the_customer():
-    from saarthi.agent.loop import _JSON_OBJ_TAIL
-
-    text = 'Tell me your EMIs to narrow the estimate. {"followups":["What would the EMI be?","What rate applies?"]}'
-    m = _JSON_OBJ_TAIL.search(text)
-    assert m and text[: m.start()] == "Tell me your EMIs to narrow the estimate."
-    assert not _JSON_OBJ_TAIL.search("AU pays 7.25% p.a. [S1]")
-
-
 def test_a_comparisons_opening_line_may_rest_on_the_rows_below_it():
     from saarthi.rag.claims import check_claims
 

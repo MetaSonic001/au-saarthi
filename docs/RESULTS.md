@@ -490,9 +490,54 @@ each. The figures were checked by hand against AU's pages: 16 right, 2 partly ri
 - The slowest answer in the set is the open question about the LIT card: 13.9 s, then about 11 s after the last fix.
 - Small sample on a laptop. Some "after" runs had three or four questions at once; the "before" runs had one.
 
+### The present answer flow compared with the one it replaced (9 hard questions, `gpt-6-luna`)
+
+The same questions, one at a time, on the same laptop, one run each. Answers were read by hand against AU's pages.
+
+| | Earlier flow | New flow |
+| --- | --- | --- |
+| Typical time to the full answer | 6.75 s | 2.2 s |
+| Slowest | 10.3 s | 3.6 s |
+| Model calls per question | 2.7 | 1.1 |
+| Model cost, all 9 | $0.0092 | $0.0041 |
+
+- Vetta fee waiver: the earlier flow gave ₹1.5 lakh only; the new one gives both published figures (₹1,50,000 and ₹3,00,000).
+- Xpress Loan rate: "from 1.2% a month" before; 11.50% to 22% p.a. now. Missed payment: the late fee itself is now stated.
+- "Best card" in Hindi offered a ₹299 card before; now a lifetime-free one.
+- AU's MITC and Schedule of Charges disagree on six points: the waiver spend of Vetta, Zenith, Xcite Ace and Xcite Ultra, and the
+  yearly fee of Xcite and Xcite Ultra.
+- Small sample. Not yet measured on the deployed server, with many users at once, or on the full question set.
+
+### No-regression check before the old flow was removed (42 more questions, `gpt-6-luna`)
+
+32 everyday questions and 10 planning questions were asked of both versions and the answers read side by side.
+
+| 32 everyday questions, three at a time | Old flow | Present flow |
+| --- | --- | --- |
+| Typical time | 4.3 s | 2.0 s |
+| Slowest | 10.1 s | 5.7 s |
+| Model cost, all 32 | $0.0186 | $0.0056 to $0.0125 (repeat runs reuse the provider's cache) |
+
+Weaker answers found this way, and what was done:
+
+| Question | Problem | Now |
+| --- | --- | --- |
+| TDS limit on an FD | Took ₹40,000 / ₹50,000 from an old letter to customers still on AU's site | ₹50,000, and ₹1,00,000 for senior citizens, from AU's tax page |
+| Best card for fuel | Led with a card only chartered accountants can get | Lifetime-free cards anyone can get, highest limit first |
+| Closing a savings account | Left out the charge | AU's page saying closure is free is now in the evidence; the answer does not mention it every time |
+| "Turn ₹5 lakh into ₹10 lakh", "₹20,000 a month", "₹5 lakh in 3 years" | The exact answers had been lost with the old flow | Back, in under 1 s (5 to 14 s before) |
+| ₹3 lakh personal loan or gold loan | Only one EMI | Both, over the same time |
+| "An FD, no credit cards please" | Searched for credit cards | Answers about the FD |
+
+Payment and fraud wording checked in the three languages: an OTP asked for on a call, an OTP already shared, a payment the customer did not
+make, failed, pending and wrong-person UPI payments, and the plain question "how do I update my KYC?".
+
 ### Engineering checks
 
-* Latest build: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).
+* Present build (one answer flow): 1,587 backend tests pass (5 expected failures); ruff clean, mypy clean on `calculators`, `evals` and `assist`.
+  Widget: 500 tests pass, TypeScript clean.
+
+* Before that: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).
 
 * Admin sign-in for the AWS pilot (username + password, server-side sessions, lockout, audit; `/metrics` admin-only
   through CloudFront): 297 backend tests pass (7 new); ruff clean. Widget: 48 tests pass, TypeScript clean.

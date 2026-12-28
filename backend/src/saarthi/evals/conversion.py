@@ -109,9 +109,9 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
 async def next_step_row(engine: Any, cfg: dict[str, Any], it: dict[str, Any]) -> dict[str, Any]:
     """One labelled question through the router, search and the next-step layer, without an LLM call."""
     from saarthi import privacy as pii
+    from saarthi.assistant import AskRequest
     from saarthi.domain import Answer, AnswerStatus, Intent
     from saarthi.lang import detect_lang
-    from saarthi.rag.engine import AskRequest, Usage
     from saarthi.rag.router import route
 
     t = time.perf_counter()
@@ -119,26 +119,27 @@ async def next_step_row(engine: Any, cfg: dict[str, Any], it: dict[str, Any]) ->
     q = masked.text.strip()
     d = route(q, cfg)
     sid = uuid.uuid4().hex
-    if d.intent != Intent.INFORMATION or (d.journey_only and engine._journeys_on(cfg)) or (masked.has_credentials and len(q) < 30):
+    if d.intent != Intent.INFORMATION or d.journey_only or (masked.has_credentials and len(q) < 30):
         ans = await engine.ask(AskRequest(question=it["question"], session_id=sid, channel="test"))  # no LLM on these paths
     else:
-        lang = detect_lang(q)
-        sq, _, _, lang = await engine._understand(AskRequest(question=q), q, lang, [], Usage(), False)
-        chunks = await engine.retriever.search([sq, q] if sq.lower() != q.lower() else [sq], sq, k=engine.rt.settings.context_k)
-        urls = list(dict.fromkeys(c.chunk.url for c in chunks))[:3]
-        ans = Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text="", search_results=[{"url": u} for u in urls], search_query=sq)
-        engine._next_steps(ans, q, d, cfg, {"minor": True} if d.minor else {}, quiet=masked.has_credentials)
+        found = await engine.probe(q)
+        urls = list(dict.fromkeys(found["urls"]))[:3]
+        ans = Answer(
+            status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=detect_lang(q), text="",
+            search_results=[{"url": u} for u in urls], search_query=found.get("search_query", q),
+        )  # fmt: skip
+        engine._finish(ans, q, d, cfg, {"minor": True} if d.minor else {}, AskRequest(question=q), quiet=masked.has_credentials)
     r = score(it, observe(ans.model_dump(mode="json")))
     r["latency_ms"] = round((time.perf_counter() - t) * 1000, 1)
     return r
 
 
 async def _offline(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    from saarthi.rag.engine import Engine
+    from saarthi.assistant import build
     from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
-    engine = Engine(rt)
+    engine = build(rt)
     await engine.refresh_conflicts()
     rows = []
     try:
@@ -284,14 +285,14 @@ async def journey_rows(engine: Any, cfg: dict[str, Any], langs: list[str]) -> As
 
 
 async def run_journeys(args: argparse.Namespace) -> int:
+    from saarthi.assistant import build
     from saarthi.config import get_settings
-    from saarthi.rag.engine import Engine
     from saarthi.runtime import build_runtime
 
     rt = await build_runtime()
     try:
         _, cfg = await rt.config.active()
-        rows = [r async for r in journey_rows(Engine(rt), cfg, args.lang.split(",") if args.lang else ["en", "hi", "hinglish"])]
+        rows = [r async for r in journey_rows(build(rt), cfg, args.lang.split(",") if args.lang else ["en", "hi", "hinglish"])]
     finally:
         await rt.aclose()
     lat = [r["latency_ms"] for r in rows if r["latency_ms"] is not None]

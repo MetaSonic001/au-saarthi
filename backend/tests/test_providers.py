@@ -165,14 +165,19 @@ async def test_one_question_has_one_budget() -> None:
             await asyncio.sleep(messages[0]["s"])
             return LLMResult(text="ok", model="m")
 
-    with calls.budget(3, 2.0) as b:
-        await calls.call(Slow(), "read", [{"s": 0}], timeout=1, model="m")
-        with pytest.raises(TimeoutError):
-            await calls.call(Slow(), "agent", [{"s": 9}], timeout=9, total=0.1, model="m")
+    async def ask(purpose: str, seconds: float) -> None:
+        async for _ in calls.stream(Slow(), purpose, [{"s": seconds}], timeout=9, model="m"):
+            pass
+
+    with calls.budget(2, 9.0) as b:
+        await ask("answer", 0)
         assert calls.allows(1) and not calls.allows(2)
-        await calls.call(Slow(), "write", [{"s": 0}], timeout=1, model="m", reason="why")
+        await ask("rewrite", 0)
         with pytest.raises(calls.OutOfBudget):
-            await calls.call(Slow(), "write", [{"s": 0}], timeout=1, model="m")
-    assert [(c["purpose"], c.get("error")) for c in b.calls] == [("read", None), ("agent", "TimeoutError"), ("write", None)]
-    with calls.budget(9, 1.0):
+            await ask("once more", 0)
+    assert [(c["purpose"], c.get("error")) for c in b.calls] == [("answer", None), ("rewrite", None)]
+    with calls.budget(9, calls._MIN_S + 0.2) as b, pytest.raises(TimeoutError):
+        await ask("answer", 9)  # stopped when the question's time is up, whatever the request itself allows
+    assert b.calls[0]["error"] == "TimeoutError"
+    with calls.budget(9, calls._MIN_S / 2):
         assert not calls.allows()  # too little time left to be worth a call

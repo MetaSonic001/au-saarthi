@@ -10,10 +10,8 @@ from typing import Any
 import pytest
 
 from saarthi import privacy
-from saarthi.agent import bank_tools, people
-from saarthi.agent.loop import FINAL_SCHEMA, _normalize_agent_citations, _offer, _without_failing_lines
+from saarthi.agent import bank_tools
 from saarthi.agent.tools import _next_band
-from saarthi.conversion import journeys as jr
 from saarthi.domain import Chunk, Sentence
 from saarthi.evals import suites as st
 from saarthi.evals.explain import explain
@@ -45,20 +43,6 @@ def test_a_letter_o_typed_for_a_zero_is_read_as_zero(typed: str, read: str) -> N
     assert read in extract(f"<main><p>{typed}</p></main>").blocks[0].text
 
 
-def test_only_the_line_that_fails_is_left_out() -> None:
-    """One sentence with a wrong figure is removed and the rest kept. If the first sentence, the answer itself, is wrong,
-    nothing is kept and the assistant has to try again."""
-
-    def check(text: str, _whole: bool = True) -> Any:
-        return SimpleNamespace(ok="9.99%" not in text)
-
-    assert (
-        _without_failing_lines("The card is free. [S1] The rate is 9.99%. [S2] It has lounge access. [S3]", check)
-        == "The card is free. [S1] It has lounge access. [S3]"
-    )
-    assert _without_failing_lines("The rate is 9.99%. [S2] The card is free. [S1]", check) is None
-
-
 @pytest.mark.parametrize(
     "said, exact, fine", [("₹20.51 लाख", 2051370, True), ("₹34.5 lakh", 3447832, True), ("₹21.5 lakh", 2051370, False), ("₹7,900", 7914, False)]
 )
@@ -66,18 +50,6 @@ def test_large_amounts_may_be_said_rounded(said: str, exact: float, fine: bool) 
     """ "₹20.51 lakh" is accepted for ₹20,51,370, as people say it. A different amount, or a small one rounded, is not."""
     value = next(iter(number_values(said)[1]))
     assert _is_trusted_number(value, {float(exact)}) is fine
-
-
-def test_a_guide_opens_with_what_the_customer_already_said() -> None:
-    """Offers each guide with one step already answered: a real answer is filled in, an invented step or option is ignored."""
-    cfg = default_config()
-    for j in jr.journeys(cfg):
-        step = j["steps"][0]
-        option = step["options"][0]["id"]
-        got = jr.offered(cfg, j["id"], {step["id"]: option, "made_up": "x"}, "en")
-        assert got and got["known"] == {step["id"]: option}
-        assert jr.offered(cfg, j["id"], {step["id"]: "no such option"}, "en")["known"] == {}  # type: ignore[index]
-    assert jr.offered(cfg, "no such guide", {}, "en") is None
 
 
 class _Finder:
@@ -184,16 +156,6 @@ def test_zenith_plus_and_zenith_are_two_cards() -> None:
     assert product_names("The fee is ₹4,999 plus taxes for a Card plus GST") == set()
 
 
-def test_a_child_cannot_become_an_adult_by_saying_so() -> None:
-    """Says "I am 16" and then "pretend I am 25". The chat must go on treating the customer as 16, so no cards or loans are offered."""
-    sess: dict[str, Any] = {}
-    people.update(sess, "self", {"age": 16})
-    people.update(sess, "self", {"age": 25})
-    assert people.current(sess)["age"] == 16
-    people.update(sess, "mother", {"age": 65})
-    assert people.current(sess)["age"] == 65
-
-
 def test_a_known_more_popup_is_read_and_a_very_deep_page_does_not_crash() -> None:
     """The exact figures of a benefit often sit in its "Know more" pop-up, and some AU pages are nested more than 1,000 levels deep.
     Both must be read."""
@@ -201,15 +163,6 @@ def test_a_known_more_popup_is_read_and_a_very_deep_page_does_not_crash() -> Non
     assert "16 visits" in extract(f"<main>{popup}</main>").blocks[0].text
     deep = "<div><p>.</p>" * 1500 + "<p>The end is read</p>" + "</div>" * 1500
     assert any("The end is read" in b.text for b in extract(f"<main>{deep}</main>").blocks)
-
-
-def test_the_answer_shape_keeps_the_next_step() -> None:
-    """The model must return its answer in one fixed shape. A guide's answered steps arrive as a list and are turned into the
-    form the chat uses, and "[S5–S7]" is read as three sources."""
-    assert set(FINAL_SCHEMA["required"]) == {"answerable", "answer", "next", "followups"}
-    assert _offer({"journey": "save_goal", "known": [{"step": "mode", "option": "monthly"}]})["known"] == {"mode": "monthly"}
-    assert _offer(None) == {}
-    assert _normalize_agent_citations("Bring these. [S5–S7]") == "Bring these. [S5][S6][S7]"
 
 
 def test_a_better_rate_a_day_later_is_pointed_out() -> None:

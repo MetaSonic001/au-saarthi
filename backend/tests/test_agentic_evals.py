@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from saarthi.assist.service import Assistant
 from saarthi.calculators import CalcResult, dicgc_cover, export_tool_schemas, run_tool
 from saarthi.calculators.registry import TOOL_REGISTRY
 from saarthi.evals.agentic import (
@@ -28,7 +29,6 @@ from saarthi.evals.agentic import (
     run_cli,
     validate_tool_schema,
 )
-from saarthi.rag.engine import Engine
 from saarthi.rag.tenure import asked_tenure, asked_tenure_days
 
 CALC_CASES = load_jsonl(DEFAULT_CALC_DATASET)
@@ -127,9 +127,9 @@ def _conv_param(case: dict[str, Any]) -> Any:
 
 @pytest.mark.parametrize("case", [_conv_param(c) for c in CONV_CASES])
 async def test_agentic_conversation_offline(case: dict[str, Any], indexed: Any) -> None:
-    from saarthi.rag.engine import AskRequest
+    from saarthi.assistant import AskRequest
 
-    engine = Engine(indexed)
+    engine = Assistant(indexed)
     sid = f"eval-{case['id']}"
     problems: list[str] = []
     for idx, tspec in enumerate(case["turns"], start=1):
@@ -142,7 +142,7 @@ async def test_agentic_conversation_offline(case: dict[str, Any], indexed: Any) 
 async def test_agentic_cli_summary_and_nonzero_on_failure(tmp_path: Path, indexed: Any, capsys: pytest.CaptureFixture[str]) -> None:
     calc_s = eval_calculators()
     safe_s = eval_tool_schemas_and_safety()
-    conv_s = await eval_conversations(engine=Engine(indexed))
+    conv_s = await eval_conversations(engine=Assistant(indexed))
     table = format_summary_table([calc_s, safe_s, conv_s])
     assert "calculators" in table and "schema_and_safety" in table and "conversations" in table
     assert calc_s.failed == 0 and safe_s.failed == 0 and conv_s.failed == 0

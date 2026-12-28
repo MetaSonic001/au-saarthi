@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Any
 
 import yaml
 
 from saarthi.domain import Chunk, Lang, Sentence
 from saarthi.lang import content_terms, stem
 from saarthi.ops.config_store import default_config
-from saarthi.rag import blocks, evidence, rate_overview
+from saarthi.rag import rate_overview
 from saarthi.rag.claims import _claims
 from saarthi.rag.router import route
 from saarthi.rag.tenure import asked_tenure
@@ -47,57 +46,6 @@ def _slab_chunks() -> list[Chunk]:
         _chunk(1, [rows[1], rows[2]]),
         _chunk(2, [rows[3], "*Flat rate applies on the entire balance for balances of 10 Crores and above."]),
     ]
-
-
-def test_evidence_discover_tables_rebuilds_split_table() -> None:
-    [t] = evidence.discover_tables(_slab_chunks())
-    assert [r.cells[0] for r in t.rows] == [a for a, _ in SLABS]
-    assert t.columns == ["Balance Slab", "Rate of Interest applicable (per annum)"]
-    assert any("incremental" in m for m in t.moved_text)  # type: ignore[attr-defined]
-    assert t.effective == "1 October 2026"
-    assert any("Flat rate" in s.text for s, _ in t.notes)
-    assert blocks.table_kind(t) == "amount_slabs"
-
-
-def test_blocks_register_plan_and_cards_table_and_conditions() -> None:
-    [t] = evidence.discover_tables(_slab_chunks())
-    t.id = "T1"
-    sid_map: dict[str, dict[str, Any]] = {}
-    payload, sid_of = blocks.register([t], sid_map)
-    assert len(payload) == 1 and payload[0]["kind"] == "amount_slabs"
-    assert len(payload[0]["rows"]) == 4
-    first_row_sid = payload[0]["rows"][0]["id"]
-    note_sid = payload[0]["notes"][0]["id"]
-
-    raw = [
-        {"type": "table", "table": "T1", "highlight": [first_row_sid]},
-        {"type": "conditions", "items": [{"text": f"Flat rate applies above 10 Crores [{note_sid}]", "cite": note_sid}]},
-    ]
-    p = blocks.plan(raw, [t], sid_of, sid_map)
-    assert not p.problems
-    assert [b["type"] for b in p.blocks] == ["table", "conditions"]
-    assert p.verify_texts == [f"Flat rate applies above 10 Crores [{note_sid}]"]
-
-    order = {s: i + 1 for i, s in enumerate(dict.fromkeys(p.sids))}
-    built = blocks.cards(p, order, sid_of)
-    assert [c.type for c in built] == ["table", "conditions"]
-    tcard = built[0]
-    assert len(tcard.data["rows"]) == 4
-    assert tcard.data["rows"][0]["highlight"] is True
-    assert all(isinstance(cell, dict) and "text" in cell for cell in tcard.data["rows"][0]["cells"])
-    assert tcard.data["source"]["effective"] == "1 Oct 2026"
-    assert tcard.data["source"]["cite"] is not None
-    assert built[1].data["items"][0]["text"] == "Flat rate applies above 10 Crores"
-    assert built[1].data["items"][0]["cite"] == order[note_sid]
-
-    # Bad table id and condition without valid cite are reported as problems
-    bad = blocks.plan(
-        [{"type": "table", "table": "T9"}, {"type": "conditions", "items": [{"text": "Missing cite", "cite": "S999"}]}],
-        [t],
-        sid_of,
-        sid_map,
-    )
-    assert len(bad.problems) == 2
 
 
 def test_router_asks_beyond_journey_trigger() -> None:
@@ -285,74 +233,6 @@ def test_m02_followup_persists_amount_without_flipping_to_senior() -> None:
     assert asked_category(t2) is None and asked_category(t1) is None and BankingSlots().customer_category is None
 
 
-def test_unslop_conciseness_and_sanitize_markdown() -> None:
-    from saarthi.agent.loop import _sanitize_markdown
-    from saarthi.rag import savings_overview as so
-    from saarthi.rag import tool_fastpaths as tf
-
-    assert _sanitize_markdown("### Summary\nHello **world\n``` ```") == "Hello world"
-    assert _sanitize_markdown("### Key Point\nRate is **7.25%**") == "**Key Point**\nRate is **7.25%**"
-
-    sav_url = "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
-    fd_url = "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
-    sav_rows = [
-        f"Balance Slab: {a} | Rate of Interest applicable (per annum): {r} | {METHOD}"
-        for a, r in [
-            ("Less than INR 1 Lakh", "2.50%"),
-            ("INR 1 Lakh to less than INR 3 Lakhs", "2.50%"),
-            ("INR 3 Lakhs to less than INR 5 Lakhs", "2.75%"),
-            ("INR 5 Lakhs to less than INR 10 Lakhs", "3.50%"),
-            ("INR 10 Lakhs to less than INR 25 Crores", "6.50%"),
-            ("INR 100 Crores to less than INR 750 Crores", "7.00%*"),
-            ("INR 750 Crores & above", "4.00%^"),
-        ]
-    ] + ["Interest is calculated daily and credited monthly."]
-    fd_rows = [
-        "Tenures: 6 Months 1 Day to 12 Months | Interest Rates (per annum): 6.35% | Annualized Yield: 6.50%",
-        "Tenures: 12 Months 1 Day to 15 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%",
-    ]
-
-    class _Reader:
-        async def chunks(self, url: str) -> list[Chunk]:
-            if url == sav_url:
-                return [_chunk(0, sav_rows, SEC, sav_url, "Savings Rates")]
-            if url == fd_url:
-                return [_chunk(0, fd_rows, "Retail FD Rates less than INR 3 Crore", fd_url, "FD Rates")]
-            return []
-
-    cfg = default_config()
-    s01 = asyncio.run(so.build_savings_overview(_Reader(), cfg, "What are savings account rates?", Lang.EN))  # type: ignore[arg-type]
-    assert s01 is not None and len(s01.text) < 320
-    assert s01.cards[0].type == "table" and s01.cards[1].type == "calc_result"
-
-    s04 = asyncio.run(
-        so.build_savings_overview(
-            _Reader(),
-            cfg,
-            "I have ₹12 lakh in my savings account. Will the entire amount earn 6.5%?",
-            Lang.EN,
-            balance=1_200_000.0,  # type: ignore[arg-type]
-        )
-    )
-    assert s04 is not None and len(s04.text) < 320
-    assert s04.cards[0].type == "calc_result" and s04.cards[1].type == "table"
-
-    p02 = asyncio.run(
-        tf.build_savings_vs_fd(
-            _Reader(),
-            cfg,
-            (1_100_000.0, 12.0),
-            "I have ₹11 lakh. Should I keep it in savings or put it in an FD for one year?",
-            "savings vs fd",
-            Lang.EN,  # type: ignore[arg-type]
-        )
-    )
-    assert p02 is not None and len(p02.text) < 520
-
-    emi = asyncio.run(tf.build_emi(cfg, (1_000_000.0, 9.5, 60), "EMI for 10 lakh car loan at 9.5% for 5 years", Lang.EN))
-    assert len(emi.text) < 260
-
-
 # ---------------------------------------------------------------- monthly income and loan EMI tables (fast paths)
 
 _FD_URL = "https://bank.example/fd-rates"
@@ -408,37 +288,6 @@ def test_monthly_income_table_from_published_rates() -> None:
     assert ans.verified
 
 
-def test_select_tables_excludes_bulk_table_for_regular_questions() -> None:
-    from saarthi.domain import RetrievedChunk
-
-    bulk_url = "https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates"
-    bulk = _chunk(
-        0,
-        [
-            "Tenures: 12 Months 1 Day to 24 Months | 3 Cr to <=5 Cr: 7.15% | 5 Cr to <=10 Cr: 7.25%",
-            "Tenures: 24 Months 1 Day to 36 Months | 3 Cr to <=5 Cr: 7.25% | 5 Cr to <=10 Cr: 7.50%",
-        ],
-        "Fixed Deposit Interest Rate for amount greater than or equal to ₹3 Crores",
-        bulk_url,
-        "Fixed Deposit Rates for Bulk Investments",
-    )
-    retail = _chunk(0, _FD_REG, "Applicable Interest Rates on Fixed Deposits less than INR 3 Crore", _FD_URL, "Fixed Deposit Rates")
-    pages = {bulk_url: [bulk], _FD_URL: [retail]}
-
-    class _Reader:
-        async def chunks(self, url: str) -> list[Chunk]:
-            return pages.get(url, [])
-
-    touched = [RetrievedChunk(chunk=bulk, score=0.9), RetrievedChunk(chunk=retail, score=0.8)]
-    tables = asyncio.run(evidence.select_tables(_Reader(), touched, "I have ₹15 lakh and want monthly income.", ""))  # type: ignore[arg-type]
-    assert tables and all("Bulk" not in t.title for t in tables)
-    assert any("less than INR 3 Crore" in t.section for t in tables)
-
-    # A bulk question keeps the bulk table.
-    tables2 = asyncio.run(evidence.select_tables(_Reader(), [RetrievedChunk(chunk=bulk, score=0.9)], "Bulk FD rates for 3 crores", ""))  # type: ignore[arg-type]
-    assert [t.title for t in tables2] == ["Fixed Deposit Rates for Bulk Investments"]
-
-
 def test_loan_amount_and_rate_give_emi_by_tenure_table() -> None:
     from saarthi.calculators.loans import _emi_amount
     from saarthi.rag import tool_fastpaths as tf
@@ -490,20 +339,6 @@ def test_monthly_income_follow_up_uses_remembered_amount_and_category() -> None:
     assert ans.verified
 
 
-def test_round1_triggers_rd_monthly_saving_best_return_and_compared_items() -> None:
-    from saarthi.rag.engine import compared_items
-
-    assert rate_overview.calc_asked("I can save ₹10,000 monthly for 3 years. How much will I have in an RD?") == ("rd", 10000.0, 36.0)
-    assert rate_overview.calc_asked("I have ₹11 lakh. Which FD tenure gives me the best return for 18 months?") == ("fd", 1100000.0, 18.0)
-    assert rate_overview.calc_asked("I want monthly income from ₹15 lakh for 2 years, how much will I get?") is None
-    assert compared_items("Compare AU Lite, Smart Saver and Shakti savings accounts.") == [
-        "AU Lite savings accounts",
-        "Smart Saver savings accounts",
-        "Shakti savings accounts",
-    ]
-    assert compared_items("What are FD rates?") == []
-
-
 def test_account_balance_request_is_account_specific() -> None:
     import re as _re
 
@@ -513,30 +348,6 @@ def test_account_balance_request_is_account_specific() -> None:
     assert hit("Can you tell me my current savings account balance?")
     assert hit("what is my balance")
     assert not hit("What happens if I don't maintain the minimum balance in my savings account?")
-
-
-def test_rewrite_with_years_is_not_given_extra_months() -> None:
-    import inspect
-
-    from saarthi.rag import engine
-
-    src = inspect.getsource(engine.Engine._understand)
-    assert "replaced, not appended" in src  # "3 years" becomes "36 months", never "3 years 36 months"
-    assert asked_tenure("recurring deposit interest rate 3 years") == 36
-
-
-def test_agent_recovers_final_answer_sent_as_imaginary_json_tool() -> None:
-    import json as _json
-
-    from saarthi.agent.loop import _recover_final_answer
-
-    gen = _json.dumps({"name": "json", "arguments": {"answerable": True, "answer": "Rates are 7.25% [T1]."}})
-    detail = _json.dumps(
-        {"error": {"message": "attempted to call tool 'json'", "type": "invalid_request_error", "code": "tool_use_failed", "failed_generation": gen}}
-    )
-    assert _json.loads(_recover_final_answer(detail, {"lookup_rate", "calc_fd"}))["answer"] == "Rates are 7.25% [T1]."
-    assert _recover_final_answer(detail, {"json"}) is None  # a real tool: not ours to reinterpret
-    assert _recover_final_answer('{"error": {"code": "rate_limit"}}', {"x"}) is None
 
 
 def test_payout_mechanics_follow_up_is_not_a_how_much_question() -> None:

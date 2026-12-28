@@ -36,6 +36,7 @@ _BY_WORD: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"\b(compare|vs|versus|better|difference)\b.*\b(rd|recurring)\b|\b(rd|recurring)\b.*\b(compare|vs|versus|better)\b", ("compare_fd_vs_rd",)),
     (r"\bsavings?\b.*\b(fd|fixed)\b|\b(fd|fixed)\b.*\bsavings?\b", ("compare_savings_vs_fd",)),
     (r"\bemi\b", ("calc_emi",)),
+    (r"\b(sav(e|ing) .*(month|year)|goal|target|reach)\b", ("rd_monthly_for_goal", "plan_goal")),
     (r"\b(sip|invest\w*|mutual)\b", ("sip_projection",)),
 )
 AREAS = frozenset(_BY_AREA)

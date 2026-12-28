@@ -94,25 +94,17 @@ def named_in(cfg: dict[str, Any], text: str) -> set[str]:
     return {pid for pid, p in (cfg.get("products") or {}).items() if any(re.search(pat, text or "", re.I) for pat in p.get("match", []))}
 
 
-def meant_by(cfg: dict[str, Any], name: str) -> set[str]:
-    """The products a customer means by a name of their own: "credit card" is one, "loan" is all of them."""
-    kinds = {pid for pid, p in (cfg.get("products") or {}).items() if re.search(rf"\b{re.escape(name)}s?\b", localize(p.get("name"), "en"), re.I)}
-    return named_in(cfg, name) | kinds
+_REFUSED = re.compile(
+    r"(?:\b(?:do not|don'?t|dont) (?:want|need)|(?<!have )(?<!has )(?<!got )(?<!is )\bno) (?:an? |any )?(?P<a>[a-z ]{3,30}?)(?: please| pls)?\s*(?=[.,;!?]|$)"
+    r"|(?P<b>[a-z]+ ?(?:card|loan|insurance)) nahi chahiye",
+    re.I,
+)
 
 
-def buttons_of(cfg: dict[str, Any], pids: set[str]) -> set[str]:
-    """Buttons that lead only to these products."""
-    ids = {pid: {p.get("start"), p.get("learn")} - {None} for pid, p in (cfg.get("products") or {}).items()}
-    mine: set[str] = set().union(*(v for k, v in ids.items() if k in pids))
-    return mine - set().union(*(v for k, v in ids.items() if k not in pids))
-
-
-def without(cfg: dict[str, Any], text: str, refused: set[str]) -> str:
-    """The text without the names of products the customer does not want: "FDs, no credit cards" is about FDs."""
-    for pid in refused:
-        for pat in ((cfg.get("products") or {}).get(pid) or {}).get("match", []):
-            text = re.sub(pat, " ", text or "", flags=re.I)
-    return text
+def leave_out_refused(cfg: dict[str, Any], text: str) -> str:
+    """ "I want an FD, no credit cards please" is about the FD: the refused product goes, when another one is named."""
+    kept = _REFUSED.sub(lambda m: " " if named_in(cfg, m["a"] or m["b"]) else m[0], text or "")
+    return re.sub(r"\s+", " ", kept).strip() if kept != text and named_in(cfg, kept) else text
 
 
 def first_named_product(cfg: dict[str, Any], text: str) -> str | None:

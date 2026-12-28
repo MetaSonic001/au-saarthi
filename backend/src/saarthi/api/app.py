@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from saarthi import assistant
 from saarthi.api import admin, public, traces
 from saarthi.api import tests as tests_api
 from saarthi.api.once import Once
@@ -26,7 +27,6 @@ from saarthi.ingest.recheck import close_orphan_runs, recheck_radar
 from saarthi.ops.logging import setup_logging
 from saarthi.ops.maintenance import start_scheduler
 from saarthi.providers.llm import LLM
-from saarthi.rag.engine import Engine
 from saarthi.runtime import Runtime, build_runtime
 
 log = structlog.get_logger(__name__)
@@ -54,7 +54,7 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
     async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
         rt = runtime or await build_runtime(settings, llm=llm)
         app.state.rt = rt
-        app.state.engine = Engine(rt)
+        app.state.engine = assistant.build(rt)
         app.state.bg = set()
         app.state.once = Once(rt.cache, rt.settings.request_timeout_s)
         # Flags stored under older rules (or made untrue by a later crawl) are re-checked before anyone sees them.
@@ -73,6 +73,7 @@ def create_app(settings: Settings | None = None, *, runtime: Runtime | None = No
             log.info("api.search_warm", ms=round((time.perf_counter() - t_warm) * 1000))
         except Exception as exc:
             log.warning("api.search_warm_failed", error=repr(exc))
+        await app.state.engine.sync(force=True)  # also starts reading the products' facts into memory, in the background
         sched = start_scheduler(rt) if settings.scheduler_enabled else None
         log.info("api.ready", env=settings.env, llm=rt.llm.name, index=rt.vectors.collection)
         yield

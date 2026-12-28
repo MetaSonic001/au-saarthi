@@ -21,12 +21,12 @@ from sqlalchemy import func, select, update
 
 from saarthi.agent import catalog
 from saarthi.api.security import SESSION_COOKIE, AdminPrincipal, authenticate_admin, client_ip, make_session, verify_password
+from saarthi.assist.service import PROMPT_REV
 from saarthi.ingest.job import CrawlJob
 from saarthi.ingest.pipeline import IngestPipeline, save_capture
 from saarthi.ops.config_store import validate_config
 from saarthi.ops.load import measure
 from saarthi.ops.maintenance import purge_old_records
-from saarthi.rag.engine import _PROMPT_REV
 from saarthi.rag.pins import pin_terms
 from saarthi.runtime import Runtime
 from saarthi.storage.db import (
@@ -543,7 +543,7 @@ async def radar(request: Request) -> dict[str, Any]:
                     Interaction.status == "not_found",
                     Interaction.intent == "information",
                     # Only failures of the answer logic running now: an older build's miss may be answered today.
-                    Interaction.versions["prompt"].as_string() == _PROMPT_REV,
+                    Interaction.versions["prompt"].as_string() == PROMPT_REV,
                 )
                 .group_by(Interaction.question_masked)
             )

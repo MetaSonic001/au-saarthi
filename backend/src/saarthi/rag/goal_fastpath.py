@@ -23,7 +23,7 @@ from saarthi.domain import Answer, AnswerStatus, Card, Lang
 from saarthi.domain import Intent as AnswerIntent
 from saarthi.rag import rate_overview as ro
 from saarthi.rag import rate_tables as rtab
-from saarthi.rag.intent import Intent, target_stated
+from saarthi.rag.intent import target_stated
 from saarthi.rag.tenure import asked_tenure
 
 _FD_OR_DEPOSIT = re.compile(r"\b(fds?|fixed\s+deposits?|term\s+deposits?|deposit|invest\w*|put|park|keep)\b|एफडी|जमा|निवेश", re.I)
@@ -37,7 +37,6 @@ _NEED_NOW = re.compile(
     r"\bhow\s+much\b[^?.]{0,40}\b(deposit|invest|put|park|keep|need|start)\b|\bkitna\b[^?.]{0,30}\b(daalun?|dalun?|daalna|lagaun?|lagana|jama|rakhu|rakhna)\b|कितना",
     re.I,
 )
-_MONTHLY = re.compile(r"\b(monthly|mahin[ae]|instal\w*)\b(?!.{0,6}\b(?:baad|mein|me)\b)|हर महीने|महीने का", re.I)
 _NEED_TARGET = re.compile(r"\b(need|want|require|goal|target|plan\w*|chahiye|chahta|chahti)\b|चाहिए", re.I)
 
 
@@ -56,23 +55,18 @@ def _amounts(q: str) -> list[float]:
     return out
 
 
-def goal_asked(question: str, search_query: str = "", read: Intent | None = None) -> GoalAsk | None:
-    """`read` is the model's reading (rag/intent.py): it says which stated amount is the deposit and which the goal."""
+def goal_asked(question: str) -> GoalAsk | None:
     q = question
     if _NOT_HERE.search(q) or not _FD_OR_DEPOSIT.search(q):
         return None
     amts = _amounts(q)
     months = asked_tenure(q)
-    if read is not None and read.goal and read.deposit:
-        return GoalAsk(read.deposit, read.goal, months) if read.goal > read.deposit else None
     if len(amts) >= 2:
         pair = target_stated(q)
         return GoalAsk(pair[0], pair[1], months) if pair else None
     if len(amts) == 1 and (m := _MULT.search(q)):
         k = 3 if re.search(r"trip|teen|तीन", m.group(0), re.I) else 2
         return GoalAsk(amts[0], amts[0] * k, months)
-    if read is not None and read.kind == "goal" and read.goal and not read.deposit and len(amts) == 1 and months and not _MONTHLY.search(q):
-        return GoalAsk(None, read.goal, months)  # in any wording: "20 lakh chahiye, aaj kitna dalun?"
     if len(amts) == 1 and months and _NEED_NOW.search(q) and _NEED_TARGET.search(q):
         return GoalAsk(None, amts[0], months)
     return None
@@ -243,6 +237,7 @@ async def build_goal(
 
 # ---------------------------------------------------------------- RD: monthly saving for a target
 _RD_Q = re.compile(r"\b(rds?|recurring\s+deposits?)\b|आरडी", re.I)
+_OTHER_WAY = re.compile(r"\b(fds?|fixed|sip|emi|loans?|mutual|ppf|nps|gold|savings?\s+account|income|salary|withdraw\w*)\b|एफडी|लोन|ऋण", re.I)
 _MONTHLY_SAVE = re.compile(
     r"\b(every\s+month|each\s+month|per\s+month|a\s+month|monthly|har\s+mahine|mahine)\b|हर\s+महीने|प्रति\s+माह|महीने",
     re.I,
@@ -276,10 +271,10 @@ T.update(
 )
 
 
-def rd_goal_asked(question: str, search_query: str = "") -> tuple[float, float] | None:
-    """`(target_inr, months)` for "I want ₹2 lakh in 2 years through an RD: how much a month?"."""
+def rd_goal_asked(question: str) -> tuple[float, float] | None:
+    """`(target_inr, months)` for "I want ₹2 lakh in 2 years: how much a month?", through an RD or with no product named."""
     q = question
-    if not _RD_Q.search(q) or not _MONTHLY_SAVE.search(q) or not _HOW_MUCH.search(q):
+    if (not _RD_Q.search(q) and _OTHER_WAY.search(q)) or not _MONTHLY_SAVE.search(q) or not _HOW_MUCH.search(q):
         return None
     amts = _amounts(q)
     months = asked_tenure(q)

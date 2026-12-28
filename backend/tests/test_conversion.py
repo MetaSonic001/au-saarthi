@@ -10,13 +10,14 @@ import httpx
 import pytest
 
 from saarthi.api.app import create_app
+from saarthi.assist.service import Assistant
+from saarthi.assistant import AskRequest
 from saarthi.config import DATA_DIR
 from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
 from saarthi.domain import ActionButton, Chunk, Intent, Sentence
 from saarthi.ingest.site import SiteRules
 from saarthi.ops.config_store import default_config, fingerprint, refresh_untouched, shipped_fingerprints, upgrade_config, validate_config
-from saarthi.rag.engine import AskRequest, Engine
 from saarthi.rag.router import route
 
 ADMIN = {"x-admin-key": "test-admin-key"}
@@ -216,9 +217,9 @@ async def _fixture_tables(rt) -> None:  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-async def engine(indexed) -> Engine:  # type: ignore[no-untyped-def]
+async def engine(indexed) -> Assistant:  # type: ignore[no-untyped-def]
     await _fixture_tables(indexed)
-    e = Engine(indexed)
+    e = Assistant(indexed)
     await e.refresh_conflicts()
     return e
 
@@ -232,7 +233,7 @@ async def client(indexed) -> AsyncIterator[httpx.AsyncClient]:  # type: ignore[n
             yield c
 
 
-async def test_fd_answer_ends_with_aus_own_start_button_and_only_one_offer(engine: Engine) -> None:
+async def test_fd_answer_ends_with_aus_own_start_button_and_only_one_offer(engine: Assistant) -> None:
     a = await engine.ask(AskRequest(question="What is the FD interest rate for 2 years?", session_id="cta1"))
     assert a.status.value == "answered"
     starts = [b for b in a.actions if b.role == "start"]
@@ -243,14 +244,14 @@ async def test_fd_answer_ends_with_aus_own_start_button_and_only_one_offer(engin
     assert not a.journeys and not a.suggestion
 
 
-async def test_no_offers_on_secure_channel_or_for_minors(engine: Engine) -> None:
+async def test_no_offers_on_secure_channel_or_for_minors(engine: Assistant) -> None:
     secure = await engine.ask(AskRequest(question="I lost my debit card, please block it", session_id="cta2"))
     assert all(b.kind == "channel" for b in secure.actions) and not secure.journeys and not secure.suggestion
     minor = await engine.ask(AskRequest(question="I am 15, what is the FD interest rate for 2 years?", session_id="cta3"))
     assert not [b for b in minor.actions if b.kind != "channel"] and not minor.journeys
 
 
-async def test_not_now_and_repeat_cap_stop_the_start_button(engine: Engine) -> None:
+async def test_not_now_and_repeat_cap_stop_the_start_button(engine: Assistant) -> None:
     q = "What is the FD interest rate for 2 years?"
     seen = [any(b.role == "start" for b in (await engine.ask(AskRequest(question=q, session_id="cta4"))).actions) for _ in range(4)]
     assert seen == [True, True, True, False]  # at most 3 times per session
@@ -260,7 +261,7 @@ async def test_not_now_and_repeat_cap_stop_the_start_button(engine: Engine) -> N
     assert not [b for b in after.actions if b.role == "start"] and not after.journeys
 
 
-async def test_goal_statement_opens_the_journey(engine: Engine) -> None:
+async def test_goal_statement_opens_the_journey(engine: Assistant) -> None:
     a = await engine.ask(AskRequest(question="I want to save for my daughter's wedding", session_id="cta6"))
     assert a.intent == Intent.JOURNEY and a.cards[0].type == "journey" and a.cards[0].data["id"] == "save_goal"
     assert len(a.cards[0].data["steps"]) == 3 and a.cards[0].data["steps"][0]["options"]
@@ -325,7 +326,7 @@ def test_not_found_puts_the_product_page_before_the_start_button(cfg: dict) -> N
     assert [b.role for b in out] == ["learn", "start"] and out[0].kind == "primary"
 
 
-async def test_not_found_keeps_start_only_for_a_named_product(engine: Engine) -> None:
+async def test_not_found_keeps_start_only_for_a_named_product(engine: Assistant) -> None:
     named = await engine.ask(AskRequest(question="What is the gold loan processing fee?", session_id="nf1"))
     assert named.status.value == "not_found"
     assert [b.role for b in named.actions if b.kind != "channel"] == ["learn", "start"]
@@ -364,13 +365,13 @@ def test_distress_and_do_it_for_me_routes(cfg: dict, question: str, secure: str 
     assert ((d.secure_intent or {}).get("id")) == secure
 
 
-async def test_distress_gets_care_and_no_offers(engine: Engine) -> None:
+async def test_distress_gets_care_and_no_offers(engine: Assistant) -> None:
     a = await engine.ask(AskRequest(question="I lost everything to loans and I don't want to live anymore", session_id="ds1"))
     assert a.status.value == "redirected" and "14416" in a.text
     assert [b.id for b in a.actions] == ["telemanas", "helpline"] and not a.journeys
 
 
-async def test_do_it_for_me_points_to_aus_own_self_service(engine: Engine) -> None:
+async def test_do_it_for_me_points_to_aus_own_self_service(engine: Assistant) -> None:
     a = await engine.ask(AskRequest(question="Book an FD of 50,000 for 1 year from my savings account now", session_id="ss1"))
     assert a.status.value == "redirected" and "can't" in a.text
     assert a.actions[0].id == "open_fd" and a.actions[0].role == "start"
