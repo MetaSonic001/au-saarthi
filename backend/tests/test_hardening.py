@@ -33,7 +33,7 @@ from saarthi.rag.engine import (
     Engine,
     _cache_norm,
     _restore_cached_answer,
-    _verify_reason_code,
+    reason_code,
     session_key,
 )
 from saarthi.rag.router import route
@@ -384,6 +384,7 @@ def test_verify_reason_code_is_bounded() -> None:
         "wrong_language",
         "policy_violation",
         "claim_mismatch",
+        "too_many_cites",
         "bad_json",
         "other",
     }
@@ -397,7 +398,7 @@ def test_verify_reason_code_is_bounded() -> None:
         "weird dynamic verifier message xyz 12345",
     ]
     for s in samples:
-        assert _verify_reason_code(s) in allowed
+        assert reason_code(s) in allowed
 
 
 # ---------------------------------------------------------------------------

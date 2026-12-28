@@ -168,6 +168,40 @@ async def _read(rt: Runtime, reader: Any, p: catalog.Product, urls: list[str], h
     )
 
 
+_MARKUP_ROW = re.compile(r"currency markup charges?.*?: ([^|:]*?) \|.*?: (\d+(?:\.\d+)?%)", re.I | re.S)
+
+
+async def add_markups(rt: Runtime, reader: Any, sheets: list[Sheet]) -> int:
+    """The foreign markup of cards whose own page leaves it out: AU lists it card by card in the newest card charges
+    document ("Altura, Altura Plus, LIT, …: 3.49%"). Read by code from that table, no model."""
+    from saarthi.storage.db import Page
+
+    async with rt.db.session() as s:
+        urls = (await s.scalars(select(Page.url).where(Page.status == "ok", Page.url.ilike("%mitc%schedule-of-charges%.pdf")))).all()
+    docs = [(c[0].last_modified, u, c) for u in urls if (c := await reader.chunks(u)) and c[0].last_modified]
+    if not docs:
+        return 0
+    _, url, chunks = max(docs, key=lambda d: d[0])
+    markup: dict[str, tuple[str, Sentence]] = {}
+    for c in chunks:
+        for x in c.sentences:
+            if m := _MARKUP_ROW.search(_norm(x.text)):
+                for name in m.group(1).split(","):
+                    markup.setdefault(_card_key(name), (m.group(2), x))
+    added = 0
+    for sheet in sheets:
+        sheet.facts = [f for f in sheet.facts if not (f.attribute == "forex_markup" and f.url.lower().endswith(".pdf"))]
+        if sheet.kind != "card" or any(f.attribute == "forex_markup" for f in sheet.facts) or not (hit := markup.get(_card_key(sheet.name))):
+            continue
+        sheet.facts.append(Fact("forex_markup", f"{hit[0]} foreign currency markup (standard charge)", url, hit[1].id, _norm(hit[1].text)))
+        added += 1
+    return added
+
+
+def _card_key(name: str) -> str:
+    return " ".join(w for w in re.findall(r"[a-z0-9]+", re.sub(r"[+⁺]", " plus ", name.lower())) if w not in ("au", "credit", "card", "metal"))
+
+
 async def build(rt: Runtime, *, only: str = "", force: bool = False, ship: bool = False, parallel: int = 6) -> dict[str, Any]:
     """Make the sheets of new and changed products; keep the rest. `ship` also writes the copy that comes with the code."""
     from saarthi.conversion.journeys import PageReader
@@ -196,7 +230,9 @@ async def build(rt: Runtime, *, only: str = "", force: bool = False, ship: bool 
                 return old
 
     got = [s for s in await asyncio.gather(*(one(u, p, urls) for u, (p, urls) in plan.items())) if s and (s.facts or s.id == s.family)]
-    if made or len(got) != len(have):
+    before = [f for s in got for f in s.facts]
+    await add_markups(rt, reader, got)
+    if made or len(got) != len(have) or before != [f for s in got for f in s.facts]:
         body = json.dumps({"made_at": datetime.now(UTC).isoformat(timespec="seconds"), "sheets": [asdict(s) for s in got]}, ensure_ascii=False, indent=1)
         await asyncio.to_thread(rt.blobs.put, BLOB_KEY, body.encode())
         rt._sheets = (0.0, [])  # type: ignore[attr-defined]

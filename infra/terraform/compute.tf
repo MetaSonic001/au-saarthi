@@ -29,7 +29,6 @@ locals {
     { name = "SAARTHI_LLM_PROVIDER", value = var.llm_provider },
     { name = "SAARTHI_LLM_BASE_URL", value = var.llm_base_url },
     { name = "SAARTHI_LLM_MODEL_ANSWER", value = var.llm_model_answer },
-    { name = "SAARTHI_LLM_MODEL_FALLBACK", value = var.llm_model_fast },
     { name = "SAARTHI_LLM_MODEL_FAST", value = var.llm_model_fast },
     { name = "SAARTHI_BEDROCK_REGION", value = var.region },
     { name = "SAARTHI_DB_HOST", value = aws_db_instance.main.address },

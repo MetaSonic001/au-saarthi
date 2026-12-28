@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     # rate limit rests until its reset time while the others carry on (spreads free-tier per-key limits).
     llm_api_keys: SecretStr | None = None
     llm_model_answer: str = "openai/gpt-oss-120b"
-    llm_model_fallback: str = "openai/gpt-oss-20b"
     llm_model_fast: str = "openai/gpt-oss-20b"
     llm_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = "low"
     # Offline judge: a different model family from the answer model (no self-grading). Empty → llm_model_fast.
@@ -178,6 +177,11 @@ class Settings(BaseSettings):
     answer_cache_ttl_s: int = 6 * 3600
     log_retention_days: int = 30
     request_timeout_s: float = 45.0
+    # One question's share of the model, whichever stages it goes through (ops/calls.py). A call past either limit is
+    # not made: the answer comes from what is already found and checked.
+    ask_max_calls: int = 7
+    ask_deadline_s: float = 20.0
+    trace_detail_days: int = 3  # prompts and passages of a console test session; timings are kept with the log
 
     # ---- Feature flags (runtime values live in the versioned config; these are boot defaults) ----
     kill_switch: bool = False

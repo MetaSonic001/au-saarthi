@@ -15,12 +15,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from saarthi.config import Settings
+from saarthi.domain import Answer, AnswerStatus
 from saarthi.providers.llm import LLM, parse_json
 from saarthi.runtime import Runtime
-from saarthi.storage.db import Interaction, PageFeedback
+from saarthi.storage.db import Interaction, PageFeedback, RequestTrace
 
 log = structlog.get_logger(__name__)
 
@@ -35,10 +36,11 @@ Return JSON:
  "reason": "one short sentence"}"""
 
 
-def judge_messages(question: str, answer: str, evidence: list[dict[str, Any]], pages: list[dict[str, Any]]) -> list[dict[str, str]]:
+def judge_messages(question: str, answer: str, evidence: list[dict[str, Any]], pages: list[dict[str, Any]], sums: str = "") -> list[dict[str, str]]:
     ev = "\n".join(f'[{e.get("n")}] {e.get("url")}\n    "{e.get("quote", "")}"' for e in evidence) or "(no citations)"
     pg = "\n".join(f"{p.get('rank')}. {p.get('title')} — {p.get('url')}\n    {p.get('snippet', '')[:200]}" for p in pages) or "(none)"
-    body = f"<data>\nQUESTION: {question}\n\nANSWER: {answer}\n\nCITED QUOTES:\n{ev}\n\nOTHER PAGES FOUND (ranked):\n{pg}\n</data>"
+    worked = f"\n\nWORKED OUT BY THE BANK'S CALCULATOR (counts as a cited quote):\n{sums}" if sums else ""
+    body = f"<data>\nQUESTION: {question}\n\nANSWER: {answer}\n\nCITED QUOTES:\n{ev}{worked}\n\nOTHER PAGES FOUND (ranked):\n{pg}\n</data>"
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": body}]
 
 
@@ -53,13 +55,31 @@ def overall(v: dict[str, Any]) -> float:
     return round(0.5 * f("grounded") + 0.3 * f("page_relevant") + 0.2 * f("complete"), 3)
 
 
-async def judge_one(llm: LLM, settings: Settings, question: str, answer: str, evidence: list[dict[str, Any]], pages: list[dict[str, Any]]) -> dict[str, Any]:
+async def judge_one(
+    llm: LLM, settings: Settings, question: str, answer: str, evidence: list[dict[str, Any]], pages: list[dict[str, Any]], sums: str = ""
+) -> dict[str, Any]:
     model = settings.llm_model_judge or settings.llm_model_fast
-    res = await llm.chat(judge_messages(question, answer, evidence, pages), model=model, json_mode=True, max_tokens=300)
+    res = await llm.chat(judge_messages(question, answer, evidence, pages, sums), model=model, json_mode=True, max_tokens=300)
     v = parse_json(res.text)
     v["score"] = overall(v)
     v["model"] = model
     return v
+
+
+async def score_answer(rt: Runtime, iid: str, question: str, ans: Answer) -> None:
+    """Mark one answer of a test session, after the reply has gone. Shown beside its timings in the console."""
+    if rt.llm_is_fake or ans.status != AnswerStatus.ANSWERED or not (ans.citations or ans.cards):
+        return
+    evidence = [{"n": c.n, "url": c.url, "quote": c.quote} for c in ans.citations]
+    pages = [{"rank": p.rank, "url": p.url, "title": p.title, "snippet": p.snippet} for p in ans.pages]
+    sums = "\n".join(f"{c.title}: {json.dumps(c.data, ensure_ascii=False, default=str)[:3000]}" for c in ans.cards if c.type == "calc_result")
+    try:
+        v = await judge_one(rt.llm, rt.settings, question, ans.text, evidence, pages, sums)
+    except Exception as exc:
+        log.warning("judge.failed", id=iid, error=repr(exc))
+        return
+    async with rt.db.session() as s:
+        await s.execute(update(RequestTrace).where(RequestTrace.id == iid).values(score=v))
 
 
 async def run_nightly(rt: Runtime, *, days: int = 1, sample: int = 50, threshold: float = 0.7, gap: float = 0.0, seed: int | None = None) -> dict[str, Any]:

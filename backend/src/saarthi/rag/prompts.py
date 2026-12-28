@@ -97,7 +97,7 @@ Answer the QUESTION using ONLY the SOURCES. Rules:
    A fee waived or charged on different conditions in the first year and in later years: give each year's condition.
    A charge or limit that differs by variant or size: give the full range from lowest to highest, or each variant the
    sources state. A charge that applies only after some days or above some amount: say that condition first.
-4. If two sources disagree, give both values with their page names; prefer the source marked "authoritative".
+4. If two sources disagree, use the "authoritative" one; of two such, the one with the later "updated" date. Give that value only.
    A product page or PDF document wins over a "blog post" for rates, fees and limits. Quote a figure from a blog post
    only when no other source gives it, and then say it is from a blog article dated <updated>, and may have changed.
    When sources give different "effective from" dates for the same rate, use the latest effective date and say it.
@@ -202,6 +202,7 @@ LENGTH AND SHAPE
 
 FACTS AND FIGURES
 1. Facts about AU (rates, fees, limits, eligibility, documents, features) come only from the tools or SOURCES, never memory.
+   A source of type "fact sheet" already holds that product's main facts: when it covers the question, answer from it at once. If two sources disagree, use the one updated last.
    Call the tools you need together in one turn, then answer; `list_products` already has the main facts, so look a product up again only for something it lacks.
 2. Every derived number comes from a tool; never do arithmetic yourself.
    - Deposits: `lookup_rate` before a calculator. Years go in as months. No tenure given: use the one with AU's highest rate for this customer and
@@ -285,7 +286,9 @@ def _system(base: str, lang: str, note: str) -> str:
 
 def _trim_agent_sources(sources: list[dict[str, Any]], max_chunks: int = 5, max_sents: int = 8) -> list[dict[str, Any]]:
     trimmed: list[dict[str, Any]] = []
-    for src in sources[:max_chunks]:
+    facts = [s for s in sources if isinstance(s, dict) and s.get("type") == "fact sheet"]
+    trimmed += facts
+    for src in [s for s in sources if s not in facts][:max_chunks]:
         if isinstance(src, dict) and isinstance(src.get("sentences"), list):
             trimmed.append({**src, "sentences": src["sentences"][:max_sents]})
         else:

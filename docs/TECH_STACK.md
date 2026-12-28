@@ -15,7 +15,7 @@ locked in `backend/uv.lock` and `widget/package-lock.json` at the time of writin
 | Dense embeddings | `intfloat/multilingual-e5-large` (1024-d) via **fastembed** on **ONNX Runtime** (CPU, or CUDA when present) | MIT / Apache-2.0 / MIT | Strong on Hindi, Hinglish and English in one model; runs without a GPU in AWS |
 | Sparse (keyword) | `Qdrant/bm25` sparse vectors | Apache-2.0 | Exact terms (product names, "MCLR", "Royale") that dense search misses |
 | Re-scoring | "fast": stored e5 cosine + query-term coverage; optional cross-encoder `BAAI/bge-reranker-v2-m3` | — / Apache-2.0 | ~1 ms on CPU; the cross-encoder is a switch away when a bigger CPU/GPU is available |
-| LLM (answers) | OpenAI-compatible client; **Groq** `openai/gpt-oss-120b` (fallback `gpt-oss-20b`) today; ChatGPT API or **Amazon Bedrock** (Converse) in the sandbox. The latest scenario tests ran on the ChatGPT API (`gpt-6-luna` for answers, `gpt-5.4-mini` for reading the question) | Apache-2.0 weights; provider terms | The provider follows the key given (Groq, DeepSeek, Baseten, OpenAI keys; AWS credentials → Bedrock) with its URL, models and reasoning setting (`providers/presets.py`); any explicit `SAARTHI_LLM_*` setting wins |
+| LLM (answers) | OpenAI-compatible client; **Groq** `openai/gpt-oss-120b` today; ChatGPT API or **Amazon Bedrock** (Converse) in the sandbox. The latest scenario tests ran on the ChatGPT API (`gpt-6-luna` for answers, `gpt-5.4-mini` for reading the question) | Apache-2.0 weights; provider terms | The provider follows the key given (Groq, DeepSeek, Baseten, OpenAI keys; AWS credentials → Bedrock) with its URL, models and reasoning setting (`providers/presets.py`); any explicit `SAARTHI_LLM_*` setting wins |
 | LLM judge (offline) | A different model family from the answer model (`SAARTHI_LLM_MODEL_JUDGE`) | provider terms | No self-grading |
 | Speech to text | Whisper `whisper-large-v3-turbo` (Groq or any OpenAI-compatible audio endpoint); browser SpeechRecognition fallback | MIT | Hindi + English + code-mixed speech |
 | Speech out | Browser **speechSynthesis** (Hindi voice for Hindi, Indian-English voice for English/Hinglish) | — | Free, nothing leaves the device |
@@ -25,7 +25,7 @@ locked in `backend/uv.lock` and `widget/package-lock.json` at the time of writin
 | De-duplication | datasketch MinHash, rapidfuzz | MIT | Near-duplicate pages and re-issued PDF versions |
 | Cache, sessions, rate limits | in-process (local) → **Valkey** (ElastiCache Serverless) via redis-py | BSD-3 / MIT | Stateless API tasks can scale out |
 | Jobs | CLI (`saarthi crawl`, `judge`, `purge`) + APScheduler locally; EventBridge Scheduler → ECS tasks on AWS | MIT | Same image runs API and jobs |
-| Resilience | tenacity retries, timeouts, circuit breaker → search-only mode | Apache-2.0 | Graceful failure when the LLM is slow or rate-limited |
+| Resilience | One retry for a lost request, a call and time budget per question, circuit breaker → search-only mode | Own code | Graceful failure when the LLM is slow or rate-limited |
 | Logging / metrics | structlog (JSON), Prometheus client (`/metrics`), CloudWatch on AWS | MIT-Apache / Apache-2.0 | Cost and latency per answer, alarms |
 | Admin auth | Admin API key (local); Cognito JWT with MFA (AWS) via PyJWT | MIT | SSO for AU staff in production |
 | Widget | **Preact** 10 web component in a Shadow DOM, built with **Vite** 7 and **TypeScript** 5.9; ~26 KB gzip, loader 0.6 KB | MIT / MIT / Apache-2.0 | Tiny, framework-agnostic, AU's CSS can't leak in; script tag or npm |

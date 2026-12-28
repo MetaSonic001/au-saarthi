@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import structlog
-from sqlalchemy import delete
+from sqlalchemy import delete, null, update
 
 from saarthi.runtime import Runtime
-from saarthi.storage.db import CrawlEvent, Interaction, NudgeLog
+from saarthi.storage.db import CrawlEvent, Interaction, NudgeLog, RequestTrace
 
 log = structlog.get_logger(__name__)
 
@@ -17,6 +17,9 @@ async def purge_old_records(rt: Runtime) -> dict[str, int]:
     cutoff = datetime.now(UTC) - timedelta(days=rt.settings.log_retention_days)
     async with rt.db.session() as s:
         a = (await s.execute(delete(Interaction).where(Interaction.at < cutoff))).rowcount or 0
+        await s.execute(delete(RequestTrace).where(RequestTrace.at < cutoff))
+        old = datetime.now(UTC) - timedelta(days=rt.settings.trace_detail_days)
+        await s.execute(update(RequestTrace).where(RequestTrace.at < old).values(detail=null()))
         b = (await s.execute(delete(NudgeLog).where(NudgeLog.shown_at < cutoff))).rowcount or 0
         c = (await s.execute(delete(CrawlEvent).where(CrawlEvent.at < cutoff - timedelta(days=60)))).rowcount or 0
     log.info("retention.purged", interactions=a, nudges=b, crawl_events=c)

@@ -154,7 +154,6 @@ Tag every resource: `Owner=<your name>`, `Project=au-saarthi`.
    SAARTHI_ADMIN_USERNAME=au-admin
    SAARTHI_ADMIN_PASSWORD_HASH=$(get /au-saarthi/admin-password-hash)
    SAARTHI_LLM_MODEL_ANSWER=<model chosen in step 0>
-   SAARTHI_LLM_MODEL_FALLBACK=<same or a smaller model>
    SAARTHI_LLM_MODEL_FAST=<model for the understand step>
    SAARTHI_LLM_REASONING_EFFORT=<none or low, from step 0>
    SAARTHI_ALLOWED_ORIGINS=["https://www.au.bank.in","https://<cloudfront-domain>"]

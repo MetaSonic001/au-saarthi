@@ -17,12 +17,24 @@ from saarthi.agent.state import extract_slots_from_text
 from saarthi.agent.tools import ToolContext, agent_tool_schemas, build_tool_guard, execute_agent_tool
 from saarthi.conversion import journeys as jr
 from saarthi.domain import Answer, AnswerStatus, Card, Intent, Lang
+from saarthi.ops import calls as model_calls
 from saarthi.providers.llm import LLM, LLMResult, parse_json
-from saarthi.rag import prompts
+from saarthi.rag import prompts, trace
 from saarthi.rag import rate_overview as ro
 from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI
 from saarthi.rag.retriever import Retriever
-from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, _is_trusted_number, _split_provenance_segments, number_values, verify_answer
+from saarthi.rag.verify import (
+    CITE_ANY,
+    CITE_S,
+    CITE_T,
+    _is_trusted_number,
+    _split_provenance_segments,
+    few_citations,
+    number_values,
+    reason_code,
+    source_numbers,
+    verify_answer,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -397,15 +409,17 @@ def _page_stating(figures: set[float], sentence: str, ledger: EvidenceLedger, ci
     spend is never backed by a page that happens to mention ₹50,000 of something else."""
     words = stems(sentence)
     pages = {ledger.sid_map[s]["chunk"].url for s in cited if s in ledger.sid_map and "chunk" in ledger.sid_map[s]}
-    best, score = None, 0
+    best, score = None, (False, 0)
     for sid, v in ledger.sid_map.items():
         src = str(v["text"])
-        if not all(_is_trusted_number(f, set().union(*number_values(src))) for f in figures):
+        if not figures <= source_numbers(src):
             continue
         # a line of the page already cited needs one word in common ("0.99% Forex Markup"), any other page three
+        # and that page comes first: ₹20,000 about one card is not backed by another card's ₹20,000
+        same = "chunk" in v and v["chunk"].url in pages
         n = len(words & stems(src))
-        if n > score and n >= (1 if "chunk" in v and v["chunk"].url in pages else 3):
-            best, score = sid, n
+        if (same, n) > score and n >= (1 if same else 3):
+            best, score = sid, (same, n)
     return best
 
 
@@ -421,10 +435,10 @@ def _attribute(text: str, ledger: EvidenceLedger, question: str, own: set[float]
     for seg in _split_provenance_segments(text):
         body = CITE_ANY.sub(" ", seg)
         cited = CITE_S.findall(seg)
-        have = asked | set().union(*number_values(" ".join(str(ledger.sid_map[s]["text"]) for s in cited if s in ledger.sid_map)))
-        for t in CITE_T.findall(seg):
-            have |= tools.get(t, set())
-        open_ = {v for v in set().union(*number_values(body)) if not (v <= 10 and v == int(v)) and not _is_trusted_number(v, have)}
+        have = asked | source_numbers(" ".join(str(ledger.sid_map[s]["text"]) for s in cited if s in ledger.sid_map))  # exact, as the check is
+        worked_out = set().union(*(tools.get(t, set()) for t in CITE_T.findall(seg)))
+        said = {v for v in set().union(*number_values(body)) if not (v <= 10 and v == int(v))} | {v for v in number_values(body)[0] if v == 0}
+        open_ = {v for v in said - have if not _is_trusted_number(v, worked_out)}
         # a percentage in the sentence taken of the customer's own amount ("80% of your ₹5 lakh") is that sum, not a new fact
         shares = {a * p / 100 for a in own or () if a >= 1000 for p in number_values(body)[0] if 0 < p <= 100}
         open_ = {v for v in open_ if not _is_trusted_number(v, (own or set()) | shares)}
@@ -436,6 +450,11 @@ def _attribute(text: str, ledger: EvidenceLedger, question: str, own: set[float]
         if open_ and (page := _page_stating(open_, body, ledger, cited)):
             add.insert(0, page)
             open_ = set()
+        for v in sorted(open_):  # a fee, an income and a markup in one sentence usually stand in three places
+            if page := _page_stating({v}, body, ledger, cited):
+                add.insert(0, page)
+                open_ = open_ - {v}
+        add = list(dict.fromkeys(add))
         if add:  # a figure still open after this fails the check on its own
             ids, body = "".join(f"[{t}]" for t in reversed(add)), seg.rstrip()
             cell = body.endswith("|") and body.startswith("|")  # in a table the id goes inside the last cell
@@ -491,6 +510,21 @@ def _asks_for_detail(answer: str, ledger: EvidenceLedger) -> bool:
     return asked and len(answer) <= 350 and "%" not in answer and bool(re.search(r"\?|please (?:share|tell)|बताइए|बताएँ|bata(?:iye|ein|o)", answer, re.I))
 
 
+# Lookups only read AU's pages, so those asked for together run together. Calculators wait: they may use a rate just looked up.
+_LOOKUPS = frozenset({"search_au", "product_facts", "list_products", "lookup_rate", "loan_rate"})
+_TWO_TURNS_S = 5.0  # a turn that asks for tools needs another to answer
+
+
+async def _run_tools(wanted: list[tuple[str, Any]], ctx: ToolContext, guard: Any) -> list[ToolEvidence]:
+    got: dict[int, ToolEvidence] = {}
+    reads = [i for i, (name, _) in enumerate(wanted) if name in _LOOKUPS]
+    got.update(zip(reads, await asyncio.gather(*(execute_agent_tool(*wanted[i], ctx, guard) for i in reads)), strict=True))
+    for i, (name, args) in enumerate(wanted):
+        if i not in got:
+            got[i] = await execute_agent_tool(name, args, ctx, guard)
+    return [got[i] for i in range(len(wanted))]
+
+
 class AgentRunner:
     """Bounded multi-step tool-calling agent runner."""
 
@@ -532,6 +566,7 @@ class AgentRunner:
         aim: str = "",
         menu: str = "",
         tool_names: list[str] | None = None,
+        first: list[tuple[str, dict[str, Any]]] | None = None,  # lookups already known to be needed
         reply_in: str = "",  # another Indian language than Hindi, by name
         trusted_link: Any = lambda _u: True,
         breaker_open: bool = False,
@@ -579,6 +614,15 @@ class AgentRunner:
         repairs_done, told = 0, False
         fallback: Answer | None = None  # the first try without its failing line, should the second try fail too
 
+        if first:
+            calls = [{"id": f"first_{i}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}} for i, (n, a) in enumerate(first)]
+            messages.append({"role": "assistant", "content": "", "tool_calls": calls})
+            for i, ((name, _), ev) in enumerate(zip(first, await _run_tools(first, ctx, guard), strict=True)):
+                outcome.tool_trace.append({"step": 0, "tid": ev.tid, "tool": ev.tool, "deduped": ev.deduped, "error": ev.error})
+                got = {"ref": ev.tid, "tool": ev.tool, "summary": ev.summary, "data": ev.data, "error": ev.error}
+                messages.append({"role": "tool", "tool_call_id": f"first_{i}", "name": name, "content": json.dumps(got, ensure_ascii=False, default=str)})
+
+        reason = "with the first lookups" if first else "from the pages found"
         for step in range(self.max_steps):
             if time.monotonic() - t0 > self.total_timeout_s:
                 log.info("agent.timeout", step=step, elapsed_s=round(time.monotonic() - t0, 2))
@@ -593,23 +637,26 @@ class AgentRunner:
 
             outcome.steps = step + 1
             # The customer is waiting: once there is evidence and most of the time is used, the next turn must answer.
-            last = bool(ledger.tool_order) and (step + 1 == self.max_steps or time.monotonic() - t0 > self.total_timeout_s * 0.55)
+            last = bool(ledger.tool_order) and (
+                step + 1 == self.max_steps or time.monotonic() - t0 > self.total_timeout_s * 0.55 or not model_calls.allows(2, _TWO_TURNS_S)
+            )
             try:
                 left = max(2.0, self.total_timeout_s - (time.monotonic() - t0))
                 # The whole call, retries included, stays inside the budget: the customer is waiting.
-                res = await asyncio.wait_for(
-                    self.llm.chat(
-                        messages,
-                        model=model,
-                        json_mode=False,
-                        tools=schemas,
-                        tool_choice="none" if last else "auto",
-                        max_tokens=900,
-                        timeout=min(12.0, left),
-                        max_wait=2.0,
-                        **({"schema": FINAL_SCHEMA} if getattr(self.llm, "supports_schema", False) else {}),
-                    ),
-                    timeout=left,
+                res = await model_calls.call(
+                    self.llm,
+                    "agent",
+                    messages,
+                    reason=reason,
+                    model=model,
+                    json_mode=False,
+                    tools=schemas,
+                    tool_choice="none" if last else "auto",
+                    max_tokens=900,
+                    timeout=min(12.0, left),
+                    total=left,
+                    max_wait=2.0,
+                    **({"schema": FINAL_SCHEMA} if getattr(self.llm, "supports_schema", False) else {}),
                 )
             except Exception as exc:
                 detail = getattr(getattr(exc, "response", None), "text", "") or ""
@@ -627,7 +674,7 @@ class AgentRunner:
                         outcome.reason = "llm_error_tool_fallback"
                         return outcome
                     outcome.fell_back = True
-                    outcome.reason = "llm_error"
+                    outcome.reason = "out_of_budget" if isinstance(exc, model_calls.OutOfBudget) else "llm_error"
                     return outcome
 
             outcome.llm_results.append(res)
@@ -638,6 +685,7 @@ class AgentRunner:
                 if step == 0 and not ledger.tool_order and missing:
                     # The first passages did not have it, or the reply names no page for what it says. Have it looked up: that is
                     # no reason to tell the customer that AU does not say it.
+                    reason = "it had not looked it up"
                     messages.append({"role": "assistant", "content": res.text or ""})
                     messages.append(
                         {
@@ -659,7 +707,7 @@ class AgentRunner:
                     done = next((t for t in reversed(ledger.tool_order) if ledger.tools[t].calc_result is not None), None)
                     if not told and done and "[T" not in said and NOT_STATED.search(said):
                         # "I can't confirm the amount", with the amount worked out one step earlier: ask for it once
-                        told, fallback = True, fallback or ans
+                        told, fallback, reason = True, fallback or ans, "it left out a worked-out figure"
                         messages.append({"role": "assistant", "content": said})
                         messages.append(
                             {"role": "user", "content": f"[{done}] has the figure you say you cannot give. Write the whole answer as new, with it."}
@@ -672,9 +720,9 @@ class AgentRunner:
                     outcome.answer, outcome.reason = fallback, "first_try_kept"
                     return outcome
                 # On the last step the rewrite is the closing call after this loop.
-                if repairs_done < 1 and (time.monotonic() - t0) <= self.total_timeout_s:
+                if repairs_done < 1 and (time.monotonic() - t0) <= self.total_timeout_s and model_calls.allows(1, 3.0):
                     repairs_done += 1
-                    outcome.repairs = repairs_done
+                    outcome.repairs, reason = repairs_done, "rewrite: failed the checks"
                     fallback, _ = self._finalize_with_problems(
                         res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx), salvage=True
                     )
@@ -722,8 +770,8 @@ class AgentRunner:
             if emit:
                 await emit({"type": "status", "stage": "calculating"})
             same_tenure([tc.arguments for tc in res.tool_calls if tc.name == "loan_emi_options" and isinstance(tc.arguments, dict)])
-            for tc in res.tool_calls:
-                ev = await execute_agent_tool(tc.name, tc.arguments, ctx, guard)
+            reason = "after " + ", ".join(tc.name for tc in res.tool_calls)
+            for tc, ev in zip(res.tool_calls, await _run_tools([(tc.name, tc.arguments) for tc in res.tool_calls], ctx, guard), strict=True):
                 outcome.tool_trace.append(
                     {
                         "step": step + 1,
@@ -752,7 +800,9 @@ class AgentRunner:
 
         # Max steps exhausted: request one final synthesis call with tool_choice="none".
         try:
-            final_res = await self.llm.chat(
+            final_res = await model_calls.call(
+                self.llm,
+                "agent",
                 [
                     *messages,
                     {
@@ -770,6 +820,7 @@ class AgentRunner:
                 tool_choice="none",
                 max_tokens=900,
                 timeout=10.0,
+                reason="its turns are used up: answer now",
             )
             outcome.llm_results.append(final_res)
             ans = self._finalize(final_res.text, ledger, question, lang, trusted_link, search_query, customer_figures(ctx))
@@ -852,7 +903,8 @@ class AgentRunner:
         if not answer_text:
             return None, ["empty answer text"]
 
-        answer_text = _attribute(_cite_sentences(_normalize_agent_citations(answer_text), ledger), ledger, question, own)
+        answer_text = few_citations(_normalize_agent_citations(answer_text), ledger.sources_text_map())
+        answer_text = _attribute(_cite_sentences(answer_text, ledger), ledger, question, own)
         tool_nums = ledger.tool_numbers_map()
         # "AU publishes no rate for this [T1]", where T1 found nothing: a statement about what is missing needs no id.
         answer_text = CITE_T.sub(lambda m: m.group(0) if m.group(1) in tool_nums else "", answer_text)
@@ -875,6 +927,7 @@ class AgentRunner:
             )
 
         vres = check(answer_text)
+        trace.note("verify", ok=vres.ok, problems=list(vres.problems), answer=answer_text, codes=sorted({reason_code(p) for p in vres.problems}))
         if not vres.ok:
             log.info("agent.verify_failed", problems=vres.problems[:5], answer=answer_text[:400])
             kept = _without_failing_lines(answer_text, check) if salvage else None

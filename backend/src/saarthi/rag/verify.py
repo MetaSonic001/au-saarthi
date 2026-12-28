@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from saarthi.ingest.facts import parse_inr
+from saarthi.lang import content_terms
 from saarthi.rag.claims import check_claims
 
 CITE = re.compile(r"\[(S\d+)\]")
@@ -102,12 +103,17 @@ _SYNONYMS = {
 
 def product_mismatch(question: str, haystack: str) -> str | None:
     """The loan type named in the question, if the cited text never mentions it."""
+    from saarthi.agent import catalog
+
     hay = haystack.lower()
     for m in _LOAN_Q.finditer(question):
         words = [w for w in m.group(1).lower().split() if w not in _NOT_A_TYPE]
         if not words:
             continue
         name = " ".join(words)
+        # a loan with a name of its own ("card Xpress Loan") is known by its id: any of its names in AU's text will do
+        if any(p.area == "loans" and p.pattern.search(hay) for p in catalog.find(m.group(0))):
+            continue
         if not any(n in hay for n in _SYNONYMS.get(name, _SYNONYMS.get(words[-1], (name,)))):
             return f"{name} loan"
     return None
@@ -168,6 +174,11 @@ def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
         except ValueError:
             pass
     return pct, inr, plain
+
+
+def source_numbers(text: str) -> set[float]:
+    """Every figure a source states, "zero markup" as 0 too."""
+    return set().union(*number_values(text)) | _zero_pct(text)
 
 
 def _strip_citations(text: str) -> str:
@@ -282,6 +293,8 @@ def _is_derived_from_pair(val: float, kind: str, pool: list[float]) -> bool:
 
 
 MAX_CITES_PER_SENTENCE = 8
+# A sentence with its ids, which stand before its full stop or after it: "... waiver.[S1][S2] The fee ..."
+_SENTENCE = re.compile(r"(?<=[.!?।\]])\s+(?=[^\[\s])|\n+")
 
 
 def verify_answer(
@@ -318,7 +331,7 @@ def verify_answer(
         res.problems.append("no citations: end every sentence of 'answer' with its source ids, e.g. [S1] or [T1]")
     # A sentence that cites a pile of sources is not grounded in any of them ("no details are given [S1]...[S40]"):
     # each sentence cites the few sentences it actually uses.
-    for sent in re.split(r"(?<=[.!?।])\s+|\n+", answer):
+    for sent in _SENTENCE.split(answer):
         if len(set(CITE_S.findall(sent))) > MAX_CITES_PER_SENTENCE:
             res.problems.append(f"a sentence cites {len(set(CITE_S.findall(sent)))} sources: cite only the few sentences it uses")
             break
@@ -469,3 +482,55 @@ def verify_answer(
 
     res.ok = not res.problems
     return res
+
+
+def reason_code(problem: str) -> str:
+    """Map free-form verifier problem messages to bounded Prometheus label values."""
+    low = problem.lower()
+    if "unknown citation" in low:
+        return "unknown_cite"
+    if "no citation" in low or "uncited" in low or "without a citation" in low:
+        return "no_cite"
+    if "sentence cites" in low:
+        return "too_many_cites"
+    if "number" in low or "figure" in low or "not in cited" in low:
+        return "unsupported_number"
+    if "tenure" in low:
+        return "wrong_tenure"
+    if "senior" in low or "regular" in low or "category" in low:
+        return "wrong_category"
+    if "product" in low:
+        return "product_mismatch"
+    if "link" in low or "url" in low or "domain" in low:
+        return "bad_link"
+    if "hindi" in low or "hinglish" in low or "roman" in low or "script" in low or "devanagari" in low:
+        return "wrong_language"
+    if "advice" in low or "promise" in low or "urgency" in low or "credential" in low or "action" in low or "policy" in low:
+        return "policy_violation"
+    if "claim" in low:
+        return "claim_mismatch"
+    if "json" in low:
+        return "bad_json"
+    return "other"
+
+
+def few_citations(text: str, sources: dict[str, str]) -> str:
+    """A sentence that cites a pile of sources keeps the ones that carry it: each figure's source first, then the closest
+    in words. Which sources those are can be worked out here, so it is no reason to have the answer written again."""
+    for sent in _SENTENCE.split(text):
+        ids = list(dict.fromkeys(CITE_S.findall(sent)))
+        if len(ids) <= MAX_CITES_PER_SENTENCE:
+            continue
+        plain = CITE_ANY.sub(" ", sent)
+        left = {("n", v) for v in set().union(*number_values(plain))} | {("w", w) for w in content_terms(plain)}
+        carries = {i: {("n", v) for v in set().union(*number_values(sources.get(i, "")))} | {("w", w) for w in content_terms(sources.get(i, ""))} for i in ids}
+        keep: list[str] = []
+        while len(keep) < MAX_CITES_PER_SENTENCE:
+            gain, best = max((sum(3 if k == "n" else 1 for k, _ in carries[i] & left), -ids.index(i)) for i in ids)
+            if gain == 0:
+                break
+            keep.append(ids[-best])
+            left -= carries[ids[-best]]
+        slim = re.sub(r"\[(S\d+)\]", lambda m, keep=keep: m.group(0) if m.group(1) in keep else "", sent)
+        text = text.replace(sent, slim, 1)
+    return text

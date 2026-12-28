@@ -17,6 +17,19 @@ To hide the widget entirely: remove the script tag on AU's side, or block `/load
 | `crawl-failed` / `crawl-missed-24h` | Logs `/au-saarthi/<env>/crawl`; Cloudflare blocking (`blocked` count) → AU allow-list; re-run from admin → What Saarthi knows → **Check AU's site**. |
 | Budget 80% / 100% forecast | Cost Explorer by service; LLM token usage (admin Quality tab `cost_usd`); runaway autoscaling. |
 
+## Why was an answer slow or wrong?
+Admin console → **Speed and accuracy**. Each answer shows its time, model calls, cost, which checks failed and the
+sources quoted. Open a row to see where the time went. For customers' questions only times, counts and outcomes are
+kept with the masked question; never the prompts.
+
+To see everything, start a **test session** there and ask through the link it gives (`?saarthi_test=<code>`, valid for
+4 hours). Those questions also keep the prompts, passages and checks for 3 days, and each answer is marked against its
+sources. The marking model is a guide, not proof: with one provider it is the same model that wrote the answer.
+
+A question is run once however often its request arrives: the chat sends one id per question, and a repeat joins the
+run in progress or gets its finished answer. Each question has a budget (`SAARTHI_ASK_MAX_CALLS`, 7, and
+`SAARTHI_ASK_DEADLINE_S`, 20 seconds), after which it answers with what it has or says it could not find it.
+
 ## Updating Saarthi's knowledge safely
 Admin console → **What Saarthi knows** → **Check AU's site**. It costs one or two requests and lists what is new,
 changed, gone or never read, by product. **Start update** then reads only those pages:

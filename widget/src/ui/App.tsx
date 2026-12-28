@@ -1,10 +1,10 @@
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ApiError, newSessionId, SaarthiApi, useSession } from "../api";
+import { ApiError, newRequestId, testSession, newSessionId, SaarthiApi, useSession } from "../api";
 import { type Chat, ChatHistory } from "../history";
 import { type HiddenKind, hiddenKinds, maskCredentials } from "../firewall";
 import { clearPage, highlightQuote, pendingHighlightId } from "../highlight";
-import { LANGS, t } from "../i18n";
+import { LANGS, stageText, t } from "../i18n";
 import { purgeLegacyHistory } from "../privacy";
 import type { Answer, Card, Lang, Turn, WidgetConfig } from "../types";
 import { Message } from "./Message";
@@ -318,7 +318,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
 
   const lastAsked = () => [...turns].reverse().find((x) => x.role === "user")?.text ?? "";
 
-  async function ask(raw: string, opts: { simple?: boolean; voice?: boolean } = {}) {
+  async function ask(raw: string, opts: { simple?: boolean; voice?: boolean; requestId?: string } = {}) {
     stopSpeaking();
     let q = raw.trim();
     if (!q && opts.simple) q = [...turns].reverse().find((x) => x.role === "user")?.text || "";
@@ -328,6 +328,8 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
     setCredWarn([]);
     clearPage();
     const id = Math.random().toString(36).slice(2);
+    // "Try again" keeps the id: if the server did finish, its answer comes back instead of a second run
+    const requestId = opts.requestId ?? newRequestId();
     anchorRef.current = id + "u";
     scrollPending.current = true;
     setTurns((ts) => [
@@ -347,10 +349,11 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         lang: langPinned ? lang : "auto",
         pageUrl,
         simple: opts.simple,
+        requestId,
         signal: ctrl.signal,
         onStatus: (stage) => {
           setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: stage } : x)));
-          setAnnouncement(t(`stage_${stage}` as any, lang) || "");
+          setAnnouncement(stageText(stage, lang));
         },
         onSources: (pages) => setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, reading: pages } : x))),
       });
@@ -372,7 +375,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
         return;
       }
       const message = localizedError(err, lang);
-      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message, retryQuestion: q, retryOpts: opts } : x)));
+      setTurns((ts) => ts.map((x) => (x.id === id ? { ...x, pending: undefined, error: message, retryQuestion: q, retryOpts: { ...opts, requestId } } : x)));
       setAnnouncement(message);
     } finally {
       if (abortRef.current === ctrl) setBusy(false);
@@ -701,6 +704,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
 
       {cfg && !cfg.generation ? <div class="paused" role="status">{t("searchOnly", lang)}</div> : null}
       {notice && <div class="top-notice" role="note">{notice}</div>}
+      {testSession() ? <div class="top-notice" role="note">Test session: questions here are recorded for AU's team. Use made-up details.</div> : null}
 
       {showChats ? (
         <section class="chats" aria-label={t("chats", lang)}>
@@ -793,7 +797,7 @@ export function App({ api, sessionId, mode, initialLang, startOpen, launcherLabe
             <div key={tr.id} class="msg bot status" role="status">
               <div class="status-line">
                 <span class="spinner" aria-hidden="true"></span>
-                {t(`stage_${tr.pending}` as any, lang) || "…"}
+                {stageText(tr.pending, lang)}
               </div>
               {tr.reading?.length ? (
                 <div class="reading">

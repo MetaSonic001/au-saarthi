@@ -23,7 +23,6 @@ PRESETS: dict[str, dict[str, Any]] = {
     "groq": {
         "llm_base_url": "https://api.groq.com/openai/v1",
         "llm_model_answer": "openai/gpt-oss-120b",
-        "llm_model_fallback": "openai/gpt-oss-20b",
         "llm_model_fast": "openai/gpt-oss-20b",
         "llm_reasoning_effort": "low",  # gpt-oss on Groq accepts low / medium / high, not "minimal"
         "llm_model_judge": "qwen/qwen3.8-27b",  # a different model family from the answer model
@@ -31,7 +30,6 @@ PRESETS: dict[str, dict[str, Any]] = {
     "openai": {
         "llm_base_url": "https://api.openai.com/v1",
         "llm_model_answer": "gpt-6-luna",
-        "llm_model_fallback": "gpt-5.4-mini",
         "llm_model_fast": "gpt-6-luna",
         "llm_reasoning_effort": "low",  # these models accept none / low / medium / high, not "minimal"
         "llm_model_judge": None,
@@ -82,7 +80,7 @@ def resolve(s: Settings) -> None:
         if field not in given:
             setattr(s, field, value)
     if vendor == "bedrock" and "llm_model_answer" not in given:
-        raise ValueError("Bedrock needs model ids: set SAARTHI_LLM_MODEL_ANSWER, SAARTHI_LLM_MODEL_FALLBACK and SAARTHI_LLM_MODEL_FAST")
+        raise ValueError("Bedrock needs model ids: set SAARTHI_LLM_MODEL_ANSWER and SAARTHI_LLM_MODEL_FAST")
 
 
 def reasoning_supported(vendor: str, model: str) -> bool:

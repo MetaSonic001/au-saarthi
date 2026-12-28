@@ -473,6 +473,23 @@ works out AU's best-paying term (9 of 9 repeats, English and Hinglish). "What if
 Typical answer: 57 words (longest of 40: 91). The full suites have not been re-run on this build; the saved results on
 the Tests page are from the build before it.
 
+### Speed and accuracy after the pilot feedback (18 questions, `gpt-6-luna`)
+
+Ten questions from the pilot test, six that need a calculation or a choice, one plain rate and one follow-up, in the latest run of
+each. The figures were checked by hand against AU's pages: 16 right, 2 partly right.
+
+| 11 questions measured before and after | Before | After |
+| --- | --- | --- |
+| Typical time | 6.6 s | 5.2 s |
+| Slowest | 13.9 s | 7.9 s |
+| Model calls, all 11 together | 36 | 23 |
+
+- Card loan (Xpress Loan) rate: not found in 12.5 s before; 11.50% to 22% p.a. in 3.8 s now.
+- Partly right: the travel card answer lists the right figures but says Zenith⁺ has "more" domestic lounge visits when both cards
+  state 16; the Hindi "best card" answer offers a ₹100 card without naming the free ones.
+- The slowest answer in the set is the open question about the LIT card: 13.9 s, then about 11 s after the last fix.
+- Small sample on a laptop. Some "after" runs had three or four questions at once; the "before" runs had one.
+
 ### Engineering checks
 
 * Latest build: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from collections.abc import AsyncIterator
 from typing import Any, Literal
 
 import structlog
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 
 from saarthi import privacy as pii
+from saarthi.api.once import Once
 from saarthi.api.security import rate_limit
 from saarthi.conversion import journeys as jr
 from saarthi.conversion.cards import match_eligibility
@@ -32,6 +34,9 @@ class ChatIn(BaseModel):
     lang: Literal["auto", "en", "hi", "hinglish"] = "auto"
     page_url: str | None = Field(default=None, max_length=1000)
     simple: bool = False
+    # One id per question asked: a repeated request with it joins the same run instead of asking twice (api/once.py)
+    request_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_\-]*$")
+    test_session: str = Field(default="", max_length=16, pattern=r"^[a-z0-9]*$")  # code from the console (api/traces.py)
 
 
 class FeedbackIn(BaseModel):
@@ -88,7 +93,14 @@ def _req(body: ChatIn, request: Request | None = None) -> AskRequest:
     # Benchmarks and load tests send x-saarthi-test: 1, so their questions never count as customer activity.
     test = request is not None and request.headers.get("x-saarthi-test") == "1"
     return AskRequest(
-        question=body.question, session_id=body.session_id, lang=body.lang, page_url=body.page_url, simple=body.simple, channel="test" if test else "widget"
+        question=body.question,
+        session_id=body.session_id,
+        lang=body.lang,
+        page_url=body.page_url,
+        simple=body.simple,
+        channel="test" if test or body.test_session else "widget",
+        request_id=body.request_id,
+        test_session=body.test_session,
     )
 
 
@@ -104,53 +116,51 @@ def _check_room(rt: Runtime) -> None:
         raise HTTPException(503, "We're getting a lot of questions right now. Please try again in a few seconds.", headers={"retry-after": "5"})
 
 
-@router.post("/chat", response_model=Answer)
-async def chat(body: ChatIn, request: Request) -> Answer:
+async def _events(body: ChatIn, request: Request) -> AsyncIterator[dict[str, Any]]:
+    """Admits the question and returns its events: a new run, or the one already answering this request_id."""
     rt = _rt(request)
+    once: Once = request.app.state.once
     _check_question_len(body.question, rt)
     await rate_limit(request, rt.cache, rt.settings, body.session_id)
-    _check_room(rt)
-    try:
-        return await asyncio.wait_for(_engine(request).ask(_req(body, request)), timeout=rt.settings.request_timeout_s)
-    except TimeoutError as exc:
-        raise HTTPException(504, "The answer took too long. Please try again.") from exc
+    if body.test_session and not await rt.cache.get(f"testsess:{body.test_session}"):
+        body.test_session = ""  # ended, or never started by an administrator: an ordinary question
+    key = once.key(body.request_id, body.session_id, body.question)
+    if not (body.request_id and await once.known(key)):
+        _check_room(rt)
+
+    async def work(emit: Any) -> dict[str, Any]:
+        ans = await asyncio.wait_for(_engine(request).ask(_req(body, request), emit), timeout=rt.settings.request_timeout_s)
+        return {"type": "answer", "answer": ans.model_dump(mode="json")}
+
+    return once.events(key, work, shared=bool(body.request_id))
+
+
+@router.post("/chat", response_model=Answer)
+async def chat(body: ChatIn, request: Request) -> Any:
+    last: dict[str, Any] = {}
+    async for ev in await _events(body, request):
+        last = ev
+    if last.get("type") == "answer":
+        return last["answer"]
+    if last.get("code") == "timeout":
+        raise HTTPException(504, "The answer took too long. Please try again.")
+    raise HTTPException(500, "Something went wrong. Please try again.")
 
 
 @router.post("/chat/stream")
 async def chat_stream(body: ChatIn, request: Request) -> StreamingResponse:
-    """Server-sent events: status updates while working, then one verified answer."""
-    rt = _rt(request)
-    _check_question_len(body.question, rt)
-    await rate_limit(request, rt.cache, rt.settings, body.session_id)
-    _check_room(rt)
-    queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
-
-    async def emit(ev: dict[str, Any]) -> None:
-        await queue.put(ev)
-
-    async def run() -> None:
-        try:
-            ans = await asyncio.wait_for(_engine(request).ask(_req(body, request), emit), timeout=rt.settings.request_timeout_s)
-            await queue.put({"type": "answer", "answer": ans.model_dump(mode="json")})
-        except Exception as exc:
-            log.exception("stream.failed")
-            await queue.put(
-                {"type": "error", "message": "Something went wrong. Please try again." if not isinstance(exc, TimeoutError) else "The answer took too long."}
-            )
-        finally:
-            await queue.put(None)
+    """Server-sent events. "status" and "sources" report progress; exactly one "answer" or "error" ends the stream.
+    Clients ignore event types and stages they do not know."""
+    events = await _events(body, request)
 
     async def gen():  # type: ignore[no-untyped-def]
-        task = asyncio.create_task(run())
         try:
-            while True:
-                ev = await queue.get()
-                if ev is None:
-                    break
+            async for ev in events:
+                if ev["type"] == "error":
+                    ev = {**ev, "message": "The answer took too long." if ev.get("code") == "timeout" else "Something went wrong. Please try again."}
                 yield f"event: {ev['type']}\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
         finally:
-            if not task.done():
-                task.cancel()
+            await events.aclose()  # type: ignore[attr-defined]
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
 

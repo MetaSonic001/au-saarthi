@@ -376,7 +376,7 @@ async def run_cli(args: argparse.Namespace) -> int:
         "mode": mode,
         "dataset": str(path),
         "dataset_size": total,
-        "llm": f"{settings.llm_provider}:{settings.llm_model_answer} (fallback {settings.llm_model_fallback})",
+        "llm": f"{settings.llm_provider}:{settings.llm_model_answer}",
         "summary": summary,
         "results": rows,
     }

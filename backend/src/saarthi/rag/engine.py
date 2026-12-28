@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import re
 import time
 import unicodedata
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import partial
@@ -27,12 +28,12 @@ from saarthi.calculators import planning
 from saarthi.conversion import cards as conv
 from saarthi.conversion import journeys as jr
 from saarthi.conversion import products as prod
-from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Citation, Intent, Lang, PageHit, RetrievedChunk, source_kind
+from saarthi.domain import ActionButton, Answer, AnswerStatus, Card, Chunk, Citation, Intent, Lang, PageHit, RetrievedChunk, Sentence, source_kind
 from saarthi.factsheets import store
 from saarthi.ingest.facts import pages_agree, stale_dates
 from saarthi.lang import content_terms, correct_spelling, detect_lang, hinglish_to_english
+from saarthi.ops import calls, spend
 from saarthi.ops import metrics as m
-from saarthi.ops import spend
 from saarthi.providers.llm import LLMResult, RateLimited, parse_json
 from saarthi.rag import blocks as blk
 from saarthi.rag import (
@@ -58,10 +59,10 @@ from saarthi.rag.messages import msg
 from saarthi.rag.retriever import _RATE_Q, Retriever, internal_list
 from saarthi.rag.router import RouteDecision, lives_abroad, route
 from saarthi.rag.tenure import asked_category, asked_tenure, matching_rows, row_category, special_row, special_slab
-from saarthi.rag.verify import CITE, verify_answer
+from saarthi.rag.verify import CITE, few_citations, reason_code, verify_answer
 from saarthi.runtime import Runtime
 from saarthi.security.injection import detect
-from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog
+from saarthi.storage.db import ConflictRow, CrawlEvent, FactRow, Interaction, NudgeLog, RequestTrace
 
 # A prompt change must not serve answers written under the old prompt (or old answer cards) from the cache.
 _PROMPT_REV = hashlib.sha256(
@@ -95,6 +96,8 @@ class AskRequest:
     page_url: str | None = None
     simple: bool = False
     channel: str = "widget"
+    request_id: str = ""
+    test_session: str = ""  # a test session started in the console: its questions keep a full trace and are scored
 
 
 @dataclass
@@ -193,16 +196,50 @@ class Engine:
     # ------------------------------------------------------------------ public
     async def ask(self, req: AskRequest, emit: Emit | None = None) -> Answer:
         self.rt.asking += 1  # content updates wait while a customer is being answered
-        try:
-            return await self._ask(req, emit)
-        finally:
-            self.rt.asking -= 1
+        iid, s, ans = uuid.uuid4().hex, self.rt.settings, None
+        with calls.budget(s.ask_max_calls, s.ask_deadline_s) as spent, trace.capture() as t:
+            try:
+                ans = await self._ask(req, iid, emit)
+                return ans
+            finally:
+                self.rt.asking -= 1
+                self.rt.defer(self._record(iid, req, ans, spent, t))
 
-    async def _ask(self, req: AskRequest, emit: Emit | None = None) -> Answer:
+    async def _record(self, iid: str, req: AskRequest, ans: Answer | None, spent: calls.Budget, t: dict[str, Any]) -> None:
+        """Where the time went, for every question, answered or not. A test session also keeps prompts and passages."""
+        total = ans.timings_ms.get("total", 0) if ans else round((time.perf_counter() - spent.t0) * 1000)
+        data = {
+            "calls": spent.calls,
+            "steps": trace.timeline(t),
+            "timings": ans.timings_ms if ans else {},
+            "retries": sum(max(0, sum(x["result"] != "queued" for x in c.get("tries", [])) - 1) for c in spent.calls),
+        }
+        status = ans.status.value if ans else "failed"
+        log.info("answer.trace", interaction=iid, status=status, total_ms=total, **data)
+        try:
+            async with self.rt.db.session() as s:
+                s.add(
+                    RequestTrace(
+                        id=iid,
+                        request_id=req.request_id,
+                        test=req.test_session,
+                        status=status,
+                        total_ms=total,
+                        data=data,
+                        detail=json.loads(json.dumps(t["stages"], ensure_ascii=False, default=str)) if req.test_session else None,
+                    )
+                )
+        except Exception as exc:
+            log.warning("trace.log_failed", error=repr(exc))
+        if req.test_session and ans:
+            from saarthi.evals.judge import score_answer
+
+            await score_answer(self.rt, iid, pii.mask(req.question).text, ans)
+
+    async def _ask(self, req: AskRequest, iid: str, emit: Emit | None = None) -> Answer:
         t0 = time.perf_counter()
         timings: dict[str, float] = {}
         usage = Usage()
-        iid = uuid.uuid4().hex
         emit = emit or _noop
 
         raw_q = req.question
@@ -407,8 +444,16 @@ class Engine:
             search_query = correct_spelling(question)
         elif generation_on and not self.breaker.is_open:
             try:
-                r = await self.rt.llm.chat(
-                    prompts.understand_messages(question, history, aim), model=self.rt.settings.llm_model_fast, json_mode=True, max_tokens=500, timeout=6
+                r = await calls.call(
+                    self.rt.llm,
+                    "read",
+                    prompts.understand_messages(question, history, aim),
+                    reason="what is asked, and what to look up",
+                    model=self.rt.settings.llm_model_fast,
+                    json_mode=True,
+                    max_tokens=500,
+                    timeout=5,
+                    total=8,  # without a reading the question itself is searched
                 )
                 usage.add(r, self.rt.settings.llm_prices)
                 u = parse_json(r.text)
@@ -601,6 +646,15 @@ class Engine:
             top, had = max((c.score for c in chunks), default=0.0), {c.id for c in own}
             best_rr = max([self.retriever.gate, *(c.rerank_score or -99 for c in chunks)])
             chunks = [*(RetrievedChunk(chunk=c, score=top, rerank_score=best_rr) for c in own), *(c for c in chunks if c.chunk.id not in had)]
+
+        # Its fees, limits and benefits too: the passages that fit a question best can leave out the lounge visits
+        named = store.mentioned(await store.all_sheets(self.rt), f"{search_query} {question}")
+        live = await asyncio.gather(*(store.live_facts(self.pages, s) for s in named))
+        facts = [(s, store.about(f, f"{search_query} {question}")) for s, f in zip(named, live, strict=True) if f]
+        kind = next((p.id for p in catalog.find(search_query) if p.area == "cards"), "")
+        if kind and not named and want and (want.need == "fact" or _EXTREME.search(search_query)):  # one point over all of them, not a choice among them
+            if table := await store.across(self.pages, await store.all_sheets(self.rt), kind, search_query):
+                facts = [table]
 
         made_up = await named_pages.unknown(self.rt, search_query, [c.chunk for c in chunks])
         if made_up:  # the general rate answer would read as if the product existed: the model says it does not
@@ -978,6 +1032,9 @@ class Engine:
                 plan=plan if continuing or sess.get("plan_area") in (want.area if want else "", "") else None,
                 note=note,
                 reply_in=reply_in,
+                facts=facts,
+                # What the question plainly needs is looked up before the model is asked: it saves the model a turn
+                first=_first_lookups(want, question, search_query) if not facts and not note and not continuing else [],
             )
             if got is None:
                 return None
@@ -1007,7 +1064,7 @@ class Engine:
         # where the answer comes from while it is written and checked; the text itself is shown only once verified.
         await emit({"type": "sources", "pages": [{"title": p["title"], "url": p["url"], "section": p["section"]} for p in ranked_pages[:4]]})
         await emit({"type": "status", "stage": "checking"})
-        ev = await self._evidence(chunks, question, search_query, features)
+        ev = await self._evidence(chunks, question, search_query, features, facts)
         page_plan: blk.Plan | None = None
         allowed = conv.candidate_actions(f"{search_query} {question}", topic, cfg) if features.get("conversion_buttons", True) and not sess.get("minor") else []
         t = time.perf_counter()
@@ -1016,7 +1073,9 @@ class Engine:
         vres = None
         category = asked_category(question, search_query)
         first: tuple[Any, ...] | None = None  # the partial answer kept while one more search looks for what it lacks
-        attempts = 2
+        # The agent already had these pages and its rewrite: one plain attempt is left, no third search
+        attempts, reason = (1, "the agent's answer failed the checks") if agent_tried else (2, "from the pages found")
+        more_ok = lambda: not agent_tried and calls.allows(1, _LOOK_AGAIN_S)  # noqa: E731
         llm_ok = False
         attempt = -1
         while (attempt := attempt + 1) < attempts:
@@ -1036,12 +1095,12 @@ class Engine:
             )
             trace.note("prompt", attempt=attempt, messages=msgs)
             try:
-                r = await self._generate(msgs)
+                r = await self._generate(msgs, reason)
             except Exception as exc:
                 trace.note("model_error", attempt=attempt, error=repr(exc)[:300])
                 log.warning("generate.failed", error=repr(exc))
                 # A rate limit is the provider pacing us, not an outage: it must not open the breaker for minutes.
-                if not isinstance(exc, RateLimited):
+                if not isinstance(exc, (RateLimited, calls.OutOfBudget)):
                     self._breaker(False, cfg)
                 if len(ev.rows) == 1 and (quoted := self._quote_row(ev.rows[0], ev.sid_map, lang)):
                     data, vres = quoted, None
@@ -1052,20 +1111,21 @@ class Engine:
             try:
                 data = parse_json(r.text)
             except Exception:
-                feedback, data = "output was not valid JSON", None
+                feedback, data, reason = "output was not valid JSON", None, "rewrite: bad JSON"
                 m.VERIFY_FAIL.labels("bad_json").inc()
                 continue
             llm_ok = True
             if not data.get("answerable"):
-                if first is None and (more := await self._look_for(data.get("missing") or search_query, chunks)):
+                if first is None and more_ok() and (more := await self._look_for(data.get("missing") or search_query, chunks)):
                     first, chunks = (None, None, None, ev), more
-                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features)
+                    ev = await self._evidence(more, question, f"{search_query} {data.get('missing') or ''}".strip(), features, facts)
+                    reason = "searched again: the pages did not have it"
                     data, feedback, attempts = None, None, attempt + 2
                     continue
                 break
             for fld in ("answer", "simple"):
                 if isinstance(data.get(fld), str):
-                    data[fld] = normalize_citations(data[fld])
+                    data[fld] = few_citations(normalize_citations(data[fld]), {k: v["text"] for k, v in ev.sid_map.items()})
             card_text = _card_text(data.get("card"))
             # A comparison whose every cell cites a source but whose prose cites nothing: the prose is unchecked,
             # so it is replaced by a fixed intro and the (checked) card carries the answer.
@@ -1097,19 +1157,26 @@ class Engine:
             if page_plan.problems:
                 vres.problems.extend(page_plan.problems)
                 vres.ok = False
-            trace.note("verify", attempt=attempt, ok=vres.ok and not lang_problem, problems=list(vres.problems))
+            trace.note(
+                "verify",
+                attempt=attempt,
+                ok=vres.ok and not lang_problem,
+                problems=list(vres.problems),
+                codes=sorted({reason_code(p) for p in vres.problems}),
+            )
             if vres.ok and not lang_problem:
                 # Corrective search: the answer says what the pages found do not state ("the annual fee"). AU often states it
                 # on another page (the charges PDF), so that one thing is searched for before telling the customer it is missing.
-                if first is None and (more := await self._look_for(data.get("missing"), chunks)):
+                if first is None and more_ok() and (more := await self._look_for(data.get("missing"), chunks)):
                     first, chunks = (data, vres, page_plan, ev), more
-                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features)
+                    ev = await self._evidence(more, question, f"{search_query} {data['missing']}", features, facts)
+                    reason = "searched again: part was missing"
                     data, feedback, attempts = None, None, attempt + 2
                     continue
                 break
             log.info("verify.failed", attempt=attempt, problems=vres.problems[:5], answer=str(data.get("answer", ""))[:300])
             for p in vres.problems:
-                m.VERIFY_FAIL.labels(_verify_reason_code(p)).inc()
+                m.VERIFY_FAIL.labels(reason_code(p)).inc()
             # A rate question whose matching table row is known: quote that row instead of a whole second generation
             # (faster, and the quote is the source itself).
             if len(ev.rows) == 1 and (quoted := self._quote_row(ev.rows[0], ev.sid_map, lang)):
@@ -1118,6 +1185,7 @@ class Engine:
                 data, vres = quoted, None
                 break
             feedback = "; ".join(vres.problems)
+            reason = "rewrite: " + ", ".join(sorted({reason_code(p) for p in vres.problems}))
             data = None if attempt == attempts - 1 else data
         timings["generate"] = round((time.perf_counter() - t) * 1000, 1)
         m.STAGE.labels("generate").observe(timings["generate"] / 1000)
@@ -1171,9 +1239,9 @@ class Engine:
         log.info("answer.look_for", missing=what, new=len(found))
         return [*found[:5], *have[:4]]
 
-    async def _evidence(self, chunks: list[RetrievedChunk], question: str, search_query: str, features: dict[str, Any]) -> Evidence:
+    async def _evidence(self, chunks: list[RetrievedChunk], question: str, search_query: str, features: dict[str, Any], facts: Sheets = ()) -> Evidence:
         """What the model may answer from: the passages, the whole tables they belong to, and the rows that fit the question."""
-        sources, sid_map, neighbours = self._sources(chunks)
+        sources, sid_map, neighbours = self._sources(chunks, facts=facts)
         # Complete source tables for the question (a table split over several chunks is put back together), each
         # row citable; the model plans table / conditions blocks over them and never retypes their numbers.
         tables: list[evidence.SourceTable] = []
@@ -1234,10 +1302,12 @@ class Engine:
         plan: list[dict[str, Any]] | None = None,
         note: str = "",
         reply_in: str = "",
+        facts: Sheets = (),
+        first: list[tuple[str, dict[str, Any]]] | None = None,
     ) -> Answer | None:
         """One bounded agent run with the tools that fit the question; None when it could not answer."""
         agent_cfg = cfg.get("agent") or {}
-        sources, sid_map, neighbours = self._sources(chunks, asked=f"{question} {customer_text}")
+        sources, sid_map, neighbours = self._sources(chunks, asked=f"{question} {customer_text}", facts=facts)
         ledger = ag.EvidenceLedger(sources=sources, sid_map=sid_map, neighbours=neighbours)
         runner = ag.AgentRunner(
             self.rt.llm,
@@ -1268,6 +1338,7 @@ class Engine:
             aim=str(sess.get("aim") or ""),
             menu=await self._menu(cfg),
             tool_names=tools,
+            first=first,
             reply_in=reply_in,
             trusted_link=self.rt.rules.is_trusted_link,
             breaker_open=self.breaker.is_open,
@@ -1275,8 +1346,8 @@ class Engine:
         )
         for lr in outcome.llm_results:
             usage.add(lr, self.rt.settings.llm_prices)
-        calls = [f"{c['tool']}{'!' + c['error'] if c['error'] else ''}" for c in outcome.tool_trace]
-        log.info("agent.done", reason=outcome.reason, answered=outcome.answer is not None, steps=outcome.steps, calls=calls)
+        lookups = [f"{c['tool']}{'!' + c['error'] if c['error'] else ''}" for c in outcome.tool_trace]
+        log.info("agent.done", reason=outcome.reason, answered=outcome.answer is not None, steps=outcome.steps, calls=lookups)
         trace.note("agent", reason=outcome.reason, answered=outcome.answer is not None, steps=len(outcome.llm_results), tools=tools, calls=outcome.tool_trace)
         if outcome.answer is not None:
             # What the answer was worked out from, so "and for 15 years?" changes that and nothing else.
@@ -1347,16 +1418,15 @@ class Engine:
         }[lang.value]
         return {"answerable": True, "answer": f"{intro} {quote} [{sid}]", "simple": None, "followups": [], "action_ids": [], "quoted_row": True}
 
-    async def _generate(self, msgs: list[dict[str, str]]) -> LLMResult:
+    async def _generate(self, msgs: list[dict[str, str]], reason: str) -> LLMResult:
         s = self.rt.settings
         try:
-            # When the answer model is rate-limited for more than a second, the fallback model (its own limit) answers
-            # at once instead of the customer waiting for the limit to reset; the verifier checks it the same way.
-            return await self.rt.llm.chat(msgs, model=s.llm_model_answer, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s, max_wait=1.0)
-        except Exception as exc:
+            return await calls.call(
+                self.rt.llm, "write", msgs, reason=reason, model=s.llm_model_answer, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s, max_wait=3.0
+            )
+        except Exception:
             m.LLM_ERRORS.labels(s.llm_model_answer).inc()
-            log.warning("generate.primary_failed", error=repr(exc), fallback=s.llm_model_fallback)
-            return await self.rt.llm.chat(msgs, model=s.llm_model_fallback, json_mode=True, max_tokens=900, timeout=s.llm_timeout_s)
+            raise
 
     def _breaker(self, ok: bool, cfg: dict[str, Any]) -> None:
         if not cfg.get("features", {}).get("auto_breaker", True):
@@ -1370,12 +1440,22 @@ class Engine:
         )
 
     # ------------------------------------------------------------------ composition
-    def _sources(self, chunks: list[RetrievedChunk], asked: str | None = None) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, list[str]]]:
+    def _sources(
+        self, chunks: list[RetrievedChunk], asked: str | None = None, facts: Sheets = ()
+    ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, list[str]]]:
         """The sentences the model may cite. With `asked`, rates for special deposits it didn't ask about are left out."""
         sources: list[dict[str, Any]] = []
         sid_map: dict[str, dict[str, Any]] = {}
         neighbours: dict[str, list[str]] = {}
         n = 0
+        for sheet, live in facts:
+            lines = []
+            for f, s, c in live:
+                n += 1
+                sid_map[f"S{n}"] = {"text": s.text, "sentence": s, "chunk": c}
+                neighbours[f"S{n}"] = []
+                lines.append({"id": f"S{n}", "text": f"{f.attribute.replace('_', ' ')}: {f.value}"})
+            sources.append({"page": sheet.name, "url": sheet.url, "type": "fact sheet", "authoritative": True, "sentences": lines})
         for rc in chunks:
             c = rc.chunk
             _, topics = self.rt.rules.authority_for(c.url)
@@ -1840,7 +1920,6 @@ class Engine:
             "pins": self.rt.pins.revision,
             "provider": st.llm_provider,
             "answer_model": st.llm_model_answer,
-            "fallback_model": st.llm_model_fallback,
             "fast_model": st.llm_model_fast,
             "embedder": st.dense_model,
         }
@@ -1928,8 +2007,32 @@ _SCOPES = {
     "privacy": (AnswerStatus.ANSWERED, Intent.GREETING, "privacy"),
     "other": (AnswerStatus.REFUSED, Intent.OUT_OF_SCOPE, "out_of_scope"),
 }
+_LIST_NOISE = frozenset(
+    "au small finance bank credit debit card cards best good which with and or for the a an of in to their its benefits features compare".split()
+)
+_LOOK_AGAIN_S = 6.0  # a second search and its answer need this much of the question's time
+Sheets = Sequence[tuple[store.Sheet, list[tuple[store.Fact, Sentence, Chunk]]]]
 _APPLY = re.compile(r"\bappl(?:y|ying|ication)\b", re.I)  # also read in the English search query, whatever the language
 _RATE_WORD = re.compile(r"\brates?\b|\bbyaj\b|दर|ब्याज", re.I)
+
+
+def _first_lookups(want: intent.Intent | None, question: str, search_query: str) -> list[tuple[str, dict[str, Any]]]:
+    """The lookups a question's reading already settles, to run before the agent is asked. Anything less than certain is
+    left to the agent, which still has every tool."""
+    if not want:
+        return []
+    if want.area == "cards" and want.need in ("advise", "compare"):
+        kind = "debit card" if re.search(r"\bdebit\b", search_query, re.I) else "credit card"
+        need = " ".join(w for w in re.findall(r"[a-z]+", search_query.lower()) if w not in _LIST_NOISE)
+        return [("list_products", {"kind": kind, "need": need[:120]})]
+    # "I earn ₹95,000 and pay ₹12,000 EMI: how much home loan for 20 years?": one loan, and no amount but these two
+    income, owed = want.facts.get("monthly_income"), want.facts.get("existing_emis") or 0
+    loans = [t for t, pid in bank_tools.PRODUCT_OF.items() if any(p.id == pid for p in catalog.find(question))]
+    if want.area == "loans" and want.need == "calculate" and income and len(loans) == 1 and {v for *_, v in intent.amount_spans(question)} <= {income, owed}:
+        months = asked_tenure(question)
+        args = {"loan_type": loans[0], "monthly_income": income, "existing_emis": owed, "years": months / 12 if months else None, "age": want.facts.get("age")}
+        return [("plan_loan_budget", {k: v for k, v in args.items() if v})]
+    return []
 
 
 def companions(question: str, search_query: str, cfg: dict[str, Any]) -> list[str]:
@@ -2167,32 +2270,8 @@ def _restore_cached_answer(cached: Any) -> Answer:
     return Answer.model_validate(cached)
 
 
-def _verify_reason_code(problem: str) -> str:
-    """Map free-form verifier problem messages to bounded Prometheus label values."""
-    low = problem.lower()
-    if "unknown citation" in low:
-        return "unknown_cite"
-    if "no citation" in low or "uncited" in low or "without a citation" in low:
-        return "no_cite"
-    if "number" in low or "figure" in low or "not in cited" in low:
-        return "unsupported_number"
-    if "tenure" in low:
-        return "wrong_tenure"
-    if "senior" in low or "regular" in low or "category" in low:
-        return "wrong_category"
-    if "product" in low:
-        return "product_mismatch"
-    if "link" in low or "url" in low or "domain" in low:
-        return "bad_link"
-    if "hindi" in low or "hinglish" in low or "roman" in low or "script" in low or "devanagari" in low:
-        return "wrong_language"
-    if "advice" in low or "promise" in low or "urgency" in low or "credential" in low or "action" in low or "policy" in low:
-        return "policy_violation"
-    if "claim" in low:
-        return "claim_mismatch"
-    if "json" in low:
-        return "bad_json"
-    return "other"
+# "which card has the lowest markup": only a look at every one can tell
+_EXTREME = re.compile(r"\b(?:lowest|highest|least|most|cheapest|minimum|maximum|smallest|largest)\b", re.I)
 
 
 async def _noop(_: dict[str, Any]) -> None:

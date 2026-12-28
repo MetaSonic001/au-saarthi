@@ -41,14 +41,14 @@ explicit-consent rules, which the no-pressure buttons and the no-contact-details
 | Monitoring | Benchmark per language and category; nightly judge; feedback; CloudWatch alarms; content radar. |
 | Incident response and rollback | Runbook; rollback for code, config, index, pins and widget; kill switch. |
 | Third-party model licences | Only permissively licensed components in the product path: pdfplumber (MIT), pypdfium2 (Apache-2.0/BSD), RapidOCR + PaddleOCR models (Apache-2.0), e5 / BM25 (MIT / Apache-2.0). Not used: PyMuPDF (AGPL), and LlamaIndex OCRia-nano (its model licence forbids commercial use by organisations above US$2M revenue and in competing parsing services; evaluation only). |
-| Model and vendor risk | LLM behind an adapter (GPT Luna / Bedrock / any OpenAI-compatible); fallback model; judge from a different model family; no customer data in prompts beyond the masked question. |
+| Model and vendor risk | LLM behind an adapter (GPT Luna / Bedrock / any OpenAI-compatible), changed by configuration; judge from a different model family; no customer data in prompts beyond the masked question. |
 
 ## 3. Data protection (DPDP Act)
 | Principle | Control |
 | --- | --- |
 | Data minimisation | No login, no cookies, nothing read from the visitor's device; the firewall counts connections by their TLS fingerprint to stop floods and stores no profile; random session id; questions masked before storage. Facts a customer states (age, income, NRI) stay in the four-hour session context, per person mentioned, and are never written to a profile. |
 | Purpose limitation | Logs used only for quality, safety and audit. |
-| Storage limitation | Masked interaction logs purged after 30 days (`log_retention_days`, daily purge job). |
+| Storage limitation | Masked interaction logs purged after 30 days (`log_retention_days`, daily purge job). Times and counts of each answer go with them. Prompts and passages are kept only for test sessions an administrator starts, for 3 days (`trace_detail_days`). |
 | Security | TLS 1.2+; KMS encryption for RDS, S3, EFS, logs, secrets; private subnets; WAF; least-privilege IAM; no long-lived CI keys (GitHub OIDC). |
 | Data residency | All processing and storage in AWS ap-south-1 (Mumbai). The LLM endpoint's region must be confirmed (Bedrock ap-south-1 keeps inference in India). |
 | Notice | Disclosure line in the widget: AI assistant, answers from AU's website, may be wrong, check the source, use official channels for account matters. |
@@ -80,7 +80,7 @@ decides the obligations. Paragraph numbers are the guidance's own.
 | Change management and version control of prompts, models, retrieval sources | 98-100 | Config versions with audit and rollback; index versions with switch / rollback; prompt revision in the answer cache key; every logged interaction records the config version, prompt revision, index, content revision, ranking pins, provider and models that produced it (shown in the admin interactions API) | None open |
 | Records sufficient to investigate and review | 104, 166 | Masked question, answer, citations, evidence, ranked pages, latency, status, feedback per interaction; 30-day retention; the version record above | Retention period set by AU policy |
 | AI inventory entry and risk tier | 35-39, 106-109 | Purpose, boundaries, model, data sources, testing status documented here and in ARCHITECTURE / RESULTS | AU to record the tier and its reasoning (para 38: human oversight alone is not a reason for "low") |
-| Third-party model: due diligence, change notice, fallback provider, exit | 111-124 | LLM behind an adapter (Bedrock / OpenAI API / Groq for development), fallback model, judge from another model family | Pin model versions in the pilot; development used Groq (US) on synthetic and public data only; production uses an India-region endpoint (para 119) |
+| Third-party model: due diligence, change notice, fallback provider, exit | 111-124 | LLM behind an adapter (Bedrock / OpenAI API / Groq for development), changed by configuration, judge from another model family | Pin model versions in the pilot; development used Groq (US) on synthetic and public data only; production uses an India-region endpoint (para 119) |
 | Data governance and DPDP | 77, 118, 154 | No login, masking before storage, no training on conversations, 30-day purge | Done for the prototype |
 | Board-approved AI policy, accountable owner, risk appetite, public disclosure | 18-33, 174-175 | Not for the team to set | AU governance |
 | Agentic AI controls | 137-142 | The agent can only read AU's pages and calculate: no tool changes anything, opens anything or sees an account. At most nine tools per question, five steps and 18 seconds; tool inputs are validated and must come from the customer or an AU page; every figure in the answer must match its tool or source | Done; re-assess if a tool that acts is ever added |

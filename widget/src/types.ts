@@ -289,5 +289,5 @@ export interface Turn {
   error?: string;
   /** Original question that failed so Retry can re-ask it. */
   retryQuestion?: string;
-  retryOpts?: { simple?: boolean; voice?: boolean };
+  retryOpts?: { simple?: boolean; voice?: boolean; requestId?: string };
 }

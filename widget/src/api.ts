@@ -10,6 +10,8 @@ export interface AskOptions {
   /** The pages being read, sent before the answer is checked. */
   onSources?: (pages: SourcePreview[]) => void;
   signal?: AbortSignal;
+  /** One id per question asked; sent again only to continue the same question. */
+  requestId?: string;
 }
 
 /** Thin client for the versioned public API (/v1). */
@@ -37,51 +39,63 @@ export class SaarthiApi {
     return r.json();
   }
 
-  /** Streams status events, resolves with the verified answer. Falls back to POST /v1/chat JSON if streaming fails. */
+  /** Asks once. Streams progress and resolves with the verified answer. Only a lost connection is asked again, as plain
+   * JSON and with the same request_id, so the server continues the same run instead of starting a second one. */
   async ask(o: AskOptions): Promise<Answer> {
-    const body = JSON.stringify({ question: o.question, session_id: o.sessionId, lang: o.lang, page_url: o.pageUrl, simple: !!o.simple });
+    const body = JSON.stringify({
+      question: o.question,
+      session_id: o.sessionId,
+      lang: o.lang,
+      page_url: o.pageUrl,
+      simple: !!o.simple,
+      request_id: o.requestId ?? newRequestId(),
+      test_session: testSession() || undefined,
+    });
+    let r: Response;
     try {
-      const r = await this.fetch(this.url("/v1/chat/stream"), {
+      r = await this.fetch(this.url("/v1/chat/stream"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body,
         signal: o.signal,
         credentials: "omit",
       });
-      if (r.status === 429) throw new ApiError("Too many questions in a short time. Please wait a moment.", 429, "rate_limit");
-      if (r.status === 503) throw new ApiError("Saarthi is busy right now. Please try again in a few seconds.", 503, "server");
-      if (!r.ok || !r.body) {
-        return await this.askJson(body, o.signal);
-      }
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i: number;
-        while ((i = buf.indexOf("\n\n")) >= 0) {
-          const raw = buf.slice(0, i);
-          buf = buf.slice(i + 2);
-          const ev = parseSse(raw);
-          if (!ev) continue;
-          if (ev.type === "status") o.onStatus?.(ev.stage);
-          else if (ev.type === "sources") o.onSources?.((ev.pages || []) as SourcePreview[]);
-          else if (ev.type === "answer") return ev.answer as Answer;
-          else if (ev.type === "error") throw new ApiError(ev.message || "Something went wrong.", 500, "server");
-        }
-      }
-      // Premature stream close before answer event → fall back to plain JSON unless aborted.
-      if (o.signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      return await this.askJson(body, o.signal);
     } catch (err) {
-      if ((err as Error)?.name === "AbortError" || o.signal?.aborted) throw err;
-      if (err instanceof ApiError && err.status === 429) throw err;
-      if (err instanceof ApiError) throw err;
-      // Network error on stream fetch (e.g. proxy dropped SSE) → try plain JSON fallback once.
-      return await this.askJson(body, o.signal);
+      return await this.askAgain(body, err, o.signal);
     }
+    if (r.status === 429) throw new ApiError("Too many questions in a short time. Please wait a moment.", 429, "rate_limit");
+    if (r.status === 503) throw new ApiError("Saarthi is busy right now. Please try again in a few seconds.", 503, "server");
+    if (!r.ok && r.status < 500) throw new ApiError("Saarthi couldn't answer right now. Please try again.", r.status, "server");
+    if (!r.ok || !r.body) return await this.askAgain(body, null, o.signal); // a proxy that does not pass streams
+
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      let part: ReadableStreamReadResult<Uint8Array>;
+      try {
+        part = await reader.read();
+      } catch (err) {
+        return await this.askAgain(body, err, o.signal);
+      }
+      if (part.done) return await this.askAgain(body, null, o.signal); // closed before the answer
+      buf += dec.decode(part.value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const ev = parseSse(buf.slice(0, i));
+        buf = buf.slice(i + 2);
+        if (ev?.type === "answer") return ev.answer as Answer;
+        if (ev?.type === "error") throw new ApiError(ev.message || "Something went wrong.", 500, ev.code === "timeout" ? "timeout" : "server");
+        // Progress only: anything unknown is ignored, and a fault in showing it never touches the question.
+        if (ev?.type === "status") quietly(() => o.onStatus?.(String(ev.stage)));
+        else if (ev?.type === "sources") quietly(() => o.onSources?.((ev.pages || []) as SourcePreview[]));
+      }
+    }
+  }
+
+  private askAgain(body: string, err: unknown, signal?: AbortSignal): Promise<Answer> {
+    if (signal?.aborted || (err as Error)?.name === "AbortError") throw err ?? new DOMException("Aborted", "AbortError");
+    return this.askJson(body, signal);
   }
 
   private async askJson(body: string, signal?: AbortSignal): Promise<Answer> {
@@ -179,6 +193,33 @@ export function parseSse(raw: string): any | null {
     return JSON.parse(data);
   } catch {
     return null;
+  }
+}
+
+function quietly(show: () => void): void {
+  try {
+    show();
+  } catch (err) {
+    console.warn("Saarthi: could not show progress", err);
+  }
+}
+
+export function newRequestId(): string {
+  try {
+    return crypto.randomUUID().replace(/-/g, "");
+  } catch {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+}
+
+/** The console's test session this tab belongs to: opened with ?saarthi_test=<code>, kept while the tab is open. */
+export function testSession(): string {
+  try {
+    const asked = new URLSearchParams(location.search).get("saarthi_test");
+    if (asked !== null) sessionStorage.setItem("sa-test", /^[a-z0-9]{4,16}$/.test(asked) ? asked : "");
+    return sessionStorage.getItem("sa-test") || "";
+  } catch {
+    return "";
   }
 }
 

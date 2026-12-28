@@ -990,6 +990,10 @@ companion_searches:
   - id: card_late_grace
     patterns: ["\\bcard\\b.{0,60}\\b(late|miss(ed)?|overdue|after (the )?due)\\b", "\\b(late|miss(ed)?|overdue)\\b.{0,60}\\bcard\\b", "कार्ड.{0,40}(लेट|देर|चूक)"]
     search: "late payment charges only when a credit card account remains past due for more than three days"
+  # rates, fees and limits of cards and of a loan on a card are in the card charges PDF, not on the page that sells them
+  - id: card_charges
+    patterns: ["\\bcards?\\b.{0,60}\\b(interest|rates?|apr|fees?|charges?|mark-?\\s?up)\\b", "\\b(interest|rates?|apr|fees?|charges?|mark-?\\s?up|xpress loan|smartloan)\\b.{0,60}\\bcards?\\b", "\\b(xpress|smart) ?loan\\b"]
+    search: "credit card schedule of charges: interest charges per month, currency markup, cash advance, Xpress Loan SMARTLoan interest charges % p.a."
   - id: premature_withdrawal
     patterns: ["\\bpre-?mature", "\\b(break|breaking|close|closing|withdraw|withdrawing|encash)\\b.{0,30}\\b(fd|fixed deposit|deposit|rd|recurring deposit)\\b.{0,30}\\b(early|before|penalt)", "\\b(fd|fixed deposit|rd)\\b.{0,30}\\b(break|tod|todna|todne|close|withdraw)", "\\b(fd|rd)\\b.{0,20}\\bpenalt", "समय से पहले", "(एफडी|FD).{0,20}(तोड़|बंद)"]
     search: "no interest is paid if the fixed deposit is withdrawn within 7 days of booking"

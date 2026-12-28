@@ -28,7 +28,6 @@ dependencies = [
     "selectolax>=1.0.2",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
-    "tenacity>=9.2.1",
     "uvicorn[standard]>=0.56.0",
 ]
 

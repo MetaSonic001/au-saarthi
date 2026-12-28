@@ -120,6 +120,77 @@ def named(sheets: list[Sheet], name: str) -> Sheet | None:
     return None
 
 
+_KIND_WORDS = {"card": ("card", "cards", "कार्ड"), "account": ("account", "accounts", "khata", "खाता")}
+_LOOSE = frozenset({"credit", "debit", "card", "cards", "account", "savings", "current", "metal"})
+
+
+def mentioned(sheets: list[Sheet], text: str, limit: int = 3) -> list[Sheet]:
+    """The cards and accounts a text names, longest name first: "Altura Plus" is not also "Altura"."""
+    flat = unicodedata.normalize("NFKC", text).lower().replace("+", " plus ")
+    left = f" {' '.join(re.findall(r'[^\W_]+', flat))} "
+    names = []
+    for s in sheets:
+        own = " ".join(
+            w for w in re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", s.name).lower().replace("+", " plus ")) if w not in _LOOSE | {"au", "the"}
+        )
+        if own and s.id != s.family and any(f" {w} " in left for w in _KIND_WORDS.get(s.kind, ())):
+            names.append((own, s))
+    out: list[Sheet] = []
+    for own, s in sorted(names, key=lambda x: -len(x[0])):
+        if f" {own} " in left:
+            out.append(s)
+            left = left.replace(f" {own} ", "  ")
+    return out[:limit]
+
+
+# What a question about one point is about. Anything else ("benefits", "compare them") gets every fact.
+_POINTS = {
+    "forex_markup": r"forex|mark-?\s?up|foreign|international|abroad|overseas",
+    "lounge": r"lounge|airport",
+    "annual_fee|joining_fee|fee_waiver|charges|minimum_balance": r"\bfees?\b|charges?\b|waive|waiver|\bfree\b|cost|minimum balance",
+    "eligibility|secured_by": r"eligib|\bage\b|income|salary|who can|qualify",
+    "rewards|milestone": r"reward|points?\b|cashback|milestone",
+}
+_ALL = re.compile(r"benefit|feature|offer|compar|differen|better|\bbest\b|which|should i|tell me|about|details?|\bvs\b|worth", re.I)
+
+
+def _points(text: str) -> set[str]:
+    return {a for names, words in _POINTS.items() if re.search(words, text, re.I) for a in names.split("|")}
+
+
+async def across(reader: Any, sheets: list[Sheet], family: str, text: str) -> tuple[Sheet, list[tuple[Fact, Sentence, Chunk]]] | None:
+    """One point over a whole family ("minimum age for AU credit cards"), as lines of value and the products that state
+    it, lowest figure first. A rule is seen to hold for all only when all state it, and an exception cannot be missed."""
+    keys = _points(text)
+    mine = [s for s in sheets if s.family == family and s.id != family]
+    if not keys or len(mine) < 3:
+        return None
+    lines: dict[tuple[Any, ...], tuple[Fact, Sentence, Chunk, list[str]]] = {}
+    silent = {a: [s.name for s in mine if not any(f.attribute == a for f in s.facts)] for a in keys if any(f.attribute == a for s in mine for f in s.facts)}
+    for s, live in zip(mine, await asyncio.gather(*(live_facts(reader, s) for s in mine)), strict=True):
+        for f, sentence, chunk in live:
+            if f.attribute not in keys:
+                continue
+            flat = re.sub(r"\b(?:zero|nil|no|free)\b", "0", f.value.lower())
+            nums = tuple(float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", flat))
+            who = tuple(w for w in ("self", "salaried", "add-on", "income") if w in flat)
+            same = (f.attribute, nums, who if nums else flat.strip(". "))
+            lines.setdefault(same, (f, sentence, chunk, []))[3].append(s.name)
+    rows = sorted(lines.items(), key=lambda x: (x[0][0], x[0][1] or (float("inf"),)))
+    facts = [
+        (Fact(f.attribute, f"{f.value} Stated for: {', '.join(dict.fromkeys(names))}.", f.url, f.sentence_id, f.quote), s, c) for _, (f, s, c, names) in rows
+    ]
+    note = " ".join(f"No {a.replace('_', ' ')} is stated for: {', '.join(names)}." for a, names in silent.items() if names)
+    return (Sheet(family, f"All {len(mine)} products of this kind compared. {note}", family, mine[0].kind, facts[0][2].url), facts) if facts else None
+
+
+def about(facts: list[tuple[Fact, Sentence, Chunk]], text: str) -> list[tuple[Fact, Sentence, Chunk]]:
+    """The facts a question asks for; all of them when it asks about the product as a whole."""
+    keys = _points(text)
+    hit = [f for f in facts if f[0].attribute in keys]
+    return facts if not hit or _ALL.search(text) else hit
+
+
 def names_by_family(sheets: list[Sheet]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for s in sheets:

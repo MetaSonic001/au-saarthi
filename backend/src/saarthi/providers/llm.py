@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import re
 import time
 from collections.abc import Callable
@@ -18,10 +19,10 @@ from typing import Any, Protocol
 
 import httpx
 import structlog
-from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from saarthi.config import Settings
 from saarthi.lang import content_terms
+from saarthi.ops import calls
 
 log = structlog.get_logger(__name__)
 
@@ -137,22 +138,7 @@ class RateLimited(LLMError):
         self.wait_s = wait_s
 
 
-def _retryable(exc: BaseException, max_wait: float = 6.0) -> bool:
-    if isinstance(exc, RateLimited):
-        return exc.wait_s <= max_wait  # short waits are worth it; long ones fail fast to the fallback model
-    if isinstance(exc, httpx.HTTPStatusError):
-        return exc.response.status_code in (408, 409, 429, 500, 502, 503, 504)
-    return isinstance(exc, (httpx.TimeoutException, httpx.TransportError))
-
-
-_backoff = wait_exponential_jitter(initial=0.4, max=4)
-
-
-def _wait(state: Any) -> float:
-    exc = state.outcome.exception() if state.outcome else None
-    if isinstance(exc, RateLimited):
-        return 0.0 if exc.wait_s == 0 else min(6.0, exc.wait_s + 0.2)
-    return float(_backoff(state))
+_TRANSIENT = frozenset({408, 409, 500, 502, 503, 504})
 
 
 def _refused_param(error_text: str, body: dict[str, Any]) -> str | None:
@@ -194,7 +180,7 @@ def reasoning_effort(setting: str | None, model: str, vendor: str = "") -> str |
 
 class KeyPool:
     """Round-robin over API keys. A key that was rate-limited on a model rests on that model until the provider's
-    reset time (providers limit each model separately, so the fallback model can still use it)."""
+    reset time (providers limit each model separately, so another model can still use it)."""
 
     def __init__(self, keys: list[str]) -> None:
         self.keys = keys
@@ -241,10 +227,58 @@ class OpenAICompatLLM:
         )
         self._sem = asyncio.Semaphore(settings.llm_max_concurrency)
         self.supports_schema = settings.llm_vendor == "openai"  # tools and a fixed answer shape in the same request
-        # Models that take tools only without reasoning (OpenAI's chat endpoint): learnt from its first refusal.
-        self._tools_no_reasoning: set[str] = set()
+        # Models that take tools only without reasoning (OpenAI's chat endpoint): learnt from its first refusal, or known.
+        self._tools_no_reasoning: set[str] = {"gpt-6-luna"}
         # Parameters a model turned down once (e.g. a reasoning model that only takes the default temperature).
-        self._unsupported: dict[str, set[str]] = {}
+        self._unsupported: dict[str, set[str]] = {"gpt-6-luna": {"temperature"}}
+
+    async def _send(self, body: dict[str, Any], model: str, timeout: float, max_wait: float) -> httpx.Response:
+        """One request, and at most one more when the first was lost. Each failure has its own answer: a rate limit
+        waits as long as the provider says (or uses another key), a stall or server error is tried once more, a refused
+        setting is dropped, and anything else is raised. There is no second model."""
+        waited = again = False
+        for _ in range(4 + len(self.pool.keys)):
+            i, wait_s = self.pool.pick(model)
+            if wait_s > 0:
+                if waited or wait_s > max_wait:
+                    raise RateLimited(wait_s)
+                waited = True
+                calls.tried(wait_s * 1000, "waited for rate limit")
+                await asyncio.sleep(wait_s + 0.1)
+                continue
+            for p in self._unsupported.get(model, ()):
+                body.pop(p, None)
+            t = time.perf_counter()
+            try:
+                r = await self._client.post("/chat/completions", json=body, headers={"Authorization": f"Bearer {self.pool.keys[i]}"}, timeout=timeout)
+            except httpx.TransportError as exc:  # timeouts included
+                calls.tried((time.perf_counter() - t) * 1000, type(exc).__name__)
+                if again:
+                    raise
+                again = True
+                continue
+            calls.tried((time.perf_counter() - t) * 1000, "ok" if r.is_success else str(r.status_code))
+            if r.status_code == 429:
+                reset = _reset_seconds(r) or 10.0
+                self.pool.rest(i, reset, model)
+                log.info("llm.key_rate_limited", key=i, model=model, rest_s=round(reset, 1), others_free=self.pool.any_free(model))
+                continue
+            if r.status_code in _TRANSIENT and not again:
+                again = True
+                await asyncio.sleep(random.uniform(0.1, 0.4))  # not everyone at once
+                continue
+            if r.status_code == 400 and body.get("tools") and body.get("reasoning_effort", "none") != "none" and _TOOLS_VS_REASONING.search(r.text):
+                self._tools_no_reasoning.add(model)
+                body["reasoning_effort"] = "none"
+                log.warning("llm.tools_without_reasoning", model=model)
+                continue  # without this the agent never runs on such a model
+            if r.status_code == 400 and (p := _refused_param(r.text, body)):
+                self._unsupported.setdefault(model, set()).add(p)
+                log.info("llm.param_dropped", model=model, param=p)
+                continue
+            r.raise_for_status()
+            return r
+        raise RateLimited(self.pool.pick(model)[1])
 
     async def chat(  # type: ignore[no-untyped-def]
         self,
@@ -280,40 +314,10 @@ class OpenAICompatLLM:
         if self.settings.llm_vendor == "openai":
             body["max_completion_tokens"] = body.pop("max_tokens")  # OpenAI's newer models refuse max_tokens
         t0 = time.perf_counter()
-        attempts = 3 + len(self.pool.keys)  # one try per key, plus the usual retries (and one to drop a refused parameter)
         async with self._sem:
-            async for attempt in AsyncRetrying(
-                stop=stop_after_attempt(attempts), wait=_wait, retry=retry_if_exception(lambda e: _retryable(e, max_wait)), reraise=True
-            ):
-                with attempt:
-                    i, wait_s = self.pool.pick(model)
-                    if wait_s > 0:
-                        raise RateLimited(wait_s)
-                    for p in self._unsupported.get(model, ()):
-                        body.pop(p, None)
-                    r = await self._client.post(
-                        "/chat/completions",
-                        json=body,
-                        headers={"Authorization": f"Bearer {self.pool.keys[i]}"},
-                        timeout=timeout or self.settings.llm_timeout_s,
-                    )
-                    if r.status_code == 429:
-                        reset = _reset_seconds(r) or 10.0
-                        self.pool.rest(i, reset, model)
-                        free = self.pool.any_free(model)
-                        log.info("llm.key_rate_limited", key=i, model=model, rest_s=round(reset, 1), others_free=free)
-                        # Another key is free: switch to it at once instead of waiting.
-                        raise RateLimited(0.0 if free else reset)
-                    if r.status_code == 400 and tools and body.get("reasoning_effort", "none") != "none" and _TOOLS_VS_REASONING.search(r.text):
-                        self._tools_no_reasoning.add(model)
-                        body["reasoning_effort"] = "none"
-                        log.warning("llm.tools_without_reasoning", model=model)
-                        raise RateLimited(0.0)  # retry at once: without this the agent never runs on such a model
-                    if r.status_code == 400 and (p := _refused_param(r.text, body)):
-                        self._unsupported.setdefault(model, set()).add(p)
-                        log.info("llm.param_dropped", model=model, param=p)
-                        raise RateLimited(0.0)  # retry at once without it
-                    r.raise_for_status()
+            if (queued := (time.perf_counter() - t0) * 1000) > 50:
+                calls.tried(queued, "queued")
+            r = await self._send(body, model, timeout or self.settings.llm_timeout_s, max_wait)
         data = r.json()
         choice = data["choices"][0]
         msg = choice["message"]

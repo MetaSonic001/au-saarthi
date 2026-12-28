@@ -108,6 +108,8 @@ def _gap(
     """What stands between the loan they want and the one their income supports, and each way to close it, worked out."""
     emi = float(round(_emi_amount(wanted, rate_pct, months)))
     out: dict[str, Any] = {"wanted_loan": wanted, "wanted_emi": emi, "within_upper_limit": loan_up >= wanted}
+    if income:
+        out["all_emis_pct_of_income"] = float(round((emi + existing) / income * 100))
     if loan_up >= wanted:
         return out
     need = tidy((emi + existing) / (UPPER_SHARE / 100))

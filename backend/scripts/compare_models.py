@@ -78,7 +78,6 @@ def variant(base: Any, spec: str, fast: str | None) -> Any:
             "llm_vendor": "openai",
             "llm_provider": "openai_compat",
             "llm_model_answer": model,
-            "llm_model_fallback": model,
             "llm_model_fast": fast or model,
             "llm_reasoning_effort": effort,
         }

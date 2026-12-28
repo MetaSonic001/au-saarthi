@@ -157,6 +157,22 @@ class Interaction(Base):
     versions: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
+class RequestTrace(Base):
+    """How one question was answered: its steps, model calls and times (no text). `detail` holds prompts and passages,
+    only for a test session started in the console, and only for `trace_detail_days`."""
+
+    __tablename__ = "request_traces"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # the interaction's id
+    request_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    test: Mapped[str] = mapped_column(String(16), default="", index=True)  # the test session it was asked in
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    status: Mapped[str] = mapped_column(String(32))
+    total_ms: Mapped[float] = mapped_column(Float, default=0)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    detail: Mapped[list[Any] | None] = mapped_column(JSON)
+    score: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # the judge's marks, once scored
+
+
 class PageFeedback(Base):
     """A "wrong page" signal: from a user picking another page, or from the offline judge.
 

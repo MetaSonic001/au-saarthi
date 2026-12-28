@@ -57,7 +57,6 @@ Tester's browser / Chrome extension ──HTTPS──> CloudFront (*.cloudfront.
 SAARTHI_LLM_PROVIDER=bedrock
 SAARTHI_BEDROCK_REGION=ap-south-1
 SAARTHI_LLM_MODEL_ANSWER=openai.gpt-oss-120b-1:0
-SAARTHI_LLM_MODEL_FALLBACK=openai.gpt-oss-20b-1:0
 SAARTHI_LLM_MODEL_FAST=openai.gpt-oss-20b-1:0
 SAARTHI_ADMIN_API_KEY=<from Parameter Store>
 SAARTHI_ADMIN_USERNAME=au-admin

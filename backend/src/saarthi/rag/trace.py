@@ -1,7 +1,8 @@
-"""Per-request trace of the answer pipeline, for evaluation and debugging. Off unless a caller opens one.
+"""Per-request trace of the answer pipeline, for evaluation and debugging.
 
 The engine calls `note(stage, **data)` at each step (route, understand, retrieval, answer path, prompt, raw model
-output, verification, final answer). Outside `capture()` every call is a no-op, so production requests pay nothing.
+output, verification, final answer). Every question keeps `timeline()`: steps, times and outcomes, no text. The full
+stages (prompts, passages, model output) are kept only by an evaluation or a test session started in the console.
 
     with trace.capture() as t:
         ans = await engine.ask(req)
@@ -21,6 +22,10 @@ _CURRENT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar
 
 @contextmanager
 def capture() -> Iterator[dict[str, Any]]:
+    """The trace of what runs inside; within another capture, that one goes on."""
+    if (outer := _CURRENT.get()) is not None:
+        yield outer
+        return
     t: dict[str, Any] = {"t0": time.perf_counter(), "stages": []}
     token = _CURRENT.set(t)
     try:
@@ -38,6 +43,24 @@ def note(stage: str, **data: Any) -> None:
     if t is None:
         return
     t["stages"].append({"stage": stage, "ms": round((time.perf_counter() - t["t0"]) * 1000, 1), **data})
+
+
+_SAFE = ("path", "status", "intent", "kind", "attempt", "ok", "reason", "answered", "steps", "stage_of")
+
+
+def timeline(t: dict[str, Any]) -> list[dict[str, Any]]:
+    """The steps without a word of the question, the answer or the prompts."""
+    out = []
+    for s in t["stages"]:
+        row = {"stage": s["stage"], "ms": s["ms"], **{k: s[k] for k in _SAFE if k in s}}
+        if s["stage"] in ("retrieve", "look_for"):
+            row["passages"], row["pages"] = len(s["chunks"]), len({c["url"] for c in s["chunks"]})
+        if s["stage"] == "agent":
+            row["lookups"] = [c["tool"] + (f" ({c['error']})" if c["error"] else "") for c in s["calls"]]
+        if s.get("codes"):
+            row["checks_failed"] = s["codes"]
+        out.append(row)
+    return out
 
 
 def chunks_summary(chunks: list[Any]) -> list[dict[str, Any]]:

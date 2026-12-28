@@ -289,7 +289,7 @@ short-cuts usually remove 20–40% of LLM calls. The nightly judge on 100 answer
 | Dimension | How it scales |
 | --- | --- |
 | Traffic | API tasks are stateless (sessions, cache and rate limits live in Valkey). Autoscaling adds tasks on CPU; ALB spreads load. Most of a request's time is spent waiting on the LLM, which is async, so one task holds many conversations at once. Raise `api_max_tasks` for peaks (salary day, rate changes). |
-| LLM rate limits | Concurrency cap per task, retries with back-off, fallback model, circuit breaker → search-only mode instead of errors. Ask the provider for a quota that matches peak QPS. |
+| LLM rate limits | Concurrency cap per task, waits as long as the provider asks, one retry for a lost request, a limit of 7 calls and 20 seconds per question, circuit breaker → search-only mode instead of errors. Ask the provider for a quota that matches peak QPS. |
 | Content size | AU's site (~thousands of pages) is ~50–100k passages: a few hundred MB of vectors, so one small Qdrant task is enough. At millions of passages, enable Qdrant scalar/binary quantisation or move to a Qdrant cluster; the code doesn't change. |
 | Crawl time | Incremental: unchanged pages cost one conditional request; only changed passages are re-embedded. A full rebuild of thousands of pages fits in the nightly window on one 4 vCPU task. |
 | Database | Small tables; Postgres handles it easily. Interaction logs are purged after 30 days. |

@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Answers } from "./answers";
 import { API, type Call, call, COOKIE_SESSION, passwordLogin, signOut, ssoConfig, ssoFinish, ssoStart, useKey } from "./api";
 import { Coverage } from "./coverage";
 import { Customers } from "./customers";
@@ -18,6 +19,7 @@ const PAGES: [string, string][] = [
   ["customers", "Customers"],
   ["coverage", "What Saarthi knows"],
   ["issues", "Website issues"],
+  ["answers", "Speed and accuracy"],
   ["tests", "Tests"],
   ["settings", "Settings"],
 ];
@@ -165,6 +167,7 @@ function Admin() {
         {page === "customers" ? <Customers call={callKey} tab={at.tab} onTab={onTab} /> : null}
         {page === "coverage" ? <Coverage call={callKey} tab={at.tab} onTab={onTab} /> : null}
         {page === "issues" ? <Issues call={callKey} tab={at.tab} onTab={onTab} /> : null}
+        {page === "answers" ? <Answers call={callKey} tab={at.tab} onTab={onTab} /> : null}
         {page === "tests" ? <Tests call={callKey} suite={at.tab} open={(id) => go("tests", id)} /> : null}
         {page === "settings" ? <Settings call={callKey} tab={at.tab} onTab={onTab} /> : null}
       </main>

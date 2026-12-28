@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 LoanType = Literal["home", "personal", "car", "two_wheeler", "gold", "business", "education", "lap"]
 Topic = Literal["overview", "eligibility", "documents", "charges", "features", "limits", "how_to_apply"]
-_PRODUCT_OF = {"home": "home_loan", "personal": "personal_loan", "car": "car_loan", "two_wheeler": "two_wheeler_loan", "gold": "gold_loan",
+PRODUCT_OF = {"home": "home_loan", "personal": "personal_loan", "car": "car_loan", "two_wheeler": "two_wheeler_loan", "gold": "gold_loan",
                "business": "business_loan", "education": "education_loan", "lap": "lap"}  # fmt: skip
 
 
@@ -269,7 +269,14 @@ async def _list_products(a: ListProductsInput, ctx: ToolContext) -> ToolEvidence
         "items": items,
         "note": "Not in order of merit: compare the same points yourself. These are the main facts only. Before saying AU does not state something, look it up with product_facts.",
     }
-    if rest := [s.name for s in ranked[_ROWS:]]:
+    if left := ranked[_ROWS:]:
+        # name and yearly fee, so that a free one further down the list is not missed for a dearer one shown in full
+        rest = []
+        for sheet, facts in zip(left, await asyncio.gather(*(store.live_facts(ctx.reader, s) for s in left)), strict=True):
+            fee = next((x for x in facts if x[0].attribute == "annual_fee"), None)
+            if fee:
+                sids.append(sid := ctx.ledger.add_source(fee[1], fee[2]))
+            rest.append(f"{sheet.name}: yearly fee {fee[0].value} [{sid}]" if fee else sheet.name)
         data["also_offered"] = rest
     return ctx.ledger.add_tool(
         "list_products", args, f"{len(pool)} AU products of this kind" + (", those about the need first." if words else "."), data=data, source_ids=sids
@@ -342,7 +349,7 @@ async def _loan_rate(a: LoanRateInput, ctx: ToolContext) -> ToolEvidence:
 
 async def _published_max(ctx: ToolContext, loan_type: str) -> tuple[float, str] | None:
     """The largest amount the product's own page states ("You may apply for an amount up to ₹15,00,000")."""
-    p = catalog.get(_PRODUCT_OF[loan_type])
+    p = catalog.get(PRODUCT_OF[loan_type])
     if p is None or not p.page:
         return None
     for s, c in current_sentences(await _chunks(ctx, p.page)):

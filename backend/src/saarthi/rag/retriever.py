@@ -26,6 +26,19 @@ _BLOG_Q = re.compile(r"\b(blog|tips?|ideas?|guide|explain|why should|benefits of
 _CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", re.I)
 
 
+def _superseded(chunks: list[Chunk]) -> set[str]:
+    """Documents with a newer edition among the candidates: AU keeps an old "mitc(with-schedule-of-charges).pdf" beside
+    the current "SOC_CC-MITC(with-Schedule-of-Charges).pdf", with other fees in it."""
+    docs = {c.url: (re.sub(r"[^a-z0-9]", "", c.url.lower().rsplit("/", 1)[-1][:-4]), c.last_modified) for c in chunks if c.url.lower().endswith(".pdf")}
+    return {
+        u
+        for u, (name, at) in docs.items()
+        if len(name) >= 12
+        and at
+        and any(v != u and (name in other or other in name) and len(other) >= 12 and then and then > at for v, (other, then) in docs.items())
+    }
+
+
 def is_pdf_toc(chunk: Chunk) -> bool:
     """True when a PDF chunk looks like a table-of-contents / 'Contents' listing rather than substantive content."""
     if not chunk.url.lower().split("?")[0].endswith(".pdf"):
@@ -194,6 +207,8 @@ class Retriever:
         wants_investor = bool(_INVESTOR_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
         this_year = datetime.now(UTC).year
+        old_editions = _superseded([c for c, _ in candidates])
+        neighbours = await self._neighbour_labels([c for c, _ in candidates])
         ranked: list[RetrievedChunk] = []
         facet_of: dict[str, int] = {}
         score_for: dict[str, list[float]] = {}  # per search: how well the chunk answers that one, boosts included
@@ -232,6 +247,8 @@ class Retriever:
                 boost -= 3.0
             if "/fincare/" in chunk.url.lower():
                 boost -= 1.0  # price lists of accounts no longer sold since the merger: today's accounts answer first
+            if chunk.url in old_editions or chunk.id in neighbours:
+                boost -= 2.0
             if dated(chunk, this_year):
                 boost -= 0.5  # an old campaign / notice (newest year it mentions is 3+ years back): current pages win
             if len(scorers) > 1 and not companion and chunk.page_type != "blog" and _is_own_page(scorers[fi], chunk):
@@ -269,6 +286,19 @@ class Retriever:
             if len(out) >= k:
                 break
         return out
+
+    async def _neighbour_labels(self, chunks: list[Chunk]) -> set[str]:
+        """Passages of a category page filed under one product that has its own page. The category page runs every
+        product's short labels together, so "Low Forex Mark-Up" stood under a card that charges 3.49%."""
+        from saarthi.agent import catalog
+        from saarthi.factsheets import store
+
+        listing = {p.page for p in catalog.products() if p.page}
+        mine = [c for c in chunks if c.url in listing and "›" in (c.section or "")]
+        if not mine:
+            return set()
+        sheets = [s for s in await store.all_sheets(self.rt) if s.id != s.family]
+        return {c.id for c in mine if (s := store.named(sheets, c.section.split("›")[-1])) and s.url != c.url}
 
     def floor(self) -> float:
         """Lowest score a page may have to be shown as related (well below the answer gate, not every shared word)."""

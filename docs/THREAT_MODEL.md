@@ -47,7 +47,7 @@ and [01 · Solution architecture](diagrams/01-solution-architecture.drawio).
 | --- | --- | --- |
 | TB1 Customer → API | Questions, journey answers, clicks, feedback, voice audio | WAF managed rules + 300 req / 5 min per IP; app rate limits per session and IP (separate bucket for clicks and feedback); 1,000-character questions; 6 MB body cap; CORS allow-list; strict CSP; masking; injection classifier |
 | TB2 Admin → admin API | Config, crawls, fixes, pins, kill switch | Production: OIDC bearer token (bank SSO / Cognito, MFA, `saarthi-admin` group), RS256 + audience + issuer checks; no admin key or password. Pilot: one username + password (scrypt hash only, server-side 8 h sessions in an HttpOnly/Secure/SameSite=Strict cookie, 5 tries/min and 15-min lockout per IP, CSRF header on changes). Every sign-in and change audit-logged |
-| TB3 API → model / speech providers | Masked question, retrieved AU text, audio clip (voice only) | Masking first; no customer data beyond the masked question; timeouts, fallback model, circuit breaker, kill switch; provider region to confirm (see R2, R3) |
+| TB3 API → model / speech providers | Masked question, retrieved AU text, audio clip (voice only) | Masking first; no customer data beyond the masked question; timeouts, a budget per question, circuit breaker, kill switch; provider region to confirm (see R2, R3) |
 | TB4 AU website → index | HTML, PDFs, images (OCR) | Host allow-list; robots.txt respected; planted-instruction scan → quarantine; offer-expiry and conflict checks; retrieved text fenced as data in prompts; index versions with rollback |
 | TB5 API → stores | Masked logs, config, index | Private subnets, KMS at rest, least-privilege IAM, 30-day purge |
 | TB6 Code → production | Images, infrastructure | GitHub OIDC, pinned dependencies, Trivy config and image scans, smoke test, terraform fmt/validate |
@@ -117,7 +117,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | | Threat | Control | Evidence |
 | --- | --- | --- | --- |
 | I | Provider retains prompts / audio | Only masked text; voice can be switched off by feature flag; production target is Bedrock in ap-south-1 | COMPLIANCE.md §3 |
-| D | Provider outage or rate limit | Fallback model, timeouts, circuit breaker, "search only" degraded mode that still cites pages | RESULTS.md resilience section |
+| D | Provider outage or rate limit | Timeouts, a budget per question, circuit breaker, "search only" degraded mode that still cites pages | RESULTS.md resilience section |
 | T | Provider returns manipulated output | Same verification as for any model output | verifier tests |
 
 ### 3.7 CI/CD and supply chain (TB6)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import httpx
@@ -9,7 +10,7 @@ import pytest
 from pydantic import SecretStr
 
 from saarthi.config import Settings
-from saarthi.providers.llm import OpenAICompatLLM, reasoning_effort
+from saarthi.providers.llm import KeyPool, LLMResult, OpenAICompatLLM, RateLimited, reasoning_effort
 from saarthi.runtime import build_llm
 
 AWS = ("AWS_ACCESS_KEY_ID", "AWS_PROFILE", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_WEB_IDENTITY_TOKEN_FILE")
@@ -57,7 +58,7 @@ def test_aws_credentials_select_bedrock(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("AWS_PROFILE", "demo")
     with pytest.raises(ValueError, match="Bedrock needs model ids"):
         _s()
-    s = _s(llm_model_answer="m-a", llm_model_fallback="m-b", llm_model_fast="m-c")
+    s = _s(llm_model_answer="m-a", llm_model_fast="m-c")
     assert s.llm_vendor == "bedrock" and s.llm_provider == "bedrock"
     assert reasoning_effort("low", "m-a", "bedrock") is None
 
@@ -109,7 +110,69 @@ async def test_tools_run_without_reasoning_when_the_provider_refuses_both() -> N
     tool = [{"type": "function", "function": {"name": "x", "parameters": {"type": "object", "properties": {}}}}]
     try:
         for _ in range(2):
-            await llm.chat([{"role": "user", "content": "hi"}], model=s.llm_model_answer, tools=tool)
+            await llm.chat([{"role": "user", "content": "hi"}], model="gpt-6-sol", tools=tool)
     finally:
         await llm.aclose()
     assert [b.get("reasoning_effort") for b in bodies] == ["low", "none", "none"]
+
+
+def _scripted(monkeypatch, *replies, keys=("sk-a",)):  # type: ignore[no-untyped-def]
+    """An OpenAI client whose requests get these replies in turn; the last one repeats."""
+    s, sent = _s(openai_api_key=SecretStr("sk-a")), []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        r = replies[min(len(sent), len(replies) - 1)]
+        sent.append(req.headers["authorization"][-4:])
+        if isinstance(r, Exception):
+            raise r
+        code, headers = r
+        return httpx.Response(code, headers=headers, json={"choices": [{"message": {"content": "ok"}}], "usage": {}})
+
+    llm = OpenAICompatLLM(s)
+    llm.pool = KeyPool(list(keys))
+    llm._client = httpx.AsyncClient(base_url=s.llm_base_url, transport=httpx.MockTransport(handler))
+    return llm, sent
+
+
+OK, BUSY, STALL = (200, {}), (503, {}), httpx.ReadTimeout("slow")
+ASK = ([{"role": "user", "content": "q"}],)
+
+
+async def test_a_lost_request_is_sent_once_more(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    for first in (STALL, BUSY):
+        llm, sent = _scripted(monkeypatch, first, OK)
+        assert (await llm.chat(*ASK, model="gpt-6-luna")).text == "ok" and len(sent) == 2
+        llm, sent = _scripted(monkeypatch, first)
+        with pytest.raises(httpx.HTTPError):
+            await llm.chat(*ASK, model="gpt-6-luna")
+        assert len(sent) == 2  # never a third
+
+
+async def test_rate_limit_waits_as_told_or_uses_another_key(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    llm, sent = _scripted(monkeypatch, (429, {"retry-after": "30"}))
+    with pytest.raises(RateLimited):
+        await llm.chat(*ASK, model="m", max_wait=2)
+    assert len(sent) == 1  # 30 seconds is longer than a customer waits: no second request
+    llm, sent = _scripted(monkeypatch, (429, {"retry-after": "30"}), OK, keys=("sk-a", "sk-b"))
+    assert (await llm.chat(*ASK, model="m", max_wait=2)).text == "ok" and len(set(sent)) == 2
+
+
+async def test_one_question_has_one_budget() -> None:
+    from saarthi.ops import calls
+
+    class Slow:
+        async def chat(self, messages, **kw):  # type: ignore[no-untyped-def]
+            await asyncio.sleep(messages[0]["s"])
+            return LLMResult(text="ok", model="m")
+
+    with calls.budget(3, 2.0) as b:
+        await calls.call(Slow(), "read", [{"s": 0}], timeout=1, model="m")
+        with pytest.raises(TimeoutError):
+            await calls.call(Slow(), "agent", [{"s": 9}], timeout=9, total=0.1, model="m")
+        assert calls.allows(1) and not calls.allows(2)
+        await calls.call(Slow(), "write", [{"s": 0}], timeout=1, model="m", reason="why")
+        with pytest.raises(calls.OutOfBudget):
+            await calls.call(Slow(), "write", [{"s": 0}], timeout=1, model="m")
+    assert [(c["purpose"], c.get("error")) for c in b.calls] == [("read", None), ("agent", "TimeoutError"), ("write", None)]
+    with calls.budget(9, 1.0):
+        assert not calls.allows()  # too little time left to be worth a call

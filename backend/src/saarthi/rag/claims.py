@@ -39,7 +39,7 @@ _SUBJECTS: list[tuple[str, re.Pattern[str]]] = [
         ("locker", r"\blockers?\b|लॉकर"),
         ("debit card", r"\bdebit cards?\b(?! (?:atm |details|number|pin))|\batm cards?\b|डेबिट कार्ड|एटीएम कार्ड"),
         ("credit card", r"\bcredit cards?\b|क्रेडिट कार्ड"),
-        ("forex card", r"\bforex\b"),
+        ("forex card", r"\bforex\b(?!\s+(?:mark-?\s?up|transactions?|spends?|fees?|charges?|conversion))"),  # a card's markup is not the forex card
         ("insurance", r"\binsurance\b|बीमा"),
         ("mutual fund", r"\bmutual funds?\b|म्यूचुअल फंड"),
         ("recurring deposit", r"\brecurring deposits?\b|\brds?\b|आरडी|आवर्ती"),
@@ -139,8 +139,9 @@ def _column_names(col: str) -> set[str]:
 
 def subject(sentence: str) -> str | None:
     """What a sentence is about, read from its first words ("Demat account: zero AMC" → "demat account")."""
-    head = " ".join(re.sub(r"^[\W\d]+", "", sentence).split()[:5])
-    hits = [(m.start(), label) for label, pat in _SUBJECTS if (m := pat.search(head))]
+    words = re.sub(r"^[\W\d]+", "", sentence).split()
+    head, whole = " ".join(words[:5]), " ".join(words[:8])  # read a little past it: "Zero Forex | Markup" is no forex card
+    hits = [(m.start(), label) for label, pat in _SUBJECTS if (m := pat.search(whole)) and m.start() < len(head)]
     return min(hits)[1] if hits else None
 
 
@@ -242,7 +243,9 @@ def check_claims(
         # English claims are checked on every content word; Hindi and Hinglish claims on their Latin-script terms
         # (KYC, PAN, Aadhaar, product and feature names), which AU's English pages use too, and only when there are enough of them to judge.
         # The bank's own name ("AU Small Finance Bank's") says nothing about what a source supports.
-        terms = content_terms(claim.replace("’", "'")) - _FILLER - _BANK - names - content_terms(question)  # words that only echo the question are no claim
+        terms = (
+            content_terms(NOT_STATED.sub(" ", claim.replace("’", "'"))) - _FILLER - _BANK - names - content_terms(question)
+        )  # words that only echo the question are no claim
         terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
         if lang != "en":
             terms = {t for t in terms if len(t) >= 3}

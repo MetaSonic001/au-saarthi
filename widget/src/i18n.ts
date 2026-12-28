@@ -49,6 +49,7 @@ const S = {
   stage_searching: { en: "Searching AU's pages…", hi: "AU के पेज खोज रहा हूँ…", hinglish: "AU ke pages search kar raha hoon…" },
   readingPages: { en: "Reading these AU pages", hi: "AU के ये पेज पढ़ रहा हूँ", hinglish: "AU ke ye pages padh raha hoon" },
   stage_checking: { en: "Checking every number against the source…", hi: "हर आँकड़ा स्रोत से मिला रहा हूँ…", hinglish: "Har number source se match kar raha hoon…" },
+  stage_calculating: { en: "Working out the figures…", hi: "हिसाब लगा रहा हूँ…", hinglish: "Hisaab laga raha hoon…" },
   credWarn: {
     en: "This looks private: {what}. We'll hide it when you send, so it won't show in the chat or be stored.",
     hi: "यह निजी जानकारी लगती है: {what}। भेजते ही हम इसे छिपा देंगे। यह न चैट में दिखेगी, न सेव होगी।",
@@ -259,6 +260,12 @@ export type Key = keyof typeof S;
 
 export function t(key: Key, lang: Lang): string {
   return S[key][lang] ?? S[key].en;
+}
+
+/** Wording for a progress step. A step this version does not know (newer server) reads as "Working on it…". */
+export function stageText(stage: string, lang: Lang): string {
+  const key = `stage_${stage}`;
+  return t(key in S ? (key as Key) : "thinking", lang);
 }
 
 export const LANGS: { id: Lang; label: string }[] = [

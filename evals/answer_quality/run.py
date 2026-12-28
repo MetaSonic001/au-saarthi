@@ -342,7 +342,6 @@ async def main() -> None:
         "when": time.strftime("%Y-%m-%d %H:%M:%S"),
         "provider": rt.settings.llm_provider,
         "answer_model": rt.settings.llm_model_answer,
-        "fallback_model": rt.settings.llm_model_fallback,
         "fast_model": rt.settings.llm_model_fast,
         "index": rt.vectors.collection,
         "refs": {"savings_rows": len(refs.savings), "savings_effective": refs.savings_effective, **{k: (len(v.rows), v.effective) if v else None for k, v in refs.tables.items()}},
