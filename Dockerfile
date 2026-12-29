@@ -20,24 +20,26 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock backend/README.md ./
 RUN uv sync --frozen --no-dev --extra aws --no-install-project
-COPY backend/src ./src
-RUN uv sync --frozen --no-dev --extra aws --no-editable
-
 # Pre-download the ONNX models (multilingual-e5-large, BM25, the name and address finder; the optional cross-encoder is fetched only if enabled).
+# Before our own code is copied, so a code change does not download, push or pull these 2.5 GB again.
+COPY backend/src/saarthi/privacy/model.py /tmp/fetch_pii/pii_model.py
 ENV SAARTHI_MODEL_CACHE_DIR=/models
 RUN /app/.venv/bin/python -c "\
 from fastembed import TextEmbedding, SparseTextEmbedding; \
 TextEmbedding('intfloat/multilingual-e5-large', cache_dir='/models'); \
 SparseTextEmbedding('Qdrant/bm25', cache_dir='/models'); \
-from pathlib import Path; from saarthi.privacy.model import fetch; fetch(Path('/models/pii'))"
+import sys; sys.path.insert(0, '/tmp/fetch_pii'); \
+from pathlib import Path; from pii_model import fetch; fetch(Path('/models/pii'))"
+COPY backend/src ./src
+RUN uv sync --frozen --no-dev --extra aws --no-editable
 
 # ---------- runtime ----------
 FROM python:3.12-slim-bookworm
 RUN groupadd --system --gid 10001 saarthi && useradd --system --uid 10001 --gid saarthi --home /app saarthi \
  && apt-get update && apt-get install -y --no-install-recommends ca-certificates tini && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build --chown=saarthi:saarthi /app/.venv /app/.venv
 COPY --from=build --chown=saarthi:saarthi /models /models
+COPY --from=build --chown=saarthi:saarthi /app/.venv /app/.venv
 COPY --from=widget --chown=saarthi:saarthi /w/dist /app/widget
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \

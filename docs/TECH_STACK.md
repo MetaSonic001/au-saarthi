@@ -35,7 +35,7 @@ locked in `backend/uv.lock` and `widget/package-lock.json` at the time of writin
 | Benchmark | own runner (`saarthi eval`), LLM-as-judge, human rating sheets, `saarthi loadtest` | — | Every metric the brief lists |
 | Container | Docker multi-stage image (Python 3.12 slim, non-root, tini, models baked in) | — | Same image for API and jobs; CI builds and smoke-tests it |
 | Infrastructure | Terraform (AWS provider) for ap-south-1: VPC, ECS Fargate ARM, ALB + WAF, RDS, ElastiCache, EFS, S3, CloudFront, Cognito, Scheduler, CloudWatch, Budgets | BUSL-1.1 (Terraform CLI); MPL-2.0 (provider) | Reviewable, repeatable environments (dev/test/prod). OpenTofu (MPL-2.0) runs the same files if BUSL is a concern |
-| CI | GitHub Actions: lint, tests, bundle budget, terraform fmt/validate, image build + smoke test, Trivy, dependency audits | — | Every push |
+| CI | GitHub Actions: lint, tests, bundle budget, terraform fmt/validate, image build + smoke test, Trivy, dependency audits; search, product answers and masking with the real models; optional release to EC2 (`CI_CD.md`) | — | Every push |
 | Data sharing | `saarthi snapshot` → GitHub Releases (private) | — | Teammates skip hours of crawling, OCR and embedding |
 
 Before submission, regenerate the full dependency licence list with `uvx pip-licenses` (backend) and

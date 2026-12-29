@@ -1,3 +1,5 @@
+# Every push to main: tests → image built, started and scanned → pushed to ghcr.io → the server fetches it (docs/CI_CD.md).
+# No language-model key is used anywhere here.
 name: ci
 on:
   pull_request:
@@ -9,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop a deployment half way
 
 jobs:
   backend:
@@ -38,7 +40,43 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: { enable-cache: true }
       - name: Dependency audit
-        run: uvx pip-audit --strict --progress-spinner off -r <(uv export --frozen --no-hashes --no-dev --no-emit-project)
+        # CVE-2026-137940 (Pillow): a crash in ImageMath division, which neither we nor our packages call. No fixed release
+        # exists yet; remove the exception when Pillow publishes one. Any other flaw still fails.
+        run: uvx pip-audit --strict --progress-spinner off --ignore-vuln CVE-2026-137940 -r <(uv export --frozen --no-hashes --no-dev --no-emit-project)
+
+  # The real embedding model over AU's published data, and the real name-and-address finder.
+  models:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    env:
+      DATA_TAG: data-20261226-abdf2c80 # a data release; tests/test_with_models.py holds its figures
+      SAARTHI_DATA_DIR: ${{ github.workspace }}/ci-data
+      SAARTHI_DATABASE_URL: sqlite+aiosqlite:///${{ github.workspace }}/ci-data/saarthi.db
+      SAARTHI_MODEL_CACHE_DIR: ${{ github.workspace }}/ci-models
+      SAARTHI_PII_MODEL_DIR: ${{ github.workspace }}/ci-models/pii
+      SAARTHI_EMBED_DEVICE: cpu
+      SAARTHI_LLM_PROVIDER: fake
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true }
+      - run: uv sync --frozen
+      - uses: actions/cache@v4
+        with:
+          path: ci-models
+          key: models-${{ hashFiles('backend/src/saarthi/privacy/model.py', 'backend/src/saarthi/config.py') }}
+          restore-keys: models-
+      - run: uv run saarthi models
+      - name: AU's data
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download "$DATA_TAG" --dir ../ci-snapshot --pattern '*.manifest.json' --pattern '*-core.zip*'
+          uv run saarthi snapshot import ../ci-snapshot
+      - name: Product answers and masking
+        run: uv run pytest -q tests/test_with_models.py
+        env: { SAARTHI_MODEL_TESTS: "1" }
+      - name: Search finds the right AU page (100 questions, three languages)
+        run: uv run saarthi eval --retrieval-only --limit 100 --concurrency 3 --min-hit5 0.88
 
   widget:
     runs-on: ubuntu-latest
@@ -72,20 +110,27 @@ jobs:
         with: { scan-type: config, scan-ref: infra/terraform, severity: "CRITICAL", exit-code: "1" }
 
   image:
-    runs-on: ubuntu-24.04-arm # Fargate tasks run on Graviton (ARM64): cheaper per vCPU
-    needs: [backend, widget]
+    runs-on: ubuntu-24.04-arm # the server is Graviton (ARM64)
+    needs: [backend, widget, models]
+    permissions: { contents: read, packages: write }
+    env:
+      IMAGE: ghcr.io/metasonic001/au-saarthi
+      ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
+      - if: env.ON_MAIN == 'true'
+        uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
       - uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/arm64
           push: false
           load: true
           tags: au-saarthi:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: ${{ env.ON_MAIN == 'true' && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
       - name: Container smoke test (offline mode)
         run: |
           docker run -d --name saarthi-smoke -p 8000:8000 -e SAARTHI_LLM_PROVIDER=fake -e SAARTHI_EMBEDDER=hashing -e SAARTHI_RERANKER=none au-saarthi:ci
@@ -95,3 +140,21 @@ jobs:
       - name: Image vulnerability scan
         uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: au-saarthi:ci, severity: "CRITICAL", ignore-unfixed: true, exit-code: "1" }
+      - name: Publish the tested image
+        if: env.ON_MAIN == 'true'
+        run: |
+          docker tag au-saarthi:ci "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+
+  # Off until the repository variable DEPLOY_ENABLED is true. It only moves the name "live" to this image; the server looks
+  # for that every 5 minutes and updates itself (scripts/server_update.sh), so GitHub needs no way into the server.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    needs: image
+    environment: pilot
+    permissions: { packages: write }
+    steps:
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
+      - run: docker buildx imagetools create -t ghcr.io/metasonic001/au-saarthi:live "ghcr.io/metasonic001/au-saarthi:$GITHUB_SHA"

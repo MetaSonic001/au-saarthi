@@ -407,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--build", action="store_true", help="(re)build the dataset from captured pages first")
     e.add_argument("--retrieval-only", action="store_true", help="no LLM: retrieval relevance and gate decisions for every item")
     e.add_argument("--api", help="test a running server end to end, e.g. http://127.0.0.1:8000")
+    e.add_argument("--min-hit5", type=float, help="fail when the right page is in the first five results less often than this, e.g. 0.88")
     e.add_argument("--category", help="comma-separated categories")
     e.add_argument("--lang", help="comma-separated: en,hi,hinglish")
     e.add_argument("--gap", type=float, default=0.0, help="seconds between questions (free-tier LLM rate limits)")
