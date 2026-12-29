@@ -118,16 +118,15 @@ Sign-in: local key for development; in AWS, the bank's SSO (Cognito, MFA require
 and only members of the `saarthi-admin` group can use the admin API.
 
 ### 3.5 Quality: tests, benchmark and the judge
-- **111 backend tests + 7 widget tests**, all offline (fake LLM, hashing embedder), run in CI on every change.
-- **Benchmark**: 316 questions (172 English, 84 Hinglish, 60 Hindi) covering rates, limits, eligibility,
+- **1,761 backend tests + 508 widget tests** (30 December 2026), offline (fake LLM, hashing embedder), run in CI on every change. Another 20 use
+  the real search and privacy models.
+- **Benchmark**: 327 questions (183 English, 83 Hinglish, 61 Hindi) covering rates, limits, eligibility,
   products, processes, comparisons, follow-ups, typos, out-of-scope, secure-channel, attacks and credential
   bait. Many are generated from AU's real rate tables, so the right answer is known.
-  - Production query path, retrieval only, all 316 items: the right page is in the top 5 for **97.4%** of
-    answerable questions (Hindi 98%, Hinglish 99%, English 96%); **93%** get the right outcome
-    (answer / not found / redirect / refuse); **0** leaks.
-  - Full answer runs need an LLM. On the Groq free tier (about 2 answers a minute) only small spot checks were
-    run, and all were correct, including the 7.50% vs 7.60% table-row case. Run the full set once a paid key is
-    available: `saarthi eval --api http://… --judge`.
+  - Search only, 29 December: the right page was found for **271 of 277** questions (97.8%).
+  - Full answers with `gpt-6-luna`, 29 December: **322 of 327** right, 3 partly right, 2 wrong, after a reading of every failure.
+- **387 everyday questions on a laptop and on the live site**, 30 December: 322 right, 48 partly and 17 wrong on the laptop; 265, 44 and
+  24 of the 333 asked on the live site. The causes are in [RESULTS.md](RESULTS.md).
 - **LLM as judge (offline only)**: a different model family from the answer model scores answers for
   groundedness, right page and completeness. It runs nightly on a sample, and on demand from the admin panel.
   Low scores become fix suggestions. It never sits in the live answer path (no extra latency or cost per
@@ -153,8 +152,7 @@ blocks unknown bots, and that's respected). In production, AU allow-lists the cr
 The nightly job keeps it current: new pages are added, changed pages re-indexed (including a single changed cell
 in a rate table), removed pages retired, and cached answers retired when anything changes.
 
-**Today's local index has 3,721 pages** (product pages, ~1,900 blog posts and 555+ PDFs; 43,692 passages), out of
-3,922 URLs found in AU's sitemaps. AU's CDN blocks automated fetching from unknown machines, so pages were captured
+**The data of 26 December 2026 has 3,734 pages ready to answer from** (47,092 passages), out of 4,088 addresses known. AU's CDN blocks automated fetching from unknown machines, so pages were captured
 slowly and politely, stopping on any challenge. Measured results and the requirement-by-requirement status are in
 [RESULTS.md](RESULTS.md). To widen coverage or keep it fresh:
 1. **Production (the real answer):** AU allow-lists the crawler's fixed egress IPs (Terraform output
@@ -184,9 +182,9 @@ cd widget; npm ci; npm run build; npm run build:extension  # widget, admin conso
 uv run saarthi crawl --no-fetch                              # re-process stored pages
 uv run saarthi eval --retrieval-only                         # benchmark, no LLM needed
 uv run saarthi judge --sample 20                             # judge recent answers (server must be stopped locally)
-uv run pytest -q                                             # 111 tests, offline
+uv run pytest -q                                             # 1,761 tests, offline
 ```
-Local = one process: SQLite, embedded Qdrant (on disk), in-memory cache, Groq for the LLM, CPU embeddings.
+Local = one process: SQLite, embedded Qdrant (on disk), in-memory cache, the OpenAI API for the LLM, CPU embeddings.
 Docker Compose runs the production-like stack (Postgres, Qdrant server, Valkey) on one machine.
 
 ---
@@ -201,7 +199,7 @@ Docker Compose runs the production-like stack (Postgres, Qdrant server, Valkey) 
                                                     │      │        │        │
                                    Qdrant (ECS + EFS) RDS Postgres  Valkey   S3 raw pages
                                                     │
-                      LLM: GPT Luna (OpenAI-compatible) or Bedrock, key in Secrets Manager
+                      LLM: gpt-6-luna (OpenAI API) or Bedrock, key in Secrets Manager
  EventBridge Scheduler ─► ECS tasks: nightly crawl 02:00, judge 04:30, log purge 05:00 (IST)
  CloudWatch: logs, dashboard, alarms (5xx, latency, no healthy task, crawl failed/missed) → SNS email; Budget alerts
 ```
@@ -210,7 +208,7 @@ Everything stays in ap-south-1 (India), except CloudFront's global edge cache fo
 ### 6.2 Step-by-step plan
 1. **Prerequisites (once):** AWS account and region ap-south-1; an S3 bucket for Terraform state; domain names
    (`saarthi-api.au.bank.in`, `saarthi-cdn.au.bank.in`) with ACM certificates (API in ap-south-1, CDN in
-   us-east-1); a GitHub OIDC deploy role; the GPT Luna API key.
+   us-east-1); a GitHub OIDC deploy role; the OpenAI API key.
 2. **Dev environment:** run the `deploy` workflow with `env=dev`. It builds the ARM image, pushes it to ECR with
    the commit SHA as tag, runs `terraform apply`, and publishes the widget to S3/CloudFront.
 3. **Secrets:** `aws secretsmanager put-secret-value --secret-id <llm_secret_arn> --secret-string <key>`
@@ -244,7 +242,7 @@ Everything stays in ap-south-1 (India), except CloudFront's global edge cache fo
 ## 7. What it costs (estimates)
 
 These are **planning estimates at public on-demand list prices** for ap-south-1, rounded. Confirm them with the
-AWS Pricing Calculator before budgeting. The LLM line uses the placeholder GPT Luna price in `config.py`;
+AWS Pricing Calculator before budgeting. The LLM line uses the `gpt-6-luna` price in `config.py`;
 replace it with AU's contracted rate.
 
 ### 7.1 Infrastructure per month
@@ -269,7 +267,8 @@ can go well under $150 a month.
 ### 7.2 Per question (variable)
 | Part | Cost |
 | --- | --- |
-| Answer step (~3,500 prompt + ~400 output tokens) | ~$0.0005–0.0009 (measured on Groq gpt-oss-120b: $0.0003–0.0008) |
+| Answer written by `gpt-6-luna` | plan with ~$0.001 (measured 30 December: $0.0005 on average, with test questions close together) |
+| Plain rates and simple sums from AU's tables | **no LLM call** |
 | Embeddings, search, re-scoring, verification | $0 extra (CPU already paid for) |
 | Router-handled questions (lost card, attacks, out-of-scope), "not found" gate, cache hits | **no LLM call** |
 | Voice question (Whisper, ~15 s of audio) | ~$0.0002 |
@@ -285,7 +284,7 @@ short-cuts usually remove 20–40% of LLM calls. The nightly judge on 100 answer
 | Dimension | How it scales |
 | --- | --- |
 | Traffic | API tasks are stateless (sessions, cache and rate limits live in Valkey). Autoscaling adds tasks on CPU; ALB spreads load. Most of a request's time is spent waiting on the LLM, which is async, so one task holds many conversations at once. Raise `api_max_tasks` for peaks (salary day, rate changes). |
-| LLM rate limits | Concurrency cap per task, waits as long as the provider asks, one retry for a lost request, a limit of 7 calls and 20 seconds per question, circuit breaker → search-only mode instead of errors. Ask the provider for a quota that matches peak QPS. |
+| LLM rate limits | Concurrency cap per task, waits as long as the provider asks, one retry for a lost request, a limit of 3 calls and 20 seconds per question, circuit breaker → search-only mode instead of errors. Ask the provider for a quota that matches peak QPS. **Known fault (30 December):** when the quota runs out, the customer is told the answer could not be found. |
 | Content size | AU's site (~thousands of pages) is ~50–100k passages: a few hundred MB of vectors, so one small Qdrant task is enough. At millions of passages, enable Qdrant scalar/binary quantisation or move to a Qdrant cluster; the code doesn't change. |
 | Crawl time | Incremental: unchanged pages cost one conditional request; only changed passages are re-embedded. A full rebuild of thousands of pages fits in the nightly window on one 4 vCPU task. |
 | Database | Small tables; Postgres handles it easily. Interaction logs are purged after 30 days. |
@@ -293,7 +292,7 @@ short-cuts usually remove 20–40% of LLM calls. The nightly judge on 100 answer
 
 ### Speed: what's already done and what's next
 Already done: CPU ONNX models loaded once; hybrid search in one round trip; answer cache; router and gate skip
-the LLM where possible; small prompts (top passages only); Groq/GPT Luna "low reasoning" mode; streaming progress.
+the LLM where possible; small prompts (top passages only); "low reasoning" mode; each sentence shown as soon as it is checked.
 Next, in order of payoff:
 1. **Semantic cache**: reuse a verified answer for a paraphrase ("FD rate for seniors 2 yrs" ≈ "senior citizen
    2-year FD interest"), keyed on the index revision so it can never serve an old rate. Saves 20–40% of LLM calls.
@@ -345,9 +344,8 @@ See [RESULTS.md](RESULTS.md) §5 for the current list. In short:
 - Human evaluation ratings still need reviewers (the rating sheet is generated by every benchmark run).
 - The pilot is live on one server on AWS behind CloudFront. The larger design (separate test and production copies, spare
   servers) is written in Terraform and validated in CI, but has not been applied.
-- The free LLM tier caps tokens per minute and per day: the full benchmark and an LLM-backed load test need the
-  production quota.
+- The OpenAI account's limit is reached with about six chats at once: real traffic and an LLM-backed load test need a higher one.
 - Crawling needs AU's CDN to allow-list the crawler; about 80 scanned PDFs still wait for OCR (Hindi OCR is fair).
 - One JavaScript-only page indexes empty; one poster-style PDF loses which variant a figure belongs to.
-- GPT Luna's real model name and price must be filled in (`SAARTHI_LLM_MODEL_ANSWER`, `llm_prices`).
+- The Terraform defaults still name old models (`gpt-luna`, `gpt-luna-mini` in `infra/terraform/variables.tf`): set `gpt-6-luna` before applying.
 - The extension demo needs Chrome/Edge with Developer mode; it is not for customers.

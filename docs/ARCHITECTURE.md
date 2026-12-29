@@ -15,8 +15,8 @@ source sentence on the page, and ends with an approved official next step. It ne
 
 | Port | Local (dev) | AWS ap-south-1 (prod) |
 | --- | --- | --- |
-| LLM | GroqCloud (OpenAI-compatible) | GPT Luna (OpenAI API) or Bedrock (Converse) |
-| Speech-to-text | Groq `whisper-large-v3` | OpenAI / Groq / any OpenAI-compatible audio endpoint |
+| LLM | OpenAI API (`gpt-6-luna`) | OpenAI API or Bedrock (Converse) |
+| Speech-to-text | Groq `whisper-large-v3-turbo` | OpenAI / Groq / any OpenAI-compatible audio endpoint |
 | Embeddings (dense) | fastembed `intfloat/multilingual-e5-large` (ONNX, CPU) | same, in the container (no GPU) |
 | Sparse | fastembed `Qdrant/bm25` | same |
 | Reranker | fastembed `BAAI/bge-reranker-v2-m3-int8` (CPU) | same |

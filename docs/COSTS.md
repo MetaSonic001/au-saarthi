@@ -1,11 +1,16 @@
 # Cost per interaction: measured tokens × published prices
 
-No paid model was used for testing, so these costs are **measured token usage × each provider's published price**.
+Sections 1 onwards were written before a paid model was used, so their costs are **measured token usage × each provider's published price**.
 Prices change often: re-check the provider pages below before quoting a number, and re-run
 `saarthi eval --api … --judge` on the sandbox model to replace estimates with measurements (the API logs
 `cost_usd` and `tokens` for every answer).
 
 ## 0. The current build
+
+**Measured on 30 December 2026** (one answer flow, `gpt-6-luna`, 458 answers written by the model on a laptop): **$0.0005 an answer on average**,
+$0.0016 at most. Typical wait 2.8 s, 95% within 5.3 s; on the live site 3.3 s and 8.1 s. Test questions follow each other closely, so the
+provider's discount for repeated input applied more often than it will with customers: **plan with about $0.001**, or $100 for 100,000 answers.
+Plain rates and simple sums come from AU's tables and cost nothing. The rows below are from the flow before it.
 
 The advisor reads fact sheets and more of AU's own text, and can use tools, so an answer now takes more input than the first
 version did (sections 1 to 3 below, kept for the record). Averages over test answers in English, Hindi, Hinglish, Marathi and Tamil:

@@ -28,7 +28,7 @@ locked in `backend/uv.lock` and `widget/package-lock.json` at the time of writin
 | Resilience | One retry for a lost request, a call and time budget per question, circuit breaker → search-only mode | Own code | Graceful failure when the LLM is slow or rate-limited |
 | Logging / metrics | structlog (JSON), Prometheus client (`/metrics`), CloudWatch on AWS | MIT-Apache / Apache-2.0 | Cost and latency per answer, alarms |
 | Admin auth | Admin API key (local); Cognito JWT with MFA (AWS) via PyJWT | MIT | SSO for AU staff in production |
-| Widget | **Preact** 10 web component in a Shadow DOM, built with **Vite** 7 and **TypeScript** 5.9; ~26 KB gzip, loader 0.6 KB | MIT / MIT / Apache-2.0 | Tiny, framework-agnostic, AU's CSS can't leak in; script tag or npm |
+| Widget | **Preact** 10 web component in a Shadow DOM, built with **Vite** 7 and **TypeScript** 5.9; ~60 KB gzip, loader 0.6 KB | MIT / MIT / Apache-2.0 | Tiny, framework-agnostic, AU's CSS can't leak in; script tag or npm |
 | Demo extension | Chrome/Edge Manifest V3 extension (content script + background worker) | — | Shows the real widget on www.au.bank.in without changing AU's site |
 | Browser capture | Playwright 1.66 driving installed Chrome (optional) | Apache-2.0 | Polite capture where the CDN blocks plain HTTP clients |
 | Tests | pytest (offline: fake LLM + hashing embedder), Vitest + happy-dom, ruff | MIT | Whole suite runs offline in CI |
@@ -36,7 +36,7 @@ locked in `backend/uv.lock` and `widget/package-lock.json` at the time of writin
 | Container | Docker multi-stage image (Python 3.12 slim, non-root, tini, models baked in) | — | Same image for API and jobs; CI builds and smoke-tests it |
 | Infrastructure | Terraform (AWS provider) for ap-south-1: VPC, ECS Fargate ARM, ALB + WAF, RDS, ElastiCache, EFS, S3, CloudFront, Cognito, Scheduler, CloudWatch, Budgets | BUSL-1.1 (Terraform CLI); MPL-2.0 (provider) | Reviewable, repeatable environments (dev/test/prod). OpenTofu (MPL-2.0) runs the same files if BUSL is a concern |
 | CI | GitHub Actions: lint, tests, bundle budget, terraform fmt/validate, image build + smoke test, Trivy, dependency audits; search, product answers and masking with the real models; optional release to EC2 (`CI_CD.md`) | — | Every push |
-| Data sharing | `saarthi snapshot` → GitHub Releases (private) | — | Teammates skip hours of crawling, OCR and embedding |
+| Data sharing | `saarthi snapshot` → GitHub Releases | — | Teammates skip hours of crawling, OCR and embedding |
 
 Before submission, regenerate the full dependency licence list with `uvx pip-licenses` (backend) and
 `npx license-checker --summary` (widget) and attach it; the table above covers the direct dependencies.
@@ -51,12 +51,12 @@ Every external dependency sits behind a small interface chosen by configuration,
 | Vectors | Qdrant embedded (`backend/var/qdrant`) + in-memory numpy/scipy mirror for speed | Qdrant server task + EFS |
 | Cache / sessions | in-process | ElastiCache Serverless (Valkey) |
 | Raw pages / PDFs | `backend/var/raw` | S3 (versioned) |
-| LLM | Groq | ChatGPT API or Bedrock |
+| LLM | ChatGPT API (`gpt-6-luna`) | ChatGPT API or Bedrock |
 | Models | ONNX on CPU or CUDA GPU | ONNX on CPU (Graviton), baked into the image |
 
 ## 3. Why SQLite and Qdrant, and not Postgres + pgvector?
 
-**Where things live today.** The 43,680 chunks (passages) and their vectors are in Qdrant: one collection per index
+**Where things live today.** The 47,092 chunks (passages, 26 December data) and their vectors are in Qdrant: one collection per index
 version (`saarthi_v5` is live), each point holding the 1024-d e5 vector, the BM25 sparse vector and the chunk text
 and metadata (URL, title, sentence ids, page type). Everything else (pages, facts, conflicts, config and index
 versions, masked logs) is relational, in SQLite locally and PostgreSQL on AWS.
@@ -84,7 +84,7 @@ isn't needed for the competition.
 
 | Service | Used for | Data sent |
 | --- | --- | --- |
-| Groq (dev) / ChatGPT API or Amazon Bedrock (sandbox) | Understanding, answers, judge, speech to text | Masked question, recent turns, retrieved AU passages. Never credentials (masked before sending) |
+| ChatGPT API (today) or Amazon Bedrock; Groq for speech to text | Understanding, answers, judge, speech to text | Masked question, recent turns, retrieved AU passages. Never credentials (masked before sending) |
 | AU Bank public website and sitemap | Content source (authorised public URLs only) | Polite HTTP requests with an identifying user agent |
-| GitHub | Code, CI, private data-snapshot releases | Code and AU public-page snapshots (repo is private) |
+| GitHub | Code, CI, data-snapshot releases | Code and AU public-page snapshots (the repository was public when checked on 30 December 2026) |
 | Hugging Face (first run only) | Downloads the ONNX models | None |

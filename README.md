@@ -11,8 +11,8 @@ with the website.
 Broad rate questions ("What are the FD interest rates?") are answered straight from AU's rate tables: highest and
 lowest rate for regular customers and senior citizens, a small table of common tenures and the key terms, every
 figure cited. Answers lead with a one-line answer and short bullets, then two buttons (e.g. "Open an FD online" and
-"FD calculator") and a one-line Sources strip. Nothing about a conversation is stored in the browser; only a
-per-tab session id.
+"FD calculator") and a one-line Sources strip. The browser keeps the masked chat
+only until the last AU tab closes, and for 4 hours at most.
 
 **Live pilot (AWS ap-south-1, behind CloudFront):** demo page https://d2qj2mhcqwtupj.cloudfront.net/static/demo.html ·
 admin console https://d2qj2mhcqwtupj.cloudfront.net/static/admin.html (pilot username and password, shared with AU
@@ -24,7 +24,7 @@ plan, costs, scale and next ideas.
 | Folder | What's inside |
 | --- | --- |
 | `backend/` | Python 3.12 API (FastAPI), crawler/indexer, answer engine, admin API, evals, judge. CLI: `saarthi`. |
-| `widget/` | Embeddable widget (Preact, Shadow DOM, ~36 KB gzip), loader (~0.6 KB), admin console, demo page. |
+| `widget/` | Embeddable widget (Preact, Shadow DOM, ~60 KB gzip), loader (~0.6 KB), admin console, demo page. |
 | `extension/` | Local Chrome/Edge extension to demo the real widget on www.au.bank.in (your browser only). |
 | `infra/terraform/` | AWS ap-south-1: VPC, ECS Fargate (ARM), ALB + WAF, RDS, Valkey, S3, EFS, CloudFront, Cognito, schedulers, alarms, budget. |
 | `evals/` | Benchmark set (327 questions, en / hi / hinglish), conversion set (101 + 32 held out), language parity pilot. |
@@ -39,7 +39,7 @@ Crawling, OCR and embedding the site took many hours. The result is shared as a 
 repository's [Releases page](../../releases) (tags starting `data-`), so you only download it.
 
 Prerequisites: Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22, Git, and the
-[GitHub CLI](https://cli.github.com) signed in once with `gh auth login` (the repository is private).
+[GitHub CLI](https://cli.github.com) signed in once with `gh auth login` (needed to fetch the data snapshots).
 
 ```powershell
 git clone https://github.com/MetaSonic001/au-saarthi.git
@@ -62,13 +62,14 @@ production the console signs in through the bank's single sign-on instead (OIDC 
 `SAARTHI_ADMIN_OIDC_ISSUER` / `SAARTHI_ADMIN_OIDC_AUDIENCE`; the console shows a "Sign in with bank SSO" button). Tabs: overview and crawl status, content radar (conflicts, stale pages), changes,
 fixes queue, quality and funnel (claim-check pass rate, judge score, latency, top and unanswered questions, product
 interest, hand-offs, calculators, button clicks), config versions and audit log.
-The first start downloads the embedding model once (~2 GB), then answers in about a second.
+The first start downloads the embedding model once (~2 GB), then a typical answer takes about 3 seconds.
 Build the front end with `cd widget; npm ci; npm run build; npm run build:extension`.
 
 **LLM provider.** Add one key to `backend\.env` and the provider, its URL, models and settings follow from it:
-`SAARTHI_GROQ_API_KEY` (development), `SAARTHI_OPENAI_API_KEY` (ChatGPT API), AWS credentials for Bedrock, or any
+`SAARTHI_OPENAI_API_KEY` (what we run and measure with: `gpt-6-luna`), `SAARTHI_GROQ_API_KEY`, AWS credentials for Bedrock, or any
 OpenAI-compatible endpoint (`SAARTHI_LLM_BASE_URL` + `SAARTHI_LLM_API_KEY`). Settings you set yourself still win.
-Groq's free tier is one shared limit per account: pace benchmarks to it (`saarthi eval --gap`) or use a paid tier.
+Every provider has a limit per minute, shared by everyone on the account. Six chats at once were enough to reach ours on 30 December: pace
+test runs (`saarthi eval --gap`) and ask for a higher limit before real traffic.
 
 No `gh`? Download the `*.manifest.json` and `*-core.zip*` files of the newest `data-…` release from the
 Releases page into one folder, then run `uv run saarthi snapshot import <that folder>`.
@@ -87,7 +88,8 @@ Releases page into one folder, then run `uv run saarthi snapshot import <that fo
   instead), checks every checksum, and refuses a snapshot made with a different embedding model. Stop the API before
   importing.
 * Keys stay out of git and out of snapshots: each person keeps their own `backend\.env`.
-* The data is AU's website content: keep the repository and its releases private.
+* The data is AU's website content. **The repository was public when checked on 30 December 2026**, so its releases can be downloaded by anyone:
+  decide with AU whether that is acceptable, or make it private.
 
 ## Keeping code and data up to date (maintainer)
 
@@ -125,7 +127,9 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 ## Tests and benchmark
 
 Tests: `cd backend; uv run pytest -q` (offline) · `cd widget; npm test`.
-Test 1 results: 327-question benchmark routing 0.945, hit@5 0.957, answer-decision F1 0.966;
+Latest run (30 December 2026, `gpt-6-luna`): the same 387 questions on a laptop (322 right, 48 partly, 17 wrong) and on the live
+site (265, 44, 24 of 333 asked). Every answer: `susan/11_LAPTOP_AND_LIVE_RESULTS.html`.
+Test 1 results (older build): 327-question benchmark routing 0.945, hit@5 0.957, answer-decision F1 0.966;
 broad rate questions 10/10. Details: [docs/RESULTS.md](docs/RESULTS.md).
 Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).
 **Every test in one place:** the console's Tests page (`/admin`, then Tests) lists each set, what it checks, its files and every
