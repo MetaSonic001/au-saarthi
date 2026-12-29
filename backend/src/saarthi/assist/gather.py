@@ -446,6 +446,28 @@ async def _fuel_caps(shelf: Shelf, sheets: list[Sheet], figures: dict[tuple[str,
     return "\n".join(f"fuel surcharge waived, highest first, {label}: " + "; ".join(f"₹{c:g}: {n}" for c, _, n in cs) for label, cs in groups if cs)
 
 
+_DETAIL = r"(address|mobile number|phone number|mobile|phone|e-?mail(?: id)?|nominee|signature)"
+_CHANGE = re.compile(rf"\b(?:change|update|correct)\b.{{0,25}}?\b{_DETAIL}\b|\b{_DETAIL}\b.{{0,25}}?\b(?:change|update|correct)\b", re.I)
+
+
+def _way_to_change(english: str) -> str:
+    """What to look up when they want a detail of theirs changed: the way AU does it, without the new value ("... to Andheri, Mumbai")."""
+    m = _CHANGE.search(english)
+    return f"How to update your {(m[1] or m[2]).lower()} with AU Small Finance Bank" if m else ""
+
+
+_QUESTION = re.compile(
+    r"[?？]|\b(?:how|what|why|when|where|which|who|can i|do i|is|are|does|will|charges?|fees?|documents?|days?|kya|kaise|kab|kitn\w*|kyu\w*)\b"
+    r"|क्या|कैसे|कब|कितन|क्यों",
+    re.I,
+)
+
+
+def change_asked(q: Query) -> str:
+    """ "Change my address to ...", told to this chat as if it could: the same as asking how, or "" when it is no such request."""
+    return f"{how}?".replace("How to update your", "How do I update my") if (how := _way_to_change(q.english)) and not _QUESTION.search(q.question) else ""
+
+
 async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dict[str, Any], context_k: int) -> Evidence:
     ledger = EvidenceLedger()
     text = f"{q.english} {q.question}"
@@ -462,10 +484,11 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
         extra += [str(c["search"]) for c in cfg.get("companion_searches", []) if c.get("id") == "account_under_18"]
     fc = facets(q.question) or facets(q.english) or ([q.english, *dict.fromkeys(extra)] if extra else [])
     queries = [q.english] if q.english.lower() == q.question.lower() else [q.english, q.question]
+    how = _way_to_change(q.english)
     pages: list[dict[str, Any]] = []
     k = 3 if members else context_k + (2 if fc else 0)
     chunks, own, exact_product = await asyncio.gather(
-        retriever.search(queries, q.english, k=k, pages_out=pages, facets=fc),
+        retriever.search([*queries, *([how] if how else [])], how or q.english, k=k, pages_out=pages, facets=fc),
         named_pages.own_passages(shelf.rt, reader, q.english, facets(q.question) or facets(q.english)),
         _of_that_product(q, retriever),
     )
@@ -474,6 +497,10 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
         top, had = max((c.score for c in chunks), default=0.0), {c.id for c in own}
         best = max([retriever.gate, *(c.rerank_score or -99 for c in chunks)])
         chunks = [*(RetrievedChunk(chunk=c, score=top, rerank_score=best) for c in own), *(c for c in chunks if c.chunk.id not in had)]
+    if not members and (more := await named_pages.missing_product(shelf.rt, reader, q.english, [c.chunk for c in chunks])):
+        top, best = max((c.score for c in chunks), default=0.0), max([retriever.gate, *(c.rerank_score or -99 for c in chunks)])
+        had = {c.id for c in more}
+        chunks = [*(RetrievedChunk(chunk=c, score=top, rerank_score=best) for c in more), *(c for c in chunks if c.chunk.id not in had)]
     unknown = await named_pages.unknown(shelf.rt, q.english, [c.chunk for c in chunks])
 
     rulings = shelf.rulings({s.id for s in products})

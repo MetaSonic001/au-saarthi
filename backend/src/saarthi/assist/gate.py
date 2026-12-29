@@ -115,6 +115,8 @@ _OWN_RATE = {
     "hi": "इसके लिए AU की अपनी दर {own} है, {said} नहीं, और उस पर **{v}** मिलेंगे।",
     "hinglish": "Iske liye AU ka apna rate {own} hai, {said} nahi, aur us par **{v}** milenge.",
 }
+_ANY_BANK = re.compile(r"\b(?:your|most|many|some|several|other|the) banks?(?:'s|’s)?\b", re.I)
+_AU_SERVICE_ASKED = re.compile(r"\b(?:change|update|correct)\b.{0,20}\bmy\b", re.I)
 _WARNING = re.compile(r"\W*(?:never|don['’]t|do not)\s+(?:share|tell|give|enter)\b[^.]*\b(?:otp|pin|cvv|password)s?\b[^.;]*\.?$", re.I)
 GUARDIAN = re.compile(r"\bparents?\b|\bguardians?\b|माता|पिता|अभिभावक|mata-?\s?pita", re.I)
 # "After that, ₹23 each" means nothing once the sentence with the free number is left out
@@ -399,6 +401,7 @@ class Gate:
             *self._comparison(text),
             *self._contradiction(text),
             *self._not_aus_rate(text),
+            *self._banks_in_general(text),
         ]
 
     def _own_rate_first(self, text: str) -> str:
@@ -438,6 +441,17 @@ class Gate:
             if backed:
                 out.append("this rate is an example in an article, not AU's rate: take the rate from AU's rate table or a calculation, or leave it out")
         return out
+
+    def _banks_in_general(self, text: str) -> list[str]:
+        """An article's "most banks accept ..." or "your bank's app" is no statement about AU."""
+        plain = CITE_ANY.sub(" ", text)
+        ids = [s for s in CITE_S.findall(text) if s in self.ledger.sid_map]
+        if CITE_T.search(text) or not ids or not (re.search(r"\bAU\b", plain) or _AU_SERVICE_ASKED.search(self.ctx.question)):
+            return []
+        said = [(str(self.ledger.sid_map[s]["text"]), source_kind(self.ledger.sid_map[s]["chunk"].url)) for s in ids]
+        if all(kind == "blog" and _ANY_BANK.search(t) and not re.search(r"\bAU\b", t) for t, kind in said):
+            return ["the source speaks of banks in general, not of AU: use what the EVIDENCE says AU does, or leave it out"]
+        return []
 
     def _worked_out(self, text: str) -> dict[str, set[float]]:
         """The figures each calculation gives, and how much more one gives than another of the same kind."""
@@ -784,6 +798,7 @@ class Gate:
             shown = [f"[{self._order.setdefault(i, len(self._order) + 1)}]" for i in list(dict.fromkeys(ids))[:MAX_IDS]]
             return "".join(shown) + (" " if m[0].endswith(" ") else "")
 
+        text = re.sub(r"\s*\(?\bids?:\s*[ST]\d+\b\)?", "", text)  # an id written out as words
         text = re.sub(r"(?:\[[ST]\d+\][ \t]*)+", numbers, text)
         return re.sub(r"[ \t]+([.,;:।])", r"\1", tidy(text))
 

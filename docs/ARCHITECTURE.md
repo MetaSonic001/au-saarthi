@@ -60,6 +60,9 @@ question → guard: size and rate limits, credential mask, kill switch, attacks
 
 - **Reading the question** never changes what was meant. Spelling correction leaves every word AU itself writes alone (`data/known_words.txt`),
   and a product name in Hindi letters is matched by its sound to AU's own name.
+- **"How do I ...?"** is answered from guides and support pages before legal terms, and from what AU does, never from what "most banks" do.
+  A change they ask for (address, mobile number, nominee) gets both: that the chat cannot make it, and AU's own way to.
+- **A kind of product with pages of its own** always has one of them in the evidence, even when AU publishes little (education loan: only its charges).
 - **Tools follow every product named** (`agent/router.py`): "TDS" or "charges" beside "FD" adds to the deposit calculators, never replaces them.
 - **Whose rate it is** (`agent/tools.py`, `gate.py`): AU's rate comes from its rate table, chosen by code. A rate the customer named is worked out
   only beside AU's own. A rate from a worked example in a blog article is never given as AU's.

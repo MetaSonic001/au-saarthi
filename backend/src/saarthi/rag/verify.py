@@ -86,6 +86,7 @@ _NOT_A_TYPE = set(
     "minimum maximum max min top-up topup up pay repay close closing foreclose prepay outstanding current my-own "
     "lakh lakhs lac lacs crore crores cr thousand rs inr rupee rupees "
     # words that ask about loans in general, never name a loan type: "types of loans", "need a loan", "all loans"
+    "give gives get offer offers provide provides take apply avail his her their him them "
     "types type kinds kind different various all other need want looking some "
     # joining words, English and Hinglish: "home or personal loan", "FD pe loan"
     "there here any available published kitna kitni kitne kaun kaunsa konsa kaise chahiye milta milega leni itna yeh ye bada or and vs versus against aur ya pe par mein me se lena leke".split()

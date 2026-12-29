@@ -336,7 +336,10 @@ async def _loan_rate(a: LoanRateInput, ctx: ToolContext) -> ToolEvidence:
     got = await _roi(ctx, a.loan_type)
     if got is None:
         return ctx.ledger.add_tool(
-            "loan_rate", a.model_dump(), f"AU does not publish a rate range for {a.loan_type} loans; it is set on application.", data={"published": False}
+            "loan_rate",
+            a.model_dump(),
+            f'AU\'s table of rates charged last quarter has no row for {a.loan_type} loans. If its schedule of charges in the EVIDENCE has a rate ("up to ..."), give that one.',
+            data={"published": False},
         )
     row, period, sid = got
     data = {

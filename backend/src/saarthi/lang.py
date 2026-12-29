@@ -79,9 +79,14 @@ def _plain_hindi(word: str) -> str:
     return unicodedata.normalize("NFD", word).replace("\u093c", "")
 
 
+# पता is an address, but "पता नहीं" and "pata karna hai" are about knowing
+_TO_KNOW = re.compile(r"(?:पता|\bpata)\s+(?:नहीं|है|कर|चल|लग|nahi|nahin|hai|kar|chal|lag)\S*", re.I)
+
+
 def hinglish_to_english(text: str) -> str:
     """Rule-based gloss of Hinglish words into English search terms (used offline and as a second query)."""
     lex = _lexicon()
+    text = _TO_KNOW.sub(" ", text)
     # Devanagari words as whole runs (vowel signs are not \w, so \w+ would cut words apart)
     words = re.findall(r"[\u0900-\u0963\u0966-\u097F]+|\w+|[^\w\u0900-\u0963\u0966-\u097F]+", text)
     out = []

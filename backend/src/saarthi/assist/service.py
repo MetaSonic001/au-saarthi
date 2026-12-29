@@ -362,9 +362,11 @@ class Assistant:
             else "",
             f"WRITE THE ANSWER IN {q.reply_in.upper()}." if q.reply_in else "",
         ]
-        msgs = prompt.messages(question=q.question, lang=lang.value, evidence=ev.text, history=turns[-4:], notes=notes, plan=plan, simple=req.simple)
+        asked = gather.change_asked(q)  # "change my address": answered as "how do I ...?", after saying that this chat cannot
+        msgs = prompt.messages(question=asked or q.question, lang=lang.value, evidence=ev.text, history=turns[-4:], notes=notes, plan=plan, simple=req.simple)
         trace.note("prompt", messages=msgs)
-        reply = _Reply(gate, emit, lead, hold=ev.choosing, t0=time.perf_counter(), lang=lang)
+        reply = _Reply(gate, emit, lead, hold=ev.choosing or bool(asked), t0=time.perf_counter(), lang=lang)
+        reply.cannot = bool(asked)
         reply.on_case = partial(self._handled, reply, cfg, q, ev)
         try:
             control = _offline(gate, reply, ev, q) if offline else await self._converse(msgs, reply, tool_ctx, q, ev, usage, emit)
@@ -392,6 +394,11 @@ class Assistant:
             return self._for_situation(reply.handling, text, gate, lang, cfg, decision), "situation"
         if not text and decision.signals:  # nothing to show, and the words point to a problem: its fixed reply
             return self._secure(decision.signals[0], q.question, lang, cfg, sess, decision), "signal"
+        if reply.cannot:
+            cannot = self._instead("ACCOUNT", q.question, lang, cfg, sess, decision)
+            if gate.citations():  # else no step passed its check: the fixed reply alone
+                cannot.text, cannot.citations = f"{_CANNOT[lang.value]}\n\n{text}", gate.citations()
+            return cannot, "account"
         cards = _one_card(ledger.cards(), text)
         if not cards and not ev.choosing and not sess.get("minor") and (fd := conv.fd_calculator_card(q.question, q.english, gate.citations())):
             cards = [fd]
@@ -745,6 +752,7 @@ class _Reply:
         self.text = ""
         self.first_ms: float | None = None
         self.handling: situation.Handling | None = None
+        self.cannot = False
         self.on_case: Callable[[str], Awaitable[situation.Handling | None]] | None = None
         self._sent = 0
 
@@ -798,6 +806,11 @@ _WITH_A_PARENT = {
     "en": "You are under 18, so a parent or guardian needs to do this with you.",
     "hi": "आप 18 साल से कम के हैं, इसलिए यह माता-पिता या अभिभावक के साथ ही होगा।",
     "hinglish": "Aap 18 saal se kam ke hain, isliye yeh parent ya guardian ke saath hi hoga.",
+}
+_CANNOT = {
+    "en": "I can't make this change from here, because it needs your own login or your visit. This is how you can do it:",
+    "hi": "यह बदलाव मैं यहाँ से नहीं कर सकता, क्योंकि इसके लिए आपका लॉगिन या ब्रांच जाना ज़रूरी है। आप इसे ऐसे कर सकते हैं:",
+    "hinglish": "Yeh badlaav main yahan se nahi kar sakta, kyunki iske liye aapka login ya branch jaana zaroori hai. Aap ise aise kar sakte hain:",
 }
 _RESULT = {
     "maturity": {

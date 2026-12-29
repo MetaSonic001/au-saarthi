@@ -23,6 +23,14 @@ _PDF_TOC = re.compile(r"\b(table\s+of\s+contents|contents)\b.{0,120}(?:\b\d{1,2}
 _GENERIC_TNC_PDF = re.compile(r"general[-_ ]?(?:tc|terms)|terms[-_ ]?(?:and[-_ ]?)?conditions", re.I)
 # The question is about the blog's own kind of content (tips, how-to, explainers): blogs compete on equal terms.
 _BLOG_Q = re.compile(r"\b(blog|tips?|ideas?|guide|explain|why should|benefits of|difference between|vs\.?|फायदे|टिप्स)\b", re.I)
+# "How do I change my address?": the steps, which AU gives in guides and support pages. Its legal terms name the same thing only as a duty.
+_HOWTO_Q = re.compile(
+    r"\bhow (?:do|can|could|should|to)\b|\b(?:steps?|procedure|process) (?:to|for|of)\b|\bkaise\b|कैसे"
+    r"|\b(?:change|update|correct)\b.{0,25}\b(?:address|mobile|phone|number|e-?mail|nominee|name|signature|kyc|pan)\b"  # "please change my address"
+    r"|\b(?:address|mobile|phone|number|e-?mail|nominee|name|signature)\b.{0,25}\b(?:change|update|correct)\b",
+    re.I,
+)
+_LEGAL = re.compile(r"terms|condition|disclaimer|agreement|annexure|tnc|undertaking|declaration", re.I)
 _CHARGE_Q = re.compile(r"\b(charge|fee|penalt|shulk|शुल्क|cost)\w*", re.I)
 
 
@@ -206,6 +214,7 @@ class Retriever:
         wants_rate = bool(_RATE_Q.search(rerank_query) or _COMPARE_DEPOSIT_Q.search(rerank_query))
         wants_charge = bool(_CHARGE_Q.search(rerank_query))
         wants_blog = bool(_BLOG_Q.search(rerank_query))
+        wants_steps = bool(_HOWTO_Q.search(rerank_query)) and not (wants_rate or wants_charge)
         wants_investor = bool(_INVESTOR_Q.search(rerank_query))
         pinned = self.rt.pins.boosts(rerank_query)
         this_year = datetime.now(UTC).year
@@ -224,7 +233,11 @@ class Retriever:
                 boost += 1.2
             if wants_charge and "charge" in topics:
                 boost += 1.0
-            boost += 0.5 * chunk.authority if chunk.authority < 0 else 0.0
+            boost += 0.5 * chunk.authority if chunk.authority < 0 and not wants_steps else 0.0
+            if wants_steps and _LEGAL.search(f"{chunk.url} {chunk.title}"):
+                boost -= 1.0
+            if wants_steps and re.match(r"how (?:to|do|can)\b.*\bAU\b", (chunk.section or "").split("›")[-1].strip(), re.I):
+                boost += 0.5  # AU's own way of doing it, before what "most banks" do
             if is_pdf_toc(chunk):
                 boost -= 1.2  # PDF Contents / table-of-contents pages never answer substantive customer questions
             if wants_rate and chunk.url.lower().split("?")[0].endswith(".pdf") and _GENERIC_TNC_PDF.search(f"{chunk.url} {chunk.title}"):
@@ -234,7 +247,7 @@ class Retriever:
             if chunk.page_type == "blog":
                 if wants_rate or wants_charge:
                     boost -= 1.0  # numbers: blogs are explanatory and age; product pages / documents win
-                elif not wants_blog:
+                elif not (wants_blog or wants_steps):
                     boost -= 0.4  # facts about a product: its own page is the authority
             if _CROSS_SELL.search(chunk.section or ""):
                 boost -= 0.6  # "More from the world of AU" boxes name other products; that product's own page is the answer

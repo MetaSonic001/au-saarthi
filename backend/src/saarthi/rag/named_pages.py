@@ -75,6 +75,22 @@ UNKNOWN_NOTE = """No page of AU's website names a product called "{name}". Begin
 does publish for that kind of product. Never describe "{name}" or give it a rate."""
 
 
+async def missing_product(rt: Any, reader: Any, query: str, have: list[Chunk], limit: int = 2) -> list[Chunk]:
+    """The kind of product they ask about, when nothing found is from its own pages: AU's education loan has only a schedule
+    of charges, which pages on sending money abroad pushed out."""
+    from saarthi.agent import catalog
+
+    asked = catalog.find(query)[:2]
+    want, out = content_terms(query), []
+    for p in asked:
+        if rt is None or any((o := catalog.for_url(c.url)) and o.id == p.id for c in have):
+            continue
+        urls = [u for u, _ in await _titles(rt) if (o := catalog.for_url(u)) and o.id == p.id][:6]
+        chunks = [c for u in urls for c in await reader.chunks(u)]
+        out += sorted(chunks, key=lambda c: -len(want & content_terms(f"{c.title} {c.section} {c.text}")))[:limit]
+    return out
+
+
 async def own_passages(rt: Any, reader: Any, query: str, facets: list[str] | None = None, per_product: int = 2) -> list[Chunk]:
     """The passages of each named product's own page that fit the question best."""
     runs = [m.group(1).split() for m in _AU_RUN.finditer(query)] + [f.split() for f in facets or []]
