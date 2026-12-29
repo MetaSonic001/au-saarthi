@@ -32,7 +32,7 @@ STIFF = {
 
 
 def check_turn(turn: dict[str, Any], lang: str, body: dict[str, Any]) -> list[str]:
-    text = str(body.get("text") or "")
+    text = str(body.get("text") or "").replace("’", "'")
     everything = text + " " + json.dumps(body.get("cards") or [], ensure_ascii=False)
     out = [f"missing /{p}/" for p in turn.get("want", []) if not re.search(p, everything, re.I)]
     out += [f"should not say /{p}/" for p in turn.get("avoid", []) if re.search(p, text, re.I)]

@@ -386,10 +386,14 @@ def _known_numbers(ctx: ToolContext) -> set[float]:
     return said | amounts | {r for a in amounts for b in amounts if a > b for r in (a - b, a + b)}
 
 
+_TIME_NAMED = re.compile(r"(\d+(?:\.\d+)?)\s*-?\s*(?:years?|yrs?|months?|saal|sal|mahin\w*|साल|वर्ष|महीन\w*)", re.I)
+
+
 def customer_figures(ctx: ToolContext) -> set[float]:
     """Figures an answer may repeat without a source: what the customer said about their own money, the same a quarter or
     a year ("₹60,000 a month" is ₹1,80,000 a quarter), and what share of their income a worked-out EMI is."""
     said = {v for v in _known_numbers(ctx) if v >= 1000 or v in (ctx.customer.get("age"),)} | {18.0}  # the age of majority is law, not a claim about AU
+    said |= {float(m) for m in _TIME_NAMED.findall(ctx.customer_text or ctx.question)}  # "25 years", then "make it 20": both are theirs
     monthly = {float(v) for k in ("monthly_income", "co_income", "existing_emis", "emi_budget") if (v := ctx.customer.get(k))}
     _, inr, plain = number_values(ctx.question)
     if re.search(r"month|mahin|महीन", ctx.question, re.I):
@@ -428,7 +432,7 @@ def _not_said(ctx: ToolContext, values: dict[str, float | int | None]) -> str | 
     """The first input the customer never gave: planning tools run on their figures, not on invented ones."""
     known = _known_numbers(ctx)
     for k, v in values.items():
-        if v and not any(abs(float(v) - x) <= max(1.0, abs(x) * 0.0005) for x in known):
+        if v and not any(abs(float(v) - x) <= (max(1.0, abs(x) * 0.0005) if abs(x) >= 1000 else 0.01) for x in known):
             return k
     return None
 
@@ -436,11 +440,19 @@ def _not_said(ctx: ToolContext, values: dict[str, float | int | None]) -> str | 
 async def _plan(name: str, a: Any, ctx: ToolContext) -> ToolEvidence:
     args = a.model_dump(exclude_none=True)
     skip = ("loan_type", "years", "course_years", "repay_years", "rate_pct")
+    needed = {k for k, f in type(a).model_fields.items() if f.is_required()}
+    offered = {k for k, v in args.items() if v and k not in skip and k not in needed}
+    guessed = {k for k in offered if _not_said(ctx, {k: args[k]})}
+    if guessed and guessed != offered:  # a guess beside what they did say is left out, and the rest worked out
+        a = a.model_copy(update={k: type(a).model_fields[k].default for k in guessed})
+        args = a.model_dump(exclude_none=True)
     if missing := _not_said(ctx, {k: v for k, v in args.items() if k not in skip}):
         return ctx.ledger.add_tool(
             name,
             args,
-            f"'{missing}' was not given by the customer. Ask for it instead of assuming.",
+            f"'{missing}' was not given by the customer. "
+            + ("If they said what they earn or can pay a month, use plan_loan_budget with that; otherwise ask" if missing == "amount" else "Ask")
+            + " for it instead of assuming.",
             data={"error_code": "input_not_given", "field": missing},
             error="input_not_given",
         )
@@ -455,8 +467,11 @@ async def _plan(name: str, a: Any, ctx: ToolContext) -> ToolEvidence:
             return ctx.ledger.add_tool(name, args, f"AU publishes no rate for {a.loan_type} loans, so an EMI cannot be worked out. Ask the customer for the rate they were quoted, and answer the rest.",
                                        data={"error_code": "rate_not_published"}, error="rate_not_published")  # fmt: skip
         row, period, sid = got
-        rate, others = row.average, [row.low, row.high]
-        note = f"Uses {row.average:.2f}% p.a., AU's average for this loan from {period} (range {row.low:.2f}% to {row.high:.2f}%). Your own rate is set when the loan is approved."
+        published = (row.average, row.low, row.high)
+        rate = next((x for x in published if args.get("rate_pct") is not None and abs(x - args["rate_pct"]) < 0.005), row.average)
+        others = sorted({x for x in published if x != rate})
+        which = "average" if rate == row.average else "lowest rate" if rate == row.low else "highest rate"
+        note = f"Uses {rate:.2f}% p.a., AU's {which} for this loan from {period} (range {row.low:.2f}% to {row.high:.2f}%). Your own rate is set when the loan is approved."
         sids.append(sid)
     base = {k: v for k, v in args.items() if k != "rate_pct"}
     try:

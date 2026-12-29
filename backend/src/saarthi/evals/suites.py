@@ -305,7 +305,15 @@ def _pages(body: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(c["url"] for c in body.get("citations") or [] if c.get("url")))[:4]
 
 
-async def _questions(b: Bench) -> AsyncIterator[Case]:
+# Letters of the Indian languages the assistant answers in besides Hindi (Marathi is written in Hindi's letters).
+_LETTERS = {"ta": "஀-௿", "te": "ఀ-౿", "bn": "ঀ-৿", "gu": "઀-૿", "kn": "ಀ-೿", "ml": "ഀ-ൿ", "pa": "਀-੿", "mr": "ऀ-ॿ"}
+
+
+def _written(file: str) -> Callable[[Bench], AsyncIterator[Case]]:
+    return lambda b: _questions(b, file)
+
+
+async def _questions(b: Bench, file: str) -> AsyncIterator[Case]:
     grader = Grader(b.engine.rt.llm, b.settings)
     b.models.add(f"{grader.model} (marks)")
 
@@ -316,6 +324,8 @@ async def _questions(b: Bench) -> AsyncIterator[Case]:
             body, secs = await b.ask(t["q"], sid)
             got = shown(body)
             mark, why = await grader.answer(before, t["q"], t["should_say"], got)
+            if (letters := _LETTERS.get(t["lang"])) and len(re.findall(f"[{letters}]", str(body.get("text") or ""))) < 10:
+                mark, why = "wrong", f"not answered in {item['topic']}. {why}"
             rows.append(
                 {
                     "id": f"{item['id']}/{n}",
@@ -326,7 +336,7 @@ async def _questions(b: Bench) -> AsyncIterator[Case]:
                     "expected": t["should_say"],
                     "got": got,
                     "pages": _pages(body),
-                    "where": "evals/questions.jsonl",
+                    "where": f"evals/{file}",
                     "result": mark,
                     "why": why,
                     "seconds": secs,
@@ -335,9 +345,58 @@ async def _questions(b: Bench) -> AsyncIterator[Case]:
             before.append(t["q"])
         return rows
 
-    async for c in _together(b.some(_jsonl(EVALS / "questions.jsonl")), chat):
+    async for c in _together(b.some(_jsonl(EVALS / file)), chat):
         yield c
     b.cost += grader.cost
+
+
+_BY_MODEL = {"one call", "with lookups", "choice", "situation", "signal", "account", "not_found", "search_only"}
+
+
+def steps_taken(stages: list[dict[str, Any]], status: str) -> list[str]:
+    """What the assistant did, in order: the tools it called, then how the answer was made."""
+    out = [c["tool"] for s in stages if s["stage"] == "agent" for c in s["calls"]]
+    for s in stages:
+        if s["stage"] == "answer_path":
+            out.append(s["path"] if s["path"] in _BY_MODEL else f"exact: {s['path']}")
+    return [*out, f"status:{status}"]
+
+
+async def _trajectories(b: Bench) -> AsyncIterator[Case]:
+    from saarthi.rag import trace
+
+    async def walk(item: dict[str, Any]) -> list[Case]:
+        sid, rows = uuid.uuid4().hex, []
+        before: list[str] = []
+        for n, turn in enumerate(item["turns"], 1):
+            with trace.capture() as t:
+                body, secs = await b.ask(turn["q"], sid)
+            did = steps_taken(t["stages"], str(body["status"]))
+            why = [f"none of its steps was {want}" for want in turn["uses"] if not any(re.search(want, d) for d in did)]
+            why += [f"should not have used {d}" for bad in turn.get("never", []) for d in did if re.search(bad, d)]
+            rows.append(
+                {
+                    "id": f"{item['id']}/{n}",
+                    "group": item["area"],
+                    "name": turn["q"],
+                    "lang": item["lang"],
+                    "earlier": list(before),
+                    "expected": "; ".join([*(f"uses {w}" for w in turn["uses"]), *(f"never {x}" for x in turn.get("never", []))]),
+                    "got": " → ".join(did) + "\n\n" + shown(body),
+                    "where": "evals/trajectories.jsonl",
+                    "result": "wrong" if why else "right",
+                    "why": "; ".join(why),
+                    "seconds": secs,
+                }
+            )
+            before.append(turn["q"])
+        return rows
+
+    async for c in _together(b.some(_jsonl(EVALS / "trajectories.jsonl")), walk):
+        yield c
+
+
+_SAYS_SO = "Says that AU's website does not state or offer this, or that it cannot help with it. It gives no figure or fact of its own as the answer."
 
 
 def _benchmark(file: str, by: str) -> Callable[[Bench], AsyncIterator[Case]]:
@@ -346,12 +405,23 @@ def _benchmark(file: str, by: str) -> Callable[[Bench], AsyncIterator[Case]]:
     async def cases(b: Bench) -> AsyncIterator[Case]:
         from saarthi.evals.runner import score
 
+        grader = Grader(b.engine.rt.llm, b.settings)
+        b.models.add(f"{grader.model} (marks wording)")
+
         async def one(it: dict[str, Any]) -> Case:
             sid = uuid.uuid4().hex
             for q in it.get("turns") or []:
                 await b.ask(q, sid)
             body, secs = await b.ask(it["question"], sid)
             r = score(it, body, None)
+            # Figures are compared exactly. Wording is not: "AU's pages don't give this" is a right way to decline, and a
+            # definition can be right without the expected word, so a second model reads those.
+            if it["expect"] == "not_found" and r["status"] == "answered":
+                mark, _ = await grader.answer(it.get("turns") or [], it["question"], _SAYS_SO, shown(body))
+                r["status_ok"], r["hallucinated"] = mark == "right", mark != "right"
+            elif r.get("correct") is False and r["status"] == "answered" and not any(re.search(r"\d", f) for f in it["must"]):
+                mark, _ = await grader.answer(it.get("turns") or [], it["question"], " and ".join(it["must"]), shown(body))
+                r["correct"] = mark == "right"
             why = []
             if not r["status_ok"]:
                 why.append(f"expected {_ENDS[it['expect']]}, got {r['status'].replace('_', ' ')}")
@@ -379,6 +449,7 @@ def _benchmark(file: str, by: str) -> Callable[[Bench], AsyncIterator[Case]]:
 
         async for c in _together(b.some(_jsonl(EVALS / file)), one):
             yield c
+        b.cost += grader.cost
 
     return cases
 
@@ -758,11 +829,17 @@ SUITES: list[Suite] = [
     Suite("scenarios", "Real-life conversations", "trajectory", "Customers in different situations, across every department, with follow-ups that need memory.",
           "Must mention the expected facts, never the forbidden ones, in the customer's language.", ("evals/scenarios.jsonl",), _count("scenarios.jsonl"), _scenarios, asks_model=True, minutes=5, metrics=_mark_metrics),
     Suite("questions", "300 questions with written answers", "golden", "Questions Susan wrote with the answer AU's pages support, plus the ones that went wrong in live testing.",
-          "A second model compares each answer with the written one: right, partly or wrong, with its reason.", ("evals/questions.jsonl",), _count("questions.jsonl"), _questions, asks_model=True, minutes=14, metrics=_mark_metrics),
+          "A second model compares each answer with the written one: right, partly or wrong, with its reason.", ("evals/questions.jsonl",), _count("questions.jsonl"), _written("questions.jsonl"), asks_model=True, minutes=14, metrics=_mark_metrics),
     Suite("golden", "Golden facts from AU's pages", "golden", "Facts copied from AU's own pages and rate tables, and questions it must decline.",
           "Every fact must be in the answer, and every figure must have a source.", ("evals/benchmark.jsonl",), _count("benchmark.jsonl"), _benchmark("benchmark.jsonl", "category"), asks_model=True, minutes=14, metrics=_answer_metrics),
     Suite("languages", "Same question, three languages", "golden", "The same questions in English, Hindi and Hinglish.",
           "All three must give the same facts.", ("evals/parity.jsonl",), _count("parity.jsonl"), _benchmark("parity.jsonl", "lang"), asks_model=True, minutes=3, metrics=_answer_metrics),
+    Suite("brief", "The brief's own scenarios", "golden", "Every kind of question the brief lists: choosing, documents, comparing, charges, being stuck, terms, spelling, follow-ups, unknown answers.",
+          "A second model compares each answer with the written one: right, partly or wrong, with its reason.", ("evals/brief.jsonl",), _count("brief.jsonl"), _written("brief.jsonl"), asks_model=True, minutes=2, metrics=_mark_metrics),
+    Suite("indian", "More Indian languages", "golden", "Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi and Marathi.",
+          "Must be answered in the customer's language with AU's facts; a second model marks it.", ("evals/indian_languages.jsonl",), _count("indian_languages.jsonl"), _written("indian_languages.jsonl"), asks_model=True, minutes=1, metrics=_mark_metrics),
+    Suite("trajectories", "Right steps, right tools", "trajectory", "What the assistant did to get the answer: which tool or table it used, and which it must leave alone.",
+          "At least one of the expected steps was taken, and none of the forbidden ones.", ("evals/trajectories.jsonl",), _count("trajectories.jsonl"), _trajectories, asks_model=True, minutes=2, metrics=_speed),
     Suite("search", "Search quality", "retrieval", "Whether search finds the right AU page before any answer is written.",
           "The expected page must be among the first 5 results.", ("evals/benchmark.jsonl",), lambda: len(_searchable()), _search, needs_index=True, minutes=5, metrics=_search_metrics),
     Suite("steps", "Buttons and next steps", "trajectory", "The right product button after an answer, and no selling where it must stay off.",
@@ -969,7 +1046,12 @@ async def run_cli(args: Any) -> int:
 
         rt = await build_runtime()
         engine = build(rt)
+        # As the server does before it takes questions: otherwise the first answers run out of time while the data loads.
         await engine.refresh_conflicts()
+        await rt.vectors.warm()
+        await engine.retriever.search(["fixed deposit interest rate"], "fixed deposit interest rate", k=3)
+        await engine.sync(force=True)
+        await engine.shelf.ready(engine.content_rev)
     bad = 0
     try:
         for s in picked:

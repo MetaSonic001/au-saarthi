@@ -151,6 +151,7 @@ class ToolContext:
     question: str = ""
     lang: str = "en"
     customer_text: str = ""  # everything the customer wrote that a planning figure may come from
+    told: str = ""  # this chat's earlier answers: every figure in them was checked before it was shown
     customer: dict[str, Any] = field(default_factory=dict)  # facts kept about the person asked about (agent/people.py)
     extra_urls: list[str] = field(default_factory=list)
     plan: list[dict[str, Any]] = field(default_factory=list)  # the calculation behind the last answer
@@ -310,7 +311,9 @@ def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple
 
     if name in _LOAN_RATE_GATED_TOOLS:
         earlier = {float(v) for p in ctx.plan for k, v in p.get("inputs", {}).items() if k in _LOAN_RATE_FIELDS and isinstance(v, (int, float))}
-        allowed = _question_rates(ctx.question) | _search_au_rates(ctx.ledger) | _source_rates(ctx.ledger) | earlier  # checked when it was first used
+        allowed = (
+            _question_rates(f"{ctx.customer_text}\n{ctx.question}") | _search_au_rates(ctx.ledger) | _source_rates(ctx.ledger) | earlier
+        )  # checked when it was first used
         to_check = []
         for fld in _LOAN_RATE_FIELDS:
             v = args.get(fld)
@@ -358,7 +361,7 @@ def _traceable_number_pool(ctx: ToolContext) -> set[float]:
         pool.update(qp)
         pool.update(qi)
         pool.update(qpl)
-    return pool | bank_tools._known_numbers(ctx)  # and what they said earlier in the chat
+    return pool.union(bank_tools._known_numbers(ctx), *number_values(ctx.told))  # and what was said earlier in the chat, by them or to them
 
 
 def _is_traceable_value(val: float, pool: set[float]) -> bool:
@@ -598,6 +601,13 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
         }
         data["source_ids"].append(data["next_band"]["source_id"])
         vnums.add(float(better.rate))
+    other = None
+    if category == "regular" and (seniors := rtab.pick(tables, product, "senior", table.variant)):  # else the model fills it in by itself
+        other = next((r for r in seniors.rows if r.band == row.band), None)
+    if other:
+        data["senior"] = {"rate_pct": other.rate, "source_id": ctx.ledger.add_source(other.sentence, other.chunk, effective=table.effective)}
+        data["source_ids"].append(data["senior"]["source_id"])
+        vnums.add(float(other.rate))
     top = max(table.rows, key=lambda r: r.rate)
     if top.rate > row.rate:  # so that a customer who gave no time hears AU's best rate, not a term nobody asked for
         data["highest_band"] = {
@@ -617,6 +627,8 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
     summary = (
         f"AU {category} {product.upper()} rate for {row.tenure}: {row.rate:.2f}% p.a. (compounding={comp}, effective={table.effective or 'current'}) [{sid}]."
     )
+    if other:
+        summary += f" Senior citizens (resident, 60 or older) get {other.rate:.2f}% for the same time [{data['senior']['source_id']}]."
     if product == "fd" and category == "regular" and re.search(r"\bNRE\b", f"{table.title} {table.section} {row.sentence.text}"):
         summary += " AU's table for this rate covers resident, NRE and NRO deposits alike; an NRE deposit runs for 12 months or more."
     return ctx.ledger.add_tool(
@@ -821,6 +833,18 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
         args, failed = await _payout_rate(args, ctx)
         if failed is not None:
             return failed
+    if name == "calc_post_tax_return":  # on the interest just worked out, never on a figure the model carried over (0 gave "0.00% after tax")
+        sums = [e.calc_result.summary for t in reversed(ctx.ledger.tool_order) if (e := ctx.ledger.tools[t]).tool in ("calc_fd", "calc_rd") and e.calc_result]
+        if done := next((x for x in sums if abs(float(x.get("total_principal") or x["principal"]) - args["principal"]) < 1), None):
+            args = {**args, "interest": done["total_interest"]}
+        elif args["interest"] <= 0:
+            return ctx.ledger.add_tool(
+                name,
+                args,
+                "Work out the deposit with calc_fd first, then call this with its interest.",
+                data={"error_code": "no_interest"},
+                error="no_interest",
+            )
     at_aus = await _at_customers_rate(name, args, ctx)
     if name == "calc_emi" and is_income(ctx.customer_text or ctx.question, float(args.get("principal") or 0)):
         return ctx.ledger.add_tool(name, args, INCOME_AS_LOAN, data={"error_code": "income_as_loan"}, error="income_as_loan")

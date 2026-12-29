@@ -103,6 +103,19 @@ NOT_STATED = re.compile(
 )
 
 
+# What the assistant itself will not or cannot do, or leaves to the customer: no claim about AU, so no page has to say it
+OWN_LIMIT = re.compile(
+    r"\bi\s+(?:can(?:['’]?t|not| not)|won['’]t|don['’]t|am not able to)\s+(?:\w+ly\s+)?(?:tell|say|see|know|judge|advise|recommend|compare|help|plan|choose|pick|share|give|speak)\b"
+    r"(?:(?!\b(?:but|because|since|as|and)\b)[^;:.,])*|\b(?:the |this |that )?(?:choice|decision) (?:is|stays|remains) yours\b",
+    re.I,
+)
+
+
+def says_nothing_of_au(text: str) -> bool:
+    """Only what the assistant cannot do: "I can't tell how many people visited the branch yesterday." """
+    return bool(OWN_LIMIT.search(text)) and not re.search(r"\w", OWN_LIMIT.sub(" ", text))
+
+
 NOT_STATED_HI = re.compile(r"\b(?:nahi|nahin)\s+(?:bata\w*|di\w*|likh\w*|mil\w*)\b|नहीं\s+(?:बता|दि|दी|लिख|मिल)", re.I)
 
 
@@ -236,7 +249,9 @@ def check_claims(
             whole = _plus(" ".join(f"{sources[i]} {context.get(i, '')}" for i in cited)).replace("-", " ").lower()
             missing = [n for n in missing if not _names_it(n, re.sub(r"\s+", " ", whole))]
         if missing:
-            problems.append(f"'{short}' is about {', '.join(missing)} but {ids} never mentions it: cite that product's own source or leave the claim out")
+            problems.append(
+                f"'{short}' is about {', '.join(missing)} but {ids} never mentions it: cite that product's own source, or say what the source says without that name (\"it depends on the account: ...\")"
+            )
             continue
 
         # 2. the cited sentence is about something else
@@ -249,7 +264,8 @@ def check_claims(
         if names:  # it names a product, found in the source above: what that product's page is about is fine too
             allowed |= subjects_in(place)
         named = set().union(*(subjects_in(sources[i]) for i in ids))  # one sentence of AU's may set two accounts side by side
-        if subj and all(s not in allowed for s in subj) and not (len(named) > 1 and subjects_in(claim) & named):
+        readable = lang in ("en", "hi", "hinglish") or bool(subjects_in(claim))  # "loan" in Kannada letters is a word this check cannot see
+        if readable and subj and all(s not in allowed for s in subj) and not (len(named) > 1 and subjects_in(claim) & named):
             problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")
             continue
 
@@ -258,7 +274,7 @@ def check_claims(
         # (KYC, PAN, Aadhaar, product and feature names), which AU's English pages use too, and only when there are enough of them to judge.
         # The bank's own name ("AU Small Finance Bank's") says nothing about what a source supports.
         terms = (
-            content_terms(NOT_STATED.sub(" ", claim.replace("’", "'"))) - _FILLER - _BANK - names - content_terms(question)
+            content_terms(OWN_LIMIT.sub(" ", NOT_STATED.sub(" ", claim.replace("’", "'")))) - _FILLER - _BANK - names - content_terms(question)
         )  # words that only echo the question are no claim
         terms = {t for t in terms if not re.fullmatch(r"[\d.,%]+", t)}
         if lang != "en":

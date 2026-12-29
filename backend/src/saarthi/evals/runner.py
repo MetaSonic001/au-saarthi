@@ -64,7 +64,7 @@ def _unsupported_numbers(answer: str, quotes: list[str], question: str) -> list[
     s_pct, s_inr, s_plain = number_values(" ".join(quotes))
     q_pct, q_inr, q_plain = number_values(question)
     all_src = s_pct | s_inr | s_plain
-    bad = [f"{v:g}%" for v in a_pct - s_pct - q_pct]
+    bad = [f"{v:g}%" for v in a_pct - s_pct - q_pct if v]  # AU writes "zero" or "nil" where an answer says 0%
     bad += [f"₹{v:,.0f}" for v in a_inr - s_inr - s_plain - q_inr - q_plain]
     for v in a_plain - all_src - q_plain - q_pct - q_inr:
         if v <= 10 and v == int(v):
@@ -82,6 +82,10 @@ def score(item: dict[str, Any], out: dict[str, Any], retrieved: list[str] | None
     cited_urls = [c.get("url", "") for c in cites]
     # The heading a cited row sits under counts as source text ("... for amounts less than ₹3 Crores"), as in the verifier.
     quotes = [f"{c.get('title', '')} {c.get('section', '')} {c.get('quote', '')}" for c in cites]
+    # An amount our own calculator worked out has the sum as its source, not a sentence of AU's.
+    for c in out.get("cards") or []:
+        if c.get("type") == "calc_result" and isinstance(sums := (c.get("data") or {}).get("summary"), dict):
+            quotes.append(" ".join(f"₹{v:.0f} {v:g}%" for v in sums.values() if isinstance(v, int | float) and not isinstance(v, bool)))
     exp = item["expect"]
     r: dict[str, Any] = {"id": item["id"], "category": item["category"], "lang": item["lang"], "status": status, "expect": exp}
     r["status_ok"] = True if exp == "any" else status in _EXPECT_STATUS[exp]

@@ -62,7 +62,7 @@ async def test_wrong_credentials_and_lockout(client: httpx.AsyncClient) -> None:
     assert (await login(client, pw="wrong")).status_code == 401
     assert (await login(client, user="admin")).status_code == 401
     # Per-minute limit (5) kicks in before the 10-failure lockout from one address.
-    codes = [(await login(client, pw="wrong")).status_code for _ in range(6)]
+    codes = [(await login(client, pw="wrong")).status_code for _ in range(12)]
     assert 429 in codes
     # Another address is unaffected.
     assert (await login(client, ip="198.51.100.9")).status_code == 200

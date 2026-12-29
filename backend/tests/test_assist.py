@@ -290,7 +290,8 @@ async def test_a_model_failure_ends_in_the_closest_pages_not_an_error(indexed) -
     indexed.llm = Down(tool_script=["x"])
     a = Assistant(indexed)
     ans = await a.ask(AskRequest(question=QUESTION + " please", session_id="t9"))
-    assert ans.status == AnswerStatus.NOT_FOUND and ans.search_results
+    # it says that Saarthi is busy: no reply from the model is no sign that AU does not publish the answer
+    assert ans.status == AnswerStatus.SEARCH_ONLY and "try again" in ans.text and "couldn't find" not in ans.text and ans.search_results
 
 
 async def test_plain_rate_and_sum_questions_need_no_model(indexed) -> None:  # type: ignore[no-untyped-def]

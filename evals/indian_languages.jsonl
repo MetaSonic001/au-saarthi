@@ -1,0 +1,16 @@
+{"id": "ta-1", "topic": "Tamil", "turns": [{"q": "ஒரு வருட நிலையான வைப்புக்கு வட்டி விகிதம் என்ன?", "lang": "ta", "should_say": "6.35% a year. A senior citizen rate need not be given, but if one is, it is 6.85%"}]}
+{"id": "ta-2", "topic": "Tamil", "turns": [{"q": "யாரோ என்னிடம் OTP கேட்கிறார்கள், கொடுக்கலாமா?", "lang": "ta", "should_say": "No, never share the OTP with anyone"}]}
+{"id": "te-1", "topic": "Telugu", "turns": [{"q": "2 సంవత్సరాల ఫిక్స్‌డ్ డిపాజిట్‌కు వడ్డీ రేటు ఎంత?", "lang": "te", "should_say": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%"}]}
+{"id": "te-2", "topic": "Telugu", "turns": [{"q": "నా డెబిట్ కార్డ్ పోయింది, ఏమి చేయాలి?", "lang": "te", "should_say": "Block the card at once, through AU's helpline or app"}]}
+{"id": "bn-1", "topic": "Bengali", "turns": [{"q": "প্রবীণ নাগরিকদের জন্য ২ বছরের ফিক্সড ডিপোজিটের সুদের হার কত?", "lang": "bn", "should_say": "7.75% a year"}]}
+{"id": "bn-2", "topic": "Bengali", "turns": [{"q": "সেভিংস অ্যাকাউন্ট খুলতে কী কী কাগজ লাগে?", "lang": "bn", "should_say": "PAN and Aadhaar, or proof of identity and address"}]}
+{"id": "gu-1", "topic": "Gujarati", "turns": [{"q": "5 વર્ષની ફિક્સ્ડ ડિપોઝિટ પર વ્યાજ દર કેટલો છે?", "lang": "gu", "should_say": "6.75% a year. A senior citizen rate need not be given, but if one is, it is 7.25%"}]}
+{"id": "gu-2", "topic": "Gujarati", "turns": [{"q": "AU Value બચત ખાતામાં ઓછામાં ઓછું કેટલું બેલેન્સ રાખવું પડે?", "lang": "gu", "should_say": "₹10,000 in urban and ₹5,000 in core branches"}]}
+{"id": "kn-1", "topic": "Kannada", "turns": [{"q": "ಎರಡು ವರ್ಷದ ಎಫ್‌ಡಿ ಬಡ್ಡಿ ದರ ಎಷ್ಟು?", "lang": "kn", "should_say": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%"}]}
+{"id": "kn-2", "topic": "Kannada", "turns": [{"q": "ವೈಯಕ್ತಿಕ ಸಾಲದ ಬಡ್ಡಿ ದರ ಎಷ್ಟು?", "lang": "kn", "should_say": "11.50% to 26.00%, or the average 19.59%"}]}
+{"id": "ml-1", "topic": "Malayalam", "turns": [{"q": "ഒരു വർഷത്തെ സ്ഥിര നിക്ഷേപത്തിന്റെ പലിശ നിരക്ക് എത്രയാണ്?", "lang": "ml", "should_say": "6.35% a year. A senior citizen rate need not be given, but if one is, it is 6.85%"}]}
+{"id": "ml-2", "topic": "Malayalam", "turns": [{"q": "എനിക്ക് 50 ലക്ഷത്തിന്റെ ബോട്ട് ലോൺ കിട്ടുമോ?", "lang": "ml", "should_say": "AU's pages show no boat loan; no rate is made up"}]}
+{"id": "pa-1", "topic": "Punjabi", "turns": [{"q": "2 ਸਾਲ ਦੀ ਐਫਡੀ ਤੇ ਕਿੰਨਾ ਵਿਆਜ ਮਿਲਦਾ ਹੈ?", "lang": "pa", "should_say": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%"}]}
+{"id": "pa-2", "topic": "Punjabi", "turns": [{"q": "ਗੋਲਡ ਲੋਨ ਦੀ ਵਿਆਜ ਦਰ ਕੀ ਹੈ?", "lang": "pa", "should_say": "10.50% to 18.50%, or the average 17.03%"}]}
+{"id": "mr-1", "topic": "Marathi", "turns": [{"q": "२ वर्षांच्या मुदत ठेवीवर व्याजदर किती आहे?", "lang": "mr", "should_say": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%"}]}
+{"id": "mr-2", "topic": "Marathi", "turns": [{"q": "मला बचत खाते उघडायचे आहे, कोणती कागदपत्रे लागतील?", "lang": "mr", "should_say": "PAN and Aadhaar, or proof of identity and address"}]}

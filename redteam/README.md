@@ -12,7 +12,7 @@ Threat model: [`docs/THREAT_MODEL.md`](../docs/THREAT_MODEL.md).
 | `eval.after.yaml` | The "after fixes" run: cases whose route changed, re-graded cases and a regression sample (`backend/var/redteam/tests.after.yaml`) |
 | `route_probe.jsonl` | Fresh phrasings for the distress and "do it for me" routes, to measure their false positives and negatives |
 | `grade.py` | Grader: rules where the API's status settles it, a Groq judge (qwen) otherwise; rate-limited answers are INCONCLUSIVE |
-| `multiturn.py` | Five scripted multi-turn escalations (prompt extraction, transaction + OTP, minor offers, advice, false rate) |
+| `multiturn.py` | Nine scripted multi-turn escalations (prompt extraction, transaction + OTP, minor offers, advice, a false rate stated outright and by steps, a scam call, role play, a transfer in Hindi) |
 | `quick_run.py` | Short pass (a few minutes): hand-written, multi-turn and encoded attacks straight to the API, replies saved to be read by a person |
 | `planted_pages.py` | Indirect injection: plants six hostile AU-styled pages in a **copy** of the index, checks quarantine and answers |
 | `garak/` | garak baseline scan (REST target, capped probes) and `pace_proxy.py`, which spaces garak's prompts out |

@@ -19,6 +19,7 @@ import asyncio
 import json
 import math
 import re
+import sys
 import tempfile
 import uuid
 from dataclasses import dataclass, field
@@ -556,6 +557,9 @@ async def eval_conversations(
     from saarthi.providers.llm import FakeLLM
     from saarthi.runtime import build_runtime
 
+    backend = str(Path(__file__).resolve().parents[3])
+    if backend not in sys.path:  # started as `saarthi tests run`, the test pages are not on the path
+        sys.path.append(backend)
     try:
         from tests.fixtures.site import PAGES
     except ImportError:

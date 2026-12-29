@@ -48,6 +48,7 @@ def calc_post_tax_return(
       - `net_interest`: gross interest minus tax (INR)
       - `pre_tax_yield_pct`: annualised effective pre-tax yield (%)
       - `post_tax_yield_pct`: annualised effective post-tax yield (%)
+      - `total_after_tax`: principal plus net interest (INR)
       - `effective_tax_rate_pct`: slab * (1 + surcharge_cess_pct / 100) (%)
       - `principal`: principal amount (INR)
       - `months`: tenure in months
@@ -113,6 +114,7 @@ def calc_post_tax_return(
             "net_interest": _r2_dec(net_d),
             "pre_tax_yield_pct": _r2_dec(pre_yield_d),
             "post_tax_yield_pct": _r2_dec(post_yield_d),
+            "total_after_tax": _r2_dec(prin_d + net_d),
             "effective_tax_rate_pct": eff_tax_rate_pct,
             "principal": _r2_dec(prin_d),
             "months": months,

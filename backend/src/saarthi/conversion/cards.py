@@ -64,11 +64,17 @@ _TENURE = re.compile(r"\b\d+\s*(?:days?|months?|years?)\b", re.I)
 _NOT_FD_RATE = re.compile(r"\bup\s*to\b|\btds\b|\btax\b|savings|deducted|penalty|bulk|crore|\bcr\b", re.I)
 
 
-def fd_calculator_card(question: str, search_query: str, citations: list[Citation]) -> Card | None:
-    """An illustrative FD calculator seeded with a rate quoted from a cited sentence."""
+def fd_calculator_card(question: str, search_query: str, citations: list[Citation], said: str = "") -> Card | None:
+    """An illustrative FD calculator seeded with a rate quoted from a cited sentence: the one the answer says first."""
     if not (_FD_Q.search(question) or _FD_Q.search(search_query)) or _RD_Q.search(search_query):
         return None
-    for c in citations:
+
+    def place(c: Citation) -> int:
+        rate = _RATE.search(c.quote.split("|", 1)[-1])
+        at = said.find(rate.group(0)) if rate else -1
+        return at if at >= 0 else len(said)
+
+    for c in sorted(citations, key=place):
         if not re.search(r"interest|rate|p\.?a|per annum|yield", c.quote, re.I):
             continue
         # Only a row of a tenure rate table can seed the calculator: "Tenures: 24 Months 1 Day to 30 Months | Interest

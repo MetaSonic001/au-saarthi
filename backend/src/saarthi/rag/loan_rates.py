@@ -81,8 +81,17 @@ _SPECIFIC = re.compile(
 )
 
 
+# The word before "loan" in a question about loans in general. Any other word names a kind, one AU may not have ("boat loan").
+_BEFORE_LOAN = re.compile(r"([^\W\d_]+)\s+loans?\b", re.I)
+_NO_KIND = frozenset(
+    "a an the your my any all each every other various different of for on by au aus bank banks s which what these those individual sabhi sab har alag ke ki ka kis kaun current latest interest rate rates types type kinds kind give offers about per and or to".split()
+)
+
+
 def overview_asked(question: str) -> bool:
     q = question or ""
+    if any(m[1].lower() not in _NO_KIND for m in _BEFORE_LOAN.finditer(q)):
+        return False
     return bool(_LOAN.search(q) and _RATE.search(q) and _GENERAL.search(q) and not _SPECIFIC.search(q))
 
 

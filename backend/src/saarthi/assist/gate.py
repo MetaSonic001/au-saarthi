@@ -27,7 +27,7 @@ from saarthi.factsheets import governance as gov
 from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
 from saarthi.factsheets.store import Sheet
 from saarthi.lang import content_terms, names_in_latin
-from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI, subjects_in
+from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI, says_nothing_of_au, subjects_in
 from saarthi.rag.named_pages import stems
 from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, few_citations, number_values, source_numbers, verify_answer
 
@@ -411,7 +411,7 @@ class Gate:
         head = re.fullmatch(r"(?:[-*#\s]*)\*{0,2}[^.|]{1,80}[:：]?\*{0,2}[:：]?", plain) and (plain.endswith((":", "：", "**", ":**")))
         if _ASKS_THEM.match(plain) and len(plain) < 140:
             return True
-        return bool(head or plain.endswith("?") or NOT_STATED.search(plain) or NOT_STATED_HI.search(plain))
+        return bool(head or plain.endswith("?") or says_nothing_of_au(plain) or NOT_STATED.search(plain) or NOT_STATED_HI.search(plain))
 
     def _about(self) -> str:
         """What the question is about. When it names no product ("₹12 lakh for 2 years, and TDS"), that is what the answer

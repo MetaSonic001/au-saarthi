@@ -33,7 +33,7 @@ channels:
     url: "https://www.au.bank.in/personal-banking/digital-banking/au-0101"
   - id: helpline
     label: "Call AU customer care (24x7)"
-    hint: "Number on AU's Contact Us page"
+    hint: "1800 1200 1200 (toll-free), from AU's Contact Us page"
     url: "https://www.au.bank.in/support/contact-us"
   - id: report_fraud
     label: "Report an unauthorised transaction"

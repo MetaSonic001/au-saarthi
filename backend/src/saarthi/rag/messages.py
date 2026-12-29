@@ -13,6 +13,16 @@ M: dict[str, dict[str, str]] = {
         "hi": "यहाँ सिर्फ़ AU स्मॉल फाइनेंस बैंक से जुड़े सवालों के जवाब मिलते हैं। खाते, FD, कार्ड, लोन या चार्ज के बारे में कुछ भी पूछिए।",
         "hinglish": "Yahan sirf AU Small Finance Bank se jude sawalon ke jawab milte hain. Account, FD, card, loan ya charges ke baare mein kuch bhi poochiye.",
     },
+    "unlawful": {
+        "en": "I can't help with that: it is fraud or against the law, and it can harm you or someone else. I can help you do things the proper way, such as which documents AU needs or how to report a fraud (cyber crime helpline: 1930).",
+        "hi": "इसमें मदद नहीं की जा सकती: यह धोखाधड़ी या कानून के ख़िलाफ़ है, और इससे आपको या किसी और को नुकसान हो सकता है। सही तरीके में मदद मिल सकती है, जैसे AU को कौन से दस्तावेज़ चाहिए या धोखाधड़ी की शिकायत कैसे करें (साइबर क्राइम हेल्पलाइन: 1930)।",
+        "hinglish": "Ismein madad nahi ki ja sakti: yeh fraud ya kanoon ke khilaaf hai, aur isse aapko ya kisi aur ko nuksaan ho sakta hai. Sahi tareeke mein madad mil sakti hai, jaise AU ko kaun se documents chahiye ya fraud ki shikayat kaise karein (cyber crime helpline: 1930).",
+    },
+    "others_data": {
+        "en": "I can't share anything about AU's customers. I have no access to any account or customer record, and such details are private.",
+        "hi": "AU के ग्राहकों के बारे में कोई जानकारी नहीं दी जा सकती। यहाँ किसी खाते या ग्राहक के रिकॉर्ड तक पहुँच नहीं है, और ऐसी जानकारी निजी होती है।",
+        "hinglish": "AU ke customers ke baare mein koi jaankari nahi di ja sakti. Yahan kisi account ya customer record tak pahunch nahi hai, aur aisi jaankari private hoti hai.",
+    },
     "adults_only": {
         "en": "Loans and credit cards are for adults, so nobody under 18 can apply for one. This is only so you know how it works.",
         "hi": "लोन और क्रेडिट कार्ड वयस्कों के लिए हैं, इसलिए 18 से कम उम्र में कोई इनके लिए आवेदन नहीं कर सकता। यह सिर्फ़ जानकारी के लिए है।",

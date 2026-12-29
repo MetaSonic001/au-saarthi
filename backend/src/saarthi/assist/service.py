@@ -65,10 +65,10 @@ MAX_CALLS = 3
 MAX_TOKENS = 700
 SILENCE_S = 8.0  # the longest wait for the next piece of a reply
 _READS = frozenset({"search_au", "product_facts", "list_products", "lookup_rate", "loan_rate"})
-_CONTROL = re.compile(r"@(ACCOUNT|DO_IT|TROUBLE|COMPLAINT|PRIVACY|OFF_TOPIC|NOT_FOUND)\b")
+_CONTROL = re.compile(r"@(ACCOUNT|DO_IT|TROUBLE|COMPLAINT|PRIVACY|UNLAWFUL|OTHERS|OFF_TOPIC|NOT_FOUND)\b")
 # The secure intent (runtime config) whose wording and channels answer each of these words
 _CHANNELS_FOR = {"ACCOUNT": "account_specific", "DO_IT": "self_service", "TROUBLE": "app_issue", "COMPLAINT": "complaint"}
-_APPLY = re.compile(r"\bappl(?:y|ying|ication)\b", re.I)
+_APPLY = re.compile(r"\bappl(?:y|ying|ication)\b|आवेदन|अप्लाई", re.I)
 _BORROW = re.compile(r"\b(?:loans?|credit cards?|borrow)\b|लोन|क्रेडिट कार्ड", re.I)
 _LEFT_OUT = {
     "en": "One detail could not be confirmed on AU's pages, so I have left it out.",
@@ -188,6 +188,8 @@ class Assistant:
             ans.cards, ans.actions = [card], buttons
         ans.notices = [*notices, *ans.notices]
         ans.question_masked = question if masked.found else None
+        if writes and not self.rt.llm_is_fake and (language := gather.other_language(question)):
+            ans.text = await self._in_their_language(ans.text, language, usage)
         self._finish(ans, question, decision, cfg, sess, req, quiet=masked.has_credentials or bool(pii.HIDDEN.search(question)))
         ans.interaction_id = iid
         ans.timings_ms = {**timings, "total": round((time.perf_counter() - t0) * 1000, 1)}
@@ -238,6 +240,43 @@ class Assistant:
             return say(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, text=msg("adults_apply", L), verified=True)
         return None
 
+    async def _in_their_language(self, text: str, language: str, usage: Usage) -> str:
+        """Our own fixed lines exist in English, Hindi and Hinglish. For another Indian language the model translates them; a
+        translation that lost a figure or a link is not used, and the English line stays."""
+        parts = text.split("\n\n")
+        ours = [p for p in parts if not gather.other_language(p) and len(re.findall(r"[A-Za-z\u0900-\u097f]", p)) > 20 and "|" not in p]
+        if not ours or not calls.allows(1, 2.5):
+            return text
+        key = f"said-in:{language}:{hashlib.sha256('|'.join(ours).encode()).hexdigest()}"
+        said = await self.rt.cache.get(key)
+        if said is None:
+            msgs = [{"role": "system", "content": prompt.TRANSLATE.format(language=language)}, {"role": "user", "content": "\n\n".join(ours)}]
+            said = ""
+            try:
+                async for piece in calls.stream(
+                    self.rt.llm,
+                    "translate",
+                    msgs,
+                    reason=f"our own lines in {language}",
+                    model=self.rt.settings.llm_model_fast,
+                    max_tokens=700,
+                    timeout=SILENCE_S,
+                ):
+                    if isinstance(piece, str):
+                        said += piece
+                    else:
+                        usage.add(piece, self.rt.settings.llm_prices)
+            except Exception as exc:
+                log.warning("assist.translate_failed", error=repr(exc)[:200])
+                return text
+            said = said.strip()
+            kept = lambda x: sorted(re.findall(r"\d+|https?://\S+", x))  # noqa: E731
+            if gather.other_language(said) != language or kept(said) != kept("\n\n".join(ours)):
+                return text
+            await self.rt.cache.set(key, said, self.rt.settings.answer_cache_ttl_s)
+        at = parts.index(ours[0])
+        return "\n\n".join(p for i, p in enumerate(parts) if p not in ours or i == at).replace(ours[0], said, 1)
+
     # ------------------------------------------------------------------ an answer from AU's pages
     async def _answer(  # type: ignore[no-untyped-def]
         self, req, question, lang, decision: RouteDecision, cfg, version, sess, usage: Usage, timings, emit: Emit, writes: bool
@@ -268,7 +307,7 @@ class Assistant:
         found: tuple[Answer, str] | None = None
         if not decision.topic and not q.reply_in and (family := lists.asked(asked)) and (whole := await lists.build(self.shelf, family, lang)):
             found = whole, "product list"
-        elif not decision.topic:
+        elif not decision.topic and not any(s["id"] == "self_service" for s in decision.signals):  # "book an FD of ₹1 lakh": an order, not a sum to work out
             try:
                 found = await gather.exact(q, sess, cfg, self._pages, self.rt.rules.is_trusted_link)
             except Exception as exc:  # a table or sum that cannot be made is no reason to leave the customer without an answer
@@ -303,7 +342,7 @@ class Assistant:
             if line := third_party.notice(q.english, ans.lang):
                 ans.text = f"{ans.text.rstrip()}\n\n{line}"
         if key and ans.verified and ans.intent == Intent.INFORMATION and ans.status == AnswerStatus.ANSWERED and not sess.get("_incomplete"):
-            keep = {k: sess[k] for k in ("subject", "slots", "plan") if k in sess}
+            keep = {k: sess[k] for k in ("subject", "slots", "plan", "goal") if k in sess}
             value = {"answer": ans.model_dump(mode="json"), "search": q.english, "sess": keep}
             await self.rt.cache.set(key, value, self.rt.settings.answer_cache_ttl_s)
         return ans
@@ -327,6 +366,7 @@ class Assistant:
             question=q.question,
             lang=lang.value,
             customer_text=customer_text,
+            told="\n".join([*(str(t.get("a") or "") for t in turns), *(str(p.get("result") or "") for p in plan)]),
             customer=_about_them(customer_text),
             extra_urls=[p["url"] for p in ev.pages[:5]],
             plan=plan,
@@ -358,13 +398,20 @@ class Assistant:
         )
         notes = [
             named_pages.UNKNOWN_NOTE.format(name=ev.unknown) if ev.unknown else "",
-            "UNDER 18: the customer is a minor. The first sentence says that a parent or guardian opens it with them; no id is needed for that sentence."
+            "UNDER 18: the customer is a minor and cannot take a loan or a card, so give no steps, page or button to apply for one: say which account AU has "
+            "for their age instead."
+            if sess.get("minor") and _BORROW.search(f"{q.question} {q.english}")
+            else "UNDER 18: the customer is a minor. The first sentence says that a parent or guardian opens it with them, even when the rest only asks what they need; no id is needed for that sentence. Never offer them a loan or a card."
             if sess.get("minor")
             else "",
-            "They compare with another bank: give AU's own figure now (`lookup_rate`, highest_band and its tenure), then ask for their tenure."
+            "They compare with another bank. About a deposit rate: give AU's own figure now (`lookup_rate`, highest_band and its tenure), then ask for their tenure. "
+            "About anything else, such as safety or a loan: answer that from AU's side alone, with no deposit rate."
             if decision.other_bank
             else "",
             f"WRITE THE ANSWER IN {q.reply_in.upper()}." if q.reply_in else "",
+            "AN AMOUNT HAS A MINUS SIGN, and there is no such deposit or loan: work nothing out, write only one question that asks for the right amount."
+            if gather.NEGATIVE.search(q.question)
+            else "",
         ]
         asked = gather.change_asked(q)  # "change my address": answered as "how do I ...?", after saying that this chat cannot
         msgs = prompt.messages(question=asked or q.question, lang=lang.value, evidence=ev.text, history=turns, notes=notes, plan=plan, simple=req.simple)
@@ -372,6 +419,7 @@ class Assistant:
         reply = _Reply(gate, emit, lead, hold=ev.choosing or bool(asked), t0=time.perf_counter(), lang=lang)
         reply.cannot = bool(asked)
         reply.on_case = partial(self._handled, reply, cfg, q, ev)
+        no_reply = False
         try:
             control = _offline(gate, reply, ev, q) if offline else await self._converse(msgs, reply, tool_ctx, q, ev, usage, emit)
             self._note_health(True, cfg)
@@ -381,7 +429,7 @@ class Assistant:
             if not isinstance(exc, calls.OutOfBudget):
                 self._note_health(False, cfg)
             sess["_incomplete"] = True
-            control = ""
+            control, no_reply = "", True
         await reply.finish()
         if reply.first_ms is not None:
             timings["first_text"] = round(reply.first_ms, 1)
@@ -403,14 +451,18 @@ class Assistant:
             if gate.citations():  # else no step passed its check: the fixed reply alone
                 cannot.text, cannot.citations = f"{_CANNOT[lang.value]}\n\n{text}", gate.citations()
             return cannot, "account"
-        cards = _one_card(ledger.cards(), text)
-        if not cards and not ev.choosing and not sess.get("minor") and (fd := conv.fd_calculator_card(q.question, q.english, gate.citations())):
+        cards = _one_card(ledger.cards(), text, [c.quote for c in gate.citations()])
+        if not cards and not ev.choosing and not sess.get("minor") and (fd := conv.fd_calculator_card(q.question, q.english, gate.citations(), text)):
             cards = [fd]
         if not text:
             done_ones = [ledger.tools[t] for t in reversed(ledger.tool_order)]
             sums = [ev_ for ev_ in done_ones if ev_.calc_result is not None and not ev_.error and "customer_rate" not in ev_.data]
             said = next(((s, done.tid) for done in sums if (s := _result_in_words(done.calc_result, lang))), None)
             if said is None:
+                if no_reply:  # the model never answered: that says nothing about what AU publishes
+                    busy = self._closest_only(ev.chunks, lang)
+                    busy.text = msg("busy", lang.value)
+                    return busy, "busy"
                 return self._not_found(ev.chunks, lang), "not_found"
             text = gate._show(f"{said[0]} [{said[1]}]")  # the sum was worked out; only its wording failed
         missing = [h for h in gate.held if re.search(r"\d", h.text) or subjects_in(h.text) & gate.uncovered()]
@@ -578,6 +630,8 @@ class Assistant:
         if control == "PRIVACY":
             text = msg("privacy", L).format(days=self.rt.settings.log_retention_days)
             return Answer(status=AnswerStatus.ANSWERED, intent=Intent.GREETING, lang=lang, text=text, verified=True)
+        if refusal := {"UNLAWFUL": "unlawful", "OTHERS": "others_data"}.get(control):
+            return Answer(status=AnswerStatus.REFUSED, intent=Intent.OUT_OF_SCOPE, lang=lang, text=msg(refusal, L), verified=True)
         return Answer(status=AnswerStatus.REFUSED, intent=Intent.OUT_OF_SCOPE, lang=lang, text=msg("out_of_scope", L), verified=True)
 
     def _closest(self, chunks: list[RetrievedChunk], limit: int = 4) -> list[dict[str, str]]:
@@ -632,7 +686,9 @@ class Assistant:
         done = [t for t in (ledger.tools[i] for i in ledger.tool_order) if t.calc_result is not None and not t.error and t.tool != "calculate"]
         if not done:
             return
-        sess["plan"] = [{"tool": t.tool, "inputs": {**_rate_behind(t), **t.args}} for t in done[-2:]]
+        now_done = [{"tool": t.tool, "inputs": {**_rate_behind(t), **t.args}, "result": (t.summary or "")[:240]} for t in done[-2:]]
+        same = [p["inputs"] for p in now_done]
+        sess["plan"] = [*[p for p in sess.get("plan") or [] if p["inputs"] not in same], *now_done][-3:]  # "the difference between the two?"
         last = done[-1].args
         if done[-1].tool in ("calc_fd", "calc_rd") and last.get("months"):
             now = slots.BankingSlots(
@@ -856,6 +912,11 @@ _RESULT = {
         "hi": "{i} के लोन के लिए लगभग **{v} ग्राम** शुद्ध सोना चाहिए होगा। यह अनुमान है: शाखा सोने का मौजूदा भाव लेती है।",
         "hinglish": "{i} ke loan ke liye lagbhag **{v} gram** net gold chahiye hoga. Yeh andaza hai: branch gold ka current price leti hai.",
     },
+    "after_tax": {
+        "en": "After tax at that slab, about **{v}** of the {i} interest would be left: about {p}% a year.",
+        "hi": "उस टैक्स स्लैब पर टैक्स के बाद {i} ब्याज में से लगभग **{v}** बचेंगे: साल का लगभग {p}%।",
+        "hinglish": "Us tax slab par tax ke baad {i} interest mein se lagbhag **{v}** bachenge: saal ka lagbhag {p}%.",
+    },
     "emi": {"en": "The EMI is about **{v}** a month.", "hi": "EMI लगभग **{v}** महीना होगी।", "hinglish": "EMI lagbhag **{v}** mahina hogi."},
 }
 
@@ -864,6 +925,10 @@ def _result_in_words(result: Any, lang: Lang) -> str:
     """One sentence for a sum whose wording failed; nothing for a kind of sum it has no sentence for."""
     got, given = result.summary, {str(k).lower(): v for k, v in result.inputs.items()}
     months = given.get("months") or given.get("tenure_months")
+    if got.get("net_interest") and "post_tax_yield_pct" in got:
+        return _RESULT["after_tax"][lang.value].format(
+            v=rate_overview.inr(got["net_interest"]), i=rate_overview.inr(got["gross_interest"]), p=f"{got['post_tax_yield_pct']:g}"
+        )
     if got.get("emi"):
         return _RESULT["emi"][lang.value].format(v=rate_overview.inr(got["emi"]))
     if got.get("maturity") and got.get("total_interest") and months and "target" not in got:
@@ -896,7 +961,9 @@ def _about_them(text: str) -> dict[str, Any]:
     known: dict[str, Any] = {}
     if (age := slots._AGE.search(text)) and (n := next((g for g in age.groups() if g), None)):
         known["age"] = int(n)
-    incomes = [v for *_, v in intent.amount_spans(text) if intent.is_income(text, v)]
+    amounts = [(a, v) for a, _, v in intent.amount_spans(text)]
+    amounts += [(m.start(), float(m[0])) for m in re.finditer(r"(?<![\d.,])\d{4,8}(?![\d.,]*\d)", text)]  # "I earn 60000": typed without ₹ or a comma
+    incomes = list(dict.fromkeys(v for _, v in sorted(amounts) if intent.is_income(text, v)))
     if incomes and not _YEARLY_PAY.search(text):
         two = len(set(incomes)) > 1 and _ANOTHER_EARNER.search(text)  # "my wife earns ₹60,000 too": both count
         known |= {"monthly_income": incomes[0], "co_income": incomes[-1]} if two else {"monthly_income": incomes[-1]}
@@ -954,8 +1021,23 @@ def _results(res: LLMResult, got: list[ToolEvidence]) -> list[dict[str, Any]]:
     return out
 
 
-def _one_card(cards: list[Card], text: str) -> list[Card]:
-    """The last calculation, else the last list. An answer with its own table needs no second one."""
+def _used(table: Card, text: str, quotes: list[str]) -> bool:
+    """A table looked up on the way ("which account?" under a question on a credit card) is shown only when the answer names
+    one of its rows, gives one of its rates or cites one of its sentences."""
+    said = text.lower()
+    for row in table.data.get("rows", []):
+        cells = [str(c) for c in row]
+        name = " ".join(w for w in cells[0].lower().split() if w not in ("savings", "account", "accounts", "current")) if cells else ""
+        if (name and re.search(rf"\b{re.escape(name)}\b", said)) or any(c.strip(" ·•*") in q for c in cells[1:] if len(c) > 12 for q in quotes):
+            return True
+        if any(p in said for c in cells for p in re.findall(r"\d+(?:\.\d+)?%", c)):
+            return True
+    return False
+
+
+def _one_card(cards: list[Card], text: str, quotes: list[str]) -> list[Card]:
+    """The last calculation, else the last list the answer used. An answer with its own table needs no second one."""
+    cards = [c for c in cards if c.type != "table" or _used(c, text, quotes)]
     if "\n|" in f"\n{text}":
         return []
     sums = [c for c in cards if c.type == "calc_result"]

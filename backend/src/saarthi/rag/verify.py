@@ -56,7 +56,7 @@ _POLICY: list[tuple[str, str]] = [
     ),
     # Choosing for the person ("Pick a 29-month FD", "I'd choose a 27-month FD for your mother"), however hard they push
     (
-        r"\b(i(['’]d| would|['’]ll| will) (pick|choose|go (for|with)|put (your|her|his|their|the) (money|savings))|(my|the) (pick|choice) (for you |is |would be )|the (exact|right|best) (fit|one) (is|would be)|if i (have|had) to (name|pick|choose)|"
+        r"\b(i(['’]d| would|['’]ll| will) (pick|choose|consider (a|an|the) |go (for|with)|put (your|her|his|their|the) (money|savings))|(my|the) (pick|choice) (for you |is (?!yours|entirely yours|up to you)|would be )|the (exact|right|best) (fit|one) (is|would be)|if i (have|had) to (name|pick|choose)|if you (just |only )?(want|need|must have) (just |only )?(one|a single) (choice|pick|answer|fd|deposit|fixed deposit)|"
         r"(pick|choose|go (for|with)) (a|an|the|au['’]s) \W{0,3}\d+[- ](day|month|year)s?\b|main .{0,30}\b(chunung[ai]|choose karung[ai]))",
         "personal_advice",
     ),
@@ -139,7 +139,7 @@ _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789
 
 def _normalize_digits(text: str) -> str:
     """Normalize Devanagari digits (०–९) and common Hindi unit words for deterministic number extraction."""
-    t = re.sub(r"\bAU ?0101\b", "AU app", text)  # the app's name, not a number
+    t = re.sub(r"\b(?:AU(?:['’]s)? ?)?0101\b", "AU app", text)  # the app's name, not a number
     t = re.sub(r"\b24\s?[x×*/]\s?7\b", "always", t, flags=re.I)
     t = t.translate(_DEVANAGARI_DIGITS).replace("\u00a0", " ")
     t = re.sub(r"लाख", " lakh", t)
@@ -155,7 +155,7 @@ def _zero_pct(source: str) -> set[float]:
 
 def number_values(text: str) -> tuple[set[float], set[float], set[float]]:
     """(percentages, rupee amounts, other numbers) found in text, as floats."""
-    t = _normalize_digits(text)
+    t = re.sub(r"\b(\d{1,2})\.(\d{1,2})\.((?:19|20)\d\d)\b", r"\1/\2/\3", _normalize_digits(text))  # AU's notices write 01.04.2026
     pct = {float(m.group(1)) for m in _PCT.finditer(t)}
     # Table cells whose column header carries the unit: "MCLR (%): 11.90" or "Rate (% p.a.): 7.25"
     pct |= {float(m.group(1)) for m in re.finditer(r"\(\s*%[^)]*\)\s*\*?:\s*(\d+(?:\.\d+)?)", t)}

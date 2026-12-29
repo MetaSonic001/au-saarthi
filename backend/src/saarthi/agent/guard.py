@@ -74,6 +74,12 @@ class ToolGuard:
                 error_message="Tool arguments could not be parsed as valid JSON.",
             )
 
+        # A search still runs without a number that looks like the customer's ("5000 10000" reads as an account number).
+        if tool_name == "search_au" and isinstance(raw_args.get("query"), str):
+            query = pii.mask(raw_args["query"])
+            if set(query.found) == {"account_number"}:
+                raw_args = {**raw_args, "query": query.text}
+
         # Screen every string key/value for credentials/PII and prompt-injection payloads.
         for s in _iter_strings(raw_args):
             if not s.strip():

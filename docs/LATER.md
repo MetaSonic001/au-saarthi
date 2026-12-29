@@ -71,6 +71,14 @@ the interest-rate pages would keep this inside the window without anyone remembe
 - Hindi product names are read by sound for Devanagari only. Other Indian scripts rely on the answer model.
 - AU has no product page for its education loan, only a schedule of charges. The answer gives those and says that study abroad, amount and eligibility are not stated.
 
+## AU's fee page loses the account names
+
+`au.bank.in/service-fee` shows one fee table per account, chosen from a menu ("Select your Account Type"). Our stored text of
+the page keeps the tables but not which account each belongs to. For now the model is told that such a table names no account,
+so it must not say whose it is. The full repair: keep the menu choice as each table's heading when the page is read
+(`extract`), read the page again and rebuild its passages. Then "what is the charge for a low balance?" can list the
+charge for each account.
+
 ## Pillow advisory (CVE-2026-137940)
 
 The CI dependency audit reports it and stays red until Pillow publishes a fixed version (13.0.0 is the newest and is affected).

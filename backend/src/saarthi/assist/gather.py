@@ -24,7 +24,7 @@ from saarthi.factsheets import store
 from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
 from saarthi.factsheets.store import Sheet
 from saarthi.ingest.facts import stale_dates
-from saarthi.lang import correct_spelling, hinglish_to_english, names_in_latin
+from saarthi.lang import content_terms, correct_spelling, hinglish_to_english, names_in_latin, stem
 from saarthi.rag import goal_fastpath as goals
 from saarthi.rag import intent, loan_rates, named_pages, rate_overview, savings_overview, tool_fastpaths
 from saarthi.rag.compare import facets
@@ -126,9 +126,30 @@ def _nri_product(text: str) -> str:
     return f"{' and '.join(sorted(who))} {'fixed deposit' if kind == {'deposit'} else 'savings account'}" if who and len(kind) == 1 else ""
 
 
+_WHAT_IT_IS = frozenset(
+    stem(w) for w in "au account accounts card cards credit debit current savings saving salary business programme program what about".split()
+)
+
+
+def _without_names(text: str, sheets: list[Sheet]) -> str:
+    for name in sorted({n for s in sheets for n in own_names(s)}, key=len, reverse=True):
+        text = re.sub(rf"\b{re.escape(name)}\b", " ", text, flags=re.I)
+    return text
+
+
+NEGATIVE = re.compile(  # "EMI for -50000", "₹-5 lakh"; not "50000-60000" or "1 lakh - 2 years"
+    r"(?:(?<=\s)|^)(?:[-−](?:₹|rs\.?|inr)?\s?|(?:₹|rs\.?|inr)\s?[-−])(?=\d[\d,]{2,}|\d+(?:\.\d+)?\s?(?:lakhs?|lacs?|crores?|cr|k|हज़ार|लाख|करोड़)(?![a-z]))", re.I
+)
+
+
+def other_language(text: str) -> str:
+    """The Indian language, besides English and Hindi, that a text is written in: read from its letters."""
+    return next((name for name, a, b in _SCRIPTS if sum(a <= c <= b for c in text) >= 3), "")
+
+
 async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, topic: dict[str, Any] | None) -> Query:
     """The English search text. A follow-up that names no product of its own is about the last one."""
-    reply_in = next((name for name, a, b in _SCRIPTS if sum(a <= c <= b for c in question) >= 3), "")
+    reply_in = other_language(question)
     sheets = [s for s in await shelf.all_sheets() if s.id != s.family]
     question = names_in_latin(question, name_words(sheets))  # "अल्टुरा कार्ड" is the Altura card, here and in every later step
     plain = question if lang == Lang.EN and not reply_in else hinglish_to_english(question)
@@ -137,7 +158,11 @@ async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, to
         english = str(topic["search"])
     cards = [s for s in sheets if s.kind == "card"]
     named = store.mentioned(sheets, f"{english} {question}", limit=4)
-    if not named and _OF_A_CARD.search(f"{english} {question}"):
+    of_a_card = sess.get("turns") and any(s.kind == "card" for s in store.mentioned(sheets, str(sess.get("subject") or ""), limit=4))
+    if of_a_card and len(question.split()) <= 6 and (other := [s for s in named_in(cards, english) if len(max(own_names(s), key=len)) > 2]):
+        named = other[:4]  # after a card, "And Altura?" is a card too
+    a_loan = any(p.area == "loans" for p in catalog.find(english)) and not re.search(r"\bcards?\b|कार्ड", f"{english} {question}", re.I)
+    if not named and not a_loan and _OF_A_CARD.search(f"{english} {question}"):  # "gold loan or personal loan?" is not about the Gold card
         named = [s for s in named_in(cards, f"{english} {question}") if max(map(len, own_names(s))) > 2][:4]
     variants: list[str] = []
     if not named:  # "Tell me about Royale": a programme whose name several products carry
@@ -150,6 +175,11 @@ async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, to
         else:
             named = []
     q = Query(question, english, lang, reply_in, named=named, minor=bool(sess.get("minor")), variants=variants)
+    if named and sess.get("turns") and not content_terms(_without_names(english, named)) - _WHAT_IT_IS:
+        # "What balance does Royale need?", then "And Eternity?": the same is asked about another one
+        asked = str(sess["turns"][-1].get("search") or sess["turns"][-1].get("q") or "")
+        q.english = " ".join(f"{english} {_without_names(asked, named_in(await shelf.all_sheets(), asked))}".split())[:200]
+        q.variants = []
     subject = str(sess.get("subject") or "")
     if sess.get("turns") and not subject:  # nothing named so far ("which account should I open?"): the last question says what it is about
         subject = str(sess["turns"][-1].get("q") or "")[:160]
@@ -209,7 +239,7 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
     question, english, lang = slots.age_in_words(q.question), slots.age_in_words(q.english), q.lang
     if question != q.question and lang != Lang.EN:  # its English wording may have lost whose age it is
         english = correct_spelling(hinglish_to_english(question))
-    if q.reply_in:
+    if q.reply_in or NEGATIVE.search(question):
         return None
     before = slots.load_slots(sess)
     now = slots.extract_slots_from_text(question, "" if q.follows else english)
@@ -341,7 +371,13 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
         keep(product="emi", amount=ask[0], loan_rate_pct=ask[1], tenure_months=float(ask[2]))
         return await tool_fastpaths.build_emi(cfg, ask, question, lang, **link), "emi"
     loan = tool_fastpaths.emi_without_rate_asked(question, english)
-    if loan and loan[2] != "loan" and (a := await tool_fastpaths.build_emi_from_index([], cfg, loan, question, lang, reader=reader, **link)):
+    kinds_of_loan = {p.id for p in catalog.find(f"{question} {english}") if p.area == "loans"}
+    if (
+        loan
+        and loan[2] != "loan"
+        and len(kinds_of_loan) < 2
+        and (a := await tool_fastpaths.build_emi_from_index([], cfg, loan, question, lang, reader=reader, **link))
+    ):
         keep(product="emi", amount=loan[0], tenure_months=float(loan[1]), loan_type=loan[2])
         return a, "emi at AU's rate"
     if ask_table := tool_fastpaths.loan_table_asked(question, english):
@@ -611,5 +647,7 @@ def _passage(c: Chunk, ledger: EvidenceLedger, asked: str, products: list[Sheet]
     only = next((s.name for s in shelf.sheets if s.url == c.url and s.id != s.family), "")
     kind = {"blog": "blog", "pdf": "document"}.get(source_kind(c.url), "page")
     dated = f", updated {c.last_modified:%d %b %Y}" if c.last_modified else ""
-    head = f"# {c.title} › {c.section} ({kind}{dated}{f', about {only} only' if only else ''})"
+    # AU's page shows one table per choice in a menu, and the text of the page does not keep which choice a table belongs to
+    unnamed = ", each table is for ONE account or card that is not named here, savings or current: do not say whose it is" if "Select your" in c.section else ""
+    head = f"# {c.title} › {c.section} ({kind}{dated}{f', about {only} only' if only else ''}{unnamed})"
     return "\n".join([head, *(f"[{i}] {s.text[:MAX_CHARS]}" for i, s in zip(ids, kept, strict=True))])
