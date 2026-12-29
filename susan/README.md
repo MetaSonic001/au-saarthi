@@ -8,5 +8,6 @@ Open the HTML files in a browser (they work offline; print to PDF from the brows
 - `08_READY_FOR_TOMORROW.html`: readiness, what to do before the demo, slide changes, safe demo order (updated 30 Dec 2026).
 - `09_ALL_77_ANSWERS.html`: all 77 test questions asked again, with the full answer, time, sources and a right / partly / wrong result for each (28 Dec 2026).
 - `10_FULL_TEST_RUN.html`: every test run again on Shaun's new version: the 77 questions, the 300 saved questions and the other test sets, with full answers and all the issues found (29 Dec 2026).
-- `11_LAPTOP_AND_LIVE_RESULTS.html`: the 77 and the 310 saved questions asked on the laptop and on the live site, with both answers, what went wrong, why, and what each should have said (30 Dec 2026). **Start here for the latest results.**
+- `11_LAPTOP_AND_LIVE_RESULTS.html`: the 77 and the 310 saved questions, asked in two laptop tests and on the live site. For every failure it says where it happened (laptop, live or both), why, and what the answer should have been (30 Dec 2026). **Start here for the latest results.**
+- `12_PPT_PLAN.html`: slide plan for the new presentation: what to do with each of the 15 old slides, a sketch and text for all 22 new ones, what to say, and words to avoid (30 Dec 2026).
 - `diagrams/`: draw.io files. Solution architecture, AWS deployment (production and pilot), data flow (level 0 and 1), database layout.
