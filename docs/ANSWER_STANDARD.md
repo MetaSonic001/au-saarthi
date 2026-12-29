@@ -48,6 +48,10 @@ A rate may be used in a sum only if AU publishes it or the customer gave it.
 - its source exists and is about the product named;
 - every number is in that source or in a calculation, with the right unit;
 - "lowest", "highest" and "more than" hold for the real figures;
+- "highest" is checked against the whole rate table, not the one row that was read;
+- words that widen a claim ("all cardholders", "no limit", "guaranteed", "exempt", "waived") need their own backing in the source,
+  because a sentence with the right figure can still be half true;
+- a calculator's internal output line is never shown to a customer;
 - it does not contradict what was already shown;
 - no promise, no pressure, no claim of having done something;
 - the reply is in the customer's language.

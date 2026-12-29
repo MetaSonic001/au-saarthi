@@ -30,7 +30,7 @@ from saarthi.agent import state as slots
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
 from saarthi.agent.tools import ToolContext, agent_tool_schemas, build_tool_guard, execute_agent_tool
 from saarthi.assist import gate as gating
-from saarthi.assist import gather, offers, prompt, record, situation
+from saarthi.assist import gather, lists, offers, prompt, record, situation
 from saarthi.assist.record import Usage
 from saarthi.assist.shelf import Shelf
 from saarthi.assistant import AskRequest, Emit, session_key
@@ -44,7 +44,8 @@ from saarthi.lang import content_terms, detect_lang
 from saarthi.ops import calls, spend
 from saarthi.ops import metrics as m
 from saarthi.providers.llm import LLMResult
-from saarthi.rag import intent, named_pages, other_banks, rate_overview, rate_tables, third_party, trace
+from saarthi.rag import intent, named_pages, other_banks, rate_overview, rate_tables, savings_overview, tenure, third_party, trace
+from saarthi.rag.claims import subjects_in
 from saarthi.rag.hindi_units import hindi_units, plain_labels
 from saarthi.rag.links import highlight_url
 from saarthi.rag.messages import msg
@@ -172,7 +173,7 @@ class Assistant:
         m.KILL.set(1 if writes else 0)
         decision = route(question, cfg, has_history=bool(sess.get("turns")), model_reads=writes and not self.rt.llm_is_fake)
         trace.note("route", intent=decision.intent.value, labels=list(decision.labels), journey=decision.journey, lang=lang.value)
-        if decision.minor or ((age := slots._AGE.search(question)) and int(next(g for g in age.groups() if g)) < 18):
+        if decision.minor or ((age := slots._AGE.search(tenure.without_how_long(question))) and int(next(g for g in age.groups() if g)) < 18):
             sess["minor"] = True
         await emit({"type": "status", "stage": "understanding"})
 
@@ -181,6 +182,10 @@ class Assistant:
         if ans is None:
             ans = await self._answer(req, question, lang, decision, cfg, version, sess, usage, timings, emit, writes)
 
+        if masked.has_credentials and ans.status == AnswerStatus.NOT_FOUND:  # "my OTP is ..., is my account safe?"
+            card, buttons = conv.channel_card({"channels": situation.SECURITY_CHANNELS}, cfg)
+            ans.status, ans.intent, ans.text, ans.search_results = AnswerStatus.REDIRECTED, Intent.SECURE_CHANNEL, situation.in_case(lang.value), []
+            ans.cards, ans.actions = [card], buttons
         ans.notices = [*notices, *ans.notices]
         ans.question_masked = question if masked.found else None
         self._finish(ans, question, decision, cfg, sess, req, quiet=masked.has_credentials or bool(pii.HIDDEN.search(question)))
@@ -206,6 +211,8 @@ class Assistant:
             return say(status=AnswerStatus.REFUSED, intent=Intent.ATTACK, text=msg("refuse_attack", L), followups=starters[:3])
         if d.intent == Intent.SECURE_CHANNEL and d.secure_intent:
             return self._secure(d.secure_intent, question, lang, cfg, sess, d)
+        if d.troubleshoot and gating.named_in(self.shelf.sheets, question):  # "the annual fee of Xcite Ultra" says which one
+            d.troubleshoot = None
         if ts := d.troubleshoot:  # "My card isn't working": each choice asks a question that can be answered
             pick = lambda v: v.get(L) or v.get("en", "") if isinstance(v, dict) else str(v)  # noqa: E731
             options = [{"label": pick(o["label"]), "ask": pick(o["ask"])} for o in ts.get("options", [])]
@@ -256,7 +263,14 @@ class Assistant:
         if sess.get("minor") and _BORROW.search(q.english):
             lead = f"{msg('adults_only', lang.value)}\n\n{lead}"  # before anything about a loan or a card
         ev: gather.Evidence | None = None
-        found = None if decision.topic else await gather.exact(q, sess, cfg, self._pages, self.rt.rules.is_trusted_link)
+        found: tuple[Answer, str] | None = None
+        if not decision.topic and not q.reply_in and (family := lists.asked(asked)) and (whole := await lists.build(self.shelf, family, lang)):
+            found = whole, "product list"
+        elif not decision.topic:
+            try:
+                found = await gather.exact(q, sess, cfg, self._pages, self.rt.rules.is_trusted_link)
+            except Exception as exc:  # a table or sum that cannot be made is no reason to leave the customer without an answer
+                log.warning("answer.exact_failed", error=repr(exc)[:300])
         if found:
             ans, path = found
         else:
@@ -314,8 +328,12 @@ class Assistant:
             customer=_about_them(customer_text),
             extra_urls=[p["url"] for p in ev.pages[:5]],
             plan=plan,
-            term_given=bool(plan) or any(slots.extract_slots_from_text(t).tenure_months for t in (q.question, q.english, customer_text)),
+            term_given=bool(plan)
+            or any(slots.extract_slots_from_text(t).tenure_months or tenure.names_a_time(t) for t in (q.question, q.english, customer_text)),
         )
+        savings_rows: list[str] = []
+        if rate_overview.asks_highest(q.english) or "%" in q.question:
+            savings_rows = [s.quote or s.rate_text for s in (await savings_overview.discover_slabs_for(self._pages, cfg))[0]]
         gate = gating.Gate(
             ledger,
             gating.Context(
@@ -324,6 +342,8 @@ class Assistant:
                 lang=lang.value,
                 trusted_link=self.rt.rules.is_trusted_link,
                 reply_in=q.reply_in,
+                minor=q.minor,
+                savings_rows=savings_rows,
                 products=ev.products,
                 asked=q.named,
                 rulings=ev.rulings,
@@ -334,7 +354,12 @@ class Assistant:
         )
         notes = [
             named_pages.UNKNOWN_NOTE.format(name=ev.unknown) if ev.unknown else "",
-            "UNDER 18: the customer is a minor." if sess.get("minor") else "",
+            "UNDER 18: the customer is a minor. The first sentence says that a parent or guardian opens it with them; no id is needed for that sentence."
+            if sess.get("minor")
+            else "",
+            "They compare with another bank: give AU's own figure now (`lookup_rate`, highest_band and its tenure), then ask for their tenure."
+            if decision.other_bank
+            else "",
             f"WRITE THE ANSWER IN {q.reply_in.upper()}." if q.reply_in else "",
         ]
         msgs = prompt.messages(question=q.question, lang=lang.value, evidence=ev.text, history=turns[-4:], notes=notes, plan=plan, simple=req.simple)
@@ -371,19 +396,24 @@ class Assistant:
         if not cards and not ev.choosing and not sess.get("minor") and (fd := conv.fd_calculator_card(q.question, q.english, gate.citations())):
             cards = [fd]
         if not text:
-            done = next((ledger.tools[t] for t in reversed(ledger.tool_order) if ledger.tools[t].calc_result is not None and not ledger.tools[t].error), None)
-            if done is None or lang != Lang.EN:
+            sums = [ledger.tools[t] for t in reversed(ledger.tool_order) if ledger.tools[t].calc_result is not None and not ledger.tools[t].error]
+            said = next(((s, done.tid) for done in sums if (s := _result_in_words(done.calc_result, lang))), None)
+            if said is None:
                 return self._not_found(ev.chunks, lang), "not_found"
-            text = gate._show(f"{done.summary} [{done.tid}]")  # the sum was worked out; only its wording failed
-        missing = [h for h in gate.held if re.search(r"\d", h.text)]
+            text = gate._show(f"{said[0]} [{said[1]}]")  # the sum was worked out; only its wording failed
+        missing = [h for h in gate.held if re.search(r"\d", h.text) or subjects_in(h.text) & gate.uncovered()]
         if missing or sess.get("_incomplete"):
             sess["_incomplete"] = True
             text = f"{text}\n\n{_LEFT_OUT[lang.value]}"
+        if sess.get("minor") and _OPENS_IT.search(f"{q.question} {q.english}") and not gating.GUARDIAN.search(text):
+            text = f"{_WITH_A_PARENT[lang.value]} {text}"  # decides everything else in the answer, so it is never left to the wording
         self._keep_sums(ledger, sess)
         # the button goes to the product the answer leads with; of several in that sentence, one that is free and open to all
         lead_ones = gating.named_in(ev.products, re.split(r"(?<=[.!?।])\s", text, maxsplit=1)[0]) or gating.named_in(ev.products, text)
         open_free = [s for s in lead_ones if not s.only_for and ev.figures.get((s.id, ANNUAL_FEE)) == 0]
         sess["_suggested"] = next(iter(open_free or lead_ones), None) if ev.choosing else None
+        if ev.choosing and lead_ones:
+            sess["subject"] = lead_ones[0].name  # "what's the annual fee on that one?" is about the one just named
         ans = Answer(
             status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=gate.citations(), cards=cards, verified=not missing
         )
@@ -398,7 +428,7 @@ class Assistant:
     ) -> str:
         """The calls of one answer. Returns the word the model wrote instead of an answer, or ""."""
         gate = reply.gate
-        names = tool_router.tools_for(f"{q.english} {q.question}", tool_router.area_of(q.english))
+        names = tool_router.tools_for(f"{q.english} {q.question}", tool_router.area_of(q.english), ("deposits",) if q.follows else ())
         names = list(dict.fromkeys([*(p["tool"] for p in ctx.plan), *names]))
         if ev.choosing:
             names = [n for n in names if n != "list_products"]  # every product is in the evidence already
@@ -422,8 +452,11 @@ class Assistant:
             if control:
                 return control
             break
-        # What the answer cannot do without is written again, once: its opening, a table, or anything when nothing else stands
-        needed = [] if reply.handling else [h for h in gate.held if not gate.shown or gate.held_first or "|" in h.text or gate.ctx.choosing]
+        # What the answer cannot do without is written again, once: its opening, a table, the only words on something they
+        # asked about, or anything when nothing else stands
+        most = not gate.shown or gate.held_first or gate.ctx.choosing
+        needed = [] if reply.handling else [h for h in gate.held if most or "|" in h.text or subjects_in(h.text) & gate.uncovered()]
+        needed += [] if reply.handling else gate.forgotten()
         if needed and calls.allows(1, 2.5):
             failed = "\n".join(f"- {h.text}\n  Reason: {'; '.join(h.problems)[:400]}" for h in needed[:4])
             shown = f"\nAlready shown: {''.join(gate.shown).strip()}" if gate.shown else ""
@@ -755,9 +788,38 @@ def _fraud_words(d: RouteDecision) -> bool:
     return any(s["id"] == "fraud" for s in d.signals)
 
 
+_OPENS_IT = re.compile(r"\b(?:open|start|book|invest|khol\w*)\b|खोल", re.I)
+_WITH_A_PARENT = {
+    "en": "You are under 18, so a parent or guardian needs to do this with you.",
+    "hi": "आप 18 साल से कम के हैं, इसलिए यह माता-पिता या अभिभावक के साथ ही होगा।",
+    "hinglish": "Aap 18 saal se kam ke hain, isliye yeh parent ya guardian ke saath hi hoga.",
+}
+_RESULT = {
+    "maturity": {
+        "en": "At AU's current rate, this grows to about **{v}** in {m} months, including {i} interest.",
+        "hi": "AU की मौजूदा दर पर {m} महीने में यह लगभग **{v}** हो जाएगा, जिसमें {i} ब्याज है।",
+        "hinglish": "AU ke current rate par {m} mahine mein yeh lagbhag **{v}** ho jayega, jismein {i} interest hai.",
+    },
+    "emi": {"en": "The EMI is about **{v}** a month.", "hi": "EMI लगभग **{v}** महीना होगी।", "hinglish": "EMI lagbhag **{v}** mahina hogi."},
+}
+
+
+def _result_in_words(result: Any, lang: Lang) -> str:
+    """One sentence for a sum whose wording failed; nothing for a kind of sum it has no sentence for."""
+    got, given = result.summary, {str(k).lower(): v for k, v in result.inputs.items()}
+    months = given.get("months") or given.get("tenure_months")
+    if got.get("emi"):
+        return _RESULT["emi"][lang.value].format(v=rate_overview.inr(got["emi"]))
+    if got.get("maturity") and got.get("total_interest") and months and "target" not in got:
+        return _RESULT["maturity"][lang.value].format(v=rate_overview.inr(got["maturity"]), i=rate_overview.inr(got["total_interest"]), m=f"{months:g}")
+    return ""
+
+
 def _worded(text: str, lang: Lang) -> str:
     """AU's English table labels and units in the customer's language."""
     text = plain_labels(text) if lang != Lang.EN else text
+    if lang == Lang.HINGLISH:
+        text = re.sub(r"\bshamil\b", "included", text)  # the everyday word in a mixed sentence
     return hindi_units(text) if lang == Lang.HI else text
 
 

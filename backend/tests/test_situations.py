@@ -242,3 +242,173 @@ def test_a_table_rows_date_counts_as_its_source() -> None:
     g = gate(question="FD rate for 1 year", about="FD rate for 1 year", products=[])
     g.ledger = ledger
     assert "6.35%" in g.feed("The FD rate for 1 year is 6.35% p.a., effective 16 December 2026 [S1].\n") + g.close()
+
+
+def test_a_line_belongs_to_the_heading_right_above_it() -> None:
+    """One passage lists the rules of an NRE and an NRO deposit under the page title of only one of them."""
+    from saarthi.assist import identity
+    from saarthi.domain import Chunk, Sentence
+
+    lines = [
+        Sentence(id=str(i), text=t)
+        for i, t in enumerate(["NRE Fixed Deposits", "Interest is tax-free in India", "NRO Fixed Deposits", "Interest is taxable with applicable TDS"])
+    ]
+    url = "https://www.au.bank.in/blogs/nri"
+    chunk = Chunk(id="c", page_id=url, url=url, title="NRI options", section="NRO Fixed Deposits", text="", sentences=lines)
+    free, taxed = ((lines[i].text, identity.place_of(lines[i], chunk)) for i in (1, 3))
+    assert identity.problem("NRE FD interest is tax-free in India", "", [free]) == ""
+    assert identity.problem("NRO FD interest is tax-free in India", "", [free]) != ""
+    assert identity.problem("NRO FD interest is taxed in India", "", [taxed]) == ""
+
+
+@pytest.mark.parametrize(("contact", "word"), [("request", "Decline the request"), ("link", "Don't open any link"), ("call", "Hang up")])
+def test_the_advice_fits_how_they_were_contacted(contact: str, word: str) -> None:
+    from saarthi.assist import situation
+
+    done = situation.handle(situation.Situation(asked_for_details="yes", contact=contact), "en", {}, lambda *_: "")  # type: ignore[arg-type]
+    assert done is not None
+    assert word in done.text
+
+
+def test_the_amount_to_borrow_may_be_worked_out_from_what_they_said() -> None:
+    """₹9 lakh less ₹2 lakh down is ₹7 lakh: the customer's own figure, as is one from earlier in the chat."""
+    from types import SimpleNamespace
+
+    from saarthi.agent import bank_tools
+
+    said = "I want to buy a 9 lakh car with 2 lakh down payment\nmake it 7 years"
+    ctx = SimpleNamespace(customer_text=said, question="make it 7 years", customer={}, plan=[])
+    assert bank_tools._not_said(ctx, {"amount": 700_000}) is None  # type: ignore[arg-type]
+    assert bank_tools._not_said(ctx, {"amount": 650_000}) == "amount"  # type: ignore[arg-type]
+
+
+def test_a_warning_about_an_otp_is_not_a_request_for_it() -> None:
+    import re
+
+    from saarthi.rag import verify
+
+    rules = [p for p, name in verify._POLICY if name == "asks_credentials"]
+    asks = lambda t: any(re.search(p, t, re.I) for p in rules)  # noqa: E731
+    assert not asks("Never share your OTP with anyone.")
+    assert not asks("Don't share your PIN.")
+    assert asks("Please share your OTP to continue.")
+
+
+@pytest.mark.parametrize(
+    ("question", "compared"),
+    [("Can you transfer ₹50,000 from my savings account into an FD?", False), ("₹50,000 in savings or an FD?", True)],
+)
+def test_moving_money_is_not_a_comparison(question: str, compared: bool) -> None:
+    from saarthi.rag import tool_fastpaths
+
+    assert (tool_fastpaths.savings_vs_fd_asked(question) is not None) is compared
+
+
+def test_income_from_a_sum_is_not_an_income() -> None:
+    from saarthi.rag import intent
+
+    assert not intent.is_income("I want to earn monthly income from ₹20 lakh", 2_000_000)
+    assert intent.is_income("my salary is ₹80,000 a month", 80_000)
+
+
+def test_a_wanted_income_in_hindi_and_a_tenure_in_months() -> None:
+    from saarthi.rag import tool_fastpaths as tf
+
+    assert tf.income_target_asked("मुझे ₹20,000 महीना कमाना है, कितनी FD करनी होगी?") == (20_000.0, "month")
+    assert tf.fd_vs_rd_asked("₹5 लाख 24 महीने के लिए FD या RD?") == (500_000.0, 24)  # 24 months, not ₹5 lakh a month
+
+
+def test_highest_means_highest_in_the_whole_table() -> None:
+    from saarthi.assist import scope
+
+    rows = ["₹25 Crores to less than ₹100 Crores | 6.75%", "₹100 Crores to less than ₹750 Crores | 7.00%"]
+    assert scope.not_the_top("AU's highest savings-account rate is 6.75% p.a.", rows[:1], rows)
+    assert scope.not_the_top("AU's highest savings-account rate is 7.00% p.a.", rows[1:], rows) is None
+    assert scope.not_the_top("The rate for that balance is 6.75% p.a.", rows[:1], rows) is None
+
+
+def test_best_rate_with_no_product_and_two_times_in_one_question() -> None:
+    from saarthi.rag import rate_overview, tenure
+
+    assert rate_overview.top_rate_asked("What is the best interest rate in AU Bank?") == "fd"
+    assert rate_overview.top_rate_asked("What is the best interest rate on a savings account?") is None
+    assert rate_overview.top_rate_asked("best home loan interest rate") is None
+    assert tenure.names_a_time("Compare a 1-year FD and a 2-year FD")
+    assert not tenure.names_a_time("Which FD should I open?")
+
+
+def test_a_rival_rate_gets_aus_best_deposit_rate_and_raw_output_never_reaches_the_customer() -> None:
+    from saarthi.assist import gate
+    from saarthi.rag import rate_overview
+
+    assert rate_overview.top_rate_asked("Another bank offers 8%. Can AU match that?") == "fd"
+    assert rate_overview.top_rate_asked("Another bank charges 9% on a home loan. Can AU match that?") is None
+    assert gate._RAW.search("Monthly RD Needed: target=5000.0, monthly_deposit=29.18")
+    assert not gate._RAW.search("₹5,000 a month for a year = ₹60,000")
+    assert gate._row_in_words("[S1] 1 Yr | USD: 4.50% | EUR: 3.00%") == "- 1 Yr: USD: 4.50%, EUR: 3.00% [S1]"
+
+
+def test_a_sum_with_no_time_and_its_monthly_follow_up() -> None:
+    from saarthi.assist import gather
+    from saarthi.rag import rate_overview
+
+    assert rate_overview.sum_to_place("I want to earn from my 15 lakh") == 1_500_000
+    assert rate_overview.sum_to_place("I got 2 crore from selling land. What should I do with it?") == 20_000_000
+    for other in ("I sent 5000 to a wrong person what should I do", "I earn 1.2 lakh. what should I do to get a loan", "I want to earn 20,000 monthly from FD"):
+        assert rate_overview.sum_to_place(other) is None
+    assert gather._paid_out_monthly("what if I want it monthly?")
+    assert gather._paid_out_monthly("aur agar har mahine byaj chahiye?")
+    assert not gather._paid_out_monthly("I can also save 5000 monthly")
+
+
+@pytest.mark.parametrize(
+    ("question", "young"),
+    [
+        ("10 साल के लिए एफडी की ब्याज दर क्या है?", False),
+        ("10 saal ki FD par kitna byaj milega?", False),
+        ("What is the FD rate for 10 years?", False),
+        ("15 year home loan EMI for 20 lakh", False),
+        ("मैं 16 साल का हूँ, FD कैसे खोलूँ?", True),
+        ("I am 16", True),
+        ("can a 15 years old open an FD", True),
+    ],
+)
+def test_how_long_is_not_how_old(question: str, young: bool) -> None:
+    from saarthi.ops.config_store import default_config
+    from saarthi.rag.router import route
+
+    assert route(question, default_config(), has_history=False).minor is young
+
+
+def test_a_parents_age_is_neither_a_time_nor_forgotten() -> None:
+    from saarthi.agent import state
+    from saarthi.rag import rate_overview
+
+    assert state.extract_category(state.age_in_words("मेरी माँ 65 साल की हैं, 10 लाख कहाँ रखें?")) == "senior"
+    assert state.extract_category(state.age_in_words("what about my father, 58?")) == "regular"
+    assert state.age_in_words("my father has 50 lakh") == "my father has 50 lakh"
+    assert rate_overview.sum_to_place(state.age_in_words("मेरी माँ 65 साल की हैं, 10 लाख कहाँ रखें?")) == 1_000_000
+
+
+def test_each_product_is_judged_by_its_own_words() -> None:
+    from saarthi.assist import identity, scope
+
+    both = "NRE savings account interest is not taxable in India, and FCNR (B) principal and interest are tax-free in India."
+    nre = ("Interest on the NRE savings account is not taxable.", "NRE Savings Account")
+    fcnr = ("Interest is 100% tax-free.", "FCNR (B) Deposits")
+    assert not identity.problem(both, "", [nre, fcnr])
+    assert identity.problem(both, "", [nre])  # the FCNR half has no source
+    assert identity.problem("NRO fixed deposit interest is tax-free.", "", [nre])
+    assert not scope.problems("NRE interest is not taxable in India, but tax in the UAE is not settled by AU's pages.", "Interest is tax free in India")
+    assert scope.problems("NRE interest is tax-free in India and the UAE.", "Interest is tax free in India")
+
+
+def test_a_channel_is_no_product_and_loan_rates_in_general() -> None:
+    from saarthi.rag import claims, loan_rates
+
+    assert claims.product_names("5 free transactions at AU ATMs") == set()
+    assert claims.product_names("book it in AU NetBanking") == set()
+    assert claims.product_names("AU Royale Savings Account") == {"royale"}
+    assert loan_rates.overview_asked("What interest rates does AU charge on different types of loans?")
+    assert loan_rates.overview_asked("loan ke rates kya hain?")
+    assert not loan_rates.overview_asked("What is the home loan interest rate?")

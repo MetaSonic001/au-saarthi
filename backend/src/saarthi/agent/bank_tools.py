@@ -22,7 +22,7 @@ from saarthi.domain import Card, Chunk, Sentence, source_kind
 from saarthi.factsheets import store
 from saarthi.factsheets.store import Sheet
 from saarthi.rag import loan_rates, named_pages
-from saarthi.rag.intent import INCOME_AS_LOAN, is_income
+from saarthi.rag.intent import INCOME_AS_LOAN, amount_spans, is_income
 from saarthi.rag.named_pages import CATEGORY, stems
 from saarthi.rag.verify import calc_result_numbers, number_values
 
@@ -104,7 +104,7 @@ class StudyLoanInput(_In):
 class SipInput(_In):
     monthly: float = Field(..., gt=0, le=1e9, description="Monthly investment in INR.")
     years: float = Field(..., gt=0, le=50)
-    assumed_return_pct: float = Field(..., ge=0, le=30, description="Yearly return the CUSTOMER named. Never choose one yourself: ask.")
+    assumed_return_pct: float = Field(..., gt=0, le=30, description="Yearly return the CUSTOMER named. Never choose one yourself: ask.")
 
 
 INPUTS: dict[str, tuple[type[BaseModel], str]] = {
@@ -369,6 +369,9 @@ def _known_numbers(ctx: ToolContext) -> set[float]:
     if mine.get("co_income"):  # two earners: their incomes together are the customer's own figures too
         said |= {float(mine["co_income"]) + float(mine.get("monthly_income") or 0)}
     said |= {float(v) for p in ctx.plan for v in p.get("inputs", {}).values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    for line in (ctx.customer_text or ctx.question).split("\n"):  # "a ₹9 lakh car with ₹2 lakh down": the ₹7 lakh to borrow is theirs too
+        amounts = {v for *_, v in amount_spans(line)}
+        said |= amounts | {r for a in amounts for b in amounts if a > b for r in (a - b, a + b)}
     return said
 
 

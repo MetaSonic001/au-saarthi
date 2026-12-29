@@ -473,6 +473,26 @@ works out AU's best-paying term (9 of 9 repeats, English and Hinglish). "What if
 Typical answer: 57 words (longest of 40: 91). The full suites have not been re-run on this build; the saved results on
 the Tests page are from the build before it.
 
+### Wide check before the finale (432 live messages, `gpt-6-luna`)
+
+Every set was asked live on a laptop, each message once. An automatic check flags an answer that misses an expected word or figure,
+or that says it found nothing; the flagged answers were then read.
+
+| Set | Messages | Flagged | Typical | 95% within | Slowest |
+| --- | --- | --- | --- | --- | --- |
+| Judging questions | 80 | 0 | 1.8 s | 5.3 s | 5.4 s |
+| Conversations (100) | 140 | 8 | 2.7 s | 5.6 s | 10.6 s |
+| Benchmark | 212 | 28 | 1.4 s | 4.2 s | 6.9 s |
+
+- The conversation and benchmark rows were measured just before the last small corrections (loan-rate table, before/after tax, free ATM
+  use); the judging row is after them.
+- Most benchmark flags are wording: 16 are answers that say AU's pages do not state something, where the set expects the fixed
+  "not found" reply.
+- Still weak: free ATM transactions "with my savings account" (one of three tries found nothing), "I just got married, how can AU help",
+  an MBA loan without an amount per month, and the 6-month MCLR as a follow-up.
+- 250 of 250 FD maturities match a separate calculation. Masking hid what it should in 353 of 353 cases; a street address stays visible.
+- The same question can be worded differently from one run to the next.
+
 ### Speed and accuracy after the pilot feedback (18 questions, `gpt-6-luna`)
 
 Ten questions from the pilot test, six that need a calculation or a choice, one plain rate and one follow-up, in the latest run of
@@ -534,7 +554,7 @@ make, failed, pending and wrong-person UPI payments, and the plain question "how
 
 ### Engineering checks
 
-* Present build (one answer flow): 1,587 backend tests pass (5 expected failures); ruff clean, mypy clean on `calculators`, `evals` and `assist`.
+* Present build (one answer flow): 1,630 backend tests pass (5 expected failures); ruff clean, mypy clean on `calculators`, `evals` and `assist`.
   Widget: 500 tests pass, TypeScript clean.
 
 * Before that: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).

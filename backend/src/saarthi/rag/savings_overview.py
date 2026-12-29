@@ -330,6 +330,13 @@ async def build_savings_overview(
     monthly_int = sav_res.summary["monthly_interest"]
 
     headline = _savings_headline(slabs, L, headline_refs)
+    if balance is None and ro.asks_highest(question):  # the top row of the whole table comes first, with the balance it needs
+        top = max(slabs, key=lambda x: x.rate)
+        headline = {
+            "en": "AU's highest savings account rate is **{r:.2f}%** p.a., for a balance of {b}. [{n}] ",
+            "hi": "AU की सबसे ऊँची बचत खाता दर **{r:.2f}%** सालाना है, {b} के बैलेंस पर। [{n}] ",
+            "hinglish": "AU ka sabse zyada savings account rate **{r:.2f}%** p.a. hai, {b} ke balance par. [{n}] ",
+        }[L].format(r=top.rate, b=_short_slab_label(top).replace("– <", "to under"), n=slab_cite_ns[slabs.index(top)]) + headline
     if balance is not None and balance >= 0 and balance < 1_000_000_000:
         if _ENTIRE_SLAB_Q.search(question):
             headline = {

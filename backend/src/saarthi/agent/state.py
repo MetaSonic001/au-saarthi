@@ -98,6 +98,19 @@ _AGE = re.compile(
 )
 
 
+_THEIR_AGE = re.compile(  # "my father, 58", "my mother is 65", "मेरी माँ 65 साल की हैं"
+    r"(\b(?:mother|mom|mum|mummy|maa?|father|dad|papa|parents?|wife|husband|uncle|aunt|grand\w+|nana|nani|dada|dadi)\b|माँ|मां|माता|पिता|पापा|दादा|दादी|नाना|नानी|पत्नी|पति)"
+    r"(?:'s)?[\s,]*(?:(?:is|are|hai|hain|aged?|age|ki umar|की उम्र|हैं|है)\s+){0,2}([4-9]\d)(?![\d%]|[.,]\d|\s*(?:lakh|lac|k\b|crore|cr\b|thousand|हज़?ार|लाख|करोड़|months?|days?|महीन|दिन))"
+    r"(?:\s*(?:years?|yrs?|saal|sal|साल|वर्ष)(?:\s*(?:old|ki|ka|ke|की|का|के))?(?:\s*(?:hain?|हैं|है))?)?",
+    re.I,
+)
+
+
+def age_in_words(text: str) -> str:
+    """Whose age it is, as AU's tables have it: from 60 the senior rates, before that the regular ones. An age is no tenure."""
+    return _THEIR_AGE.sub(lambda m: f"{m[1]} {'senior citizen' if int(m[2]) >= 60 else 'regular customer'}", text)
+
+
 def extract_category(text: str) -> Literal["regular", "senior"] | None:
     """Explicit customer category stated in a single turn (never inherits previous turns)."""
     from saarthi.rag.tenure import NEG_SENIOR

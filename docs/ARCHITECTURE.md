@@ -53,6 +53,8 @@ question → guard: size and rate limits, credential mask, kill switch, attacks
 | `assist/gate.py` | Checks every claim before it is shown |
 | `assist/situation.py` | Payment problems and fraud: what the model read, turned into advice by code |
 | `assist/identity.py` | Which product a source is about |
+| `assist/scope.py` | Words that widen a claim ("for all", "no limit", "waived") need their own backing in the source |
+| `assist/lists.py` | "Which credit cards does AU offer?": the whole list, from the product data, without a model |
 | `assist/shelf.py` | Product facts kept ready in memory |
 | `assist/offers.py`, `record.py` | The next step; the log and the memory |
 

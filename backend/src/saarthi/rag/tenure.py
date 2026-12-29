@@ -99,6 +99,23 @@ def asked_tenure(*texts: str) -> float | None:
     return found.pop() if len(found) == 1 else None
 
 
+_HOW_LONG = re.compile(  # "for 10 years", "10 साल के लिए", "10 saal ki FD", "10 year FD": how long, never how old
+    r"\bfor\s+(?:a\s+|the\s+)?\d{1,2}[- ]?(?:years?|yrs?)\b(?!\s*old)|(?<!\d)\d{1,2}[- ]?(?:saal|sal|years?|yrs?|साल|वर्ष)\s+"
+    r"(?:(?:ke|k|के)\s+(?:liye|लिए)|(?:(?:ki|ka|wali|wala|की|का|वाली|वाला)\s+)?(?:fds?|rds?|fixed|recurring|deposits?|tenure|loans?|emi|एफ़?डी|आरडी|लोन|जमा))",
+    re.I,
+)
+
+
+def without_how_long(text: str) -> str:
+    """The text with its deposit and loan times taken out, before an age is looked for."""
+    return _HOW_LONG.sub(" ", text)
+
+
+def names_a_time(text: str) -> bool:
+    """One time or several ("compare a 1-year FD and a 2-year FD")."""
+    return any(True for _ in _iter_tenures(text or ""))
+
+
 def asked_tenure_days(*texts: str) -> int | None:
     """Tenure in integer days from the question (or its English rewrite), when exactly one is asked."""
     found: set[int] = set()

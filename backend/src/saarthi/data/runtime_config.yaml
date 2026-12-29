@@ -988,6 +988,21 @@ page_prompts:
 # Conditions that live on another page than the main answer: a question matching `patterns` is also searched for
 # `search`, and the context takes the best lines of each search in turn, so the condition is there to cite.
 companion_searches:
+  - id: card_minimum_due
+    patterns: ["\\bmin\\w* am+ount due\\b", "\\bminimum due\\b", "मिनिमम ड्यू|न्यूनतम देय"]
+    search: "Minimum Amount Due is calculated as % of retail purchases and cash plus EMI, interest and fees"
+  - id: balance_not_kept
+    patterns: ["\\b(don'?t|not|non|below|less than)\\b.{0,30}\\b(maintain\\w*|minimum balance|average (monthly|quarterly) balance|amb|aqb)\\b", "(मिनिमम|न्यूनतम) (बैलेंस|शेष).{0,30}(नहीं|न)"]
+    search: "savings account schedule of charges non maintenance of Average Monthly Balance charge"
+  - id: free_atm
+    patterns: ["\\bfree\\b.{0,20}\\b(atm|cash withdraw\\w*)\\b", "\\batm\\b.{0,40}\\b(free|limit|transactions?)\\b", "एटीएम.{0,30}(फ्री|मुफ्त)"]
+    search: "savings account schedule of charges: Free Transactions at AU SFB ATM within India, Free Transactions at non AU SFB ATM within India, free transactions per month"
+  - id: money_soon
+    patterns: ["\\b(access|reach)\\b.{0,15}\\b(my )?(money|funds)\\b", "\\bneed\\b.{0,20}\\bmoney\\b.{0,25}\\b(early|soon|before|any ?time)\\b", "\\block\\b.{0,20}\\b(money|funds)\\b"]
+    search: "premature withdrawal of callable fixed deposit penalty 1%, partial withdrawal, sweep-in, savings account"
+  - id: deposit_safety
+    patterns: ["\\b(safe|safely|safest|secure|surakshit|risk[- ]?free)\\b", "सुरक्षित"]
+    search: "DICGC deposit insurance up to ₹5,00,000 per depositor principal and interest"
   - id: send_abroad_cost
     patterns: ["\\b(send|transfer|remit\\w*)\\b.{0,60}\\b(cost|charges?|fees?)\\b", "\\b(cost|charges?|fees?)\\b.{0,60}\\b(send|transfer|remit\\w*|abroad|overseas)\\b"]
     search: "Trade schedule of charges Outward remittance (Non Import) under liberalised remittance Scheme (LRS) SWIFT charges Rs."
@@ -1001,8 +1016,11 @@ companion_searches:
     patterns: ["\\bclos(e|ing|ure)\\b.{0,40}\\baccount\\b", "\\baccount\\b.{0,30}\\b(clos(e|ing|ure)|band)\\b", "खाता.{0,20}बंद"]
     search: "account closure charges"
   - id: loan_on_deposit
-    patterns: ["\\b(loan|overdraft|od)\\b.{0,30}\\b(against|on)\\b.{0,15}\\b(fds?|fixed deposits?|deposits?)\\b", "\\bfd (par|pe|ke against) (loan|overdraft)\\b", "एफडी (पर|के बदले).{0,10}(लोन|ऋण)"]
+    patterns: ["\\b(loan|overdraft|od)\\b.{0,30}\\b(against|on)\\b.{0,15}\\b(fds?|fixed deposits?|deposits?)\\b", "\\bfd (par|pe|ke against) (loan|overdraft)\\b", "एफडी (पर|के बदले).{0,10}(लोन|ऋण|ओवरड्राफ्ट)"]
     search: "overdraft against fixed deposit eligibility criteria minimum FD amount, not lien marked"
+  - id: loan_on_deposit_limit
+    patterns: ["\\b(loan|overdraft|od)\\b.{0,30}\\b(against|on)\\b.{0,15}\\b(fds?|fixed deposits?|deposits?)\\b", "\\bfd (par|pe|ke against) (loan|overdraft)\\b", "एफडी (पर|के बदले).{0,10}(लोन|ऋण|ओवरड्राफ्ट)"]
+    search: "overdraft: instant access to % of your fixed deposit"
   - id: locker_rent
     patterns: ["\\blockers?\\b.{0,80}\\b(cost|charges?|fees?|rent\\w*|price)\\b", "\\b(cost|charges?|fees?|rent\\w*|price)\\b.{0,80}\\blockers?\\b", "लॉकर.{0,40}(किराया|शुल्क|चार्ज)"]
     search: "Safe Deposit Bank Lockers Annual Locker Rent in INR Small Medium Large Branch Category"

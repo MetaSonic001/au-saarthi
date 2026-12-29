@@ -28,6 +28,7 @@ from saarthi.lang import correct_spelling, hinglish_to_english
 from saarthi.rag import goal_fastpath as goals
 from saarthi.rag import intent, loan_rates, named_pages, rate_overview, savings_overview, tool_fastpaths
 from saarthi.rag.compare import facets
+from saarthi.rag.router import lives_abroad
 from saarthi.rag.tenure import special_row
 
 _CHOOSE = re.compile(
@@ -42,11 +43,29 @@ _LEANS = re.compile(
     r"\b(?:it|its|that|this|these|those|them|they|same|both|one|ones|instead|also|and|what about|how about|uska|uski|iska|iski|yeh|woh|aur)\b|इस|उस|और|वह|यह",
     re.I,
 )
+# "the annual fee of Xcite Ultra", "Vetta's lounge access": a card's name counts without the word "card" when a card's point is asked
+_TAX_SIDE = re.compile(r"\b(?:before\s+and\s+after|after|before|post|pre)[- ]+tax\b|\btax\s+(?:ke\s+)?(?:baad|pehle)\b|टैक्स\s+के\s+(?:बाद|पहले)", re.I)
+_AFTER_TAX = {
+    "en": "That is before tax. What is left after tax depends on your own income-tax slab, so I can't give one figure for it.",
+    "hi": "यह टैक्स से पहले की रकम है। टैक्स के बाद कितना बचेगा, यह आपके इनकम टैक्स स्लैब पर निर्भर है, इसलिए उसका एक आँकड़ा नहीं दिया जा सकता।",
+    "hinglish": "Yeh tax se pehle ki rakam hai. Tax ke baad kitna bachega, yeh aapke income tax slab par depend karta hai, isliye uska ek figure nahi diya ja sakta.",
+}
+_EVERY_MONTH = re.compile(  # nothing but "the interest every month", so that "I save monthly" is not read as this
+    r"(?:(?:and|or|but|what|how|if|i|we|want|need|would|like|get|take|it|the|that|about|interest|payout|income|paid|out|to|be|can|in|instead|"
+    r"for|\d+|years?|months?|aur|agar|mujhe|to|toh|byaj|chahiye|chahta|chahti|hu|hoon|mile|milega|kitna|kya|ho|har|every|each|"
+    r"monthly|month|mahin[ae]|और|अगर|मुझे|ब्याज|चाहिए|मिले|मिलेगा|कितना|तो|हो|हर|महीने|मासिक)[\s,?.!]*)+",
+    re.I,
+)
+_NO_DEPOSIT = re.compile(r"\bcards?\b|\baccounts?\b|\bloans?\b|\bemis?\b|\binsurance\b|कार्ड|खात|लोन", re.I)  # what they earn is said for another product
+_OF_A_CARD = re.compile(
+    r"\bcards?\b|कार्ड|\b(?:fees?|charges?|waiv\w*|lounge|rewards?|cash\s?back|mark-?\s?up|forex|benefits?|features?|eligib\w*|compare|versus|vs)\b|फ़?ीस|शुल्क|लाउंज",
+    re.I,
+)
 _ACROSS = re.compile(
     r"\b(?:forex|mark-?\s?up|annual fee|joining fee)\b.{0,30}\bcredit cards\b|\bcredit cards\b.{0,30}\b(?:forex|mark-?\s?up|annual fee|joining fee)", re.I
 )
 _FOR_WHOM = re.compile(
-    r"\b(?:and|what about|how about|if|aur|for|ke liye|a|an|the|my|senior(?: citizens?)?|regular|mother|father|parents?)\b|और|के लिए|सीनियर|सिटीजन|वरिष्ठ|नागरिक",
+    r"\b(?:and|what about|how about|if|aur|for|ke liye|a|an|the|my|senior(?: citizens?)?|regular|mother|father|parents?)\b|और|के लिए|अगर|तो(?!\w)|चाहिए|सीनियर|सिटीजन|वरिष्ठ|नागरिक",
     re.I,
 )
 _SMALL_WORDS = frozenset("के की का को में पर से है हैं हो होगा होगी होती होता और लिए मुझे मेरे मेरी मेरा एक तो भी मिलेगा मिलेगी मिलता बताइए बताओ".split())
@@ -79,6 +98,7 @@ class Query:
     lang: Lang
     reply_in: str = ""  # a language other than English, Hindi or Hinglish
     follows: bool = False
+    minor: bool = False  # said to be under 18, now or earlier in the chat
     named: list[Sheet] = field(default_factory=list)
 
 
@@ -105,10 +125,12 @@ async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, to
     sheets = [s for s in await shelf.all_sheets() if s.id != s.family]
     cards = [s for s in sheets if s.kind == "card"]
     named = store.mentioned(sheets, f"{english} {question}", limit=4)
-    if not named and re.search(r"\bcards?\b|कार्ड", f"{english} {question}", re.I):
+    if not named and _OF_A_CARD.search(f"{english} {question}"):
         named = [s for s in named_in(cards, f"{english} {question}") if max(map(len, own_names(s))) > 2][:4]
-    q = Query(question, english, lang, reply_in, named=named)
+    q = Query(question, english, lang, reply_in, named=named, minor=bool(sess.get("minor")))
     subject = str(sess.get("subject") or "")
+    if sess.get("turns") and not subject:  # nothing named so far ("which account should I open?"): the last question says what it is about
+        subject = str(sess["turns"][-1].get("q") or "")[:160]
     own = catalog.find(english)
     if sess.get("turns") and subject and not named and (not own or _LEANS.search(question)) and len(question.split()) <= 14:
         q.follows = True
@@ -126,6 +148,12 @@ def _paid_monthly(s: slots.BankingSlots) -> bool:
     return s.product == "fd" and s.payout_mode == "monthly"
 
 
+def _paid_out_monthly(question: str) -> bool:
+    return bool(
+        re.search(r"\bmonthly\b|\b(?:every|each|har)\s+(?:month|mahin[ae])|मासिक|हर\s+महीने", question, re.I) and _EVERY_MONTH.fullmatch(question.strip())
+    )
+
+
 def _plain(question: str, lang: Lang) -> bool:
     """`intent.plain_ask`, for Hindi and Hinglish in their English wording too, when no word was lost in it."""
     if intent.plain_ask(question):
@@ -140,7 +168,9 @@ def _plain(question: str, lang: Lang) -> bool:
 async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any, trusted_link: Any) -> tuple[Answer, str] | None:
     """The answer from AU's own tables, only when the question can mean nothing else: rate, amount and tenure words alone.
     Returns the answer and which table gave it."""
-    question, english, lang = q.question, q.english, q.lang
+    question, english, lang = slots.age_in_words(q.question), slots.age_in_words(q.english), q.lang
+    if question != q.question and lang != Lang.EN:  # its English wording may have lost whose age it is
+        english = correct_spelling(hinglish_to_english(question))
     if q.reply_in:
         return None
     before = slots.load_slots(sess)
@@ -161,7 +191,21 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
                 slots.save_slots(sess, slots.merge_slots(before, now))
                 sess["_slots_touched"] = True
                 return ans, "same rate, one change"
+    if sess.get("turns") and before.product in ("fd", "rd") and not before.tenure_months and not before.amount and not (now.amount or now.tenure_months):
+        who = slots.extract_category(question)  # "What are AU's FD rates?", then "what if I am a senior citizen?"
+        if who and intent.plain_ask(f"{_FOR_WHOM.sub(' ', question)} FD rate"):
+            if ans := await rate_overview.build(reader, cfg, before.product, lang, who, question=f"{before.product} rate {question}"):
+                slots.save_slots(sess, slots.merge_slots(before, now))
+                sess["_slots_touched"] = True
+                return ans, "same table, for them"
     link = {"trusted_link": trusted_link}
+    if sess.get("turns") and before.product == "fd" and before.amount and not _paid_monthly(before) and not now.amount and _paid_out_monthly(question):
+        who = slots.extract_category(question) or before.customer_category  # "what if I want it monthly?" after a sum in an FD
+        paid = (before.amount, now.tenure_months or before.tenure_months)
+        if a := await tool_fastpaths.build_monthly_income(reader, cfg, paid, question, english, lang, category=who, **link):
+            slots.save_slots(sess, before.model_copy(update={"payout_mode": "monthly", "tenure_months": paid[1], "customer_category": who}))
+            sess["_slots_touched"] = True
+            return a, "same sum, paid monthly"
     if sess.get("turns") and _paid_monthly(before) and before.amount:  # "and for 2 years?", "how will I get it?" after a monthly income
         how = tool_fastpaths.payout_mechanics_asked(question, before.payout_mode)
         again = (before.amount, before.tenure_months) if how else tool_fastpaths.monthly_income_followup(question, english, before.amount, before.payout_mode)
@@ -210,6 +254,32 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
                 slots.save_slots(sess, slots.BankingSlots(product="fd", payout_mode="monthly", customer_category=who))
                 sess["_slots_touched"] = True
                 return a, "income wanted"
+        who = slots.extract_category(question)
+        income = tool_fastpaths.monthly_income_asked(question, english)
+        if income and not intent.is_income(question, income[0]) and not _NO_DEPOSIT.search(question) and len(rate_overview.facets(question)) < 2:
+            if a := await tool_fastpaths.build_monthly_income(reader, cfg, income, question, english, lang, category=who, **link):
+                slots.save_slots(
+                    sess, slots.BankingSlots(product="fd", amount=income[0], tenure_months=income[1], payout_mode="monthly", customer_category=who)
+                )
+                sess["_slots_touched"] = True
+                return a, "monthly income"
+    if not q.follows and len(intent.amount_spans(question)) == 1 and (amount := rate_overview.sum_to_place(question, english)):
+        who = slots.extract_category(question)
+        if not intent.is_income(question, amount) and (placed := await rate_overview.place_sum(reader, cfg, amount, lang, who)):
+            slots.save_slots(sess, slots.BankingSlots(product="fd", amount=amount, tenure_months=placed[1], customer_category=who))
+            sess["_slots_touched"] = True
+            return placed[0], "sum to place"
+    if not q.follows and (top := rate_overview.top_rate_asked(question, english)):
+        if a := await rate_overview.top_rate(reader, cfg, top, lang, slots.extract_category(question)):
+            return a, "highest rate"
+    if not q.follows and len(question.split()) <= 14 and not re.search(r"\d", question) and loan_rates.overview_asked(question):
+        if a := await loan_rates.build_overview(reader, cfg, lang):  # "What rates does AU charge on different types of loans?"
+            return a, "loan rates"
+    if not q.follows and _TAX_SIDE.search(question):  # "how much interest before and after tax?": the sum is AU's, the tax is theirs
+        bare = _TAX_SIDE.sub(" ", question)
+        sum_asked, who = rate_overview.calc_asked(bare, _TAX_SIDE.sub(" ", english)), slots.extract_category(question)
+        if sum_asked and _plain(bare, lang) and (a := await rate_overview.calculate(reader, cfg, sum_asked, lang, who)):
+            return a.model_copy(update={"text": f"{a.text}\n\n{_AFTER_TAX[lang.value]}"}), "deposit sum before tax"
     if q.follows or not _plain(question, lang):
         return None
     english = correct_spelling(hinglish_to_english(question)) if lang != Lang.EN else english
@@ -230,11 +300,6 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
         return a, "emi at AU's rate"
     if ask_table := tool_fastpaths.loan_table_asked(question, english):
         return await tool_fastpaths.build_loan_table(cfg, ask_table, question, lang, **link), "loan table"
-    if (income := tool_fastpaths.monthly_income_asked(question, english)) and (
-        a := await tool_fastpaths.build_monthly_income(reader, cfg, income, question, english, lang, category=who, **link)
-    ):
-        keep(product="fd", amount=income[0], tenure_months=income[1], payout_mode="monthly")
-        return a, "monthly income"
     if loan_rates.overview_asked(question) and (a := await loan_rates.build_overview(reader, cfg, lang)):
         return a, "loan rates"
     if a := await rate_overview.fixed_tenure_variant(reader, cfg, question, english, lang, who):
@@ -258,6 +323,7 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
         keep(product=term[0], tenure_months=term[1])
         return a, "rate at tenure"
     if (product := rate_overview.product_asked(question, english)) and (a := await rate_overview.build(reader, cfg, product, lang, who, question=question)):
+        keep(product=product)
         return a, "rate table"
     return None
 
@@ -369,6 +435,8 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
     parts: list[str] = []
 
     extra = [str(c["search"]) for c in cfg.get("companion_searches", []) if any(re.search(p, text, re.I) for p in c.get("patterns", []))]
+    if q.minor:  # said earlier in the chat, and it decides who may open what
+        extra += [str(c["search"]) for c in cfg.get("companion_searches", []) if c.get("id") == "account_under_18"]
     fc = facets(q.question) or facets(q.english) or ([q.english, *dict.fromkeys(extra)] if extra else [])
     queries = [q.english] if q.english.lower() == q.question.lower() else [q.english, q.question]
     pages: list[dict[str, Any]] = []
@@ -409,20 +477,30 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
 
 
 async def _of_that_product(q: Query, retriever: Any) -> list[RetrievedChunk]:
-    """Tax and repatriation of an NRE, NRO or FCNR product: the passages about that product, which AU's general deposit pages
-    otherwise push down the list."""
-    rule = identity.asked_rule(f"{q.english} {q.question}")
+    """Tax and repatriation of an NRE, NRO or FCNR product: a passage about each one asked about, which AU's general deposit
+    pages otherwise push down the list. Someone who only says that they live abroad is asking about all three."""
+    text = f"{q.english} {q.question}"
+    rule = identity.asked_rule(text) or (identity.asked_rule(f"NRE NRO FCNR {text}") if lives_abroad(text) and identity.kinds(text) else None)
     if not rule:
         return []
     who, kind = rule
-    found = await retriever.search([q.english], q.english, k=24)
+    asked = [kind] if kind else ["deposit", "savings"]
+    wanted = [(w, k) for k in asked for w in sorted(who) if (w, k) != ("FCNR", "savings")]
+    searches = [q.english, *(f"NRI {' '.join(sorted(who))} {'fixed deposit' if k == 'deposit' else 'savings account'} interest tax in India" for k in asked)]
+    found = [rc for part in await asyncio.gather(*(retriever.search([x], x, k=24) for x in searches)) for rc in part]
+    found.sort(key=lambda rc: source_kind(rc.chunk.url) == "pdf")  # a form's small print comes last
 
-    def states_it(c: Chunk) -> bool:
-        place = f"{c.title} {c.section} {c.url}"
-        return any(identity.is_about(s.text, place, w, kind) and identity.asked_rule(f"{s.text} {w}") for s in c.sentences for w in who)
+    taxed = identity.on_tax(text)
 
-    fit = [rc for rc in found if states_it(rc.chunk)]
-    return sorted(fit, key=lambda rc: (source_kind(rc.chunk.url) == "pdf", -(rc.rerank_score or rc.score)))[:3]  # a form's small print comes last
+    def states_it(c: Chunk, who: str, kind: str) -> bool:
+        said = [s for s in c.sentences if not s.text.rstrip().endswith("?") and identity.is_about(s.text, identity.place_of(s, c), who, kind)]
+        return any(identity.on_tax(s.text) if taxed else identity.asked_rule(f"{s.text} {who}") for s in said)
+
+    picked: dict[str, RetrievedChunk] = {}
+    for w, k in wanted:
+        if not any(states_it(rc.chunk, w, k) for rc in picked.values()) and (hit := next((rc for rc in found if states_it(rc.chunk, w, k)), None)):
+            picked[hit.chunk.id] = hit
+    return list(picked.values())
 
 
 def _passage(c: Chunk, ledger: EvidenceLedger, asked: str, products: list[Sheet], shelf: Shelf) -> str:

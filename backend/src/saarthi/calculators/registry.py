@@ -58,7 +58,9 @@ class CalcFdInput(_ToolInput):
     rate_pct: float | None = Field(
         default=None, ge=0, le=25, description="Leave out to use AU's published rate for this tenure and category. Only a rate the customer named goes here."
     )
-    months: float | None = Field(default=None, gt=0, le=120, description="Tenure in months (up to 120).")
+    months: float | None = Field(
+        default=None, gt=0, le=120, description="Tenure in months, up to 120. If the money stays longer, use 120 (AU's longest) and say so."
+    )
     days: int | None = Field(default=None, ge=1, le=3650, description="Exact tenure in days (7 to 3650).")
     compounding: _Compounding = 4
     category: Literal["regular", "senior"] = Field(default="regular", description="Customer category.")
@@ -86,7 +88,12 @@ class CalcFdPayoutInput(_ToolInput):
 
 class CalcRdInput(_ToolInput):
     monthly_deposit: float = Field(..., ge=100, le=500_000, description="Monthly instalment in INR.")
-    months: int = Field(..., ge=3, le=120, description="Whole number of months (3 to 120).")
+    months: int = Field(
+        ...,
+        ge=3,
+        le=120,
+        description="Whole number of months, 3 to 120. If they save for longer, use 120 (AU's longest) and say it is what they have after 10 years.",
+    )
     rate_pct: float | None = Field(
         default=None, ge=0, le=25, description="Leave out to use AU's published rate for this tenure and category. Only a rate the customer named goes here."
     )
@@ -113,11 +120,15 @@ class CalcSavingsInput(_ToolInput):
 
 class CalcPrematureInput(_ToolInput):
     principal: float = Field(..., gt=0, le=1e10, description="Original FD principal in INR.")
-    booked_rate_pct: float = Field(..., ge=0, le=25, description="Original booked interest rate p.a.")
-    card_rate_for_elapsed_pct: float = Field(..., ge=0, le=25, description="Card rate for the period actually held.")
+    booked_rate_pct: float | None = Field(
+        default=None, ge=0, le=25, description="Rate it was booked at, only if they said it; otherwise AU's published rate is used."
+    )
+    card_rate_for_elapsed_pct: float | None = Field(default=None, ge=0, le=25, description="Leave out: AU's published rate for the time held is used.")
     elapsed_days: int | None = Field(default=None, ge=0)
     elapsed_months: float | None = Field(default=None, ge=0)
     original_days: int | None = Field(default=None, gt=0)
+    original_months: float | None = Field(default=None, gt=0, le=120, description="The full tenure it was booked for.")
+    category: Literal["regular", "senior"] = Field(default="regular")
     penalty_pct: float = Field(default=1.0, ge=0, le=5)
     compounding: _Compounding = 4
     tax_saver: bool = Field(default=False)
@@ -335,7 +346,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
     ),
     "calc_premature_withdrawal": ToolSpec(
         name="calc_premature_withdrawal",
-        description="Calculate premature FD withdrawal payout and penalty cost (0% within 7 days; default 1% penalty).",
+        description="What an FD pays when it is closed early, after AU's penalty. Give the amount, the tenure it was booked for and the time held; the rates are looked up.",
         input_model=CalcPrematureInput,
         fn=calc_premature_withdrawal,
     ),

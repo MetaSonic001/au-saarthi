@@ -2,7 +2,8 @@
 
 The model's text arrives in pieces. The gate waits for a whole sentence, bullet or table, and lets it through only when
 
-1. every figure and product claim is backed by the source it cites (rag/verify.py, rag/claims.py);
+1. every figure and product claim is backed by the source it cites (rag/verify.py, rag/claims.py), and so are the words
+   that widen it: "for all", "no limit", "exempt" (assist/scope.py);
 2. a "lowest", "more" or "cheaper" agrees with the figures of the products it speaks of;
 3. it does not contradict a sentence already shown;
 4. it does not choose a figure on which AU's own documents disagree (factsheets/governance.py): that is said instead.
@@ -20,13 +21,13 @@ from functools import partial
 from typing import Any
 
 from saarthi.agent.ledger import EvidenceLedger
-from saarthi.assist import identity
+from saarthi.assist import identity, scope
 from saarthi.domain import Citation
 from saarthi.factsheets import governance as gov
 from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
 from saarthi.factsheets.store import Sheet
 from saarthi.lang import content_terms
-from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI
+from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI, subjects_in
 from saarthi.rag.named_pages import stems
 from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, few_citations, number_values, source_numbers, verify_answer
 
@@ -60,15 +61,57 @@ MAX_IDS = 5  # sources shown at one place
 
 SAY = {
     "differ": {
-        "en": "AU's own documents differ on {name}'s {point}: {values}. Please confirm it with AU before you rely on it.",
-        "hi": "{name} के {point} पर AU के अपने दस्तावेज़ अलग-अलग बात कहते हैं: {values}। इस पर भरोसा करने से पहले AU से पक्का कर लें।",
-        "hinglish": "{name} ke {point} par AU ke apne documents alag-alag baat kehte hain: {values}. Is par bharosa karne se pehle AU se confirm kar lein.",
+        "en": "AU's own documents differ on {name}'s {point}: {values}. Until AU confirms which one applies, count on the higher figure.",
+        "hi": "{name} के {point} पर AU के अपने दस्तावेज़ अलग-अलग बात कहते हैं: {values}। जब तक AU पक्का न करे कि कौन सा लागू है, ज़्यादा वाला आँकड़ा मानकर चलें।",
+        "hinglish": "{name} ke {point} par AU ke apne documents alag-alag baat kehte hain: {values}. Jab tak AU confirm na kare ki kaunsa laagu hai, zyada wala figure maan kar chaliye.",
+    },
+    "higher": {
+        "en": "Until AU confirms which figure applies, count on the higher one.",
+        "hi": "जब तक AU पक्का न करे कि कौन सा आँकड़ा लागू है, ज़्यादा वाला मानकर चलें।",
+        "hinglish": "Jab tak AU confirm na kare ki kaunsa figure laagu hai, zyada wala maan kar chaliye.",
     },
     "says": {"en": "{value} in its {doc}", "hi": "{doc} में {value}", "hinglish": "{doc} mein {value}"},
     "page": {"en": "card's own page", "hi": "कार्ड के अपने पेज", "hinglish": "card ke apne page"},
     "and": {"en": " and ", "hi": " और ", "hinglish": " aur "},
     "only_for": {"en": "{name} is only for {group}.", "hi": "{name} सिर्फ़ {group} के लिए है।", "hinglish": "{name} sirf {group} ke liye hai."},
 }  # fmt: skip
+
+
+_AS_WORD = re.compile(r"((\s*)(?:\[[ST]\d+\][ ,]*(?:and )?)+)(says?|states?|shows?|lists?)\s+")  # "[S5] says the mark-up varies"
+
+
+def _row_in_words(text: str) -> str:
+    """A row copied from a source with its bars, outside any table: "[S1] 1 Yr | USD: 4.50% | EUR: 3.00%" → words, ids last."""
+    if "|" not in text or text.lstrip().startswith("|"):
+        return text
+    body, end = text.rstrip(), text[len(text.rstrip()) :]
+    ids = "".join(dict.fromkeys(re.findall(r"\[[ST]\d+\]", body)))
+    cells = [c.strip(" .") for c in CITE_ANY.sub("", body).split("|") if c.strip(" .")]
+    return f"- {cells[0]}: {', '.join(cells[1:])} {ids}{end}" if len(cells) > 1 else text
+
+
+def _id_last(text: str) -> str:
+    """ "[S5] says the mark-up varies." → "AU's pages say the mark-up varies [S5]." """
+    m = _AS_WORD.match(text)
+    if not m:
+        return text
+    rest = text[m.end() :]
+    said = rest.rstrip()
+    stop = said[-1] if said and said[-1] in ".!?।" else ""
+    verb = m[3] if not m[3].endswith("s") else m[3][:-1]
+    return f"{m[2]}AU's pages {verb} {said.removesuffix(stop)} {''.join(re.findall(r'\[[ST]\d+\]', m[1]))}{stop}{rest[len(said) :]}"
+
+
+_ACCOUNT = re.compile(r"\baccounts?\b|\bkhaa?ta\b|खात", re.I)
+_SEVERAL = re.compile(r"\band\b|\baur\b|और|&|,", re.I)
+_ABOUT = re.compile(r"\b(?:about|around|approximately|nearly|roughly|lagbhag|kareeb|karib)\b|~|लगभग|करीब", re.I)
+_RAW = re.compile(r"\b[a-z]+(?:_[a-z]+)*=(?:\d|None|True|False)")
+_WARNING = re.compile(r"\W*(?:never|don['’]t|do not)\s+(?:share|tell|give|enter)\b[^.]*\b(?:otp|pin|cvv|password)s?\b[^.;]*\.?$", re.I)
+GUARDIAN = re.compile(r"\bparents?\b|\bguardians?\b|माता|पिता|अभिभावक|mata-?\s?pita", re.I)
+# "After that, ₹23 each" means nothing once the sentence with the free number is left out
+_LEANS_BACK = re.compile(
+    r"(?:after|beyond|above|besides)\s+(?:that|this|these|those|which)\b|otherwise\b|(?:iske|uske)\s+(?:baad|alawa)\b|इसके\s+(?:बाद|अलावा)|वरना", re.I
+)
 
 
 @dataclass
@@ -86,6 +129,8 @@ class Context:
     lang: str  # en | hi | hinglish: the language of our own lines
     trusted_link: Any
     reply_in: str = ""  # another language's name
+    minor: bool = False  # the customer is under 18
+    savings_rows: list[str] = field(default_factory=list)  # AU's whole savings rate table
     products: list[Sheet] = field(default_factory=list)  # those in the evidence
     asked: list[Sheet] = field(default_factory=list)  # those the customer named
     rulings: list[Ruling] = field(default_factory=list)
@@ -155,6 +200,7 @@ def tidy(text: str) -> str:
         ln = re.sub(r"^\s*#{1,6}\s*(.+?)\s*$", r"**\1**", raw)
         ln = re.sub(r"^\s*(?:[*•·–]|\d{1,2}[.)])\s+", "- ", ln)
         ln = re.sub(r"\bthe tool[’']s ", "the ", ln)
+        ln = re.sub(r"₹(\d{1,3}(?:,\d{2,3})+\.\d{1,2})(?!\d)", lambda m: gov.rupees(float(m[1].replace(",", "")) + 1e-6), ln)  # ₹10,65,028.16 → ₹10,65,028
         ln = re.sub(r"\bthe evidence\b", "AU's published information", ln.replace("`", ""), flags=re.I)
         if ln.count("**") % 2:
             ln = ln.replace("**", "")
@@ -168,10 +214,12 @@ class Gate:
         self.shown: list[str] = []  # as checked, with [S#] and [T#]
         self.held: list[Held] = []
         self.held_first = False  # the opening sentence was among them
+        self._just_held = False
         self._buffer = ""
         self._waiting = ""  # an introduction or a sentence without a source, until the one that completes it
         self._said: dict[tuple[str, str, str], set[float]] = {}  # (product, point, condition) → the figures shown for it
         self._told: set[tuple[str, str]] = set()  # disagreements already explained
+        self._both_given = False  # the model gave both figures itself, without saying what to do about it
         self._order: dict[str, int] = {}
 
     # ------------------------------------------------------------------ text in, checked text out
@@ -225,8 +273,10 @@ class Gate:
         if not whole.strip():
             self._space(whole)
             return whole if self.shown else ""
-        text = self._cited(normalize(whole))
+        text = self._cited(_id_last(_row_in_words(normalize(whole))))
         plain = CITE_ANY.sub("", text).strip()
+        if CITE_ANY.search(text) and not re.search(r"\w", plain):
+            return ""  # ids with no words
         if not CITE_ANY.search(text) and not self._needs_no_source(plain):
             self._waiting = whole
             return ""
@@ -241,8 +291,13 @@ class Gate:
             if not text:
                 return ""
         problems = self.problems(text)
-        if problems and (better := self._better_source(text)):
+        if _RAW.search(CITE_ANY.sub("", text)):  # a calculator's own output line is for the model, never for the customer
+            problems = [*problems, "it copies a calculator's output: say the result in a plain sentence"]
+        elif problems and (better := self._better_source(text)):
             text, problems = better, []
+        if not problems and self._just_held and _LEANS_BACK.match(text.strip()):
+            problems = ["it goes on from a sentence that was left out: say in full what it is about"]
+        self._just_held = bool(problems)
         if problems:
             self.held_first |= not self.shown
             self.held.append(Held(CITE_ANY.sub("", text).strip(), problems))
@@ -282,6 +337,8 @@ class Gate:
         new = set().union(*number_values(plain)) - set().union(*number_values(self.ctx.question)) - self.ctx.own
         if {v for v in new if v > 10 or v != int(v)}:
             return False
+        if _WARNING.match(plain) or (self.ctx.minor and GUARDIAN.search(plain) and len(plain) < 160):
+            return True  # common sense and the law, not a claim about AU
         head = re.fullmatch(r"(?:[-*#\s]*)\*{0,2}[^.|]{1,80}[:：]?\*{0,2}[:：]?", plain) and (plain.endswith((":", "：", "**", ":**")))
         return bool(head or plain.endswith("?") or NOT_STATED.search(plain) or NOT_STATED_HI.search(plain))
 
@@ -303,7 +360,7 @@ class Gate:
             context=self.ledger.context_map(),
             lang=ctx.reply_in or ctx.lang,
             about=ctx.about,
-            tool_numbers=self.ledger.tool_numbers_map(),
+            tool_numbers=self._worked_out(text),
             trusted_numbers=ctx.own | shares,
             require_citation=cite and bool(CITE_ANY.search(text)),
         )
@@ -313,9 +370,50 @@ class Gate:
         backing = " ".join(sources.get(s, "") for s in CITE_S.findall(text))
         odd = sorted(v for v in number_values(CITE_ANY.sub(" ", text))[1] - ctx.own if v in _scaled(backing) and v not in number_values(backing)[1])
         unit = [f"₹{v:g} is not what the source says: there the number counts lakhs, crores or per cent" for v in odd if not CITE_T.search(text)]
-        cited = [(sources.get(s, ""), self.ledger.context_map().get(s, "")) for s in dict.fromkeys(CITE_S.findall(text))]
+        cited = [(sources.get(s, ""), self._place(s)) for s in dict.fromkeys(CITE_S.findall(text))]
         wrong = identity.problem(CITE_ANY.sub("", text), f"{ctx.question} {ctx.about}", cited)
-        return [*res.problems, *([wrong] if wrong else []), *unit, *language, *self._comparison(text), *self._contradiction(text)]
+        return [*res.problems, *([wrong] if wrong else []), *unit, *language, *self._wider(text, sources), *self._comparison(text), *self._contradiction(text)]
+
+    def _worked_out(self, text: str) -> dict[str, set[float]]:
+        """The figures each calculation gives, and how much more one gives than another of the same kind."""
+        numbers = self.ledger.tool_numbers_map()
+        kept = {t: (ev.tool, ev.calc_result.summary) for t, ev in self.ledger.tools.items() if t in numbers and ev.calc_result}
+        for t in {t for t in CITE_T.findall(text) if t in kept}:
+            tool, mine = kept[t]
+            if _ABOUT.search(text):  # "about ₹8.3 lakh" for ₹8,29,612
+                numbers[t] = numbers[t] | {float(round(v, -p)) for v in mine.values() if isinstance(v, (int, float)) and v >= 100_000 for p in (3, 4)}
+            for other, theirs in kept.values():  # the other one may be in the sentence before
+                for k in ("maturity", "total_interest", "emi"):
+                    x, y = mine.get(k), theirs.get(k)
+                    if other == tool and isinstance(x, (int, float)) and isinstance(y, (int, float)) and x != y:
+                        gap = abs(x - y)
+                        numbers[t] = numbers[t] | {gap, float(round(gap)), float(abs(round(x) - round(y)))}
+        return numbers
+
+    def _place(self, sid: str) -> str:
+        v = self.ledger.sid_map.get(sid)
+        return identity.place_of(v["sentence"], v["chunk"]) if v else ""
+
+    def _wider(self, text: str, sources: dict[str, str]) -> list[str]:
+        """Each sentence, bullet and table cell against its own sources: right figures do not carry wider words with them."""
+        out = []
+        for line in text.split("\n"):
+            for part in line.split("|") if line.lstrip().startswith("|") else re.split(rf"(?<=[.!?।]){_ABBREV}\s+(?=[^\s\[])|(?<=\])\s+(?=[A-Z₹])", line):
+                ids = CITE_S.findall(part)
+                if ids and not CITE_T.search(part):
+                    near = [t for i in ids for t in (sources.get(i, ""), *self.ledger.neighbours.get(i, []))]
+                    out += scope.problems(CITE_ANY.sub("", part), " ".join(near))
+                    if wrong := scope.not_the_top(CITE_ANY.sub("", part), [sources.get(i, "") for i in ids], self._table_of(ids, part)):
+                        out.append(wrong)
+        return out
+
+    def _table_of(self, ids: list[str], claim: str) -> list[str]:
+        """Every row found so far under the same heading of the same page as the cited ones."""
+        if self.ctx.savings_rows and scope.SAVINGS.search(claim):
+            return self.ctx.savings_rows
+        known = [v["chunk"] for v in self.ledger.sid_map.values()]
+        where = {(c.url, c.section) for i in ids if i in self.ledger.sid_map for c in [self.ledger.sid_map[i]["chunk"]]}
+        return [s.text for c in {id(c): c for c in known}.values() if (c.url, c.section) in where for s in c.sentences]
 
     # ------------------------------------------------------------------ sources
     def _cited(self, text: str) -> str:
@@ -362,6 +460,11 @@ class Gate:
         if "|" in text or not figures:
             return ""
         fit = partial(self._fit, figures, stems(plain))
+        for tid, nums in self.ledger.tool_numbers_map().items():  # worked out by a tool, but only its page was cited
+            if f"[{tid}]" not in text and figures <= {float(n) for n in nums} | self.ctx.own:
+                tried = f"{text.rstrip()} [{tid}]{text[len(text.rstrip()) :]}"
+                if not self.problems(tried):
+                    return tried
         fits = [sid for sid, v in self.ledger.sid_map.items() if f"[{sid}]" not in text and states(str(v["text"]), figures & inr, figures - inr)]
         bare = text.rstrip()
         for sid in sorted(fits, key=fit, reverse=True)[:3]:
@@ -373,8 +476,8 @@ class Gate:
     def _own_product(self, text: str, who: set[str], kind: str) -> str:
         """The same claim on a sentence about that very product, when the evidence has one: the model cited a neighbour of it."""
         bare = CITE_ANY.sub("", text).rstrip()
-        places, words = self.ledger.context_map(), stems(bare)
-        about = [s for s, v in self.ledger.sid_map.items() if all(identity.is_about(str(v["text"]), places[s], w, kind) for w in who)]
+        words = stems(bare)
+        about = [s for s, v in self.ledger.sid_map.items() if all(identity.is_about(str(v["text"]), self._place(s), w, kind) for w in who)]
         for sid in sorted(about, key=partial(self._fit, set(), words), reverse=True)[:4]:
             tried = f"{bare} [{sid}]{text[len(text.rstrip()) :] or ' '}"
             if identity.asked_rule(f"{self.ledger.sid_map[sid]['text']} {' '.join(who)}") and not self.problems(tried):
@@ -560,15 +663,38 @@ class Gate:
         for key, values in self._facts_in(text):
             self._said.setdefault(key, set()).update(values)
         for r in self.ctx.rulings:  # both figures given: it needs no second explanation
-            if r.unresolved and r.product in self._subject(text) and set(r.values) <= set().union(*number_values(CITE_ANY.sub(" ", text))):
+            if r.unresolved and r.product.id in {s.id for s in self._subject(text)} and set(r.values) <= set().union(*number_values(CITE_ANY.sub(" ", text))):
+                self._both_given |= (r.product.id, r.attribute) not in self._told
                 self._told.add((r.product.id, r.attribute))
 
+    def uncovered(self) -> set[str]:
+        """The kinds of product they asked about ("fixed deposit") that nothing shown speaks of."""
+        asked, said = f"{self.ctx.question} {self.ctx.about}", CITE_ANY.sub(" ", "".join(self.shown))
+        left = subjects_in(asked) - subjects_in(said)
+        if re.search(r"\bdeposits?\b|\bFCNR\b|जमा", said, re.I):
+            left.discard("fixed deposit")  # "an FCNR (B) deposit" is one
+        if _ACCOUNT.search(asked) and not _ACCOUNT.search(said) and not any("account" in s for s in subjects_in(asked)):
+            left.add("savings account")  # "which account and FD should I open?" names no kind of account
+        return left
+
+    def forgotten(self) -> list[Held]:
+        """One of several things they asked about that the answer says nothing of, left out by the model itself."""
+        asked = f"{self.ctx.question} {self.ctx.about}"
+        parts = subjects_in(asked) | ({"account"} if _ACCOUNT.search(asked) else set())
+        if len(parts) < 2 or not self.shown or not _SEVERAL.search(self.ctx.question):
+            return []
+        dropped = [s for s in sorted(self.uncovered()) if not any(s in subjects_in(h.text) for h in self.held)]
+        return [
+            Held(f"(nothing about the {s.replace('savings account', 'account')})", ["they asked about it too: answer it from the evidence"]) for s in dropped
+        ]
+
     def owed(self) -> str:
-        """Conditions a claim leaves out, called once after the last text. A product suggested without saying that only some people can have it."""
-        if not self.ctx.choosing:
-            return ""
+        """Conditions a claim leaves out, called once after the last text: what to count on when AU's documents
+        disagree, and that a suggested product is only for some people."""
         said = CITE_ANY.sub(" ", "".join(self.shown))
-        out = []
+        out = [self._show(f"\n\n{SAY['higher'][self.ctx.lang]}")] if self._both_given else []
+        if not self.ctx.choosing:
+            return "".join(out)
         for s in named_in(self.ctx.products, said):
             if not s.only_for or s in self.ctx.asked:
                 continue

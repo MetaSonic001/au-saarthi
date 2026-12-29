@@ -304,7 +304,8 @@ def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple
         return None
 
     if name in _LOAN_RATE_GATED_TOOLS:
-        allowed = _question_rates(ctx.question) | _search_au_rates(ctx.ledger) | _source_rates(ctx.ledger)
+        earlier = {float(v) for p in ctx.plan for k, v in p.get("inputs", {}).items() if k in _LOAN_RATE_FIELDS and isinstance(v, (int, float))}
+        allowed = _question_rates(ctx.question) | _search_au_rates(ctx.ledger) | _source_rates(ctx.ledger) | earlier  # checked when it was first used
         to_check = []
         for fld in _LOAN_RATE_FIELDS:
             v = args.get(fld)
@@ -352,7 +353,7 @@ def _traceable_number_pool(ctx: ToolContext) -> set[float]:
         pool.update(qp)
         pool.update(qi)
         pool.update(qpl)
-    return pool
+    return pool | bank_tools._known_numbers(ctx)  # and what they said earlier in the chat
 
 
 def _is_traceable_value(val: float, pool: set[float]) -> bool:
@@ -669,6 +670,23 @@ async def _published_rate(name: str, args: dict[str, Any], ctx: ToolContext) -> 
     return {**args, "rate_pct": found["rate"], "tenure_band": found["tenure"], "compounding": found["compounding"]}, None
 
 
+async def _early_closure_rates(args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], ToolEvidence | None]:
+    """AU's rates for the tenure an FD was booked for and for the time it was held."""
+    out = dict(args)
+    for fld, kind in (("booked_rate_pct", "original"), ("card_rate_for_elapsed_pct", "elapsed")):
+        if out.get(fld) is not None:
+            continue
+        days, months = args.get(f"{kind}_days"), args.get(f"{kind}_months")
+        if not days and not months:
+            continue  # the calculator says what is missing
+        tenure = {"tenure_days": days} if days else {"tenure_months": months}
+        looked = await _run_lookup_rate({"product": "fd", "category": args.get("category") or "regular", **tenure}, ctx)
+        if looked.error:
+            return args, looked
+        out[fld] = looked.data["rate_pct"]
+    return out, None
+
+
 async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
     if name in ("calc_fd", "calc_rd", "rd_monthly_for_goal") and args.get("rate_pct") is None:
         args, failed = await _published_rate(name, args, ctx)
@@ -677,6 +695,11 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
     if name == "calc_emi" and is_income(ctx.customer_text or ctx.question, float(args.get("principal") or 0)):
         return ctx.ledger.add_tool(name, args, INCOME_AS_LOAN, data={"error_code": "income_as_loan"}, error="income_as_loan")
     args, note = _best_term(name, args, ctx)
+    if name == "calc_premature_withdrawal" and (args.get("booked_rate_pct") is None or args.get("card_rate_for_elapsed_pct") is None):
+        args, failed = await _early_closure_rates(args, ctx)
+        if failed is not None:
+            return failed
+        note = "Worked out at AU's rates of today; AU uses the rates of the day it was booked: say so, and say what the early-closure penalty is. "
     if name == "calc_fd_payout" and (args.get("payout") or "monthly") == "monthly" and (paid := _published_for(name, args, ctx.ledger, "monthly")):
         # AU prints the rate for monthly payouts, already lowered: use it as it is, never lower it a second time
         full = _published_for(name, args, ctx.ledger)

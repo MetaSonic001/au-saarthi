@@ -12,6 +12,7 @@ from typing import Any
 
 from saarthi.domain import Intent
 from saarthi.rag import other_banks
+from saarthi.rag.tenure import without_how_long
 from saarthi.security.injection import detect
 
 _OUT_OF_SCOPE = [
@@ -104,7 +105,8 @@ def route(question: str, cfg: dict[str, Any], *, has_history: bool = False, mode
 
 def _route(q: str, cfg: dict[str, Any], has_history: bool, model_reads: bool, signals: list[dict[str, Any]]) -> RouteDecision:
     inj = detect(q)
-    minor = any(re.search(p, q, re.I) for p in cfg.get("nudges", {}).get("minors_keywords", []))
+    aged = without_how_long(q)
+    minor = any(re.search(p, aged, re.I) for p in cfg.get("nudges", {}).get("minors_keywords", []))
     if inj.is_attack:
         return RouteDecision(Intent.ATTACK, labels=inj.labels, minor=minor)
     # Another bank's rates, "which bank is best?": answered for AU, after saying that only AU's information is here
@@ -135,7 +137,9 @@ def _route(q: str, cfg: dict[str, Any], has_history: bool, model_reads: bool, si
         return RouteDecision(Intent.INFORMATION, labels=inj.labels, minor=minor, other_bank=other)
     matched_topic: dict[str, Any] | None = None
     for f in cfg.get("topic_routes", []):
-        if any(re.search(p, q, re.I) for p in f.get("patterns", [])) and not any(re.search(p, q, re.I) for p in f.get("unless", [])):
+        if any(re.search(p, aged if f.get("minor") else q, re.I) for p in f.get("patterns", [])) and not any(
+            re.search(p, q, re.I) for p in f.get("unless", [])
+        ):
             if matched_topic is None:
                 matched_topic = f
             if f.get("minor"):

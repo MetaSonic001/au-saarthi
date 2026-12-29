@@ -8,6 +8,7 @@ source about that very product: the right words on another product's page are no
 from __future__ import annotations
 
 import re
+from typing import Any
 
 _HOLDER = {
     "NRE": re.compile(r"\bNRE\b|non[- ]?resident external|एनआरई", re.I),
@@ -51,6 +52,36 @@ def is_about(sentence: str, place: str, who: str, kind: str) -> bool:
     return not kind or kind in (kinds(sentence) or kinds(place))
 
 
+def on_tax(text: str) -> bool:
+    return bool(_TAX.search(text))
+
+
+def place_of(sentence: Any, chunk: Any) -> str:
+    """What says which product a sentence is about: the nearest line above it that names one ("NRE Fixed Deposits", then
+    "Interest is tax-free in India"), else the page's title, section and address."""
+    above = ""
+    for s in chunk.sentences:
+        if s.id == sentence.id:
+            break
+        if holders(s.text):
+            above = s.text
+    return above or f"{chunk.title} {chunk.section} {chunk.url}"
+
+
+def _kind_of(name: str, claim: str, question: str) -> str:
+    """ "deposit" or "savings", from the words said of this product: "NRE savings interest is tax-free, and so is FCNR (B)"
+    speaks of no FCNR savings account. "" when the words do not settle it."""
+    if name == "FCNR":
+        return ""  # always a deposit
+    starts = sorted((m.start(), n) for n, pat in _HOLDER.items() for m in pat.finditer(claim))
+    if len({n for _, n in starts}) > 1:
+        ends = [*(at for at, _ in starts[1:]), len(claim)]
+        k = set().union(*(kinds(claim[at:end]) for (at, n), end in zip(starts, ends, strict=True) if n == name))
+    else:
+        k = kinds(claim) or kinds(question)
+    return next(iter(k)) if len(k) == 1 else ""
+
+
 def problem(claim: str, question: str, cited: list[tuple[str, str]]) -> str:
     """Why these sources (sentence, place) do not prove this claim, or ""."""
     if not _RULE.search(claim) or not cited:
@@ -58,9 +89,8 @@ def problem(claim: str, question: str, cited: list[tuple[str, str]]) -> str:
     who = holders(claim) or holders(question)
     if not who:
         return ""
-    k = kinds(claim) or kinds(question)
-    kind = next(iter(k)) if len(k) == 1 else ""
     for name in sorted(who):
+        kind = _kind_of(name, claim, question)
         fits = [(s, p) for s, p in cited if is_about(s, p, name, kind)]
         product = f"{name} {({'deposit': 'fixed deposits', 'savings': 'savings accounts'}).get(kind, 'accounts')}"
         if not fits:

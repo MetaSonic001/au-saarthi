@@ -277,6 +277,9 @@ def stance(question: str, intent: str | None = None) -> str | None:
     return "guarantee" if _GUARANTEED.search(question) and _RETURN_WORD.search(question) else None
 
 
+_BY_PERSON = re.compile(r"\b(?:normal|regular|general|ordinary|non-?senior)\b.*\bsenior|\bsenior\b.*\b(?:normal|regular|general|ordinary)\b", re.I | re.S)
+
+
 def product_asked(question: str, search_query: str = "", intent: str | None = None) -> str | None:
     """'fd' / 'rd' when the question is a broad rate question about that deposit, else None."""
     text = f"{question} {search_query}"
@@ -285,11 +288,13 @@ def product_asked(question: str, search_query: str = "", intent: str | None = No
     if stance(question, intent) and (_FD.search(text) or _RD.search(text)):
         # "Can you guarantee ₹6 lakh on ₹5 lakh?", "the FD rate six months from now": today's table under the stance
         return "rd" if _RD.search(text) and not _FD.search(text) else "fd"
+    rd, fd = bool(_RD.search(text)), bool(_FD.search(text))
+    if rd != fd and _RATE.search(text) and _BY_PERSON.search(question) and not re.search(r"\d", question):
+        return "rd" if rd else "fd"  # "compare normal and senior citizen FD rates": the table has both columns
     if not _RATE.search(text) or _NARROW.search(question) or _ON_DEPOSIT.search(question) or asked_tenure(question, search_query) is not None:
         return None
     if len(facets(question)) >= 2:
         return None
-    rd, fd = bool(_RD.search(text)), bool(_FD.search(text))
     if rd and not fd:
         return "rd"
     if fd and not rd:
@@ -383,6 +388,66 @@ async def at_tenure(
     ]
     _stamp(cites, tables)
     return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=cites.items, cards=cards, verified=True)
+
+
+_TOP = re.compile(r"\b(?:highest|maximum|max|best|top|sabse\s+(?:zyada|jyada|ach?cha|high))\b|सबसे\s+(?:ज़?्यादा|ज्यादा|अधिक|अच्छ|ऊँच)", re.I)
+_TOP_SAY = {
+    "en": "AU's highest {p} rate for {who} is **{r}** p.a., for {t}. {n}",
+    "hi": "{who} के लिए AU की सबसे ऊँची {p} दर **{r}** सालाना है, {t} के लिए। {n}",
+    "hinglish": "{who} ke liye AU ka sabse zyada {p} rate **{r}** p.a. hai, {t} ke liye. {n}",
+}
+_TOP_OTHER = {"en": " For {who} it is {r}, for {t}. {n}", "hi": " {who} के लिए {r}, {t} के लिए। {n}", "hinglish": " {who} ke liye {r}, {t} ke liye. {n}"}
+_TOP_WHO = {
+    "regular": {"en": "regular customers", "hi": "सामान्य ग्राहकों", "hinglish": "regular customers"},
+    "senior": {"en": "senior citizens", "hi": "वरिष्ठ नागरिकों", "hinglish": "senior citizens"},
+}
+
+
+def asks_highest(question: str) -> bool:
+    return bool(_TOP.search(question))
+
+
+_NAMES_PRODUCT = re.compile(
+    r"\b(?:savings?|bachat|khata|accounts?|loans?|cards?|emi|mclr|fcnr|nre|nro|borrow\w*|mutual|bonds?|funds?|gold)\b|बचत|खात|लोन|ऋण|कार्ड", re.I
+)
+_OTHER_BANK = r"(?:another|other|different|some|doosr[aei]|dusr[aei])\s+banks?|दूसर[ाेी]\s+बैंक"
+_NAMES_ANOTHER = re.compile(rf"{_NAMES_PRODUCT.pattern}|{_OTHER_BANK}", re.I)
+_RIVAL_RATE = re.compile(rf"(?:{_OTHER_BANK})[^.?]{{0,40}}\d\s?%", re.I)
+
+
+def top_rate_asked(question: str, search_query: str = "") -> str | None:
+    """'fd' / 'rd' for "which is the highest FD rate": one row of the table, never left to be read off it by the model."""
+    text = f"{question} {search_query}"
+    if _RIVAL_RATE.search(question) and len(question.split()) <= 18 and not _FD.search(text) and not _RD.search(text) and not _NAMES_PRODUCT.search(question):
+        return "fd"  # "another bank offers 8%, can AU match that?": AU's best deposit rate, for everyone and for seniors
+    if not (_TOP.search(question) and _RATE.search(text)) or amount_asked(question) or asked_tenure(question, search_query) is not None:
+        return None
+    if _NARROW.search(question) or _OTHER_SUBJECT.search(question) or _ON_DEPOSIT.search(question) or SPECIFIC_ASK.search(question):
+        return None
+    if stance(question) or len(facets(question)) >= 2 or len(question.split()) > 18:
+        return None
+    rd, fd = bool(_RD.search(text)), bool(_FD.search(text))
+    if not rd and not fd:  # "the best interest rate at AU": nothing named, so the deposit that pays most
+        return None if _NAMES_ANOTHER.search(text) else "fd"
+    return None if rd == fd else "rd" if rd else "fd"
+
+
+async def top_rate(reader: jr.PageReader, cfg: dict[str, Any], product: str, lang: Lang, category: str | None) -> Answer | None:
+    """The best-paying row of AU's table, for regular customers and for senior citizens."""
+    tables = await rtab.tables_for(reader, cfg, product, ())
+    found = {who: t for who in ("regular", "senior") if (t := rtab.pick(tables, product, who))}
+    order = [who for who in (("senior", "regular") if category == "senior" else ("regular", "senior")) if who in found]
+    if not order:
+        return None
+    L, cites, text = lang.value, jr.Cites(), ""
+    for i, who in enumerate(order):
+        row = found[who].highest
+        say = _TOP_SAY[L] if i == 0 else _TOP_OTHER[L]
+        text += say.format(p=product.upper(), who=_TOP_WHO[who][L], r=row.rate_text, t=_tenure(row), n=f"[{cites.add(row.sentence, row.chunk)}]")
+    best = found[order[0]].highest
+    card = calculator_card(product, found.get("regular"), found.get("senior"), order[0], round(best.band[1]), 100000 if product == "fd" else 5000, L, cites)
+    _stamp(cites, tables)
+    return Answer(status=AnswerStatus.ANSWERED, intent=Intent.INFORMATION, lang=lang, text=text, citations=cites.items, cards=[card], verified=True)
 
 
 # A rate page's own rule that a variant is one fixed tenure: "Tax saver Fixed deposits can only be booked for a
@@ -906,6 +971,47 @@ def step_up(lead: rtab.RateTable, row: jr.RateRow, months: float, amount: float,
         start = re.sub(r"\bdays?\b", "दिन", re.sub(r"\bmonths?\b", "महीने", start))
     now, then = rtab.maturity(amount, row.rate, months, lead.compounding(row)), rtab.maturity(amount, r.rate, r.band[0], lead.compounding(r))
     return " " + _t("step_up", L).format(d=start, r=r.rate_text, amt=inr(amount), mat=inr(then), gain=inr(then - now)) + f" [{cites.add(r.sentence, r.chunk)}]"
+
+
+_PLACE_IT = re.compile(
+    r"\b(?:earn|grow|invest|kama(?:na|ne|u|un)?|badha(?:na|ne|u|un)?)\b|\bwhere\s+(?:should|can|do|to)\b[^?.]{0,20}\b(?:keep|put|park|place|invest)|"
+    r"\bwhat\s+(?:should|can|do|to)\s+(?:i\s+|we\s+)?do\b|\b(?:kahan?|kidhar)\s+(?:rakh|laga|invest|daal)|\bkya\s+kar(?:u|un|oon|na|e)\b|"
+    r"कहाँ\s+(?:रख|लगा|निवेश|डाल)|क्या\s+कर(?:ूँ|ूं|ना|ें)|निवेश|कमाना",
+    re.I,
+)
+_ELSEWHERE = re.compile(
+    r"\b(?:month\w*|mahin\w*|salary|every|each|har|sip|mutual|stocks?|shares?|gold|crypto|bonds?|insurance|ipo|nps|ppf|tax\w*|home|house|flat|ghar|car|gaadi|"
+    r"business|dukaan|shop|college|school|wedding|shaadi|marriage|nri|nre|nro|fcnr|dubai|abroad|dollars?|usd|lost|fraud|scam\w*|debt|wrong|by mistake|refund|safe\w*)\b"
+    r"|महीन|मासिक|वेतन|सोना|शेयर|म्यूचुअल|घर|मकान|शादी|टैक्स|विदेश|गलत|ग़लत",
+    re.I,
+)
+_THEN_TELL = {
+    "en": "That is the term AU pays most for. If you may need the money sooner, or want the interest every month, tell me and I'll work that out.",
+    "hi": "AU सबसे ज़्यादा ब्याज इसी अवधि पर देता है। अगर पैसा पहले चाहिए हो सकता है, या ब्याज हर महीने चाहिए, तो बताइए, मैं उसका हिसाब लगा दूँगा।",
+    "hinglish": "AU sabse zyada byaj isi tenure par deta hai. Agar paisa pehle chahiye ho sakta hai, ya byaj har mahine chahiye, to bataiye, main uska hisaab laga dunga.",
+}
+
+
+def sum_to_place(question: str, search_query: str = "") -> float | None:
+    """ "I want to earn from my 15 lakh", "I got 2 crore, what should I do with it?": a sum, no time and no product named."""
+    amount = amount_asked(question)
+    if not amount or amount < 1_000 or asked_tenure(question, search_query) is not None or len(question.split()) > 24:
+        return None
+    text = f"{question} {search_query}"
+    other = _ELSEWHERE.search(question) or _NAMES_PRODUCT.search(question) or _RD.search(text) or _ON_DEPOSIT.search(question)
+    return None if other or not _PLACE_IT.search(question) else amount
+
+
+async def place_sum(reader: jr.PageReader, cfg: dict[str, Any], amount: float, lang: Lang, category: str | None) -> tuple[Answer, float] | None:
+    """What it would earn in AU's best-paying FD term, and what to say to get another answer."""
+    table = rtab.pick(await rtab.tables_for(reader, cfg, "fd", ()), "fd", "senior" if category == "senior" else "regular")
+    if not table:
+        return None
+    months = float(round(table.highest.band[1]))
+    a = await calculate(reader, cfg, ("fd", amount, months), lang, category)
+    if a is None:
+        return None
+    return a.model_copy(update={"text": f"{a.text}\n\n{_THEN_TELL[lang.value]}" if amount < rtab.RETAIL_FD_MAX_EXCLUSIVE else a.text}), months
 
 
 async def calculate(

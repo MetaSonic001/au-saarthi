@@ -111,6 +111,10 @@ def _plus(text: str) -> str:
     return re.sub(r"[+⁺]", " plus ", text)
 
 
+# where a thing is done, not what is sold: "5 free transactions at AU ATMs" names no product
+_PLACES = frozenset("atm atms branch branches netbanking internet mobile video app apps website site page pages office offices helpline".split())
+
+
 def product_names(text: str) -> set[str]:
     """Distinctive AU product words named in text: "AU Royale Savings Account" → {"royale"}."""
     text = text.replace("⁺", "+")
@@ -118,7 +122,7 @@ def product_names(text: str) -> set[str]:
     for m in _AU_NAME.finditer(text):
         for w in m.group(1).split():
             w = w.lower().strip(".,:;()")
-            if w and w not in _GENERIC:
+            if w and w not in _GENERIC and w not in _PLACES:
                 if f"{w}+" not in out:
                     out.add(w)
                 break
@@ -181,6 +185,11 @@ def _claims(answer: str, card: dict[str, Any] | None) -> list[tuple[str, list[st
     return out
 
 
+_BY_A_TOOL = re.compile(r"\[T\d+\]")
+_CREDIT_LINE = re.compile(r"\bover\s?draft|\bcash[- ]credit|\bworking[- ]capital|ओवरड्राफ्ट", re.I)
+_YR = re.compile(r"\byrs?\b", re.I)  # AU's tables write "1 Yr to < 2 Yrs"
+
+
 @lru_cache
 def _au_words() -> frozenset[str]:
     """The English words AU uses for its products, from the fact sheets shipped with the app."""
@@ -232,10 +241,13 @@ def check_claims(
         allowed = subjects_in(f"{claim} {extra} {question} {about}")
         if _ANY_ACCOUNT.search(claim):  # "an NRE account", "this account": a savings-account page is about it
             allowed |= {"savings account", "current account"}
+        if _CREDIT_LINE.search(claim):  # AU describes these on its loan pages
+            allowed |= {"loan"}
         subj = [s for i in ids if (s := subject(sources[i]))]
         if names:  # it names a product, found in the source above: what that product's page is about is fine too
             allowed |= subjects_in(place)
-        if subj and all(s not in allowed for s in subj):
+        named = set().union(*(subjects_in(sources[i]) for i in ids))  # one sentence of AU's may set two accounts side by side
+        if subj and all(s not in allowed for s in subj) and not (len(named) > 1 and subjects_in(claim) & named):
             problems.append(f"'{short}' cites {ids}, which is about the {subj[0]}, not what the claim says: cite a source about it or leave it out")
             continue
 
@@ -255,6 +267,8 @@ def check_claims(
         near = " ".join(t for i in ids for t in neighbours.get(i, []))
         if NOT_STATED_HI.search(claim) and not re.search(r"\d", claim):
             continue  # "AU ki website par yeh nahi bataya gaya": says something is missing, claims nothing about the source
-        if len(terms) >= need and not terms & content_terms(f"{quote} {near} {_URL.sub(' ', place)}"):
+        if _BY_A_TOOL.search(claim):
+            continue  # worked out: its figures are checked against the calculation, and a rate row has none of its words
+        if len(terms) >= need and not terms & content_terms(_YR.sub(" year years ", f"{quote} {near} {_URL.sub(' ', place)}")):
             problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")
     return problems

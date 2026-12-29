@@ -1,6 +1,6 @@
 # Hinglish (Roman-script Hindi) → English search terms. Used for language detection and as an offline
 # query rewrite; the LLM rewrite handles everything this list misses.
-markers: [kya, kaise, kaisa, kaun, kaunsa, kaunse, kaunsi, kitna, kitni, kitne, kab, kahan, kyun, kyon, hai, hain, ho, hoga, hogi, kar, karo, karna, karein, karu, karun, kare, mera, meri, mere, mujhe, muje, humko, hume, aap, aapka, apna, apne, tum, tera, ka, ki, ke, ko, se, mein, pe, aur, nahi, nahin, chahiye, chahie, bata, batao, bataye, batayein, sakta, sakti, sakte, milta, milti, milega, lagega, lagta, wala, wali, wale, kholna, kholo, khulega, toh, bhi, abhi, kuch, sab, sabse, accha, achha, theek, thik, zyada, jyada, kam, paisa, paise, rupaye, saal, mahine, mahina, din, byaj, khata, kis, liye, lie, dena, lena, hoti, hota, raha, rahi, gaya, gayi, kho, jaye, jaaye, kaunsa, matlab, samjhao, samjha, krna, krke, hoon]
+markers: [kya, kaise, kaisa, kaun, kaunsa, kaunse, kaunsi, kitna, kitni, kitne, kab, kahan, kyun, kyon, hai, hain, ho, hoga, hogi, kar, karo, karna, karein, karu, karun, kare, mera, meri, mere, mujhe, muje, humko, hume, aap, aapka, apna, apne, tum, tera, ka, ki, ke, ko, se, mein, pe, aur, nahi, nahin, chahiye, chahie, bata, batao, bataye, batayein, sakta, sakti, sakte, milta, milti, milega, lagega, lagta, wala, wali, wale, kholna, kholo, khulega, toh, bhi, abhi, kuch, sab, sabse, accha, achha, theek, thik, zyada, jyada, kam, paisa, paise, rupaye, saal, mahine, mahina, din, byaj, khata, kis, liye, lie, dena, lena, hoti, hota, raha, rahi, gaya, gayi, kho, jaye, jaaye, kaunsa, matlab, samjhao, samjha, krna, krke, hoon, maine, galat, bhej, bheja, bheje, diya, diye, gaye, wapas, milenge, milegi, kaat, kat, kata, hua, hui, rehta, rehti, rahe, khol, sakenge, chuka, chuki, leke, jayega, jayegi]
 words:
   # Hindi (Devanagari) banking words: used when the LLM query step is unavailable
   लाख: lakh
@@ -223,6 +223,17 @@ words:
   kholte: open
   khulwana: open
   khulwane: open
+  dukaan: shop business
+  dukan: shop business
+  dhandha: business
+  main: ""
+  me: in
+  rehta: live
+  rehti: live
+  rehte: live
+  kaam: work
+  hu: ""
+  hoon: ""
   rakhna: maintain
   rakhni: maintain
   padta: required

@@ -390,3 +390,63 @@ def test_what_they_say_of_themselves_may_be_used() -> None:
 
     assert _about_them("My salary is ₹95,000 a month and I am 34. I want a loan of ₹20 lakh") == {"age": 34, "monthly_income": 95_000}
     assert _about_them("I earn ₹12 lakh a year") == {}  # not a month's income
+
+
+# --- what a review of the answers found: half-true sentences, lists, highest rate ---------------------------------------
+@pytest.mark.parametrize(
+    ("claim", "source_text", "ok"),
+    [
+        ("Lounge access is free for all cardholders", "Enjoy 16 lounge visits a year", False),
+        ("There is no upper limit on cashback", "Earn 2% cashback on groceries", False),
+        ("The annual fee is waived", "Annual fee waived on spends of ₹1,50,000 in a year", False),
+        ("The annual fee is waived if you spend ₹1,50,000 in a year", "Annual fee waived on spends of ₹1,50,000 in a year", True),
+        ("A score of 620 does not guarantee approval", "A low score makes a loan harder to get", True),
+        ("Interest is tax-free in UAE", "Interest is tax-free in India", False),
+        ("No income proof is needed up to ₹10 lakh", "No income proof required for loans up to ₹10 lakh", True),
+    ],
+)
+def test_a_claim_is_no_wider_than_its_source(claim: str, source_text: str, ok: bool) -> None:
+    from saarthi.assist import scope
+
+    assert (scope.problems(claim, source_text) == []) is ok
+
+
+@pytest.mark.parametrize(
+    ("question", "family"),
+    [
+        ("Which credit cards does AU Bank offer?", "credit_card"),
+        ("AU ke paas kaun kaun se credit card hain?", "credit_card"),
+        ("एयू बैंक के कौन कौन से क्रेडिट कार्ड हैं", "credit_card"),
+        ("What debit cards does AU have?", "debit_card"),
+        ("which credit card is best for travel", ""),  # a need makes it a choice
+        ("which credit cards are lifetime free", ""),
+        ("What are credit card charges", ""),
+    ],
+)
+def test_only_a_plain_request_gets_the_whole_list(question: str, family: str) -> None:
+    from saarthi.assist import lists
+
+    assert lists.asked(question) == family
+
+
+@pytest.mark.parametrize(
+    ("question", "product"),
+    [
+        ("Which is the highest FD rate AU offers right now and for how long?", "fd"),
+        ("highest RD rate?", "rd"),
+        ("best rate for ₹5 lakh FD", None),
+        ("highest rate on NRE FD", None),
+        ("highest FD rate for 1 year", None),
+    ],
+)
+def test_the_highest_rate_is_read_from_the_table(question: str, product: str | None) -> None:
+    from saarthi.rag import rate_overview
+
+    assert rate_overview.top_rate_asked(question) == product
+
+
+def test_the_letters_rs_inside_a_word_are_no_rupees() -> None:
+    from saarthi.rag.verify import number_values
+
+    assert number_values("AU offers 27 credit cards")[1] == set()
+    assert 27.0 in number_values("Rs 27 a month")[1]

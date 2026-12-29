@@ -33,7 +33,8 @@ def is_income(text: str, amount: float) -> bool:
     """Whether the customer named this amount only as what they earn. It is then never the amount of a loan or a deposit."""
     said = [(a, b) for a, b, v in amount_spans(text) if abs(v - amount) < 1]
     said = said or [m.span() for m in re.finditer(r"(?<![\d.,])\d{4,8}(?![\d.,]*\d)", text) if abs(int(m[0]) - amount) < 1]  # "my salary is 95000"
-    return bool(said) and all(_INCOME_BEFORE.search(text[:a]) or _INCOME_AFTER.search(text[b:]) for a, b in said)
+    from_it = re.compile(r"\b(?:from|on)\s*(?:₹|rs\.?|inr)?\s*$", re.I)  # "earn a monthly income from ₹20 lakh": the money they have
+    return bool(said) and all((_INCOME_BEFORE.search(text[:a]) and not from_it.search(text[:a])) or _INCOME_AFTER.search(text[b:]) for a, b in said)
 
 
 # ---------------------------------------------------------------- when the model must be asked
@@ -45,12 +46,13 @@ _PLAIN = frozenset(
     loan loans emi home housing car gold personal business two wheeler bike vehicle year years yr yrs month months day days annum pa
     lakh lakhs lac lacs crore crores cr rs inr rupee rupees thousand k one three four five six ten twelve senior seniors citizen
     citizens regular retail general normal customer customers current currently latest today todays now present highest lowest
-    best maximum minimum max min maturity amount invest put tenure tenures table tables slab slabs
+    best maximum minimum max min balance maturity amount invest put tenure tenures table tables slab slabs
+    different difference differ various across compare choose should return returns
     calculate calculator monthly quarterly bulk callable non green tax saver
     kya hai hain ka ki ke ko par pe mein main mai se aur ya liye kitna kitni kitne milega milegi milta milti byaj dar saal sal
     mahina mahine mahino mujhe mera meri mere chahiye batao bataiye abhi sabse zyada jyada kaun kaunsa kaunsi konsa lagega hoga
     क्या है हैं का की के को पर में से और या लिए कितना कितनी कितने मिलेगा मिलेगी मिलता मिलती ब्याज दर दरें साल वर्ष महीने महीना मुझे मेरा मेरी
-    मेरे एफडी एफ़डी आरडी जमा सावधि आवर्ती बचत खाता खाते लोन ऋण होम गोल्ड कार पर्सनल लाख करोड़ रुपये वरिष्ठ नागरिक नागरिकों अभी सबसे ज़्यादा
+    मेरे एफडी एफ़डी आरडी जमा सावधि आवर्ती बचत बैलेंस सेविंग सेविंग्स अकाउंट खाता खाते लोन ऋण होम गोल्ड कार पर्सनल लाख करोड़ रुपये वरिष्ठ नागरिक नागरिकों अभी सबसे ज़्यादा
     ज्यादा कौन सी सा ईएमआई होगी होगा लगेगा बैंक""".split()
 )
 _FIGURE = re.compile(r"\b(?:rates?|interest|roi|byaj|percent|emi|maturity|calculat\w+|slabs?|tables?)\b|%|ब्याज|दर|ईएमआई", re.I)

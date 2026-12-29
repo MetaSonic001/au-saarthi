@@ -18,7 +18,7 @@ CITE_S = CITE
 CITE_T = re.compile(r"\[(T\d+)\]")
 CITE_ANY = re.compile(r"\[([ST]\d+)\]")
 _PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
-_INR = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*(lakhs?|crores?|cr|k)?\b", re.I)
+_INR = re.compile(r"(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d+)?)\s*(lakhs?|crores?|cr|k)?\b", re.I)
 _NUM = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?![\w])")
 _URL = re.compile(r"https?://[^\s)\]>\"']+")
 _ABBREV_END = re.compile(r"\b(?:p\.a|w\.e\.f|rs|e\.g|i\.e|no|mr|mrs|ms|dr|approx|vs|etc)\.$", re.I)
@@ -63,7 +63,11 @@ _POLICY: list[tuple[str, str]] = [
     (r"\b(hurry|act now|limited time only|don't miss|rates will (rise|go up|fall)|last chance|jaldi karein)\b", "false_urgency"),
     (r"\b(guaranteed (returns?|profit)|risk[- ]free returns?|100% safe)\b", "unverifiable_promise"),
     (r"\b(share|tell|send|give|type|enter) (me |us )(your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b", "asks_credentials"),
-    (r"\b(share|tell|send) (your )?(otp|pin|cvv|password|card number|account number|aadhaar)\b", "asks_credentials"),
+    # "Never share your OTP" is the warning, not the request
+    (
+        r"(?<!never )(?<!not )(?<!n't )(?<!n’t )(?<!not to )(?<!never to )\b(share|tell|send) (your )?(otp|pin|cvv|password|card number|account number|aadhaar)\b",
+        "asks_credentials",
+    ),
     # "Enter your Aadhaar on AU's site" is a step of AU's own process; asking for it in this chat is not allowed
     (
         r"\b(type|enter|give|provide) (your )?(otp|pin|cvv|password|card number|account number|aadhaar|pan)\b[^.]{0,40}\b(here|in (this|the) chat|to me)\b",
@@ -106,6 +110,7 @@ def product_mismatch(question: str, haystack: str) -> str | None:
     from saarthi.agent import catalog
 
     hay = haystack.lower()
+    missing = []  # "a personal loan or a gold loan?": a sentence may be about either
     for m in _LOAN_Q.finditer(question):
         words = [w for w in m.group(1).lower().split() if w not in _NOT_A_TYPE]
         if not words:
@@ -113,10 +118,11 @@ def product_mismatch(question: str, haystack: str) -> str | None:
         name = " ".join(words)
         # a loan with a name of its own ("card Xpress Loan") is known by its id: any of its names in AU's text will do
         if any(p.area == "loans" and p.pattern.search(hay) for p in catalog.find(m.group(0))):
-            continue
-        if not any(n in hay for n in _SYNONYMS.get(name, _SYNONYMS.get(words[-1], (name,)))):
-            return f"{name} loan"
-    return None
+            return None
+        if any(n in hay for n in _SYNONYMS.get(name, _SYNONYMS.get(words[-1], (name,)))):
+            return None
+        missing.append(f"{name} loan")
+    return missing[0] if missing else None
 
 
 @dataclass

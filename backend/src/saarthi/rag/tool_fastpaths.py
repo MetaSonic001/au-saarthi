@@ -34,7 +34,10 @@ _EMI = re.compile(r"\b(emi|equated\s+monthly\s+instal+ment|monthly\s+instal+ment
 _LOAN = re.compile(r"\b(loans?|mortgage|home\s+loan|car\s+loan|personal\s+loan|business\s+loan|auto\s+loan|vehicle\s+loan)\b|लोन|ऋण", re.I)
 _SPECIAL_EXCLUDE = re.compile(r"\b(non[- ]?callable|green|fcnr|\bnr[eio]\b|nri|rfc|overdraft|lien)\b", re.I)
 _PREPAY_EXCLUDE = re.compile(r"\b(pre[- ]?pay|prepayment|part[- ]?pay\w*|foreclos\w*)\b", re.I)
-_MONTHLY_WORD = re.compile(r"\b(per\s+month|monthly|every\s+month|a\s+month|\/\s*mo(?:nth)?|mahina|har\s+mahine)\b|हर\s+महीने|प्रति\s+माह", re.I)
+_MONTHLY_WORD = re.compile(
+    r"\b(per\s+month|monthly|every\s+month|a\s+month|\/\s*mo(?:nth)?|mahina|har\s+mahine)\b|हर\s+महीने|प्रति\s+माह|\d\s*(?:रुपये\s+)?महीना(?!\S)|मासिक",
+    re.I,
+)
 _PCT = re.compile(r"(\d{1,2}(?:\.\d{1,2})?)\s*%")
 
 _WORD_NUMBERS = {
@@ -106,6 +109,7 @@ def parse_tenure_months(question: str, search_query: str = "", default: float | 
 
 
 _PLANS_FD = re.compile(r"\b(?:make|open|start|book|create)\s+(?:an?\s+|the\s+|my\s+)?(?:fd|fixed\s+deposit)\b", re.I)
+_MOVES = re.compile(r"\b(?:transfer|move|shift|convert)\b", re.I)  # "transfer ₹50,000 from savings into an FD": to be done, not compared
 _WEIGHS = re.compile(r"\b(?:or|vs\.?|versus|compar\w*|better|difference|instead|rather|should|than|ya|behtar)\b|या|बेहतर|तुलना", re.I)
 
 
@@ -118,7 +122,7 @@ def savings_vs_fd_asked(question: str, search_query: str = "") -> tuple[float, f
         return None
     if _SPECIAL_EXCLUDE.search(question):
         return None
-    if _PLANS_FD.search(question) and not _WEIGHS.search(question):
+    if (_PLANS_FD.search(question) or _MOVES.search(question)) and not _WEIGHS.search(question):
         return None  # "₹10 lakh in savings and want to make an FD of ₹4 lakh": the FD is decided, nothing is compared
     amount = ro.amount_asked(question)
     if not amount or amount <= 0:
@@ -554,6 +558,9 @@ async def build_fd_vs_rd(
         return None
 
     cites = jr.Cites()
+    by_month = bool(_MONTHLY_WORD.search(question))
+    if by_month:
+        cites.add(rd_row.sentence, rd_row.chunk)  # the RD is spoken of first
     fd_n = cites.add(fd_row.sentence, fd_row.chunk)
     rd_n = cites.add(rd_row.sentence, rd_row.chunk)
     for item in cites.items:
@@ -598,6 +605,25 @@ async def build_fd_vs_rd(
             f"(**~{ro.inr(sm['rd_interest'])}** interest). [{rd_n}]"
         ),
     }[L]
+    if by_month:  # saved month by month, the money for an FD is not there yet: only an RD can take it
+        each, rd_sum, fd_sum = ro.inr(sm["rd_monthly_deposit"]), ro.inr(sm["rd_maturity"]), ro.inr(sm["fd_maturity"])
+        text = {
+            "en": (
+                f"An **RD** fits, because you save month by month: **{each} a month** for **{dur_lbl}** at {rd_row.rate_text} p.a. grows to about "
+                f"**{rd_sum}**, of which {ro.inr(sm['rd_interest'])} is interest. [{rd_n}]\n\nAn FD needs the whole amount on day one. If you already had "
+                f"{ro.inr(total_outlay)} today, an FD at AU's {fd_row.rate_text} p.a. rate for that tenure would grow to about {fd_sum}. [{fd_n}]"
+            ),
+            "hi": (
+                f"आप हर महीने बचत करते हैं, इसलिए **RD** ठीक बैठती है: **{each} हर महीने**, **{dur_lbl}** के लिए, {rd_row.rate_text} सालाना पर लगभग "
+                f"**{rd_sum}** हो जाते हैं, जिसमें {ro.inr(sm['rd_interest'])} ब्याज है। [{rd_n}]\n\nFD में पूरी रकम पहले दिन चाहिए। अगर आपके पास आज ही "
+                f"{ro.inr(total_outlay)} हों, तो {fd_row.rate_text} सालाना पर FD लगभग {fd_sum} हो जाती है। [{fd_n}]"
+            ),
+            "hinglish": (
+                f"Aap har mahine bachat karte hain, isliye **RD** theek baithti hai: **{each} har mahine**, **{dur_lbl}** ke liye, {rd_row.rate_text} p.a. par "
+                f"lagbhag **{rd_sum}** ho jaate hain, jismein {ro.inr(sm['rd_interest'])} interest hai. [{rd_n}]\n\nFD mein poori rakam pehle din chahiye. Agar "
+                f"aapke paas aaj hi {ro.inr(total_outlay)} hon, to {fd_row.rate_text} p.a. par FD lagbhag {fd_sum} ho jaati hai. [{fd_n}]"
+            ),
+        }[L]
 
     table_card = Card(
         type="table",
@@ -1122,7 +1148,9 @@ async def build_monthly_income(
             item.effective = reg.effective
     kinds = await _payout_terms_by_kind(reader, [reg.url, m_reg.url if m_reg else "", *_terms_urls(cfg), *extra_urls[:5]])
     n_note = cites.add(*kinds[0]) if 0 in kinds else n_rate
-    shown = [(cites.add(*kinds[k]), _clean_term(kinds[k][0].text)) for k in _TERMS_SHOWN if k in kinds]
+    # the TDS sentence that gives only the general limit would mislead a senior citizen, whose limit is higher
+    of_others = {6} if category == "senior" and 6 in kinds and not re.search(r"1,00,000|senior", kinds[6][0].text, re.I) else set()
+    shown = [(cites.add(*kinds[k]), _clean_term(kinds[k][0].text)) for k in _TERMS_SHOWN if k in kinds and k not in of_others]
     how_lines = "\n".join(f"- {t} [{n}]" for n, t in shown)
     how_head = {"en": "**Important things to know** (AU's terms):", "hi": "**ध्यान रखने वाली बातें** (AU की शर्तें):",
                 "hinglish": "**Dhyan rakhne wali baatein** (AU ki terms):"}[L]  # fmt: skip
@@ -1350,11 +1378,11 @@ _TARGET_DEPOSIT = re.compile(
     r"|\bkitn[aie]\s+(?:paisa|paise|amount|rupa?ye?|rakam|fd)?\s*(?:fd\s+(?:mein|me)\s+)?(?:rakh|jama|invest|daal|dal|laga|deposit)\w*"
     r"|\b(?:rakh|jama|invest|daal|laga|deposit)\w*\b[^?.]{0,20}\bkitn[aie]\b"
     r"|\bamount\b[^?.]{0,25}\bkitn[aie]\b|\bkitn[aie]\b[^?.]{0,25}\bamount\b"
-    r"|कितना\s+(?:पैसा\s+)?(?:जमा|निवेश|रख)|(?:जमा|निवेश)\s+राशि\s+कितनी",
+    r"|कितना\s+(?:पैसा\s+)?(?:जमा|निवेश|रख)|(?:जमा|निवेश)\s+राशि\s+कितनी|कितनी\s+(?:बड़ी\s+)?(?:एफ़?डी|FD|रकम|राशि)|(?<![a-z])kitn[iae]\s+(?:ki\s+)?fd\b",
     re.I,
 )
 _TARGET_WANT = re.compile(
-    r"\b(want|need|require|wish|get|earn|receive|generate|chahiye|chahte|chahta|chahti|chaiye|milna|mile|paana)\b|चाहिए|चाहता|चाहती",
+    r"\b(want|need|require|wish|get|earn|receive|generate|chahiye|chahte|chahta|chahti|chaiye|milna|mile|paana|kamana|kamane)\b|चाहिए|चाहता|चाहती|कमाना|कमाने|पाना|पाने|मिले",
     re.I,
 )
 _TARGET_INCOME = re.compile(r"\b(income|interest|payouts?|pension|byaj|kamai|returns?)\b|ब्याज|आय|कमाई", re.I)

@@ -28,6 +28,7 @@ _COUNT = re.compile(
     r"\b(\d+|one|two|four|eight)\b(?!\s*(?:st|nd|rd|th)\b)[^.;₹\d(]{0,70}?\b(?:per|every|each|a)\s+(?:calendar\s+)?(quarter|month|year|annum)\b|\b(\d+)\b[^.;₹\d(]{0,60}\bannually\b",
     re.I,
 )
+_SPEND = re.compile(r"\bspen[dt]\w*\b[^.]{0,60}(?:₹|\brs\.?|\binr)\s*\d|(?:₹|\brs\.?|\binr)\s*[\d,]+[^.]{0,40}\bspen[dt]", re.I)
 _WORD_NUMBER = {"one": 1, "two": 2, "four": 4, "eight": 8}
 
 
@@ -67,13 +68,28 @@ class Shelf:
             sheets = await store.all_sheets(self.rt)
             facts = {}
             for s in sheets:
-                facts[s.id] = await store.live_facts(self.reader, s)
+                facts[s.id] = await self._with_conditions(s, await store.live_facts(self.reader, s))
                 await asyncio.sleep(0)  # customers are being answered meanwhile
             await self.governance.refresh(content_rev)
             self.sheets, self._facts, self._made_for = sheets, facts, content_rev
             log.info("shelf.ready", products=len(facts), ms=round((time.perf_counter() - t) * 1000))
         except Exception as exc:
             log.warning("shelf.failed", error=repr(exc)[:200])
+
+    async def _with_conditions(self, sheet: Sheet, live: Live) -> Live:
+        """ "Access 16 domestic lounges" and "spend ₹50,000 in the quarter to get it" are two sentences of a card's page: a fact
+        sheet that kept only the first gets the second put in front of it."""
+        if (
+            sheet.kind != "card"
+            or not any(f.attribute == "lounge" for f, *_ in live)
+            or any(_SPEND.search(f.value) for f, *_ in live if f.attribute == "lounge")
+        ):
+            return live
+        for chunk in await self.reader.chunks(sheet.url):
+            for s in chunk.sentences:
+                if re.search(r"\blounge", s.text, re.I) and _SPEND.search(s.text) and len(s.text) < 300:
+                    return [(Fact("lounge", s.text, chunk.url, s.id, s.text), s, chunk), *live]
+        return live
 
     async def all_sheets(self) -> list[Sheet]:
         return self.sheets or await store.all_sheets(self.rt)

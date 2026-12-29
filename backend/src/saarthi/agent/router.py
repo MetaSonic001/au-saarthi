@@ -25,7 +25,7 @@ _BY_WORD: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"\bgold\b", ("gold_loan_value",)),
     (r"\b(education|study|studies|college|course|tuition)\b", ("study_loan_plan",)),
     (r"\b(prepay\w*|part[- ]?pay\w*|foreclos\w*|pre-?clos\w*)\b", ("calc_loan_prepayment",)),
-    (r"\b(premature|break|early withdraw\w*|withdraw)\b", ("calc_premature_withdrawal",)),
+    (r"\b(premature\w*|break\w*|broke|early|withdraw\w*)\b", ("calc_premature_withdrawal",)),
     (r"\b(tds|15g|15h)\b", ("calc_tds",)),
     (r"\b(after|post)[- ]?tax\b|\btax slab\b", ("calc_post_tax_return",)),
     (r"\binflation|real return\b", ("calc_real_return",)),
@@ -35,6 +35,13 @@ _BY_WORD: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"\bmaturity date\b", ("calc_maturity_date",)),
     (r"\b(compare|vs|versus|better|difference)\b.*\b(rd|recurring)\b|\b(rd|recurring)\b.*\b(compare|vs|versus|better)\b", ("compare_fd_vs_rd",)),
     (r"\bsavings?\b.*\b(fd|fixed)\b|\b(fd|fixed)\b.*\bsavings?\b", ("compare_savings_vs_fd",)),
+    (r"\b(flat|house|apartment|property|plot|ghar|makaa?n|car|gaa?di|bike|scooter|tractor)\b", ("plan_purchase", "loan_emi_options", "plan_loan_budget")),
+    (r"\bloans?\b", ("loan_emi_options", "loan_rate")),
+    # a sum put aside every month is an RD, whether or not they use the word
+    (
+        r"\b(?:sav(?:e|ing)|put|keep|deposit|invest|jama|bacha\w*)\b[^.?]{0,40}\b(?:every|each|per|a|har)\s+(?:month|mahin[ae])|\b(?:every|each|har)\s+(?:month|mahin[ae])\b[^.?]{0,40}\b(?:sav|jama|bacha|invest|deposit)",
+        ("calc_rd",),
+    ),
     (r"\bemi\b", ("calc_emi",)),
     (r"\b(sav(e|ing) .*(month|year)|goal|target|reach)\b", ("rd_monthly_for_goal", "plan_goal")),
     (r"\b(sip|invest\w*|mutual)\b", ("sip_projection",)),

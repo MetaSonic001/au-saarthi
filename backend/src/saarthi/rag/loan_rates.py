@@ -70,7 +70,7 @@ def row_for(rows: list[RoiRow], loan_type: str, cfg: dict[str, Any]) -> RoiRow |
 _LOAN = re.compile(r"\bloans?\b|लोन|ऋण", re.I)
 _RATE = re.compile(r"\b(interest|rates?|roi|byaj|biyaj)\b|ब्याज|दर", re.I)
 _GENERAL = re.compile(
-    r"\b(different|various|all|each|every|types?|kinds?|which|alag|alag-alag|sabhi|sab|har)\b|\bloans\b|अलग|सभी|सब|हर|किस",
+    r"\b(different|various|all|each|every|types?|kinds?|which|alag|alag-alag|sabhi|sab|har)\b|\bloans\b|\bloan\s+(?:ke\s+|ka\s+)?(?:interest\s+)?(?:rates?|byaj)\b|अलग|सभी|सब|हर|किस",
     re.I,
 )
 # A named loan type is answered from that loan's own pages, not this overview.

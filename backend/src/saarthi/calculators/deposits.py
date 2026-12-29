@@ -960,8 +960,8 @@ def calc_savings_interest(
 
 def calc_premature_withdrawal(
     principal: float,
-    booked_rate_pct: float,
-    card_rate_for_elapsed_pct: float,
+    booked_rate_pct: float | None,
+    card_rate_for_elapsed_pct: float | None,
     elapsed_days: int | None = None,
     elapsed_months: float | None = None,
     original_days: int | None = None,
@@ -969,8 +969,14 @@ def calc_premature_withdrawal(
     compounding: int = 4,
     tax_saver: bool = False,
     citation: CitationRef | None = None,
+    original_months: float | None = None,
+    category: Literal["regular", "senior"] = "regular",
 ) -> CalcResult:
     """Premature FD withdrawal estimate: min(booked, card rate for period held) − penalty%. Zero interest within 7 days."""
+    if booked_rate_pct is None or card_rate_for_elapsed_pct is None:
+        raise ValueError("Give the tenure it was booked for and the time held, so that AU's rates for both can be looked up.")
+    if original_days is None and original_months:
+        original_days = round(original_months * DAYS_PER_MONTH)
     _validate_retail_fd_amount(principal)
     if tax_saver:
         raise ValueError("Tax-Saver FD cannot be prematurely withdrawn during its 5-year lock-in (except death or court order).")
