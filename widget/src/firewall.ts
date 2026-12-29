@@ -103,6 +103,18 @@ const PERSONAL: [RegExp, string][] = [
 ];
 const ACCOUNT = /((?:account|a\/c|khata|खाता|खाते)[^\d\n[]{0,30}?)(\d(?:[\s-]?\d){8,17})(?!\d|[,.]\d)/giu;
 
+// The expiry date goes with the card number or CVV it was typed beside. Mirrors _EXPIRY and _EXPIRY_SAID in privacy/rules.py.
+const EXPIRY = /(^|[^\d/.\-])((?:0?[1-9]|1[0-2])\s?[/\-]\s?(?:20)?[2-4]\d)(?![\d/%]|[\-.]\d)/gu;
+const EXPIRY_SAID =
+  /((?:\bexp(?:iry|ires?|iring)?|\bvalid(?:\s+(?:till|thru|through|up\s?to|until))?|एक्सपायरी|वैध)(?![A-Za-z])[^\d\n[]{0,15}?)((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,'’\-]*(?:20)?[2-4]\d|(?:0?[1-9]|1[0-2])[\s.]+(?:20)?[2-4]\d|(?:0[1-9]|1[0-2])[2-4]\d)(?![\d%])/giu;
+
+function maskExpiry(text: string, found: string[]): string {
+  if (!found.includes("card_number") && !found.includes("cvv") && !/\[(?:CARD NUMBER|CVV) hidden\]/.test(text)) return text;
+  const out = text.replace(EXPIRY, "$1[EXPIRY hidden]").replace(EXPIRY_SAID, "$1[EXPIRY hidden]");
+  if (out !== text && !found.includes("expiry")) found.push("expiry");
+  return out;
+}
+
 // "my OTPs are 023442 and 556677": the second code, once the first is hidden.
 const SECOND = /(\[OTP hidden\]\s*(?:and|or|aur|ya|&|\/|,|और|या)\s*)(\d{4,8})(?![A-Za-z0-9%\u0900-\u0963\u0966-\u097F]|[,.]\d)/giu;
 
@@ -209,6 +221,7 @@ export function maskCredentials(input: string, before = ""): FirewallResult {
     if (!found.includes("account_number")) found.push("account_number");
     return `${head}[ACCOUNT NUMBER hidden]`;
   });
+  text = maskExpiry(text, found);
   for (const [re, repl] of PERSONAL) text = text.replace(re, repl);
   return { text: text === typed ? input : text, found };
 }
@@ -219,7 +232,7 @@ const LABELS: [RegExp, HiddenKind][] = [
   [/^(?:UPI )?PIN$/i, "pin"],
   [/^CVV$/i, "cvv"],
   [/^PASSWORD$/i, "password"],
-  [/^CARD NUMBER$/i, "card"],
+  [/^(?:CARD NUMBER|EXPIRY)$/i, "card"],
   [/^ACCOUNT NUMBER$/i, "account"],
   [/^(?:AADHAAR|PAN|ID NUMBER)$/i, "identity"],
   [/^(?:PHONE|EMAIL|UPI ID|NAME|ADDRESS|DATE OF BIRTH)$/i, "contact"],

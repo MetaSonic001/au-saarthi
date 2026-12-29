@@ -313,10 +313,15 @@ async def _product_facts(a: ProductFactsInput, ctx: ToolContext) -> ToolEvidence
         found = [c for u in pages for c in await _chunks(ctx, u)] + [c for c in found if variant & stems(f"{c.title} {c.section} {c.text[:200]}")]
     found = [c for c in dict((c.id, c) for c in found).values() if source_kind(c.url) != "blog"] or found
     ranked = [x for x in rank_sentences(current_sentences(found), words, pattern) if x[0] >= 1.5][:16]
-    if not ranked:
+    # the product's own fact sheet first: "how much" is a limit to one reader and a share of the deposit to AU
+    rt = getattr(ctx.reader, "rt", None)
+    sheets = await store.all_sheets(rt) if rt is not None and p is not None and p.page and not pages else []
+    sheet = next((s for s in sheets if p is not None and s.url == p.page), None)
+    known = [(s, c) for _, s, c in (await store.live_facts(ctx.reader, sheet))[:10]] if sheet else []
+    if not ranked and not known:
         name = p.name if p else a.product
         return ctx.ledger.add_tool("product_facts", args, f"AU's indexed pages give no {a.topic.replace('_', ' ')} for {name}.", data={"facts": []})
-    hits, sids = _hits(ctx, [(s, c) for _, s, c in ranked])
+    hits, sids = _hits(ctx, list({s.id: (s, c) for s, c in [*known, *((s, c) for _, s, c in ranked)]}.values()))
     data: dict[str, Any] = {"facts": hits}
     if p is not None:
         data["product"] = p.name
@@ -376,10 +381,9 @@ def _known_numbers(ctx: ToolContext) -> set[float]:
     if mine.get("co_income"):  # two earners: their incomes together are the customer's own figures too
         said |= {float(mine["co_income"]) + float(mine.get("monthly_income") or 0)}
     said |= {float(v) for p in ctx.plan for v in p.get("inputs", {}).values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-    for line in (ctx.customer_text or ctx.question).split("\n"):  # "a ₹9 lakh car with ₹2 lakh down": the ₹7 lakh to borrow is theirs too
-        amounts = {v for *_, v in amount_spans(line)}
-        said |= amounts | {r for a in amounts for b in amounts if a > b for r in (a - b, a + b)}
-    return said
+    # "a ₹9 lakh car", then "with ₹2 lakh down": the ₹7 lakh to borrow is theirs too, in one message or in two
+    amounts = {v for line in (ctx.customer_text or ctx.question).split("\n") for *_, v in amount_spans(line)}
+    return said | amounts | {r for a in amounts for b in amounts if a > b for r in (a - b, a + b)}
 
 
 def customer_figures(ctx: ToolContext) -> set[float]:

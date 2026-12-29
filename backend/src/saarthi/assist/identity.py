@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI
+
 _HOLDER = {
     "NRE": re.compile(r"\bNRE\b|non[- ]?resident external|एनआरई", re.I),
     "NRO": re.compile(r"\bNRO\b|non[- ]?resident ordinary|एनआरओ", re.I),
@@ -84,8 +86,8 @@ def _kind_of(name: str, claim: str, question: str) -> str:
 
 def problem(claim: str, question: str, cited: list[tuple[str, str]]) -> str:
     """Why these sources (sentence, place) do not prove this claim, or ""."""
-    if not _RULE.search(claim) or not cited:
-        return ""
+    if not _RULE.search(claim) or not cited or NOT_STATED.search(claim) or NOT_STATED_HI.search(claim):
+        return ""  # that AU's pages do not say something is no rule about a product
     who = holders(claim) or holders(question)
     if not who:
         return ""

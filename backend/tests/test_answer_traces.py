@@ -96,5 +96,3 @@ def test_named_products_are_found_by_their_full_name() -> None:
     facts = [(f, None, None) for f in vetta.facts]
     assert {f.attribute for f, *_ in store.about(facts, "forex markup on Vetta")} == {"forex_markup"}  # type: ignore[arg-type]
     assert len(store.about(facts, "benefits of Vetta")) == len(facts)  # type: ignore[arg-type]
-
-

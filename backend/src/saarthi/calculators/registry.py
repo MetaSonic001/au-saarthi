@@ -322,7 +322,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
     ),
     "calc_fd_payout": ToolSpec(
         name="calc_fd_payout",
-        description="Calculate periodic non-cumulative FD interest payouts (monthly at discounted rate, quarterly, half-yearly, or annual).",
+        description='What a fixed deposit pays out every month, quarter, half-year or year. Also for "how much interest a month on ₹X?" when they name no account.',
         input_model=CalcFdPayoutInput,
         fn=calc_fd_payout,
     ),
@@ -340,7 +340,7 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
     ),
     "calc_savings_interest": ToolSpec(
         name="calc_savings_interest",
-        description="Calculate AU Savings Account interest using incremental slabs (< ₹100 Cr) and AU flat-rate rules (₹100 Cr+).",
+        description="Interest on a balance in an AU savings account. Only when they say that the money is or would be in a savings account.",
         input_model=CalcSavingsInput,
         fn=calc_savings_interest,
     ),

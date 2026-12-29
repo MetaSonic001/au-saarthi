@@ -63,7 +63,15 @@ question → guard: size and rate limits, credential mask, kill switch, attacks
 - **"How do I ...?"** is answered from guides and support pages before legal terms, and from what AU does, never from what "most banks" do.
   A change they ask for (address, mobile number, nominee) gets both: that the chat cannot make it, and AU's own way to.
 - **A kind of product with pages of its own** always has one of them in the evidence, even when AU publishes little (education loan: only its charges).
-- **Tools follow every product named** (`agent/router.py`): "TDS" or "charges" beside "FD" adds to the deposit calculators, never replaces them.
+- **What a question is about is the model's to decide.** It has the same 31 tools for every question; when two readings fit equally well, it asks
+  one short question. A list that never changes is served from the provider's prompt cache. On 20 questions the right tool was called 19 times
+  with all 31, 17 times with a fixed list of 19, and 17 times when words in the question chose about ten.
+- **A chat is remembered until it ends.** What a customer said about themselves (income, age, plans) stays usable for the whole
+  chat, masked and for at most 4 hours. The check on each sentence lets the assistant repeat the customer's own words back, but
+  never a figure they did not say.
+- **"AU does not state this" needs a search first.** That sentence is held until AU's pages were searched for it, and a sentence
+  whose source was cited one line later is matched to that source instead of being removed.
+- **Foreign-currency rates come from AU's own table, column by column**, so one currency's rate is never given for another.
 - **Whose rate it is** (`agent/tools.py`, `gate.py`): AU's rate comes from its rate table, chosen by code. A rate the customer named is worked out
   only beside AU's own. A rate from a worked example in a blog article is never given as AU's.
 - **What happened to a payment** is only what the customer said: money left, or did not, only if their words speak of it.

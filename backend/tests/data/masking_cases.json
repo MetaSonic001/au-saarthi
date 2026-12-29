@@ -1,6 +1,22 @@
 {
   "hide": [
     [
+      "card 4111 1111 1111 1111 exp 09/28",
+      "09/28"
+    ],
+    [
+      "my cvv is 123 and expiry is 09/2028",
+      "09/2028"
+    ],
+    [
+      "card 4111 1111 1111 1111 expires December 2027",
+      "December 2027"
+    ],
+    [
+      "cvv 123 valid till 12 27",
+      "12 27"
+    ],
+    [
       "my credit card OTP is as the following 123466....",
       "123466"
     ],

@@ -52,6 +52,10 @@ async def remember(rt: Any, session_id: str, sess: dict[str, Any], question: str
     if not touched:
         merged.update({k: latest[k] for k in ("slots", "pending") if k in latest})
     merged["turns"] = turns[-12:]
+    if ans.citations:  # what "after 3 years?" is asked about
+        merged["cited"] = [
+            c.model_dump(mode="json", include={"sentence_id", "url", "title", "section", "quote", "pdf_page", "effective"}) for c in ans.citations[:12]
+        ]
     merged["minor"] = bool(latest.get("minor") or sess.get("minor"))
     for key in ("not_now", "suggested"):
         if both := list(dict.fromkeys([*(latest.get(key) or []), *(sess.get(key) or [])])):

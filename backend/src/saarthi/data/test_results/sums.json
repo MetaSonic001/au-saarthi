@@ -1,9 +1,10 @@
 {
-"id": "20261226-130212",
+"id": "20261229-161606",
 "suite": "sums",
-"started": "2026-12-26T13:02:12+00:00",
-"seconds": 13.3,
-"code": "993a34c+",
+"started": "2026-12-29T16:16:06+00:00",
+"seconds": 11.4,
+"code": "c56f8a7+",
+"note": "",
 "models": [],
 "cost_usd": 0.0,
 "total": 262,
@@ -19,7 +20,7 @@
 "median_s": null,
 "slowest_s": null,
 "metrics": [],
-"before": null,
+"before": "20261226-130212",
 "broke": [],
 "fixed": [],
 "groups": {
@@ -2156,6 +2157,32 @@
 }
 ],
 "history": [
+{
+"id": "20261229-161606",
+"suite": "sums",
+"started": "2026-12-29T16:16:06+00:00",
+"seconds": 11.4,
+"code": "c56f8a7+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 262,
+"counts": {
+"right": 257,
+"partly": 0,
+"wrong": 0,
+"known": 5
+},
+"score": 100.0,
+"part": false,
+"error": "",
+"median_s": null,
+"slowest_s": null,
+"metrics": [],
+"before": "20261226-130212",
+"broke": [],
+"fixed": []
+},
 {
 "id": "20261226-130212",
 "suite": "sums",

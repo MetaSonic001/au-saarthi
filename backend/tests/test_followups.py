@@ -119,5 +119,3 @@ def test_other_banks_and_people_abroad_reach_the_answer_path() -> None:
     assert route("What is the HDFC FD rate?", cfg).other_bank.names == ("HDFC Bank",)
     assert not route("मेरे पिता दुबई में रहते हैं, उनके लिए कौन सा खाता सही है?", cfg).journey_only
     assert route("Which account is right for me?", cfg).journey_only
-
-

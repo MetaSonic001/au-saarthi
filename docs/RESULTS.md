@@ -558,7 +558,7 @@ A teammate asked the live site 77 questions: 66 right, 8 partly, 3 wrong. Each f
 
 | Seen | Cause | Now |
 | --- | --- | --- |
-| First-year interest and TDS: "rate not available", or 7.75% | "TDS" replaced the deposit calculators; 7.75% was a worked example in a blog article | Right in 7 of 7 wordings, in three languages |
+| First-year interest and TDS: "rate not available", or 7.75% | A list of trigger words chose the tools, and "TDS" took the deposit calculators away; 7.75% is AU's senior-citizen rate, given to someone who had not said they were one | Every question now gets the same tools; right in English, Hindi and Hinglish |
 | "₹20 lakh?" after a monthly income | The table answer took a new time but not a new amount | From AU's table, in under 1 s (6 s before) |
 | Fee of the Altura card asked in Hindi: ₹499 | Product names in Hindi letters were not recognised | ₹199; 10 names checked by test |
 | Grams of gold for a loan | Only grams to loan could be worked out | Both ways |
@@ -590,6 +590,19 @@ A teammate asked the live site 77 questions: 66 right, 8 partly, 3 wrong. Each f
   pass, TypeScript clean, bundle 30.8 KB gzip, loader 0.6 KB.
 * Earlier: 216 backend tests pass; ruff clean. Widget: 15 tests pass, TypeScript clean, bundle 25.7 KB gzip, loader 0.6 KB.
 * Search latency: 15 ms per hybrid query locally (in-memory mirror of the index); 21 ms query embedding on GPU.
+
+### Replay of the questions that failed on the live site
+
+After the fixes, the questions from the live-site review were asked again with the real model, on a development machine. This is a
+replay of known failures, not a new benchmark. Now right: loan closing charges, dollar and pound deposit rates, monthly interest
+from a deposit, EMI after a down payment, total repaid, locker liability, and questions that refer to something said earlier in the chat.
+
+Still weak, and why:
+
+* **AU Exclusive savings, minimum balance:** AU gives it only in a PDF table whose columns are jumbled when read, so Saarthi declines.
+* **"FD 3 lakh ki hai, kitna overdraft milega?" as the first question:** the Hinglish wording finds AU's overdraft forms but not the page that
+  says 80%, so Saarthi says the limit is not given. The English wording, and the Hinglish one as a follow-up, answer 80%.
+* **Stopping an EMI auto-debit:** AU publishes no clear steps, so the answer stays careful and points to AU.
 
 ## 4. Requirements from the brief: status
 

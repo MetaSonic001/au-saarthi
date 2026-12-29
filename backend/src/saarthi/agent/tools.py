@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from saarthi.agent import bank_tools
+from saarthi.agent import bank_tools, catalog
 from saarthi.agent.guard import ToolGuard
 from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
 from saarthi.calculators.deposits import fd_by_year
@@ -159,12 +159,14 @@ class ToolContext:
     term_given: bool = True  # False: the customer has not said how long the money can stay
 
 
-def _best_term(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], str]:
+async def _best_term(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], str]:
     """The customer gave no time and the model picked a term AU pays less for: work out AU's best-paying term instead, and
     say so. Done once, so a second call with a term the money really needs goes through."""
     product = {"calc_fd": "fd", "calc_fd_payout": "fd", "calc_rd": "rd"}.get(name)
     if ctx.term_given or not product or not isinstance(args.get("months"), (int, float)):
         return args, ""
+    if not any(ctx.ledger.tools[t].tool == "lookup_rate" for t in ctx.ledger.tool_order):
+        await _run_lookup_rate({"product": product, "category": args.get("category") or "regular", "tenure_months": args["months"]}, ctx)
     for tid in reversed(ctx.ledger.tool_order):
         ev = ctx.ledger.tools[tid]
         top = (ev.data or {}).get("highest_band")
@@ -512,6 +514,9 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
             source_ids=source_ids,
         )
 
+    if product == "fd" and (code := _currency_in(ctx.question)) and not re.search(r"\bNR[EO]\b|₹|\brupees?\b", ctx.question, re.I):
+        return await _fcnr_looked_up(args, code, float(tenure_months or (tenure_days or 365) / 30.4375), ctx)
+
     # FD / RD rate table lookup
     if amount is not None and amount >= rtab.RETAIL_FD_MAX_EXCLUSIVE and product == "fd":
         return await _bulk_rate(args, float(amount), ctx)
@@ -612,6 +617,8 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
     summary = (
         f"AU {category} {product.upper()} rate for {row.tenure}: {row.rate:.2f}% p.a. (compounding={comp}, effective={table.effective or 'current'}) [{sid}]."
     )
+    if product == "fd" and category == "regular" and re.search(r"\bNRE\b", f"{table.title} {table.section} {row.sentence.text}"):
+        summary += " AU's table for this rate covers resident, NRE and NRO deposits alike; an NRE deposit runs for 12 months or more."
     return ctx.ledger.add_tool(
         "lookup_rate",
         args,
@@ -624,7 +631,7 @@ async def _run_lookup_rate(args: dict[str, Any], ctx: ToolContext) -> ToolEviden
 
 
 async def _run_search_au(args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
-    query = str(args["query"])
+    query = re.sub(r"\bsite:\S+\s*", "", str(args["query"])).strip() or str(args["query"])
     k = int(args.get("k") or 4)
     chunks = await ctx.retriever.search([query], query, k=k)
     hits: list[dict[str, Any]] = []
@@ -714,7 +721,98 @@ async def _early_closure_rates(args: dict[str, Any], ctx: ToolContext) -> tuple[
     return out, None
 
 
+_CURRENCY = {
+    "AUD": r"\bAUD\b|australian dollars?",
+    "CAD": r"\bCAD\b|canadian dollars?",
+    "SGD": r"\bSGD\b|singapore dollars?",
+    "USD": r"\bUSD\b|\$|\bdollars?\b|डॉलर",
+    "GBP": r"\bGBP\b|£|\bpounds?\b|पाउंड",
+    "EUR": r"\bEUR\b|€|\beuros?\b|यूरो",
+    "JPY": r"\bJPY\b|¥|\byen\b",
+}
+
+
+def _currency_in(text: str) -> str:
+    return next((code for code, pat in _CURRENCY.items() if re.search(pat, text, re.I)), "")
+
+
+def _currency(ctx: ToolContext, amount: float) -> str:
+    """The foreign currency an amount was given in, "" for rupees. Their latest message that has the amount decides."""
+    for line in reversed([*ctx.customer_text.split("\n"), ctx.question]):
+        _, inr, plain = number_values(line)
+        if amount in inr | plain:
+            return _currency_in(line)
+    return ""
+
+
+async def _fcnr_rate(ctx: ToolContext, code: str, months: float, amount: float = 0) -> tuple[float, str, str] | None:
+    """AU's rate for a deposit in this currency and time: (rate, its row of the table, source id)."""
+    fcnr = catalog.get("fcnr")
+    for path in fcnr.urls if fcnr else ():
+        for chunk in await ctx.reader.chunks(catalog.BASE + path):
+            columns: list[int] = []
+            for s in chunk.sentences:
+                cells = [c.strip() for c in s.text.strip(" |").split("|")]
+                named = [i for i, c in enumerate(cells) if re.search(rf"\b{code}\b", c)]
+                if named:  # the heading row; a currency may have a second column for large amounts
+                    limits = {i: min(number_values(re.sub(rf"\b{code}\b", " ", cells[i]))[2], default=0) for i in named}
+                    columns = [i for i in named if ">" in cells[i] and 0 < limits[i] <= amount] or named
+                    continue
+                years = [int(y) for y in re.findall(r"(\d+)\s*(?:yrs?|years?)\b", cells[0], re.I)]
+                if not columns or not years or len(cells) <= columns[0]:
+                    continue
+                fits = months == years[0] * 12 if len(years) == 1 else years[0] * 12 <= months < years[1] * 12
+                if fits and (rate := number_values(cells[columns[0]])[0]):
+                    return min(rate), cells[0], ctx.ledger.add_source(s, chunk)
+    return None
+
+
+async def _fcnr_looked_up(args: dict[str, Any], code: str, months: float, ctx: ToolContext) -> ToolEvidence:
+    found = await _fcnr_rate(ctx, code, months, float(args.get("amount") or 0))
+    if found is None:
+        return ctx.ledger.add_tool(
+            "lookup_rate", args, f"AU has no FCNR (B) rate for {code} and this time: they run from 1 to 5 years.", error="rate_not_found"
+        )
+    rate, row, sid = found
+    return ctx.ledger.add_tool(
+        "lookup_rate",
+        args,
+        f"AU's FCNR (B) deposit rate for {code}, {row}: {rate:.2f}% p.a. [{sid}]. AU's rupee rates do not apply to money in {code}.",
+        data={"product": "fcnr", "currency": code, "tenure_band": row, "rate_pct": rate, "source_ids": [sid]},
+        verified_numbers={rate, months, months / 12},
+        source_ids=[sid],
+    )
+
+
+async def _in_foreign_currency(args: dict[str, Any], code: str, ctx: ToolContext) -> ToolEvidence:
+    """An FCNR (B) deposit: AU's rate for that currency, never the one for rupees. Simple interest up to a year, then half-yearly."""
+    months = float(args.get("months") or (args.get("days") or 0) / 30.4375)
+    found = await _fcnr_rate(ctx, code, months, float(args["principal"]))
+    if found is None:
+        return ctx.ledger.add_tool(
+            "calc_fd",
+            args,
+            f"This money is in {code}, and AU has no FCNR (B) rate for this time: these deposits run from 1 to 5 years. AU's rupee rates do not apply, so give no amount.",
+            data={"currency": code},
+            error="rate_not_found",
+        )
+    rate, row, sid = found
+    terms = {"rate_pct": rate, "compounding": 0 if months <= 12 else 2, "nri": True, "category": "regular", "tax_saver": False, "tenure_band": row}
+    res = await asyncio.to_thread(run_tool, "calc_fd", {**args, **terms})
+    got = {k: res.summary[k] for k in ("principal", "total_interest", "maturity")}
+    return ctx.ledger.add_tool(
+        "calc_fd",
+        args,
+        f"FCNR (B) deposit, every amount in {code}, never in rupees: {', '.join(f'{k}={v}' for k, v in got.items())}, at AU's {rate:g}% p.a. for {code}, {row}.",
+        data={"summary": got, "currency": code, "rate_pct": rate, "source_ids": [sid]},
+        verified_numbers={float(v) for v in got.values()} | {float(round(v)) for v in got.values()} | {rate, months, months / 12},
+        source_ids=[sid],
+    )
+
+
 async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> ToolEvidence:
+    if name == "calc_fd" and (code := _currency(ctx, float(args["principal"]))):
+        return await _in_foreign_currency(args, code, ctx)
     if name in ("calc_fd", "calc_rd", "rd_monthly_for_goal") and args.get("rate_pct") is None:
         args, failed = await _published_rate(name, args, ctx)
         if failed is not None:
@@ -726,7 +824,7 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
     at_aus = await _at_customers_rate(name, args, ctx)
     if name == "calc_emi" and is_income(ctx.customer_text or ctx.question, float(args.get("principal") or 0)):
         return ctx.ledger.add_tool(name, args, INCOME_AS_LOAN, data={"error_code": "income_as_loan"}, error="income_as_loan")
-    args, note = _best_term(name, args, ctx)
+    args, note = await _best_term(name, args, ctx)
     if at_aus:
         note = (
             f"NOT AU'S RATE: {args['rate_pct']:g}% is only what the customer said. AU's rate for this is {at_aus[0]:g}%, worked out in [{at_aus[1].tid}]: "
@@ -855,10 +953,14 @@ async def execute_agent_tool(
     """Validate via `ToolGuard`, deduplicate identical calls, run under timeout, and record in `EvidenceLedger`."""
     checked = guard.check(name, raw_args)
     if not checked.ok:
+        given = raw_args if isinstance(raw_args, dict) else {}
+        nothing = any(given.get(k) == 0 for k in ("amount", "principal", "price", "wanted_loan", "monthly_deposit", "monthly"))
         return ctx.ledger.add_tool(
             name,
-            raw_args if isinstance(raw_args, dict) else {},
-            checked.error_message or "Tool call rejected.",
+            given,
+            "The amount is zero, so there is nothing to work out. Write only one question that asks for the real amount."
+            if nothing
+            else checked.error_message or "Tool call rejected.",
             data={"error_code": checked.error_code, "error": checked.error_message},
             error=checked.error_code or "guard_rejected",
         )

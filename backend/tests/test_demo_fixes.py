@@ -142,8 +142,6 @@ def test_spreadsheets_and_internal_lists_are_not_shown() -> None:
     assert not internal_list("https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates")
 
 
-
-
 async def test_related_idea_is_shown_once_per_chat(engine: Assistant) -> None:
     seen = []
     for q in ["What is a recurring deposit?", "How does a recurring deposit work?", "Tell me about recurring deposits"]:

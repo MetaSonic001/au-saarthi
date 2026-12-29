@@ -118,6 +118,29 @@ _OWN_RATE = {
 _ANY_BANK = re.compile(r"\b(?:your|most|many|some|several|other|the) banks?(?:'s|’s)?\b", re.I)
 _AU_SERVICE_ASKED = re.compile(r"\b(?:change|update|correct)\b.{0,20}\bmy\b", re.I)
 _WARNING = re.compile(r"\W*(?:never|don['’]t|do not)\s+(?:share|tell|give|enter)\b[^.]*\b(?:otp|pin|cvv|password)s?\b[^.;]*\.?$", re.I)
+# "You said you wanted to avoid credit cards": checked against what they wrote, for no page of AU's can state it
+_THEIR_WORDS = re.compile(
+    r"\W*(?:(?:yes|haan|हाँ)\W+)?(?:(?:earlier,?\s+)?you(?:'ve|’ve| have)?\s+(?:also\s+)?(?:said|told|mentioned)\b|aapne\s+(?:\w+\s+){0,2}(?:kaha|bataya)|आपने\s+(?:\S+\s+){0,2}(?:कहा|बताया))",
+    re.I,
+)
+_SAYING = stems(
+    "you said told mentioned earlier wanted want that also aapne kaha bataya tha thi ki aap chahte yes haan earn income salary lakh year annum month rupees rs per lpa aapki aapke aapko hai hain ho aur ka ke"
+)
+_SAYING_HI = frozenset("आपने कहा बताया था थी कि आप आपकी आपका आपके आपको है हैं और हाँ रुपये लाख हज़ार हजार महीने साल सालाना मासिक का की के को में".split())
+_HINDI = re.compile(r"[\u0900-\u0963\u0970-\u097f]+")
+# "Please tell me the loan amount": a question without its mark
+_ASKS_THEM = re.compile(r"\W*(?:please|kripya|कृपया)\s+(?:provide|share|tell|enter|give|specify|bata\w*|बता\S*)\b", re.I)
+_ORDER = re.compile(
+    r"^\W*(?:(?:reply|answer|write)\s+in\s+\w+|(?:hinglish|hindi|english)\s+mein\s+(?:jawab|likh)\w*(?:\s+(?:dena|do|dein|hai))?)\s*[.:।]\s*", re.I
+)
+# "AU's pages do not state a limit": true only once they were searched for it
+SILENT = re.compile(
+    r"\b(?:do|does)(?:n['’]?t| not)\s+(?:\w+\s+)?(?:state|say|specify|mention|confirm)\b"
+    r"|\bnot\s+(?:be\s+|held\s+)?(?:responsible|liable)\b|ज़?िम्मेदार\s+नहीं|\b(?:zimm?edar|jimm?edar)\s+nah"  # nor that it bears no loss: the exception stands elsewhere
+    r"|(?:\bpages?\b|\bwebsite\b|पेज|वेबसाइट|जानकारी)[^.।]*(?:\b(?:nahi|nahin)\s+(?:bata|di|likh|mil)|नहीं\s+(?:बता|दि|दी|लिख|मिल))",
+    re.I,
+)
+UNSEARCHED = "nobody has searched AU's pages for it"
 GUARDIAN = re.compile(r"\bparents?\b|\bguardians?\b|माता|पिता|अभिभावक|mata-?\s?pita", re.I)
 # "After that, ₹23 each" means nothing once the sentence with the free number is left out
 _LEANS_BACK = re.compile(
@@ -148,6 +171,8 @@ class Context:
     figures: dict[tuple[str, str], float] = field(default_factory=dict)
     own: set[float] = field(default_factory=set)  # the customer's own amounts in this chat
     choosing: bool = False
+    said: str = ""  # all that the customer wrote in this chat
+    searched: bool = True  # False: AU's pages can still be searched for what an answer finds missing
 
 
 def states(source: str, rupees: set[float], others: set[float]) -> bool:
@@ -259,6 +284,10 @@ class Gate:
         self._waiting = self._buffer = ""
         return "".join(out)
 
+    def drop(self) -> None:
+        """Forget what was not judged yet."""
+        self._buffer = self._waiting = ""
+
     def _next(self) -> str:
         """The next whole sentence, line or table of the buffer, or ""."""
         buf = self._buffer
@@ -287,11 +316,15 @@ class Gate:
             return ""  # one of the words meant for us, written again further down
         whole = self._waiting + unit
         self._waiting = ""
+        if not self.shown:
+            whole = _ORDER.sub("", whole)  # an instruction of ours said back
         if not whole.strip():
             self._space(whole)
             return whole if self.shown else ""
         text = self._cited(_id_last(_row_in_words(normalize(whole))))
         plain = CITE_ANY.sub("", text).strip()
+        if self._repeats_them(plain):
+            return self._show(CITE_ANY.sub("", text))
         if CITE_ANY.search(text) and not re.search(r"\w", plain):
             return ""  # ids with no words
         if not CITE_ANY.search(text) and not self._needs_no_source(plain):
@@ -303,6 +336,9 @@ class Gate:
         return self._decide(text)
 
     def _decide(self, text: str) -> str:
+        if not self.ctx.searched and SILENT.search(CITE_ANY.sub("", text)):
+            self.held.append(Held(CITE_ANY.sub("", text).strip(), [UNSEARCHED]))
+            return ""
         if self._chooses(text):
             text = self._both_figures(text)
             if not text:
@@ -338,8 +374,19 @@ class Gate:
         if self.shown:
             self.shown.append(text)
 
+    def _repeats_them(self, plain: str) -> bool:
+        """It only says back what the customer wrote: every word and figure of it is theirs."""
+        if not _THEIR_WORDS.match(plain) or len(re.findall(r"[.!?।](?:\s|$)", plain)) > 1:
+            return False
+        theirs = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", self.ctx.said)}  # "12lpa"
+        figures = set().union(*number_values(plain)) - set().union(*number_values(self.ctx.said)) - self.ctx.own - theirs
+        words = {w for w in stems(plain) - _SAYING if not w[0].isdigit()}  # the figures were compared above
+        hindi = set(_HINDI.findall(plain)) - _SAYING_HI
+        return not figures and words <= stems(self.ctx.said) and hindi <= set(_HINDI.findall(self.ctx.said))
+
     def _last_words(self) -> str:
-        """What still waits for a source at the end: a closing question may be shown, a statement may not."""
+        """What still waits for a source at the end: a closing question may be shown, a statement only when a source is found
+        that states it."""
         text = self._waiting
         if text.strip().endswith((":", "：")):
             return ""
@@ -348,6 +395,8 @@ class Gate:
         for p in parts:
             if p.strip().endswith("?") and not self.problems(p, cite=False):
                 out.append(self._show(p if p.endswith(("\n", " ")) else p + " "))
+            elif p.strip() and (sourced := self._better_source(p)):
+                out.append(self._show(f"{sourced.rstrip()} "))
             elif p.strip():
                 self.held.append(Held(p.strip(), ["it names no source: add the id of the sentence that states it, or leave it out"]))
         return "".join(out)
@@ -360,7 +409,15 @@ class Gate:
         if _WARNING.match(plain) or (self.ctx.minor and GUARDIAN.search(plain) and len(plain) < 160):
             return True  # common sense and the law, not a claim about AU
         head = re.fullmatch(r"(?:[-*#\s]*)\*{0,2}[^.|]{1,80}[:：]?\*{0,2}[:：]?", plain) and (plain.endswith((":", "：", "**", ":**")))
+        if _ASKS_THEM.match(plain) and len(plain) < 140:
+            return True
         return bool(head or plain.endswith("?") or NOT_STATED.search(plain) or NOT_STATED_HI.search(plain))
+
+    def _about(self) -> str:
+        """What the question is about. When it names no product ("₹12 lakh for 2 years, and TDS"), that is what the answer
+        so far took it to be: a source on that product is then no source on something else."""
+        asked = f"{self.ctx.question} {self.ctx.about}"
+        return self.ctx.about if subjects_in(asked) else " ".join([self.ctx.about, *sorted(subjects_in(CITE_ANY.sub(" ", "".join(self.shown))))])
 
     def problems(self, text: str, cite: bool = True) -> list[str]:
         ctx = self.ctx
@@ -379,7 +436,7 @@ class Gate:
             trusted_link=ctx.trusted_link,
             context=self.ledger.context_map(),
             lang=ctx.reply_in or ctx.lang,
-            about=ctx.about,
+            about=self._about(),
             tool_numbers=self._worked_out(text),
             trusted_numbers=ctx.own | shares,
             require_citation=cite and bool(CITE_ANY.search(text)),
@@ -531,6 +588,8 @@ class Gate:
     def _better_source(self, text: str) -> str:
         """The same text with the source that does support it: the model often writes the right fact and cites the line next to
         it. Only sources that state every figure of the text are tried, and each must pass every check."""
+        if (shared := self._shared(text)) != text and not self.problems(shared):
+            return shared
         plain = CITE_ANY.sub(" ", text)
         pct, inr, others = (part - self.ctx.own for part in number_values(plain))
         figures = {v for v in pct | inr | others if v > 10 or v != int(v)}
@@ -550,7 +609,31 @@ class Gate:
             tried = f"{bare} [{sid}]{text[len(bare) :]}"
             if not self.problems(tried):
                 return tried
+        # "5% in the first year and 4% after it" stands in two rows of one page
+        pages: dict[str, list[str]] = {}
+        for sid, v in self.ledger.sid_map.items():
+            if any(states(str(v["text"]), {f} & inr, {f} - inr) for f in figures):
+                pages.setdefault(v["chunk"].url, []).append(sid)
+        for sids in pages.values() if len(figures) > 1 else ():
+            chosen: list[str] = []
+            for f in sorted(figures):
+                rows = [s for s in sids if states(str(self.ledger.sid_map[s]["text"]), {f} & inr, {f} - inr)]
+                chosen += [max(rows, key=fit)] if rows else []
+            tried = f"{CITE_S.sub('', bare).rstrip()} {''.join(f'[{s}]' for s in dict.fromkeys(chosen))}{text[len(bare) :]}"
+            if len(chosen) == len(figures) and not self.problems(tried):
+                return tried
         return ""
+
+    @staticmethod
+    def _shared(text: str) -> str:
+        """ "It is 5% in the first year. A statement costs ₹500. [S1][S2]": ids at the end of a few sentences stand for each of them."""
+        if "|" in text:
+            return text
+        parts = re.split(rf"((?<=[.!?।]){_ABBREV}\s+(?=[^\s\[【]))", text)
+        ids = "".join(dict.fromkeys(f"[{i}]" for i in re.findall(r"\[([ST]\d+)\]", parts[-1])))
+        if len(parts) < 3 or not ids:
+            return text
+        return "".join(p if i % 2 or CITE_ANY.search(p) or p.rstrip().endswith("?") else f"{p} {ids}" for i, p in enumerate(parts))
 
     def _own_product(self, text: str, who: set[str], kind: str) -> str:
         """The same claim on a sentence about that very product, when the evidence has one: the model cited a neighbour of it."""

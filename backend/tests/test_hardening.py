@@ -394,8 +394,6 @@ async def test_a_cached_answer_belongs_to_the_exact_words(indexed) -> None:  # t
     assert key("FD rate?") == key("fd rate")
 
 
-
-
 def testreason_code_is_bounded() -> None:
     allowed = {
         "unknown_cite",

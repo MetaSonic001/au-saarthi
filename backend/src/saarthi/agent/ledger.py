@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import unquote
 
 from saarthi.calculators.schemas import CalcResult
 from saarthi.domain import Card, Chunk, Citation, Sentence, source_kind
@@ -119,7 +120,7 @@ class EvidenceLedger:
         out: dict[str, str] = {}
         for sid, v in self.sid_map.items():
             c: Chunk = v["chunk"]
-            out[sid] = f"{c.title} {c.section} {c.url}"
+            out[sid] = f"{c.title} {c.section} {unquote(c.url)}"
         return out
 
     def cards(self) -> list[Card]:

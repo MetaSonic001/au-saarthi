@@ -24,7 +24,7 @@ def pytest_addoption(parser: Any) -> None:
 
 def pytest_configure(config: Any) -> None:
     global _out
-    _out = Path(p) if (p := config.getoption("--cases-out")) else None
+    _out = Path(p).resolve() if (p := config.getoption("--cases-out")) else None  # a test may change the working folder
 
 
 def say(name: str) -> str:

@@ -672,6 +672,7 @@ rate_tables:
       personal: ["^personal loan"]
       business: ["^mbl$", "^business banking"]  # MBL: micro business loan, the shop and small-business loan
       agriculture: ["^agri$"]
+      lap: ["^mbl$"]  # AU's "Rates at a glance" lists the loan against property under this heading
     # how an EMI answer names the row (AU's row label "Wheels" covers its vehicle loans)
     names: { car: "vehicle ('Wheels')", two_wheeler: "two-wheeler" }
 

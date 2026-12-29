@@ -10,7 +10,8 @@ import pytest
 from saarthi import privacy
 from saarthi.agent import router
 from saarthi.agent.ledger import EvidenceLedger
-from saarthi.agent.tools import ToolContext, build_tool_guard, execute_agent_tool
+from saarthi.agent.tools import ToolContext, agent_tool_schemas, build_tool_guard, execute_agent_tool
+from saarthi.assist import service
 from saarthi.assist.gate import name_words, named_in
 from saarthi.assist.gather import _only_changed
 from saarthi.assist.service import Assistant, _result_in_words
@@ -29,32 +30,40 @@ SHEETS = parse(load_raw(None))
 
 
 # ---------------------------------------------------------------- a word beside "FD" never takes the deposit tools away
-@pytest.mark.parametrize(
-    "question",
-    [
-        "interest on my FD after TDS",
-        "FD of 9 lakh for 3 years and is TDS cut",
-        "what charges apply on an FD I close",
-        "does the branch give a higher FD rate",
-        "FD interest and Form 15G",
-        "complaint about my fixed deposit interest",
-        "terms and conditions of a fixed deposit",
-    ],
-)
-def test_a_deposit_question_always_gets_the_deposit_tools(question: str) -> None:
-    names = router.tools_for(question, *router.areas_of(question))
-    assert {"lookup_rate", "calc_fd", "calc_fd_payout", "calc_premature_withdrawal"} <= set(names)
-    assert len(names) <= router.MAX_TOOLS
+def test_every_question_gets_the_same_tools() -> None:
+    """What a question is about is the model's to decide; an unchanging list is also served from the prompt cache."""
+    names = [s["function"]["name"] for s in agent_tool_schemas(list(router.TOOLS))]
+    assert names == list(router.TOOLS) and len(set(names)) == len(names)
+    every = {s["function"]["name"] for s in agent_tool_schemas()}
+    assert every - set(names) == {"calc_loan_eligibility"}  # plan_loan_budget answers the same question from what the customer said
 
 
-@pytest.mark.parametrize("word", ["close", "break", "withdraw", "end", "liquidate", "encash", "take out"])
-def test_early_closure_is_offered_whatever_it_is_called(word: str) -> None:
-    question = f"I want to {word} my FD after 8 months"
-    assert "calc_premature_withdrawal" in router.tools_for(question, *router.areas_of(question))
+async def test_the_fd_calculator_is_there_without_the_word_fd(indexed: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    offered: list[list[str]] = []
+
+    def schemas(names: list[str]) -> Any:
+        offered.append(names)
+        return agent_tool_schemas(names)
+
+    monkeypatch.setattr(service, "agent_tool_schemas", schemas)
+    await ask(indexed, ["Which one do you mean?"], "First-year interest on ₹12 lakh for 2 years, and TDS")
+    assert offered and all("calc_fd" in names for names in offered)
 
 
-def test_saving_every_month_in_hindi_gets_the_rd_sum() -> None:
-    assert "calc_rd" in router.tools_for("मैं हर महीने ₹5,000 बचाना चाहता हूँ")
+async def test_a_question_with_an_amount_goes_to_the_model_and_a_bare_one_gets_choices(indexed: Any) -> None:
+    ans, *_ = await ask(indexed, ["जमा पर या लोन पर?"], "5 लाख पर 3 साल का ब्याज कितना?")
+    assert ans.text == "जमा पर या लोन पर?"
+    bare, *_ = await ask(indexed, [], "interest rate?", session_id="t2")
+    assert any(c.type == "chooser" for c in bare.cards)
+
+
+def test_what_the_answer_took_the_question_to_be_is_no_other_subject() -> None:
+    rule = "For fixed deposits, TDS applies when interest exceeds ₹50,000 in a financial year, ₹1,00,000 for senior citizens"
+    g = gate(rule, question="First-year interest on ₹12 lakh for 2 years, and TDS", about="interest and TDS")
+    out = (
+        g.feed("A fixed deposit has TDS when interest exceeds ₹50,000 in a financial year [S1]. For senior citizens the limit is ₹1,00,000 [S1].\n") + g.close()
+    )
+    assert "50,000" in out and "1,00,000" in out
 
 
 # ---------------------------------------------------------------- real words stay as they are

@@ -105,7 +105,7 @@ _CARD_CTX = re.compile(r"(?i)(card|debit|credit|कार्ड)")
 
 
 # A secret already hidden, usually by the browser before sending.
-HIDDEN = re.compile(r"\[(?:OTP|(?:UPI )?PIN|CVV|password|CARD NUMBER|ACCOUNT NUMBER|AADHAAR|PAN|ID NUMBER) hidden\]", re.I)
+HIDDEN = re.compile(r"\[(?:OTP|(?:UPI )?PIN|CVV|password|EXPIRY|CARD NUMBER|ACCOUNT NUMBER|AADHAAR|PAN|ID NUMBER) hidden\]", re.I)
 
 _FILLER = re.compile(
     r"(?i)(?<![A-Za-z\u0900-\u0963\u0966-\u097F])(?:otps?|m?pin|cvv|password|code|number|no|card|atm|upi|aadhaa?r|pan|account|my|the|this|that|is|are|was|it|its|here|"
@@ -455,6 +455,14 @@ def _mask_near(text: str, found: list[str]) -> str:
 _EXPIRY = re.compile(r"(?<![\d/.\-])(?:0?[1-9]|1[0-2])\s?[/\-]\s?(?:20)?[2-4]\d(?![\d/%]|[\-.]\d)")
 
 
+# "expires December 2027", "valid till 12 27"
+_EXPIRY_SAID = re.compile(
+    r"((?:\bexp(?:iry|ires?|iring)?|\bvalid(?:\s+(?:till|thru|through|up\s?to|until))?|एक्सपायरी|वैध)(?![A-Za-z])[^\d\n\[]{0,15}?)"
+    r"((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,'’\-]*(?:20)?[2-4]\d|(?:0?[1-9]|1[0-2])[\s.]+(?:20)?[2-4]\d|(?:0[1-9]|1[0-2])[2-4]\d)(?![\d%])",
+    re.I,
+)
+
+
 def mask(text: str, before: str = "") -> MaskResult:
     """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden].
     `before` is the customer's previous message: after "my OTP is", a message that is only a number is that OTP."""
@@ -508,7 +516,8 @@ def mask(text: str, before: str = "") -> MaskResult:
     out = _DIGIT_RUN.sub(_digits, out)
     if {"card_number", "cvv"} & set(found) or "[CARD NUMBER hidden]" in out:  # the expiry date goes with the card it was typed beside
         out, n = _EXPIRY.subn("[EXPIRY hidden]", out)
-        found += ["expiry"] * bool(n)
+        out, in_words = _EXPIRY_SAID.subn(r"\1[EXPIRY hidden]", out)
+        found += ["expiry"] * bool(n + in_words)
     return MaskResult(text=typed if out == plain else out, found=sorted(set(found)))
 
 

@@ -14,8 +14,10 @@ const LEAD: Record<T, string> = {
 /** Problems found on AU's own website: each one can be handed to the content team. */
 export function Issues({ call, tab, onTab }: { call: Call; tab?: string; onTab: (t: string) => void }) {
   const { data: r, error, reload } = useData(() => call("/radar"), [], ["site"]);
-  const [t, setT] = useState<T>(tab && tab in LEAD ? (tab as T) : "conflicts");
+  const [picked, setT] = useState<T | null>(tab && tab in LEAD ? (tab as T) : null);
   if (!r) return <Wait error={error} retry={reload} />;
+  // Opens on the first kind that has something to look at.
+  const t: T = picked ?? (r.conflicts.length ? "conflicts" : r.stale.length ? "expired" : r.quarantined.length ? "held" : r.failing.length ? "unread" : "conflicts");
   const decide = (path: string, status: string, said: string) => act(call(path, { method: "POST", body: JSON.stringify({ status }) }), said).then(reload);
   const Acts = ({ path, status }: { path: string; status: string }) => (
     <div class="head-acts">

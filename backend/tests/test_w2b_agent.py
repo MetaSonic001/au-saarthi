@@ -261,8 +261,6 @@ async def test_three_turn_slot_followups_and_u2_senior_followup(indexed: Any) ->
     assert "senior citizen" in u2.text.lower()
 
 
-
-
 # ------------------------------------------------------------------ 8. Engine integration with scripted FakeLLM
 
 

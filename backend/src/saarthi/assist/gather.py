@@ -19,7 +19,7 @@ from saarthi.agent.ledger import EvidenceLedger
 from saarthi.assist import identity
 from saarthi.assist.gate import name_words, named_in, own_names
 from saarthi.assist.shelf import Shelf
-from saarthi.domain import Answer, Chunk, Lang, RetrievedChunk, source_kind
+from saarthi.domain import Answer, Chunk, Lang, RetrievedChunk, Sentence, source_kind
 from saarthi.factsheets import store
 from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
 from saarthi.factsheets.store import Sheet
@@ -100,6 +100,8 @@ class Query:
     follows: bool = False
     minor: bool = False  # said to be under 18, now or earlier in the chat
     named: list[Sheet] = field(default_factory=list)
+    earlier: list[dict[str, Any]] = field(default_factory=list)  # the sources of the last answer, for a question that goes on from it
+    variants: list[str] = field(default_factory=list)  # other AU products with the same name
 
 
 @dataclass
@@ -115,6 +117,15 @@ class Evidence:
     unknown: str = ""  # a product name of the customer's that no AU page has
 
 
+_NO_SUBJECT = frozenset({"charges"})  # "what is the charge?" is asked about a product, and names none
+
+
+def _nri_product(text: str) -> str:
+    """ "NRE FD": the deposit, which has other rules than the account of the same name."""
+    who, kind = identity.holders(text), identity.kinds(text)
+    return f"{' and '.join(sorted(who))} {'fixed deposit' if kind == {'deposit'} else 'savings account'}" if who and len(kind) == 1 else ""
+
+
 async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, topic: dict[str, Any] | None) -> Query:
     """The English search text. A follow-up that names no product of its own is about the last one."""
     reply_in = next((name for name, a, b in _SCRIPTS if sum(a <= c <= b for c in question) >= 3), "")
@@ -128,18 +139,30 @@ async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, to
     named = store.mentioned(sheets, f"{english} {question}", limit=4)
     if not named and _OF_A_CARD.search(f"{english} {question}"):
         named = [s for s in named_in(cards, f"{english} {question}") if max(map(len, own_names(s))) > 2][:4]
-    q = Query(question, english, lang, reply_in, named=named, minor=bool(sess.get("minor")))
+    variants: list[str] = []
+    if not named:  # "Tell me about Royale": a programme whose name several products carry
+        heads = [s for s in await shelf.all_sheets() if s.id == s.family and s.name.startswith("AU ")]
+        if len(named := named_in(heads, f"{english} {question}")[:1]) == 1 and not re.search(
+            r"\bcards?\b|\baccounts?\b|कार्ड|खात", f"{english} {question}", re.I
+        ):
+            word = own_names(named[0])[0]
+            variants = list(dict.fromkeys(f"{s.name}{f' (only for {s.only_for})' if s.only_for else ''}" for s in sheets if word in s.name.lower().split()))
+        else:
+            named = []
+    q = Query(question, english, lang, reply_in, named=named, minor=bool(sess.get("minor")), variants=variants)
     subject = str(sess.get("subject") or "")
     if sess.get("turns") and not subject:  # nothing named so far ("which account should I open?"): the last question says what it is about
         subject = str(sess["turns"][-1].get("q") or "")[:160]
-    own = catalog.find(english)
+    own = [p for p in catalog.find(english) if p.id not in _NO_SUBJECT]
+    if sess.get("turns") and not named and len(question.split()) <= 14:
+        q.earlier = list(sess.get("cited") or [])
     if sess.get("turns") and subject and not named and (not own or _LEANS.search(question)) and len(question.split()) <= 14:
         q.follows = True
         q.english = f"{subject}: {english}"
         if not own or all(p.name.lower() in subject.lower() for p in own):
             q.named = store.mentioned(sheets, subject, limit=4)
     elif named or own:
-        sess["subject"] = ", ".join([s.name for s in named] or [own[0].name])[:160]
+        sess["subject"] = ", ".join([s.name for s in named] or [_nri_product(f"{english} {question}") or own[0].name])[:160]
     return q
 
 
@@ -487,11 +510,16 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
     how = _way_to_change(q.english)
     pages: list[dict[str, Any]] = []
     k = 3 if members else context_k + (2 if fc else 0)
-    chunks, own, exact_product = await asyncio.gather(
+    chunks, own, exact_product, going_on = await asyncio.gather(
         retriever.search([*queries, *([how] if how else [])], how or q.english, k=k, pages_out=pages, facets=fc),
         named_pages.own_passages(shelf.rt, reader, q.english, facets(q.question) or facets(q.english)),
         _of_that_product(q, retriever),
+        _going_on(q, retriever),
     )
+    chunks = [*chunks, *(c for c in going_on if c.chunk.id not in {x.chunk.id for x in chunks})]
+    if q.variants:  # the name alone is not the one for company secretaries
+        groups = {re.sub(r"\W+", "-", s.only_for.lower()) for s in await shelf.all_sheets() if s.only_for}
+        chunks = [c for c in chunks if not any(g in c.chunk.url.lower() for g in groups)]
     chunks = [*exact_product, *(c for c in chunks if c.chunk.id not in {x.chunk.id for x in exact_product})]
     if own and not members:  # a product they name is answered from its own page first
         top, had = max((c.score for c in chunks), default=0.0), {c.id for c in own}
@@ -521,9 +549,29 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
             parts.append(f"{s.name.upper()}{f' (ONLY FOR {s.only_for})' if s.only_for else ''}\n" + "\n".join(lines))
     if open_ := [r for r in rulings if r.unresolved and not members]:
         parts.append("DOCUMENTS DISAGREE: give both figures\n" + "\n".join(f"- {r.product.name}, {_ruled(r, ledger)}" for r in open_))
+    if q.variants:
+        parts.append(f"OTHER AU PRODUCTS WITH THIS NAME (say that there are others and ask which one they mean)\n{'; '.join(q.variants)}")
+    if q.earlier:
+        parts.append("BEHIND YOUR LAST ANSWER\n" + "\n".join(_kept(x, ledger) for x in q.earlier))
     parts.append("FROM AU'S PAGES\n" + "\n".join(_passage(rc.chunk, ledger, text, products, shelf) for rc in chunks))
     choosing = bool(members) and bool(_RECOMMEND.search(text))
     return Evidence(ledger, "\n\n".join(parts), chunks, pages, products, rulings, figures, choosing, unknown)
+
+
+async def _going_on(q: Query, retriever: Any) -> list[RetrievedChunk]:
+    """Passages for "what happens after 3 years?" in the words of the page that the last answer came from."""
+    if not q.earlier:
+        return []
+    title = re.split(r"\s+[-–|]\s+", str(q.earlier[0].get("title") or ""))[0].strip()
+    search = f"{title}: {q.english.split(': ', 1)[-1]}"
+    found: list[RetrievedChunk] = await retriever.search([search], search, k=3)
+    return found
+
+
+def _kept(x: dict[str, Any], ledger: EvidenceLedger) -> str:
+    s = Sentence(id=x["sentence_id"], text=x["quote"], page=x.get("pdf_page") or 0)
+    c = Chunk(id=f"kept-{s.id}", page_id=x["url"], url=x["url"], title=x["title"], section=x.get("section") or "", text=s.text, sentences=[s])
+    return f"[{ledger.add_source(s, c, effective=x.get('effective'))}] ({c.title}) {s.text[:MAX_CHARS]}"
 
 
 async def _of_that_product(q: Query, retriever: Any) -> list[RetrievedChunk]:

@@ -112,7 +112,7 @@ export function UpdatePanel({ call, onDone }: { call: Call; onDone: () => void }
               {RUNNING[job.state] ?? job.state}
               {job.total ? ` · ${num(job.done)} of ${num(job.total)}` : ""}
             </h2>
-            <p>{job.note || (job.current ? <PageLink url={job.current} /> : "Getting ready")}</p>
+            {job.state !== "running" && job.note ? <p>{job.note}</p> : null}
           </div>
           <div class="head-acts">
             {job.state === "paused" ? (
@@ -126,10 +126,12 @@ export function UpdatePanel({ call, onDone }: { call: Call; onDone: () => void }
           </div>
         </div>
         <progress max={Math.max(1, job.total)} value={job.done} aria-label="Pages done" />
-        <div class="update-foot">
-          <span>{job.seconds_left != null ? `About ${Math.max(1, Math.round(job.seconds_left / 60))} min left` : ""}</span>
+        <details class="update-more">
+          <summary>Details</summary>
+          <p>{job.current ? <PageLink url={job.current} /> : "Getting ready"}</p>
+          {job.seconds_left != null ? <p>About {Math.max(1, Math.round(job.seconds_left / 60))} min left</p> : null}
           {machine}
-        </div>
+        </details>
       </section>
     );
 
@@ -164,7 +166,12 @@ export function UpdatePanel({ call, onDone }: { call: Call; onDone: () => void }
           {job ? (
             <>
               Last update: {ENDED[job.state] ?? job.state}, {plural(job.done, "page")}, {ago(job.finished_at)}
-              {job.note ? `. ${job.note}` : ""}
+              {job.note ? (
+                <details class="update-more">
+                  <summary>Details</summary>
+                  <p>{job.note}</p>
+                </details>
+              ) : null}
             </>
           ) : (
             `Runs one page at a time, waits for customers, and pauses above ${s.limits.cpu_pct}% CPU.`
@@ -246,6 +253,37 @@ const EVENTS: Record<string, string> = {
   fact_removed: "Figures taken down",
 };
 
+/** "service-fee|charge|monthly|inr: 10 / 20 → 10 / 30" as a person would say it: which figure, what came, what went. */
+export function changed(detail: string): { what: string; said: string } {
+  const at = detail.indexOf(": ");
+  if (at < 0) return { what: "", said: detail };
+  const what = detail
+    .slice(0, at)
+    .split("|")
+    .slice(0, -1)
+    .filter(Boolean)
+    .map((w) => w.replace(/[_+-]+/g, " "))
+    .join(", ");
+  const list = (t = "") => [...new Set(t.split(" / ").map((v) => v.trim()).filter(Boolean))];
+  const some = (v: string[]) => v.slice(0, 6).join(", ") + (v.length > 6 ? ` and ${v.length - 6} more` : "");
+  const [before, after] = detail.slice(at + 2).split(" → ");
+  if (after === undefined) return { what, said: some(list(before)) };
+  const [old, now] = [list(before), list(after)];
+  const [came, went] = [now.filter((v) => !old.includes(v)), old.filter((v) => !now.includes(v))];
+  if (old.length === 1 && now.length === 1 && came.length) return { what, said: `${old[0]} → ${now[0]}` };
+  return { what, said: [came.length && `now also ${some(came)}`, went.length && `no longer ${some(went)}`].filter(Boolean).join("; ") || "same figures, listed differently" };
+}
+
+function Moved({ detail }: { detail: string }) {
+  const c = changed(detail);
+  return (
+    <b>
+      {c.what ? `${c.what[0].toUpperCase()}${c.what.slice(1)}: ` : ""}
+      <span>{c.said}</span>
+    </b>
+  );
+}
+
 function History({ call }: { call: Call }) {
   const { data, error, reload } = useData<any[]>(() => call("/changes?runs=10"), [], ["site"]);
   if (!data) return <Wait error={error} retry={reload} />;
@@ -254,7 +292,7 @@ function History({ call }: { call: Call }) {
   return (
     <div class="timeline">
       {runs.map((r) => (
-        <details key={r.run_id} open={r === runs.find((x) => x.total)}>
+        <details key={r.run_id}>
           <summary>
             <b>{when(r.started_at)}</b>
             <span>{r.total ? plural(r.total, "change") : "No changes"}</span>
@@ -271,7 +309,7 @@ function History({ call }: { call: Call }) {
                     start={5}
                     items={r.events[k].map((e: any, i: number) => (
                       <li key={i}>
-                        {k.startsWith("fact") && e.detail ? <b>{e.detail}</b> : null}
+                        {k.startsWith("fact") && e.detail ? <Moved detail={e.detail} /> : null}
                         <PageLink url={e.url} />
                       </li>
                     ))}

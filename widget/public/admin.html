@@ -33,7 +33,7 @@
   .lead { color: var(--muted); max-width: 68ch; margin: 0 0 18px; }
   .r { text-align: right; font-variant-numeric: tabular-nums; }
 
-  .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+  .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
   aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 22px 14px; background: var(--plum-deep); color: #fff; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 24px; }
   .mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: var(--plum-deep); font-weight: 800; font-size: 13px; }
@@ -42,7 +42,7 @@
   aside button:hover { background: rgba(255,255,255,.1); }
   aside button[aria-current] { background: #fff; color: var(--plum-deep); font-weight: 650; }
   aside nav button { display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: nowrap; }
-  .waiting { min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--orange); color: #24162f; font-size: 13px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
+  aside .waiting { flex: none; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--orange); color: #24162f; font-size: 13px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
   .live { margin: 0 0 4px; padding: 0 10px; font-size: 14px; color: #eadff0; } .live i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: #4ade80; } .live.off i { background: var(--orange); }
   aside .out { color: #cdb9d6; }
   main { width: 100%; max-width: 1080px; padding: 36px 40px 80px; }
@@ -117,6 +117,8 @@
   blockquote { margin: 0; color: var(--muted); max-width: 75ch; }
   .versus { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; width: 100%; } .versus figure { margin: 0; } .versus figure > b { font-size: 22px; }
   .timeline details { border-top: 1px solid var(--line); } .timeline summary { display: flex; gap: 18px; padding: 13px 0; cursor: pointer; } .timeline summary b { min-width: 190px; font-weight: 600; }
+  .update-more { margin-top: 10px; font-size: 13px; color: var(--muted); } .update-more summary { cursor: pointer; } .update-more p { margin: 6px 0 0; overflow-wrap: anywhere; }
+  .events li b span { font-weight: 400; }
   .events { padding: 0 0 18px; } .events li { padding: 5px 0; } .events li b { display: block; font-weight: 600; }
   .switch { display: inline-flex; align-items: center; gap: 9px; border: 0; min-width: 84px; } .switch i { width: 38px; height: 22px; border-radius: 11px; background: #a89caf; position: relative; } .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; } .switch[aria-checked="true"] i { background: var(--plum); } .switch[aria-checked="true"] i::after { transform: translateX(16px); }
   .note { padding: 10px 14px; background: #fff6e8; border-radius: 6px; margin: 10px 0; } .note.bad { background: #fdf0ee; } .note button { margin-top: 8px; }

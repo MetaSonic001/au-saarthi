@@ -213,6 +213,8 @@ class Assistant:
             return self._secure(d.secure_intent, question, lang, cfg, sess, d)
         if d.troubleshoot and gating.named_in(self.shelf.sheets, question):  # "the annual fee of Xcite Ultra" says which one
             d.troubleshoot = None
+        if d.troubleshoot and d.troubleshoot.get("first_turn_only") and re.search(r"\d", question):
+            d.troubleshoot = None  # "interest on ₹12 lakh for 2 years" says enough for the model to understand it, or to ask better
         if ts := d.troubleshoot:  # "My card isn't working": each choice asks a question that can be answered
             pick = lambda v: v.get(L) or v.get("en", "") if isinstance(v, dict) else str(v)  # noqa: E731
             options = [{"label": pick(o["label"]), "ask": pick(o["ask"])} for o in ts.get("options", [])]
@@ -350,6 +352,8 @@ class Assistant:
                 figures=ev.figures,
                 own=bank_tools.customer_figures(tool_ctx),
                 choosing=ev.choosing,
+                said=customer_text,
+                searched=offline or ev.choosing,
             ),
         )
         notes = [
@@ -363,7 +367,7 @@ class Assistant:
             f"WRITE THE ANSWER IN {q.reply_in.upper()}." if q.reply_in else "",
         ]
         asked = gather.change_asked(q)  # "change my address": answered as "how do I ...?", after saying that this chat cannot
-        msgs = prompt.messages(question=asked or q.question, lang=lang.value, evidence=ev.text, history=turns[-4:], notes=notes, plan=plan, simple=req.simple)
+        msgs = prompt.messages(question=asked or q.question, lang=lang.value, evidence=ev.text, history=turns, notes=notes, plan=plan, simple=req.simple)
         trace.note("prompt", messages=msgs)
         reply = _Reply(gate, emit, lead, hold=ev.choosing or bool(asked), t0=time.perf_counter(), lang=lang)
         reply.cannot = bool(asked)
@@ -436,17 +440,18 @@ class Assistant:
     ) -> str:
         """The calls of one answer. Returns the word the model wrote instead of an answer, or ""."""
         gate = reply.gate
-        names = tool_router.tools_for(f"{q.english} {q.question}", *tool_router.areas_of(q.english), *(("deposits",) if q.follows else ()))
-        names = list(dict.fromkeys([*(p["tool"] for p in ctx.plan), *names]))
+        names = list(tool_router.TOOLS)
         if ev.choosing:
             names = [n for n in names if n != "list_products"]  # every product is in the evidence already
         schemas, guard = agent_tool_schemas(names), build_tool_guard(names)
         reason, looked = "from the evidence", False
         for n in range(MAX_CALLS):
             last = n == MAX_CALLS - 1 or not calls.allows(2, 4.0)
+            gate.ctx.searched |= last
             res, control = await self._stream(msgs, reply, schemas, "none" if last else "auto", reason, usage)
             if reply.done:
                 break
+            gate.ctx.searched |= any(c.name == "search_au" for c in res.tool_calls)
             if res.tool_calls and not last:
                 bank_tools.same_tenure([c.arguments for c in res.tool_calls if c.name == "loan_emi_options" and isinstance(c.arguments, dict)])
                 await emit({"type": "status", "stage": "calculating"})
@@ -459,6 +464,15 @@ class Assistant:
                 continue
             if control:
                 return control
+            if (unsearched := [h for h in gate.held if h.problems == [gating.UNSEARCHED]]) and not last:
+                gate.held, gate.ctx.searched = [h for h in gate.held if h not in unsearched], True
+                said = "".join(gate.shown).strip()
+                look = prompt.SEARCH_FIRST.format(
+                    missing=" ".join(h.text for h in unsearched), shown=f" Already shown, do not repeat it: {said}" if said else ""
+                )
+                msgs += [{"role": "assistant", "content": res.text}, {"role": "user", "content": look}]
+                reason, looked = "it had not searched for it", True
+                continue
             break
         # What the answer cannot do without is written again, once: its opening, a table, the only words on something they
         # asked about, or anything when nothing else stands
@@ -510,6 +524,9 @@ class Assistant:
         if not open_ and head.lstrip().startswith(situation.MARK):
             open_ = await reply.case(head)
         if (word := _CONTROL.match(head.strip())) and not open_:
+            return res, word[1]
+        if open_ and not res.tool_calls and not reply.gate.shown and (word := _CONTROL.search(res.text)):
+            reply.gate.drop()  # "for that, @ACCOUNT": the word it was to write alone
             return res, word[1]
         if not res.tool_calls:
             await reply.write("", end=True)
@@ -615,7 +632,7 @@ class Assistant:
         done = [t for t in (ledger.tools[i] for i in ledger.tool_order) if t.calc_result is not None and not t.error and t.tool != "calculate"]
         if not done:
             return
-        sess["plan"] = [{"tool": t.tool, "inputs": t.args} for t in done[-2:]]
+        sess["plan"] = [{"tool": t.tool, "inputs": {**_rate_behind(t), **t.args}} for t in done[-2:]]
         last = done[-1].args
         if done[-1].tool in ("calc_fd", "calc_rd") and last.get("months"):
             now = slots.BankingSlots(
@@ -795,6 +812,12 @@ class _Reply:
             new = self.lead + new.lstrip()
         self._sent = len(self.text)
         await self.emit({"type": "text", "text": _worded(new, self.lang)})
+
+
+def _rate_behind(t: Any) -> dict[str, float]:
+    """AU's rate that a loan was worked out at: "and the total I would repay?" is asked about that same rate."""
+    rate = (t.calc_result.rate_used or {}).get("value")
+    return {"rate_pct": float(rate)} if t.tool in ("loan_emi_options", "plan_purchase", "plan_loan_budget") and rate else {}
 
 
 def _fraud_words(d: RouteDecision) -> bool:

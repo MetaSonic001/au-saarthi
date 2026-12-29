@@ -10,7 +10,7 @@ departments:
       - {id: fd, name: Fixed Deposit, page: /personal-banking/term-deposits/fixed-deposits, urls: [/personal-banking/term-deposits, /interest-rates/fixed-deposit-interest-rates, /interest-rates/green-fd-interest-rates, /term-deposits-faq, /personal-banking/interest-calculator/fd-calculator], match: '\b(fds?|fixed deposits?|term deposits?|tax saver)\b'}
       - {id: bulk_fd, name: Bulk Fixed Deposit, page: /interest-rates/bulk-fixed-deposit-interest-rates, urls: [/interest-rates/bulk-fixed-deposit-interest-rates], match: '\bbulk\b'}
       - {id: rd, name: Recurring Deposit, page: /personal-banking/term-deposits/recurring-deposits, urls: [/personal-banking/term-deposits/recurring-deposits, /personal-banking/term-deposits/step-up-recurring-deposit, /interest-rates/recurring-deposits-interest-rates], match: '\b(rds?|recurring deposits?)\b'}
-      - {id: fd_overdraft, name: Overdraft against Fixed Deposit, page: /personal-banking/term-deposits/overdraft-against-fixed-deposit, urls: [/personal-banking/term-deposits/overdraft-against-fixed-deposit], match: '(loan|overdraft|od) (against|on) (an? |my )?(fd|fixed deposit)', area: loans}
+      - {id: fd_overdraft, name: Overdraft against Fixed Deposit, page: /personal-banking/term-deposits/overdraft-against-fixed-deposit, urls: [/personal-banking/term-deposits/overdraft-against-fixed-deposit], match: '(loan|overdraft|od) (against|on) (an? |my )?(fd|fixed deposit)|\b(fd|fixed deposit)\b.{0,40}\b(overdraft|od)\b|\boverdraft\b.{0,25}\b(fd|fixed deposit)\b', area: loans}
   - id: accounts
     name: Accounts
     area: accounts

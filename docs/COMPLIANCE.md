@@ -83,7 +83,7 @@ decides the obligations. Paragraph numbers are the guidance's own.
 | Third-party model: due diligence, change notice, fallback provider, exit | 111-124 | LLM behind an adapter (Bedrock / OpenAI API / Groq for development), changed by configuration, judge from another model family | Pin model versions in the pilot; development used Groq (US) on synthetic and public data only; production uses an India-region endpoint (para 119) |
 | Data governance and DPDP | 77, 118, 154 | No login, masking before storage, no training on conversations, 30-day purge | Done for the prototype |
 | Board-approved AI policy, accountable owner, risk appetite, public disclosure | 18-33, 174-175 | Not for the team to set | AU governance |
-| Agentic AI controls | 137-142 | The agent can only read AU's pages and calculate: no tool changes anything, opens anything or sees an account. At most ten tools per question, five steps and 18 seconds; tool inputs are validated and must come from the customer or an AU page; every figure in the answer must match its tool or source | Done; re-assess if a tool that acts is ever added |
+| Agentic AI controls | 137-142 | The agent can only read AU's pages and calculate: no tool changes anything, opens anything or sees an account. A fixed set of 31 read-only tools, at most three model calls and 20 seconds; tool inputs are validated and must come from the customer or an AU page; every figure in the answer must match its tool or source | Done; re-assess if a tool that acts is ever added |
 
 Sources: [RBI notification RBI/2026-27/327](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13782&Mode=0)
 (paragraphs after 67 read from a published reproduction because the RBI PDF was not reachable), and the

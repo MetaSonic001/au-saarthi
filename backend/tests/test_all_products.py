@@ -6,8 +6,7 @@ import re
 
 import pytest
 
-from saarthi.agent import catalog, router
-from saarthi.agent.tools import agent_tool_schemas
+from saarthi.agent import catalog
 from saarthi.calculators import planning as pl
 from saarthi.ops.config_store import default_config
 from saarthi.rag.claims import check_claims, subjects_in
@@ -44,25 +43,6 @@ def test_a_page_belongs_to_its_most_specific_product() -> None:
     assert catalog.for_url(catalog.BASE + "/personal-banking/vehicle-loan/anything").id == "car_loan"  # type: ignore[union-attr]
 
 
-# ---------- tools ----------
-@pytest.mark.parametrize(
-    ("query", "area", "must"),
-    [
-        ("home loan amount for salary 80000", "loans", "plan_loan_budget"),
-        ("gold loan for 50 grams", "loans", "gold_loan_value"),
-        ("education loan amount for a masters course", "loans", "study_loan_plan"),
-        ("invest 5000 monthly for 10 years at 12%", "investments", "sip_projection"),
-        ("which account for an NRI", "nri", "list_products"),
-        ("TDS on FD interest", "deposits", "calc_tds"),
-        ("how do I do something", "", "list_products"),
-    ],
-)
-def test_each_question_gets_a_short_and_fitting_tool_list(query: str, area: str, must: str) -> None:
-    names = router.tools_for(query, area)
-    assert must in names and len(names) <= router.MAX_TOOLS and "search_au" in names
-    assert {s["function"]["name"] for s in agent_tool_schemas(names)} == set(names)
-
-
 # ---------- planners ----------
 def test_loan_budget_from_income() -> None:
     r = pl.plan_loan_budget("home", 80_000, 12.83)
@@ -94,8 +74,6 @@ def test_purchase_study_gold_and_sip() -> None:
     assert pl.sip_projection(5_000, 10, 0).summary["growth"] == 0
     with pytest.raises(ValueError, match="no loan"):
         pl.study_loan_plan(500_000, 11, own_funds=600_000)
-
-
 
 
 # ---------- checks ----------

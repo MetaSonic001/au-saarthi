@@ -132,6 +132,8 @@ def product_names(text: str) -> set[str]:
 def _names_it(name: str, hay: str) -> bool:
     """Whether a source mentions this product: a page about Zenith+ says nothing about Zenith, nor the other way round."""
     n = re.sub(r"\s+", " ", _plus(name)).strip()
+    if re.search(r"\d", n) and n.replace(" ", "") in hay.replace(" ", ""):
+        return True  # AU writes "Zero2One" and "Zero2 One"
     return n in hay if n.endswith(" plus") else bool(re.search(rf"{re.escape(n)}(?![\s-]*plus\b)", hay))
 
 
@@ -213,7 +215,7 @@ def check_claims(
     problems: list[str] = []
     claims = _claims(answer, card)
     for claim, ids, extra in claims:
-        if not claim or _DISCLAIMER.search(claim):
+        if not claim or _DISCLAIMER.search(claim) or (claim.rstrip().endswith("?") and not re.search(r"\d", claim)):  # a question claims nothing
             continue
         ids = [i for i in ids if i in sources]
         if not ids:
@@ -269,6 +271,6 @@ def check_claims(
             continue  # "AU ki website par yeh nahi bataya gaya": says something is missing, claims nothing about the source
         if _BY_A_TOOL.search(claim):
             continue  # worked out: its figures are checked against the calculation, and a rate row has none of its words
-        if len(terms) >= need and not terms & content_terms(_YR.sub(" year years ", f"{quote} {near} {_URL.sub(' ', place)}")):
+        if len(terms) >= need and not terms & content_terms(_YR.sub(" year years ", f"{quote} {near} {_URL.sub(' ', place)}".replace("<", " less than "))):
             problems.append(f"'{short}' is not what {ids} says: quote what the source says or leave the claim out")
     return problems

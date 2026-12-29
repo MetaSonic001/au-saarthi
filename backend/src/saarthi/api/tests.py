@@ -54,7 +54,7 @@ class Session:
 def _why_not(request: Request) -> str:
     s = request.app.state.rt.settings
     if not s.test_runs or s.env in ("staging", "prod"):
-        return "This server answers customers, so tests do not run here. These are the saved results of runs on a test machine."
+        return "Tests are not run on a server that answers customers: they would slow it down and cost model calls. They run on a test machine before each release, and their results are shown here. Open a set to see every check in it."
     if not st.can_run():
         return "The test files are not on this machine. These are the saved results."
     return ""

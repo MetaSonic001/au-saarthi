@@ -56,7 +56,10 @@ def _months(qty: float, unit: str) -> float:
 _NON_TENURE_BEFORE = re.compile(r"(?:rs\.?|inr|₹|\$|usd|crore|lakh|cr|million|bn|sq)\s*$", re.I)
 # "62 years old", "aged 60 years", "age 62 years", "62 years of age", "62 saal ki umar", "62 वर्ष की उम्र": an age, not a deposit tenure.
 _AGE_BEFORE = re.compile(r"\b(?:age|aged)[:\s]+$", re.I)
-_AGE_AFTER = re.compile(r"^\s*(?:old\b|of age\b|young\b|(?:ka|ki|ke)\s+(?:umar|umr|age)\b|(?:की|का|के)\s*उम्र)", re.I)
+_AGE_AFTER = re.compile(
+    r"^\s*(?:old\b|of age\b|young\b|(?:ka|ki|ke)\s+(?:umar|umr|age)\b|(?:की|का|के)\s*उम्र|के\s+(?:हैं|हो)|k[ei]\s+hain\b|(?:का|की)\s+हू|k[ai]\s+(?:hoon|hun|hu)\b)",
+    re.I,
+)
 
 
 def _iter_tenures(text: str) -> list[tuple[float, int]]:
@@ -85,7 +88,7 @@ def _iter_tenures(text: str) -> list[tuple[float, int]]:
         d = float(m.group("d") or 0)
         total_mo = y * 12 + ym + mo + (w * 7 + yd + md + d) / _DAYS_PER_MONTH
         total_days = int(y * 365 + 1e-6) + int((ym + mo) * _DAYS_PER_MONTH + 1e-6) + int(w * 7 + 1e-6) + int(yd + md + d + 1e-6)
-        if total_days > 0:
+        if 0 < total_days <= 40 * 365:  # "70 years" is an age: nothing here runs that long
             out.append((round(total_mo, 3), total_days))
     return out
 
