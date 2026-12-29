@@ -21,7 +21,7 @@ This is an engineering threat model for AU's InfoSec review, not a certification
 | A6 | **Availability and spend** | Model calls cost money; outages push customers to call centres | WAF, rate limits, circuit breaker, budgets |
 | A7 | **Analytics integrity**: click, "Not now" and journey funnel counts | Business decisions about buttons and journeys rely on these numbers | `nudge_log` table, admin Insights |
 
-Saarthi holds **no account data and no credentials**, has only **read-only tools** (search AU's indexed pages, read AU's rate tables, calculate; at most 5 steps and 18 seconds a question), and can't move money. That is the main
+Saarthi holds **no account data and no credentials**, has only **read-only tools** (search AU's indexed pages, read AU's rate tables, calculate; at most 3 model calls and 20 seconds a question), and can't move money. That is the main
 design choice behind this model: the worst outcome of a successful prompt attack is wrong or embarrassing text,
 not a transaction.
 
@@ -110,7 +110,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | S | Look-alike domain pages get indexed | Host allow-list (`site.yaml`); redirects off AU are dropped | ingest tests |
 | T | Compromised or edited AU page plants instructions or false rates | Quarantine scan; conflict detection across pages (both values shown, admin flagged); "what changed" radar; index versions + rollback | `test_engine_api` planted page; admin Radar |
 | D | Crawl overloads AU's site | robots.txt, crawl delay, page caps, back-off on 429; AU's bot protection is never bypassed | `crawl_delay_s`, RUNBOOK |
-| I | Snapshots of the corpus leak | Snapshots hold public AU pages only; published only to the private repository's releases | `saarthi snapshot` |
+| I | Snapshots of the corpus leak | Snapshots hold public AU pages only; published to the repository's releases (the repository was public when checked on 30 December 2026) | `saarthi snapshot` |
 
 ### 3.6 Third-party model and speech providers (TB3)
 
@@ -147,7 +147,7 @@ Legend: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure
 | # | Risk | Likelihood / impact | Owner and next step |
 | --- | --- | --- | --- |
 | R1 | Novel or multi-turn jailbreaks can get past the classifier and change wording or tone (numbers and links are still verified) | Medium / Medium | Saarthi team: rerun the red team on each prompt or model change; add failed cases to the benchmark |
-| R2 | Development uses Groq (US). Production must use a provider whose inference region AU accepts (Bedrock ap-south-1 planned) | Certain in dev / High if carried to prod | AU InfoSec + Saarthi team: confirm provider and region before launch |
+| R2 | Development and the pilot use the OpenAI API, whose region is not fixed. Production must use a provider whose inference region AU accepts (Bedrock ap-south-1 planned) | Certain in dev / High if carried to prod | AU InfoSec + Saarthi team: confirm provider and region before launch |
 | R3 | Voice input sends the audio clip to the speech provider (masking applies to the transcript, not the audio) | Medium / Medium | Keep `voice_input` off in production until an in-region speech model is approved |
 | R4 | A name or address the finder misses is stored for 30 days. A small model on our own server now finds names, addresses and birth dates in 11 Indian languages and English (no false alarm on 884 saved questions); rules and number checks stay on even when it is switched off | Low / Low | Look at a sample of logs each month; add misses to `masking_cases.json` |
 | R5 | Spread-out abuse from many IPs can still consume model budget or nudge analytics | Low / Low | WAF counts chat calls by JA4 fingerprint and network; switch `waf_fingerprint_block` on during an attack. A cap on questions in progress and the daily model budget limit what gets through |

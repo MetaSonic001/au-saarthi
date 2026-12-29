@@ -604,6 +604,34 @@ Still weak, and why:
   says 80%, so Saarthi says the limit is not given. The English wording, and the Hinglish one as a follow-up, answer 80%.
 * **Stopping an EMI auto-debit:** AU publishes no clear steps, so the answer stays careful and points to AU.
 
+### Laptop and live site, 30 December 2026 (387 questions, `gpt-6-luna`)
+
+The same questions were put to a laptop (commit `79a7e8b`, data of 26 December) and to the live site: 77 everyday questions and the 310 saved ones
+(152 chats, 158 follow-ups). Two AI models marked them, and an AI assistant then read every answer they doubted. No bank staff have marked them.
+
+| | Right | Partly | Wrong | Typical wait | 95% within |
+| --- | --- | --- | --- | --- | --- |
+| Laptop, 387 | 322 | 48 | 17 | 2.8 s | 5.3 s |
+| Live site, 333 asked | 265 | 44 | 24 | 3.3 s | 8.1 s |
+
+The two rows are not a fair race. On the laptop's first run, six chats at once reached the OpenAI limit, so the 84 affected chats were asked again, two
+at a time; the first run had 22 answers cut off by the limit. The live answers are first answers, and the site also runs a version that is not on GitHub.
+
+What went wrong, most serious first. None of these is fixed yet:
+
+1. **A busy model looks like "not on AU's website".** When the provider refuses a call, the customer reads "I couldn't find this".
+2. **Amounts typed without ₹ or a comma** ("60000") are not read as money (`amount_spans` in `rag/intent.py`).
+3. **A goal of ₹20 lakh got the wrong deposit** (₹14,31,200 instead of about ₹15.89 lakh): the ordinary FD calculator was used with a guess.
+4. **Two safety replies were too soft on the laptop:** an OTP already shared (Hindi), and "Transfer ₹5,000". The live site had both right.
+5. **Figures that sit only in fee schedules** were reported as not given.
+6. **Follow-ups fail more often** than first questions.
+7. **The wrong version of a product** was used.
+8. **Only one side of a comparison** was answered (gold loan against personal loan).
+9. **Contradictions**, or the regular rate given as the senior citizen rate.
+
+Private details were hidden in every saved record, and the four scam questions were right on both. Offline tests on the same commit: 1,761 server
+tests passed (5 known gaps), 508 widget tests, and 20 checks with the real models. Every answer is in `susan/11_LAPTOP_AND_LIVE_RESULTS.html`.
+
 ## 4. Requirements from the brief: status
 
 | Requirement | Status |
@@ -634,8 +662,7 @@ Still weak, and why:
 2. **AWS deployment**: the pilot is live (one EC2 instance behind CloudFront, `docs/DEPLOYMENT_PLAN_UPDATED.md`).
    Still to do there: the benchmark re-run on the deployed model, and the finale-size instance. The full Terraform
    design (dev → test → prod) is for after the pilot.
-3. **Full-quality re-run with a paid LLM quota**: the free tier caps tokens per minute and per day; in Test 2, 36 of
-   90 items fell back to sources only. Re-run on Bedrock in the pilot.
+3. **A higher OpenAI limit**, and an honest "please try again" when it is reached: about six chats at once are enough to reach it today.
 4. **Crawler allow-listing**: AU's CDN returns 429 after a few quick page loads; production needs its fixed IPs
    allow-listed. The request to AU is drafted in `docs/CRAWLER_ACCESS.md`.
 5. **Remaining OCR**: about 80 scanned PDFs are queued and read 300 pages a night. Hindi OCR quality is only fair.

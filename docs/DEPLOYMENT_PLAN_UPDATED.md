@@ -1,5 +1,8 @@
 # Pilot deployment plan, reviewed and updated (AWS hackathon sandbox, on demand)
 
+> **Status, 30 December 2026:** the pilot is live on one server behind CloudFront. It answers with OpenAI's `gpt-6-luna`, not the Bedrock model
+> planned below. New versions are released as described in [CI_CD.md](CI_CD.md). The plan is kept as it was written on 17 December.
+
 Review of `DEPLOYMENT_PLAN.md`, checked against the repo (Dockerfile, docker-compose.yml, the snapshot code, the
 Bedrock adapter, the extension manifest) and AWS documentation on 17 Dec 2026. The original's shape is right:
 on demand, one ARM instance, CloudFront in front, no load balancer / NAT / EKS, IAM roles instead of keys,

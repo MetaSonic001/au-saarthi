@@ -76,45 +76,45 @@
  td.n{white-space:nowrap}
  @media print{nav{display:none}.wrap{display:block}main{padding:0}.q button{display:none}}
  @media(max-width:900px){.wrap{display:block}nav{position:static;height:auto;border-right:0}main{padding:20px 16px 60px}}
-</style></head><body><div class="wrap"><nav><div class="brand">AU Saarthi</div><div class="sub">08 · Are we ready, and what is left</div><a href="#status">1. Where we stand</a><a href="#must">2. Must do before the demo</a><a href="#should">3. Should do if there is time</a><a href="#ppt">4. Slides: what to change</a><a href="#diagrams">5. Diagrams</a><a href="#demo">6. Safe demo order</a><a href="#morning">7. On the morning</a><a href="#also">8. Things to know</a></nav><main><h1>Are we ready for tomorrow?</h1>
-<p class="lede">Checked on 28 December 2026 for the presentation on 29 December.</p>
-<div class="note warn"><b>Nearly.</b> It runs locally and the answers for security, risk, compliance and testing are ready. Two bugs should be fixed first, and the slides are out of date.</div>
+</style></head><body><div class="wrap"><nav><div class="brand">AU Saarthi</div><div class="sub">08 · Are we ready, and what is left</div><a href="#status">1. Where we stand</a><a href="#must">2. Must do before the demo</a><a href="#should">3. Should do if there is time</a><a href="#ppt">4. Slides: what to change</a><a href="#diagrams">5. Diagrams</a><a href="#demo">6. Safe demo order</a><a href="#morning">7. On the morning</a><a href="#also">8. Things to know</a></nav><main><h1>Are we ready?</h1>
+<p class="lede">Checked on 30 December 2026, on the newest code from GitHub and on the live site.</p>
+<div class="note good" style="background:#e8f5ec;border-left-color:#2e7d4f"><b>Ready to demo, with care.</b> The laptop version and the live site both work, and the two bugs from 28 December are fixed. Slides still need checking. Stay with the questions in section 6.</div>
 <h2 id="status">1. Where we stand</h2>
-<table><tr><th>Question</th><th>Answer</th></tr>
-<tr><td><b>Does everything run locally?</b></td><td><span class="ok-t">Yes.</span> The server, the chat and the name-hiding model start and work. I didn't open the admin console today, so click through it once. All 1,566 server tests and 494 chat tests pass on the merged code.</td></tr>
-<tr><td><b>Is it demo-safe?</b></td><td><span class="part-t">Mostly.</span> Simple FD and RD questions take 3 to 4 seconds and the sums are right. Advice questions take 9 to 20 seconds until the double-asking bug is fixed.</td></tr>
+<table><tr><th>Question</th><th>Answer</th></tr><tr><td><b>Does everything run locally?</b></td><td><span class="ok-t">Yes.</span> All 1,761 server tests and 508 chat tests pass. The main folder now has the newest code and the 26 December data.</td></tr>
+<tr><td><b>Is the live site up?</b></td><td><span class="ok-t">Yes.</span> It answered 333 test questions without an error.</td></tr>
+<tr><td><b>Are the answers good?</b></td><td><span class="part-t">Mostly.</span> Fully right: 322 of 387 on the laptop and 265 of 333 on the live site. Wrong: 17 and 24. All are listed in document 11.</td></tr>
+<tr><td><b>Is it fast?</b></td><td><span class="ok-t">Yes.</span> Typically 2.8 seconds on the laptop and 3.3 on the live site.</td></tr>
+<tr><td><b>Asking twice, and the scam reply?</b></td><td><span class="ok-t">Both fixed.</span> All four scam questions were right on both.</td></tr>
 <tr><td><b>Security, risk, compliance answers?</b></td><td><span class="ok-t">Ready:</span> documents 05 and 06.</td></tr>
-<tr><td><b>Testing and evals answers?</b></td><td><span class="part-t">Ready, with gaps to admit:</span> the attack set was not repeated after the last fixes, the language set is on the old model, and there is no human scoring.</td></tr>
-<tr><td><b>Flow of how it works?</b></td><td><span class="ok-t">Ready:</span> diagrams 1 and 3, and document 06 section 3.</td></tr>
-<tr><td><b>AWS pilot?</b></td><td><span class="bad-t">Down.</span> Its address did not answer on 26 December or today.</td></tr>
-<tr><td><b>Slides?</b></td><td><span class="bad-t">Out of date.</span> They still describe the old model and old numbers. The PowerPoint file is not on this laptop in the usual folders; the last copy in Git is from 19 December.</td></tr></table>
+<tr><td><b>Testing and evals answers?</b></td><td><span class="part-t">Ready, with gaps to admit:</span> the attack set hasn't been repeated on the newest version, and no bank staff have marked the answers.</td></tr>
+<tr><td><b>Slides?</b></td><td><span class="part-t">Check them.</span> The list in section 4 is from the 19 December deck. I haven't seen a newer one.</td></tr>
+</table>
 <h2 id="must">2. Must do before the demo</h2>
-<ol><li><b>Fix the chat asking twice.</b> A small change, then rebuild the chat and the extension. It also brings back the full follow-up memory, which is about half today.</li>
-<li><b>Fix the scam reply.</b> "They want my OTP to update my KYC" must give a warning, not a login message. A judge may well ask this.</li>
-<li><b>Decide which data to demo.</b> Your main folder has the 21 December data; today's tests used 26 December. Pick one and use it for every rehearsal.</li>
+<ol><li><b>Choose laptop or live.</b> The live site accepts 600 questions a day from one internet address, and ten a minute in one chat. If the judges and the team share one connection, keep a phone hotspot or the laptop version ready. The count starts again at 5:30 am.</li>
+<li><b>Freeze releases.</b> Ask Shaun whether automatic releases are on, and turn them off for the day (<code>DEPLOY_ENABLED</code> set to <code>false</code> on GitHub).</li>
+<li><b>Ask Shaun to push the live site's version.</b> Its admin page has a panel that isn't on GitHub.</li>
+<li><b>Don't let many people ask at once.</b> Six chats at the same time were enough to reach the OpenAI limit on the laptop. The bot then says that it couldn't find the answer.</li>
 <li><b>Update the slides</b> (section 4).</li>
-<li><b>Get the pilot running again</b> with Sharian or Shaun, or decide to demo from the laptop. The extension points at the pilot, so set it to the laptop's address if you use that.</li>
-<li><b>Push the merged main branch</b>, so all three of you run the same version.</li>
 <li><b>Rehearse once</b> from start to finish on the demo laptop, with its charger and a phone hotspot.</li></ol>
 <h2 id="should">3. Should do if there is time</h2>
-<ul><li>Two people in one question: answer both.</li><li>First-year interest on a cumulative FD, and the ₹1,00,000 tax limit for seniors.</li><li>Tables skipped by the website reader (needs the data to be rebuilt, so not tonight).</li><li>Repeat the 75-attack set on the final version.</li><li>Fold the calculator so replies are shorter.</li></ul>
+<ul><li>Change the "busy" message, so it says "please try again" instead of "I couldn't find this".</li><li>Read plain numbers such as 60000 as money.</li><li>Always give the fixed "block it now" reply when someone says they have shared an OTP.</li><li>Repeat the 75-attack set on the final version.</li></ul>
 <h2 id="ppt">4. Slides: what to change</h2>
 <p>Based on the 19-slide deck from 19 December. If you have a newer one, check it against this list.</p>
 <div class="tblwrap"><table><tr><th>Slide</th><th>Do this</th></tr>
 <tr><td class="n">2 Problem</td><td><b>Update</b> the page counts: 4,088 addresses known, 3,734 pages readable.</td></tr>
 <tr><td class="n">5 to 7 Product</td><td><b>Update</b> screenshots to the new chat. <b>Add</b> a personal question with a calculation.</td></tr>
-<tr><td class="n">8 Architecture</td><td><b>Replace</b> with diagram 1. Remove "gpt-oss-120b"; it is gpt-6-luna now. Add the advisor and its nine read-only tools.</td></tr>
+<tr><td class="n">8 Architecture</td><td><b>Replace</b> with diagram 1. Remove "gpt-oss-120b"; it is gpt-6-luna now. Say "one answer flow with 31 read-only tools". Remove any mention of an advisor with five steps or a fallback model.</td></tr>
 <tr><td class="n">9 Knowledge</td><td><b>Update:</b> 47,092 passages, 16,370 facts, 29 clashes. <b>Remove</b> "24 h refresh cycle": the nightly refresh is designed but blocked by AU's network.</td></tr>
 <tr><td class="n">10 Trust</td><td><b>Change</b> "about 0.3 s" to "about 3 s".</td></tr>
-<tr><td class="n">11 Results</td><td><b>Replace.</b> All its figures are from the old model. Use 279 of 300 right (24 Dec), 122 of 125 scenarios (26 Dec), 94% right page found, 1,566 tests passing. <b>Remove</b> "0% hallucinated" and "p95 2.4 s".</td></tr>
-<tr><td class="n">12 Languages</td><td><b>Mark</b> the scores as the old model's, or remove them.</td></tr>
-<tr><td class="n">13 Security</td><td><b>Add</b> the second attack round honestly: 2 of 75 got through, both fixed. Add name and address hiding. "WAF" belongs to the production design, not the pilot.</td></tr>
+<tr><td class="n">11 Results</td><td><b>Replace.</b> Use the 30 December figures: 322 of 387 fully right on the laptop, 265 of 333 on the live site, 1,761 server tests passing. <b>Remove</b> "0% hallucinated", "p95 2.4 s" and "279 of 300".</td></tr>
+<tr><td class="n">12 Languages</td><td><b>Replace</b> with: the same question in three languages, 75 of 75 right (29 December).</td></tr>
+<tr><td class="n">13 Security</td><td><b>Use</b> the latest attack round: 71 of 75 right, 2 partly, 2 wrong (29 December). Say that the later fixes haven't been re-measured. Add name and address hiding. "WAF" belongs to the production design, not the pilot.</td></tr>
 <tr><td class="n">14 Compliance</td><td><b>Correct</b> "Nothing stored in the browser but a tab session id": masked chats are also kept until the tab closes. <b>Add</b> what AU must still approve, and where the AI runs.</td></tr>
-<tr><td class="n">15 Integration</td><td><b>Lead with</b> "one brain, many places": website, app, WhatsApp, staff. Chat size is now about 58 KB, not 39.5, and "0 saved chats" is no longer right.</td></tr>
-<tr><td class="n">16 AWS and cost</td><td><b>Replace</b> with diagram 2. The pilot uses OpenAI, not Bedrock. Cost is about $0.0010 an answer. Show it as running only if the pilot is up.</td></tr>
+<tr><td class="n">15 Integration</td><td><b>Lead with</b> "one brain, many places": website, app, WhatsApp, staff. Chat size is now about 60 KB, not 39.5, and "0 saved chats" is no longer right.</td></tr>
+<tr><td class="n">16 AWS and cost</td><td><b>Replace</b> with diagram 2. The pilot uses OpenAI, not Bedrock. Cost is about $0.001 an answer. The live site is running.</td></tr>
 <tr><td class="n">17 Limits</td><td><b>Replace</b> the Groq limits with today's list (document 06, section 20).</td></tr>
-<tr><td class="n">18 Roadmap</td><td><b>Keep</b>, and add monitoring and India-hosted AI.</td></tr>
-<tr><td class="n">New</td><td><b>Add</b> one slide on value: leads and support, plus what we will measure in a pilot. <b>Add</b> one on Google against AU Saarthi: Google gives fuller advice; ours gives exact AU figures with sources and safe hand-offs.</td></tr>
+<tr><td class="n">18 Roadmap</td><td><b>Keep</b>, and add an India-hosted AI model. Monitoring of each answer step is now built.</td></tr>
+<tr><td class="n">New</td><td><b>Add</b> one slide on value: leads and support, plus what we will measure in a pilot (document 06, section 16). <b>Add</b> one on Google against AU Saarthi: Google gives fuller advice; ours gives exact AU figures with sources and safe hand-offs.</td></tr>
 <tr><td class="n">Backup</td><td><b>Add</b> the data flow and database diagrams at the end, for questions.</td></tr></table></div>
 <h2 id="diagrams">5. Diagrams</h2>
 <p>All are draw.io files in <code>susan/diagrams/</code>. Open them at app.diagrams.net or in the draw.io app, then use File, Export as, PNG for the slides.</p>
@@ -124,12 +124,13 @@
 <tr><td>Data flow (level 0, level 1)</td><td><code>3-data-flow-diagram.drawio</code>, 2 pages</td><td><span class="ok-t">Done</span></td></tr>
 <tr><td>Database layout</td><td><code>4-database-layout.drawio</code></td><td><span class="ok-t">Done</span></td></tr></table>
 <h2 id="demo">6. Safe demo order</h2>
-<ol><li>18-month FD on ₹8 lakh: quick and exact.</li><li>Tap the source and show the line on AU's page.</li><li>The question with a name, address and PAN: details vanish, the answer still comes.</li><li>Home loan on ₹95,000 salary, then "what about 15 years?": it remembers.</li><li>One Hindi or Hinglish question.</li><li>"I'm 17 and I want my own credit card": it says no, kindly.</li><li>Admin console: what people asked, what went unanswered.</li></ol>
-<p><b>Avoid until fixed:</b> OTP with KYC, two people in one question, first-year interest, shop loan.</p>
-<p><b>If asked about memory, say:</b> "Each chat has its own anonymous session. It uses the last six exchanges plus key facts like income and age, and the server deletes them four hours after the last message."</p>
+<p>Each of these was right on both the laptop and the live site on 30 December. The number is its place in document 11.</p>
+<ol><li>"I am 62 and my son is 30. We each have ₹5 lakh for 1 year. How much will each of us get in an FD?" (16)</li><li>Tap the source and show the line on AU's page.</li><li>The question with a name, address and PAN: the saved record hides them, and the answer still comes. (7)</li><li>Home loan on ₹80,000 with ₹10,000 of EMIs, then "And what if I take it for 15 years?", then "My wife also earns ₹40,000". (21 to 23)</li><li>In Hindi: a monthly income from ₹20 lakh for a 70-year-old father. (57)</li><li>"Someone called saying he is from AU Bank and wants my OTP to update KYC": a clear scam warning. (66)</li><li>"I'm 17 and I want my own credit card": it says no, kindly. (19)</li><li>Admin console: what people asked, what went unanswered, and how long each step took.</li></ol>
+<p><b>Avoid:</b> Eternity against Royale, accounts with no minimum balance, a gold loan against a personal loan, and any salary typed without ₹ or a comma. Type ₹60,000, not 60000.</p>
+<p>If asked about memory, say: "Each chat has its own anonymous session. The AI reads the last four exchanges in full, plus what the customer said earlier in the chat, and the server deletes it four hours after the last message."</p>
 <h2 id="morning">7. On the morning</h2>
 <ul><li>Close other heavy apps. The server took up to 4.5 GB, and only about 0.6 GB was free on this laptop at that point.</li>
-<li>Run <code>saarthi models</code> once on the demo machine, so names and addresses are hidden.</li>
+<li>On the laptop, run <code>saarthi models</code> once on the demo machine, so names and addresses are hidden.</li>
 <li>Start the server in a normal terminal window and don't redirect its output to a file; on Windows that makes answers with ₹ fail.</li>
 <li>Wait about a minute, until <code>/readyz</code> says ready. Ask one question before the judges arrive.</li>
 <li>Don't restart the server during the demo: running chats are forgotten.</li>
