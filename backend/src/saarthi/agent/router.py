@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from saarthi.agent import catalog
 
-MAX_TOOLS = 9
+MAX_TOOLS = 10
 _COMMON = ("search_au", "product_facts", "calculate")
 _BY_AREA: dict[str, tuple[str, ...]] = {
-    "deposits": ("lookup_rate", "calc_fd", "calc_fd_payout", "calc_rd", "list_products", "rd_monthly_for_goal", "plan_goal"),
+    "deposits": ("lookup_rate", "calc_fd", "calc_fd_payout", "calc_premature_withdrawal", "calc_rd", "list_products", "rd_monthly_for_goal", "plan_goal"),
     "accounts": ("compare_accounts", "list_products", "lookup_rate", "calc_savings_interest"),
     "loans": ("loan_rate", "plan_loan_budget", "plan_purchase", "loan_emi_options", "list_products"),
     "cards": ("list_products",),
@@ -39,7 +39,8 @@ _BY_WORD: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r"\bloans?\b", ("loan_emi_options", "loan_rate")),
     # a sum put aside every month is an RD, whether or not they use the word
     (
-        r"\b(?:sav(?:e|ing)|put|keep|deposit|invest|jama|bacha\w*)\b[^.?]{0,40}\b(?:every|each|per|a|har)\s+(?:month|mahin[ae])|\b(?:every|each|har)\s+(?:month|mahin[ae])\b[^.?]{0,40}\b(?:sav|jama|bacha|invest|deposit)",
+        r"\b(?:sav(?:e|ing)|put|keep|deposit|invest|jama|bacha\w*)\b[^.?]{0,40}\b(?:every|each|per|a|har)\s+(?:month|mahin[ae])|\b(?:every|each|har)\s+(?:month|mahin[ae])\b[^.?]{0,40}\b(?:sav|jama|bacha|invest|deposit)"
+        r"|हर\s*(?:महीने|माह)[^.?।]{0,40}(?:बचा|जमा|निवेश|जोड़)|(?:बचा|जमा|निवेश)[^.?।]{0,40}हर\s*(?:महीने|माह)",
         ("calc_rd",),
     ),
     (r"\bemi\b", ("calc_emi",)),
@@ -49,15 +50,14 @@ _BY_WORD: tuple[tuple[str, tuple[str, ...]], ...] = (
 AREAS = frozenset(_BY_AREA)
 
 
-def area_of(text: str, read_area: str = "") -> str:
-    """The product area: what the model read, else the product named in the English query."""
-    if read_area in AREAS:
-        return read_area
-    named = catalog.find(text)
-    return named[0].area if named and named[0].area in AREAS else ""
+def areas_of(text: str) -> tuple[str, ...]:
+    """The area of every product the English query names. "Services" (TDS, charges, branches) comes last: it has no sums of
+    its own, so a word like "TDS" beside "FD" adds to what the question needs and never takes the deposit tools away."""
+    named = dict.fromkeys(p.area for p in catalog.find(text) if p.area in AREAS)
+    return tuple(sorted(named, key=lambda a: a == "services"))
 
 
-def tools_for(text: str, area: str, extra_areas: tuple[str, ...] = ()) -> list[str]:
+def tools_for(text: str, *areas_named: str) -> list[str]:
     import re
 
     low = (text or "").lower()
@@ -65,7 +65,7 @@ def tools_for(text: str, area: str, extra_areas: tuple[str, ...] = ()) -> list[s
     for pat, names in _BY_WORD:
         if re.search(pat, low):
             picked += names
-    areas = [a for a in (area, *extra_areas) if a in _BY_AREA]
+    areas = [a for a in dict.fromkeys(areas_named) if a in _BY_AREA]
     if not areas:  # unclear what it is about: the tools that open the most doors
         picked += ("list_products", "lookup_rate", "calc_fd", "plan_goal", "loan_rate", "loan_emi_options")
     for i in range(max((len(_BY_AREA[a]) for a in areas), default=0)):  # areas take turns, so each gets its main tools

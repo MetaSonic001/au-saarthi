@@ -15,7 +15,7 @@ _ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060-\u2064\ufeff]")
 _NATIVE_DIGIT = re.compile("[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]")
 
 # Types that are credentials or account identifiers: the user is warned, and they are never stored.
-CREDENTIAL_TYPES = {"card_number", "cvv", "otp", "pin", "password", "account_number", "aadhaar", "pan", "upi_pin", "id_number"}
+CREDENTIAL_TYPES = {"card_number", "cvv", "expiry", "otp", "pin", "password", "account_number", "aadhaar", "pan", "upi_pin", "id_number"}
 
 _VERHOEFF_D = [
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -452,6 +452,9 @@ def _mask_near(text: str, found: list[str]) -> str:
     return text
 
 
+_EXPIRY = re.compile(r"(?<![\d/.\-])(?:0?[1-9]|1[0-2])\s?[/\-]\s?(?:20)?[2-4]\d(?![\d/%]|[\-.]\d)")
+
+
 def mask(text: str, before: str = "") -> MaskResult:
     """Mask secrets and identifiers. Idempotent: masked tokens look like [OTP hidden].
     `before` is the customer's previous message: after "my OTP is", a message that is only a number is that OTP."""
@@ -503,6 +506,9 @@ def mask(text: str, before: str = "") -> MaskResult:
         return f"[{kind.replace('_', ' ').upper()} hidden]"
 
     out = _DIGIT_RUN.sub(_digits, out)
+    if {"card_number", "cvv"} & set(found) or "[CARD NUMBER hidden]" in out:  # the expiry date goes with the card it was typed beside
+        out, n = _EXPIRY.subn("[EXPIRY hidden]", out)
+        found += ["expiry"] * bool(n)
     return MaskResult(text=typed if out == plain else out, found=sorted(set(found)))
 
 

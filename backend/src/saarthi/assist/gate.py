@@ -22,11 +22,11 @@ from typing import Any
 
 from saarthi.agent.ledger import EvidenceLedger
 from saarthi.assist import identity, scope
-from saarthi.domain import Citation
+from saarthi.domain import Citation, source_kind
 from saarthi.factsheets import governance as gov
 from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
 from saarthi.factsheets.store import Sheet
-from saarthi.lang import content_terms
+from saarthi.lang import content_terms, names_in_latin
 from saarthi.rag.claims import NOT_STATED, NOT_STATED_HI, subjects_in
 from saarthi.rag.named_pages import stems
 from saarthi.rag.verify import CITE_ANY, CITE_S, CITE_T, few_citations, number_values, source_numbers, verify_answer
@@ -106,6 +106,15 @@ _ACCOUNT = re.compile(r"\baccounts?\b|\bkhaa?ta\b|खात", re.I)
 _SEVERAL = re.compile(r"\band\b|\baur\b|और|&|,", re.I)
 _ABOUT = re.compile(r"\b(?:about|around|approximately|nearly|roughly|lagbhag|kareeb|karib)\b|~|लगभग|करीब", re.I)
 _RAW = re.compile(r"\b[a-z]+(?:_[a-z]+)*=(?:\d|None|True|False)")
+_INNER_WORD = re.compile(r"(?<![\w/.@-])[a-z]+(?:_[a-z]+)+(?![\w/@-]|\.\w)")  # "unexpected_code": a field name of ours, never a word for a customer
+_DEPOSIT_RATE = re.compile(r"\b(?:fd|rd|fixed|recurring|term|deposits?)\b|एफ़?डी|आरडी|जमा", re.I)
+_NOT_INTEREST = re.compile(r"\b(?:tds|tax\w*|penalty|inflation|loan|ltv|gst|cess|returns?|mutual|sip)\b|टैक्स|कर\b", re.I)
+_AUS_OWN = re.compile(r"\bAU(?:['’]s)?\b|एयू", re.I)
+_OWN_RATE = {
+    "en": "AU's own rate for this is {own}, not {said}, and it gives **{v}**.",
+    "hi": "इसके लिए AU की अपनी दर {own} है, {said} नहीं, और उस पर **{v}** मिलेंगे।",
+    "hinglish": "Iske liye AU ka apna rate {own} hai, {said} nahi, aur us par **{v}** milenge.",
+}
 _WARNING = re.compile(r"\W*(?:never|don['’]t|do not)\s+(?:share|tell|give|enter)\b[^.]*\b(?:otp|pin|cvv|password)s?\b[^.;]*\.?$", re.I)
 GUARDIAN = re.compile(r"\bparents?\b|\bguardians?\b|माता|पिता|अभिभावक|mata-?\s?pita", re.I)
 # "After that, ₹23 each" means nothing once the sentence with the free number is left out
@@ -168,9 +177,15 @@ def own_names(sheet: Sheet) -> list[str]:
     return [n for p in parts if (n := " ".join(w for w in re.findall(r"[^\W_]+", p) if w not in drop))]
 
 
+def name_words(sheets: list[Sheet]) -> frozenset[str]:
+    """The words product names are made of: "altura", "plus", "zenith"."""
+    return frozenset(w for s in sheets for n in own_names(s) for w in n.split() if len(w) > 2)
+
+
 def named_in(sheets: list[Sheet], text: str) -> list[Sheet]:
     """The products a sentence names, in the order it names them; "Altura Plus" is not also "Altura"."""
-    flat = f" {' '.join(re.findall(r'[^\W_]+', re.sub(r'[+⁺]', ' plus ', CITE_ANY.sub(' ', text).lower())))} "
+    text = names_in_latin(CITE_ANY.sub(" ", text), name_words(sheets))
+    flat = f" {' '.join(re.findall(r'[^\W_]+', re.sub(r'[+⁺]', ' plus ', text.lower())))} "
     at: dict[str, tuple[int, Sheet]] = {}
     for name, s in sorted(((n, sheet) for sheet in sheets for n in own_names(sheet)), key=lambda x: -len(x[0])):
         if (i := flat.find(f" {name} ")) >= 0:
@@ -290,9 +305,12 @@ class Gate:
             text = self._both_figures(text)
             if not text:
                 return ""
+        text = self._own_rate_first(text)
         problems = self.problems(text)
         if _RAW.search(CITE_ANY.sub("", text)):  # a calculator's own output line is for the model, never for the customer
             problems = [*problems, "it copies a calculator's output: say the result in a plain sentence"]
+        elif inner := _INNER_WORD.search(CITE_ANY.sub("", text)):
+            problems = [*problems, f"'{inner[0]}' is an internal name: say it in everyday words"]
         elif problems and (better := self._better_source(text)):
             text, problems = better, []
         if not problems and self._just_held and _LEANS_BACK.match(text.strip()):
@@ -372,7 +390,54 @@ class Gate:
         unit = [f"₹{v:g} is not what the source says: there the number counts lakhs, crores or per cent" for v in odd if not CITE_T.search(text)]
         cited = [(sources.get(s, ""), self._place(s)) for s in dict.fromkeys(CITE_S.findall(text))]
         wrong = identity.problem(CITE_ANY.sub("", text), f"{ctx.question} {ctx.about}", cited)
-        return [*res.problems, *([wrong] if wrong else []), *unit, *language, *self._wider(text, sources), *self._comparison(text), *self._contradiction(text)]
+        return [
+            *res.problems,
+            *([wrong] if wrong else []),
+            *unit,
+            *language,
+            *self._wider(text, sources),
+            *self._comparison(text),
+            *self._contradiction(text),
+            *self._not_aus_rate(text),
+        ]
+
+    def _own_rate_first(self, text: str) -> str:
+        """ "At 9% it would be ₹5,46,542": AU's own rate and result are put before it, unless they were already given."""
+        said = number_values(CITE_ANY.sub(" ", " ".join([*self.shown, text])))[0]
+        for t in CITE_T.findall(text):
+            data = self.ledger.tools[t].data
+            if "customer_rate" not in data or data["au_rate"] in said or self.ctx.reply_in or _AUS_OWN.search(CITE_ANY.sub(" ", text)):
+                continue
+            got = self.ledger.tools[data["au_tid"]].calc_result
+            if got and got.summary.get("maturity"):
+                own = _OWN_RATE[self.ctx.lang].format(
+                    own=f"{data['au_rate']:g}%", said=f"{data['customer_rate']:g}%", v=gov.rupees(round(got.summary["maturity"]))
+                )
+                return f"{own} [{data['au_tid']}] {text}"
+        return text
+
+    def _not_aus_rate(self, text: str) -> list[str]:
+        """A rate is AU's own only when AU's rate table has it: not when the customer named it, nor when an article of AU's
+        used it in a worked example."""
+        out = []
+        for t in CITE_T.findall(text):
+            data = self.ledger.tools[t].data if t in self.ledger.tools else {}
+            if "customer_rate" in data and data["au_rate"] not in number_values(CITE_ANY.sub(" ", " ".join([*self.shown, text])))[0]:
+                out.append(
+                    f"{data['customer_rate']:g}% is the customer's figure, not AU's: say first that AU's rate is {data['au_rate']:g}% and what that gives [{data['au_tid']}]"
+                )
+        plain = CITE_ANY.sub(" ", text)
+        ids = [s for s in CITE_S.findall(text) if s in self.ledger.sid_map]
+        if CITE_T.search(text) or not ids or not _DEPOSIT_RATE.search(plain) or _NOT_INTEREST.search(plain):
+            return out
+        rates = number_values(plain)[0] - number_values(self.ctx.question)[0]
+        if rates and not any(
+            rates & number_values(str(self.ledger.sid_map[s]["text"]))[0] for s in ids if source_kind(self.ledger.sid_map[s]["chunk"].url) != "blog"
+        ):
+            backed = any(rates & number_values(str(self.ledger.sid_map[s]["text"]))[0] for s in ids)
+            if backed:
+                out.append("this rate is an example in an article, not AU's rate: take the rate from AU's rate table or a calculation, or leave it out")
+        return out
 
     def _worked_out(self, text: str) -> dict[str, set[float]]:
         """The figures each calculation gives, and how much more one gives than another of the same kind."""

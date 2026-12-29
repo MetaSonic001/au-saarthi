@@ -78,9 +78,9 @@ class CalcFdInput(_ToolInput):
 class CalcFdPayoutInput(_ToolInput):
     principal: float = Field(..., gt=0, le=1e10, description="Deposit amount in INR (₹1,000 to < ₹3 crore).")
     months: float = Field(..., gt=0, le=120, description="Tenure in months (> 3 for monthly payout).")
-    quarterly_rate_pct: float = Field(..., ge=0, le=25, description="Cumulative quarterly-compounded rate p.a.")
+    quarterly_rate_pct: float | None = Field(default=None, ge=0, le=25, description="Leave out: AU's published rate for this tenure and category is used.")
     payout: Literal["monthly", "quarterly", "half_yearly", "annual"] = Field(default="monthly")
-    monthly_rate_pct: float | None = Field(default=None, ge=0, le=25, description="AU's published discounted monthly payout rate, if available.")
+    monthly_rate_pct: float | None = Field(default=None, ge=0, le=25, description="Leave out: AU's published monthly-payout rate is used.")
     category: Literal["regular", "senior"] = Field(default="regular")
     tenure_band: str = Field(default="")
     nri: bool = Field(default=False)

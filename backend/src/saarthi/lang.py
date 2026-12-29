@@ -52,13 +52,20 @@ def detect_lang(text: str) -> Lang:
     return Lang.EN
 
 
+@lru_cache
+def _known_words() -> frozenset[str]:
+    """Words AU itself writes (scripts/known_words.py). A word that exists is never "corrected" into one that looks like it:
+    "earns" is not "years", "payment" is not "prepayment", "change" is not "charge"."""
+    return frozenset((DATA_DIR / "known_words.txt").read_text(encoding="utf-8").split())
+
+
 def correct_spelling(text: str) -> str:
-    """Fix common misspellings of banking words (fixd → fixed, intrest → interest) with fuzzy matching."""
+    """Fix misspellings of banking words (fixd → fixed, intrest → interest) with fuzzy matching. Real words stay."""
     vocab = _banking_vocab()
     out = []
     for token in re.findall(r"\w+|\W+", text):
         low = token.lower()
-        if len(low) >= 4 and low.isalpha() and low not in vocab and low not in _lexicon():
+        if len(low) >= 4 and low.isalpha() and low not in vocab and low not in _known_words() and low not in _lexicon():
             match = process.extractOne(low, vocab, scorer=fuzz.ratio, score_cutoff=80)
             if match:
                 out.append(match[0])
@@ -85,7 +92,7 @@ def hinglish_to_english(text: str) -> str:
         repl = lex.get(low) or lex.get(_plain_hindi(low))
         if repl is None and _DEVANAGARI.match(w):
             repl = " "  # unknown Hindi word (के, लिए, है): drop it from the English search query
-        elif repl is None and low.isalpha() and len(low) >= 4 and low not in vocab:
+        elif repl is None and low.isalpha() and len(low) >= 4 and low not in vocab and low not in _known_words():
             # a misspelt Hinglish word ("ktna", "amhine") is read as the nearest word the lexicon knows
             match = process.extractOne(low, list(lex), scorer=fuzz.ratio, score_cutoff=80)
             if match and match[0].isascii():
@@ -95,6 +102,76 @@ def hinglish_to_english(text: str) -> str:
         out.append(repl if repl is not None else w)
     gloss = re.sub(r"\s+", " ", "".join(out)).strip()
     return correct_spelling(gloss)
+
+
+# ---------- product names in Hindi letters ----------
+_CONSONANTS = dict(zip("कखगघचछजझटठडढणतथदधनपफबभमयरलवशषसहळ", "k k g g C C j j t t d d n t t d d n p f b b m y r l v S S s h l".split(), strict=True))
+_VOWELS = dict(zip("अआइईउऊऋएऐऑओऔऍ", "a a i i u u r e e o o o e".split(), strict=True)) | dict(zip("ािीुूृेैॉोौॅ", "a i i u u r e e o o o e".split(), strict=True))
+_HINDI_WORD = re.compile(r"[\u0900-\u0963\u0970-\u097F]+")
+_AS_HEARD = (
+    (r"ph", "f"),
+    (r"ch", "C"),
+    (r"sh", "S"),
+    (r"ck|q|c(?![eiy])", "k"),
+    (r"c(?=[eiy])", "s"),
+    (r"x", "ks"),
+    (r"([bdgjkpt])h", r"\1"),
+    (r"w", "v"),
+    (r"z", "j"),
+    (r"y\b", "i"),
+    (r"(.)\1", r"\1"),
+)
+
+
+def _heard(word: str) -> str:
+    """Roughly how a word sounds, the same for "Altura" and "अल्टुरा"."""
+    out = ""
+    for i, ch in enumerate(w := _plain_hindi(word)):
+        if ch in _CONSONANTS:
+            bare = i + 1 < len(w) and w[i + 1] not in _VOWELS and w[i + 1] != "्" and ch != "ं"  # a consonant without a sign carries "a"
+            out += _CONSONANTS[ch] + ("a" if bare else "")
+        elif ch in _VOWELS:
+            out += _VOWELS[ch]
+        elif ch in "ंँ":
+            out += "n"
+        elif ch.isascii():
+            out += ch.lower()
+    for pat, to in _AS_HEARD:
+        out = re.sub(pat, to, out)
+    return out
+
+
+@lru_cache(maxsize=64)
+def _names_heard(names: frozenset[str]) -> dict[str, str]:
+    also = {_heard(n).replace("u", "a"): n for n in sorted(names)}  # "ultra", "plus": an English "u" is often written as "a"
+    return {**also, **{_heard(n): n for n in sorted(names)}}
+
+
+def names_in_latin(text: str, names: frozenset[str]) -> str:
+    """Product names written in Hindi letters, in the letters AU uses: "अल्टुरा कार्ड की फीस" → "altura कार्ड की फीस".
+    By sound, so every product is covered without a list of spellings. A Hindi word the lexicon knows is never a name, unless
+    it goes on from one ("अल्टुरा प्लस")."""
+    if not _DEVANAGARI.search(text):
+        return text
+    heard, lex = _names_heard(names), _lexicon()
+    after = -1  # where the last name ended
+
+    def latin(m: re.Match[str]) -> str:
+        nonlocal after
+        word, name = m[0], ""
+        means = lex.get(word) or lex.get(_plain_hindi(word))
+        if means is not None:
+            name = means if means in names and not text[after : m.start()].strip() and after >= 0 else ""
+        elif len(sound := _heard(word)) >= 3:
+            bones = re.sub(r"[aeiou]", "", sound)
+            same = [h for h in heard if len(h) > 4 and re.sub(r"[aeiou]", "", h) == bones] if len(sound) > 4 else []
+            best = process.extractOne(sound, same, scorer=fuzz.ratio, score_cutoff=70)
+            name = heard.get(sound) or (heard[best[0]] if best else "")
+        if name:
+            after = m.end()
+        return name or word
+
+    return _HINDI_WORD.sub(latin, text)
 
 
 # ---------- sentence splitting ----------

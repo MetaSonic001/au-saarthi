@@ -250,6 +250,11 @@ _HOW_MUCH = re.compile(
     re.I,
 )
 
+# "₹5,000 every month", "हर महीने 5000 रुपये": the amount is what they pay in, so what it grows to is asked, not the instalment
+_EVERY = r"(?:every\s+month|each\s+month|per\s+month|a\s+month|monthly|har\s+(?:mahin[ae]|month)|हर\s+(?:महीने|माह)|प्रति\s+माह)"
+_SUM = r"(?:₹|\brs\.?|\binr)?\s*\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|hazaa?r|thousand|हज़ार|हजार|लाख)?\s*(?:/-|rupees|rupaye|rs\.?|रुपये|रुपए|रू)?"
+_PAID_IN = re.compile(rf"{_EVERY}\s*(?:about|around|lagbhag|लगभग|only|sirf|सिर्फ़?)?\s*{_SUM}|{_SUM}\s*{_EVERY}", re.I)
+
 T.update(
     {
         "rd_need": {
@@ -274,7 +279,7 @@ T.update(
 def rd_goal_asked(question: str) -> tuple[float, float] | None:
     """`(target_inr, months)` for "I want ₹2 lakh in 2 years: how much a month?", through an RD or with no product named."""
     q = question
-    if (not _RD_Q.search(q) and _OTHER_WAY.search(q)) or not _MONTHLY_SAVE.search(q) or not _HOW_MUCH.search(q):
+    if (not _RD_Q.search(q) and _OTHER_WAY.search(q)) or not _MONTHLY_SAVE.search(q) or not _HOW_MUCH.search(q) or _PAID_IN.search(q):
         return None
     amts = _amounts(q)
     months = asked_tenure(q)

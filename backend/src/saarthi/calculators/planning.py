@@ -6,6 +6,7 @@ states (the share of income kept for EMIs, the down payment) is an explicit, lab
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from saarthi.calculators.deposits import _inr_fmt, _r2
@@ -242,6 +243,8 @@ def plan_purchase(
     if monthly_income:
         share = (emi + existing_emis) / monthly_income * 100
         summary["emi_share_pct"] = round(share, 1)
+        if need > (monthly_income or 0) > 0:
+            summary["income_short_by"] = _r2(need - (monthly_income or 0))
         notes.append(f"All EMIs would take {share:.1f}% of your monthly income; planning assumes up to {COMFORT_SHARE:.0f}%.")
         fits = tidy(principal_for(max(0.0, monthly_income * COMFORT_SHARE / 100 - existing_emis), rate_pct, months))
         summary["loan_within_income"] = _r2(fits)
@@ -308,17 +311,26 @@ def loan_emi_options(
     )  # fmt: skip
 
 
-def gold_loan_value(grams: float, price_per_gram: float, ltv_pct: float, price_note: str = "", citation: CitationRef | None = None) -> CalcResult:
-    """Loan against gold = net weight × price per gram × loan-to-value."""
+def gold_loan_value(
+    grams: float | None, price_per_gram: float, ltv_pct: float, price_note: str = "", citation: CitationRef | None = None, *, wanted_loan: float | None = None
+) -> CalcResult:
+    """Loan against gold = net weight × price per gram × loan-to-value; with `wanted_loan`, the weight that loan needs."""
+    if wanted_loan:
+        grams = math.ceil(round(wanted_loan / (price_per_gram * ltv_pct / 100), 6) * 10) / 10  # rounded up: a little less gold would not do
+    if not grams:
+        raise ValueError("Give the grams or the loan wanted.")
     value = grams * price_per_gram
     loan = value * ltv_pct / 100
     return _result(
         "gold_loan",
-        f"Loan on {grams:g} g of gold",
-        {"grams": grams, "price_per_gram": price_per_gram, "ltv_pct": ltv_pct},
+        f"Gold needed for a loan of {_inr_fmt(wanted_loan)}" if wanted_loan else f"Loan on {grams:g} g of gold",
+        {"wanted_loan": wanted_loan, "price_per_gram": price_per_gram, "ltv_pct": ltv_pct}
+        if wanted_loan
+        else {"grams": grams, "price_per_gram": price_per_gram, "ltv_pct": ltv_pct},
         None,
         {"loan": _r2(loan), "gold_value": _r2(value), "ltv_pct": ltv_pct, "price_per_gram": price_per_gram, "grams": grams},
         [
+            *([{"label": _label("Net gold needed", "ज़रूरी शुद्ध सोना", "Net gold chahiye"), "value": f"{grams:g} g"}] if wanted_loan else []),
             _kpi(_label("Estimated loan", "अनुमानित लोन", "Estimated loan"), loan),
             _kpi(_label("Gold value", "सोने का मूल्य", "Gold value"), value),
             {"label": _label("Loan-to-value", "लोन-टू-वैल्यू", "Loan-to-value"), "value": f"{ltv_pct:g}%"},

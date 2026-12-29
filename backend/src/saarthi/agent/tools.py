@@ -16,7 +16,7 @@ from saarthi.agent.ledger import EvidenceLedger, ToolEvidence
 from saarthi.calculators.deposits import fd_by_year
 from saarthi.calculators.registry import TOOL_REGISTRY, export_tool_schemas, run_tool
 from saarthi.conversion import journeys as jr
-from saarthi.domain import Card
+from saarthi.domain import Card, source_kind
 from saarthi.rag import rate_tables as rtab
 from saarthi.rag import savings_overview as so
 from saarthi.rag.intent import INCOME_AS_LOAN, is_income
@@ -195,8 +195,8 @@ def _question_rates(question: str) -> set[float]:
     return q_pct
 
 
-def _iter_source_texts(ledger: EvidenceLedger) -> list[str]:
-    texts = [str(v["text"]) for v in ledger.sid_map.values() if v.get("text")]
+def _iter_source_texts(ledger: EvidenceLedger, *, articles: bool = True) -> list[str]:
+    texts = [str(v["text"]) for v in ledger.sid_map.values() if v.get("text") and (articles or source_kind(v["chunk"].url) != "blog")]
     for item in ledger.sources:
         if isinstance(item, dict):
             if isinstance(item.get("text"), str):
@@ -242,9 +242,10 @@ def _search_au_rates(ledger: EvidenceLedger) -> set[float]:
     return rates
 
 
-def _source_rates(ledger: EvidenceLedger) -> set[float]:
+def _source_rates(ledger: EvidenceLedger, *, articles: bool = True) -> set[float]:
+    """Rates in the pages found. `articles=False`: without AU's blog, whose rates are worked examples and old news."""
     rates: set[float] = set()
-    for text in _iter_source_texts(ledger):
+    for text in _iter_source_texts(ledger, articles=articles):
         pct, _, _ = number_values(text)
         rates.update(pct)
     return rates
@@ -275,7 +276,9 @@ def _published_for(name: str, args: dict[str, Any], ledger: EvidenceLedger, vari
 def _check_rate_gate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[str, float, str] | None:
     """Return `(field_name, offending_rate, error_message)` if a rate argument lacks provenance, else None."""
     if name in _DEPOSIT_RATE_GATED_TOOLS:
-        allowed = _lookup_rate_values(ctx.ledger) | _question_rates(ctx.question) | _source_rates(ctx.ledger)
+        allowed = _lookup_rate_values(ctx.ledger) | _source_rates(ctx.ledger, articles=False)
+        if name != "calc_fd_payout":  # what an FD pays out every month is asked of AU's own rate
+            allowed |= _question_rates(ctx.question)
         to_check: list[tuple[str, float]] = []
         for fld in _DEPOSIT_RATE_FIELDS:
             v = args.get(fld)
@@ -670,6 +673,30 @@ async def _published_rate(name: str, args: dict[str, Any], ctx: ToolContext) -> 
     return {**args, "rate_pct": found["rate"], "tenure_band": found["tenure"], "compounding": found["compounding"]}, None
 
 
+async def _at_customers_rate(name: str, args: dict[str, Any], ctx: ToolContext) -> tuple[float, ToolEvidence] | None:
+    """A rate that only the customer named is a claim, never AU's rate: AU's own rate, and the same sum at it."""
+    said = args.get("rate_pct")
+    if name not in ("calc_fd", "calc_rd") or said is None or args.get("nri") or not _rate_matches(said, _question_rates(ctx.question)):
+        return None
+    if _rate_matches(said, _lookup_rate_values(ctx.ledger)):
+        return None
+    own = {k: v for k, v in args.items() if k not in ("rate_pct", "tenure_band", "compounding")}
+    filled, failed = await _published_rate(name, own, ctx)
+    if failed is not None or _rate_matches(said, {filled["rate_pct"]}):
+        return None
+    return filled["rate_pct"], await _run_calc_tool(name, own, ctx)
+
+
+async def _payout_rate(args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], ToolEvidence | None]:
+    """AU's rates for an FD that pays its interest out, both the full one and the one printed for monthly payouts."""
+    found, failed = await _published_rate("calc_fd", {k: args[k] for k in ("months", "category") if k in args}, ctx)
+    if failed is not None:
+        return args, failed
+    if (args.get("payout") or "monthly") == "monthly":
+        await _run_lookup_rate({"product": "fd", "category": args.get("category") or "regular", "tenure_months": args["months"], "payout": "monthly"}, ctx)
+    return {**args, "quarterly_rate_pct": found["rate_pct"], "tenure_band": found["tenure_band"]}, None
+
+
 async def _early_closure_rates(args: dict[str, Any], ctx: ToolContext) -> tuple[dict[str, Any], ToolEvidence | None]:
     """AU's rates for the tenure an FD was booked for and for the time it was held."""
     out = dict(args)
@@ -692,14 +719,28 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
         args, failed = await _published_rate(name, args, ctx)
         if failed is not None:
             return failed
+    if name == "calc_fd_payout" and args.get("quarterly_rate_pct") is None:
+        args, failed = await _payout_rate(args, ctx)
+        if failed is not None:
+            return failed
+    at_aus = await _at_customers_rate(name, args, ctx)
     if name == "calc_emi" and is_income(ctx.customer_text or ctx.question, float(args.get("principal") or 0)):
         return ctx.ledger.add_tool(name, args, INCOME_AS_LOAN, data={"error_code": "income_as_loan"}, error="income_as_loan")
     args, note = _best_term(name, args, ctx)
+    if at_aus:
+        note = (
+            f"NOT AU'S RATE: {args['rate_pct']:g}% is only what the customer said. AU's rate for this is {at_aus[0]:g}%, worked out in [{at_aus[1].tid}]: "
+            f"{at_aus[1].summary}. Say AU's rate and result first; this one only as what {args['rate_pct']:g}% would give. "
+        )
     if name == "calc_premature_withdrawal" and (args.get("booked_rate_pct") is None or args.get("card_rate_for_elapsed_pct") is None):
         args, failed = await _early_closure_rates(args, ctx)
         if failed is not None:
             return failed
-        note = "Worked out at AU's rates of today; AU uses the rates of the day it was booked: say so, and say what the early-closure penalty is. "
+        unsaid = args.get("booked_rate_pct") is None
+        if unsaid:  # AU uses the lower of the two rates, and that is nearly always the one for the time held
+            args["booked_rate_pct"] = args.get("card_rate_for_elapsed_pct")
+        note = "They did not say how long it was booked for: say this is an estimate. " if unsaid else ""
+        note += "Worked out at AU's rates of today; AU uses the rates of the day it was booked: say so, and say what the early-closure penalty is. "
     if name == "calc_fd_payout" and (args.get("payout") or "monthly") == "monthly" and (paid := _published_for(name, args, ctx.ledger, "monthly")):
         # AU prints the rate for monthly payouts, already lowered: use it as it is, never lower it a second time
         full = _published_for(name, args, ctx.ledger)
@@ -786,7 +827,7 @@ async def _run_calc_tool(name: str, args: dict[str, Any], ctx: ToolContext) -> T
         "tax_and_safety": res.tax_and_safety,
         "alternatives": res.alternatives,
         "source_ids": list(dict.fromkeys(backing_sids)),
-        **({"best_term": True} if note else {}),
+        **({"customer_rate": args["rate_pct"], "au_rate": at_aus[0], "au_tid": at_aus[1].tid} if at_aus else {"best_term": True} if note else {}),
     }
     if name == "calc_fd" and res.inputs["months"] > 12:
         data["by_year"] = fd_by_year(res.inputs["principal"], res.inputs["rate_pct"], (res.inputs["months"]) / 12, res.inputs["compounding"])

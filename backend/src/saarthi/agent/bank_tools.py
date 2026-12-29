@@ -89,7 +89,8 @@ class LoanEmiOptionsInput(_LoanPlan):
 
 
 class GoldLoanInput(_In):
-    grams: float = Field(..., gt=0, le=100_000, description="Net gold weight in grams.")
+    grams: float | None = Field(default=None, gt=0, le=100_000, description="Net gold weight in grams, when they say how much gold they have.")
+    wanted_loan: float | None = Field(default=None, gt=0, le=1e9, description="Loan in rupees, when they ask how much gold a loan needs.")
     price_per_gram: float | None = Field(default=None, gt=0, le=1_000_000, description="Gold price per gram, only if the customer gave it.")
 
 
@@ -121,7 +122,10 @@ INPUTS: dict[str, tuple[type[BaseModel], str]] = {
     ),
     "plan_purchase": (PlanPurchaseInput, "For a known price (house, car, bike): loan needed, EMI and the income that carries it."),
     "loan_emi_options": (LoanEmiOptionsInput, "EMI for a loan amount at AU's published rate, with other tenures and rates."),
-    "gold_loan_value": (GoldLoanInput, "Estimated loan for a weight of gold, using AU's published loan-to-value."),
+    "gold_loan_value": (
+        GoldLoanInput,
+        "Gold loan both ways, using AU's published loan-to-value: the loan for a weight of gold (grams), or the grams needed for a loan (wanted_loan).",
+    ),
     "study_loan_plan": (StudyLoanInput, "Education: loan needed after own funds, and the EMI after the course."),
     "sip_projection": (SipInput, "Growth of a monthly investment at a yearly return the customer named."),
 }
@@ -490,6 +494,8 @@ _GOLD_PRICE = re.compile(r"per gram[^\d]{0,40}(?:for \d{2}K[^\d]{0,12})?(?:rs\.?
 
 async def _gold(a: GoldLoanInput, ctx: ToolContext) -> ToolEvidence:
     args = a.model_dump(exclude_none=True)
+    if (a.grams is None) == (a.wanted_loan is None):
+        return ctx.ledger.add_tool("gold_loan_value", args, "Give the grams they have, or the loan they want: exactly one.", error="input_not_given")
     p = catalog.get("gold_loan")
     ltv = price = None
     sids: list[str] = []
@@ -509,7 +515,7 @@ async def _gold(a: GoldLoanInput, ctx: ToolContext) -> ToolEvidence:
         if a.price_per_gram
         else f"Uses {pl._inr_fmt(use)} per gram, the price in the example on AU's page, not today's price. The branch uses the current price."
     )
-    return _as_evidence("gold_loan_value", args, pl.gold_loan_value(a.grams, use, ltv, note), sids, ctx)
+    return _as_evidence("gold_loan_value", args, pl.gold_loan_value(a.grams, use, ltv, note, wanted_loan=a.wanted_loan), sids, ctx)
 
 
 def _as_evidence(name: str, args: dict[str, Any], res: CalcResult, sids: list[str], ctx: ToolContext) -> ToolEvidence:

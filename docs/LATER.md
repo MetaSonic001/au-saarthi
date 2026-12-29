@@ -64,6 +64,13 @@ Rate data up to a week old is acceptable; re-crawl the rate pages at least weekl
 its tenure bands and the ₹3–5 crore 12-month rate between two crawls a day apart. A scheduled weekly re-crawl of
 the interest-rate pages would keep this inside the window without anyone remembering to run it.
 
+## Left as they are after the live-site check
+
+- "₹10 lakh monthly income" with no other word can be a salary or a deposit's payout: the assistant asks which.
+- A customer who names no age gets the regular rate; the answer says what changes at 60 only when AU's figure for it is in the evidence.
+- Hindi product names are read by sound for Devanagari only. Other Indian scripts rely on the answer model.
+- AU's pages say little on an education loan for studying abroad and on the steps to change an address; the answers say so.
+
 ## Pillow advisory (CVE-2026-137940)
 
 The CI dependency audit reports it and stays red until Pillow publishes a fixed version (13.0.0 is the newest and is affected).

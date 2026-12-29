@@ -396,7 +396,8 @@ class Assistant:
         if not cards and not ev.choosing and not sess.get("minor") and (fd := conv.fd_calculator_card(q.question, q.english, gate.citations())):
             cards = [fd]
         if not text:
-            sums = [ledger.tools[t] for t in reversed(ledger.tool_order) if ledger.tools[t].calc_result is not None and not ledger.tools[t].error]
+            done_ones = [ledger.tools[t] for t in reversed(ledger.tool_order)]
+            sums = [ev_ for ev_ in done_ones if ev_.calc_result is not None and not ev_.error and "customer_rate" not in ev_.data]
             said = next(((s, done.tid) for done in sums if (s := _result_in_words(done.calc_result, lang))), None)
             if said is None:
                 return self._not_found(ev.chunks, lang), "not_found"
@@ -428,7 +429,7 @@ class Assistant:
     ) -> str:
         """The calls of one answer. Returns the word the model wrote instead of an answer, or ""."""
         gate = reply.gate
-        names = tool_router.tools_for(f"{q.english} {q.question}", tool_router.area_of(q.english), ("deposits",) if q.follows else ())
+        names = tool_router.tools_for(f"{q.english} {q.question}", *tool_router.areas_of(q.english), *(("deposits",) if q.follows else ()))
         names = list(dict.fromkeys([*(p["tool"] for p in ctx.plan), *names]))
         if ev.choosing:
             names = [n for n in names if n != "list_products"]  # every product is in the evidence already
@@ -525,6 +526,10 @@ class Assistant:
         if s is None:
             log.warning("assist.case_unreadable", line=line[:200])
             return None
+        if " hidden]" in q.question:
+            s = s.with_own_secret()
+        if not q.reply_in:
+            s = s.as_said(q.question)
         found = await situation.limits(self._pages, cfg, s) if s.payment_state not in (None, situation.Payment.DISPUTED) else {}
         done = situation.handle(s, q.lang.value, found, lambda x: f"[{ev.ledger.add_source(x.sentence, x.chunk)}]")
         trace.note("situation", read=s.model_dump(exclude_defaults=True), labels=done.labels if done else [])
@@ -800,6 +805,21 @@ _RESULT = {
         "hi": "AU की मौजूदा दर पर {m} महीने में यह लगभग **{v}** हो जाएगा, जिसमें {i} ब्याज है।",
         "hinglish": "AU ke current rate par {m} mahine mein yeh lagbhag **{v}** ho jayega, jismein {i} interest hai.",
     },
+    "payout": {
+        "en": "AU would pay about **{v}** every month, at AU's current rate for {m} months; the deposit itself comes back at the end.",
+        "hi": "AU की मौजूदा दर पर {m} महीने की FD में हर महीने लगभग **{v}** मिलेंगे; जमा रकम आख़िर में वापस मिलती है।",
+        "hinglish": "AU ke current rate par {m} mahine ki FD mein har mahine lagbhag **{v}** milenge; jama rakam aakhir mein wapas milti hai.",
+    },
+    "early": {
+        "en": "Closed after {m} months, the FD would pay about **{v}** in all, including {i} interest, after AU's early-closure penalty.",
+        "hi": "{m} महीने बाद बंद करने पर, समय से पहले बंद करने का शुल्क काटकर FD से कुल लगभग **{v}** मिलेंगे, जिसमें {i} ब्याज है।",
+        "hinglish": "{m} mahine baad band karne par, early closure penalty kaatkar FD se kul lagbhag **{v}** milenge, jismein {i} interest hai.",
+    },
+    "gold": {
+        "en": "About **{v} grams** of net gold would be needed for a loan of {i}. This is an estimate: the branch uses the current gold price.",
+        "hi": "{i} के लोन के लिए लगभग **{v} ग्राम** शुद्ध सोना चाहिए होगा। यह अनुमान है: शाखा सोने का मौजूदा भाव लेती है।",
+        "hinglish": "{i} ke loan ke liye lagbhag **{v} gram** net gold chahiye hoga. Yeh andaza hai: branch gold ka current price leti hai.",
+    },
     "emi": {"en": "The EMI is about **{v}** a month.", "hi": "EMI लगभग **{v}** महीना होगी।", "hinglish": "EMI lagbhag **{v}** mahina hogi."},
 }
 
@@ -812,6 +832,14 @@ def _result_in_words(result: Any, lang: Lang) -> str:
         return _RESULT["emi"][lang.value].format(v=rate_overview.inr(got["emi"]))
     if got.get("maturity") and got.get("total_interest") and months and "target" not in got:
         return _RESULT["maturity"][lang.value].format(v=rate_overview.inr(got["maturity"]), i=rate_overview.inr(got["total_interest"]), m=f"{months:g}")
+    if got.get("periodic_payout") and got.get("payout_frequency") == "monthly" and months:
+        return _RESULT["payout"][lang.value].format(v=rate_overview.inr(got["periodic_payout"]), m=f"{months:g}")
+    if got.get("payout") and given.get("elapsed_months"):
+        return _RESULT["early"][lang.value].format(
+            v=rate_overview.inr(got["payout"]), i=rate_overview.inr(got["interest_earned"]), m=f"{given['elapsed_months']:g}"
+        )
+    if given.get("wanted_loan") and got.get("grams"):
+        return _RESULT["gold"][lang.value].format(v=f"{got['grams']:g}", i=rate_overview.inr(given["wanted_loan"]))
     return ""
 
 

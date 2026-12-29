@@ -58,6 +58,12 @@ question → guard: size and rate limits, credential mask, kill switch, attacks
 | `assist/shelf.py` | Product facts kept ready in memory |
 | `assist/offers.py`, `record.py` | The next step; the log and the memory |
 
+- **Reading the question** never changes what was meant. Spelling correction leaves every word AU itself writes alone (`data/known_words.txt`),
+  and a product name in Hindi letters is matched by its sound to AU's own name.
+- **Tools follow every product named** (`agent/router.py`): "TDS" or "charges" beside "FD" adds to the deposit calculators, never replaces them.
+- **Whose rate it is** (`agent/tools.py`, `gate.py`): AU's rate comes from its rate table, chosen by code. A rate the customer named is worked out
+  only beside AU's own. A rate from a worked example in a blog article is never given as AU's.
+- **What happened to a payment** is only what the customer said: money left, or did not, only if their words speak of it.
 - **The gate** shows nothing unchecked. A sentence without a source waits for the one that completes it, so a claim and its condition
   are judged together. It checks figures and their unit, sources, "lowest" and "more than" against the real figures, and contradictions
   with what was already shown. What fails is held back; the opening, a table or a recommendation is written again once, anything else

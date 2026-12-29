@@ -552,9 +552,27 @@ Weaker answers found this way, and what was done:
 Payment and fraud wording checked in the three languages: an OTP asked for on a call, an OTP already shared, a payment the customer did not
 make, failed, pending and wrong-person UPI payments, and the plain question "how do I update my KYC?".
 
+### Check of the live site, and what caused the faults
+
+A teammate asked the live site 77 questions: 66 right, 8 partly, 3 wrong. Each fault was traced to its cause and asked again in new wordings with the real model.
+
+| Seen | Cause | Now |
+| --- | --- | --- |
+| First-year interest and TDS: "rate not available", or 7.75% | "TDS" replaced the deposit calculators; 7.75% was a worked example in a blog article | Right in 7 of 7 wordings, in three languages |
+| "₹20 lakh?" after a monthly income | The table answer took a new time but not a new amount | From AU's table, in under 1 s (6 s before) |
+| Fee of the Altura card asked in Hindi: ₹499 | Product names in Hindi letters were not recognised | ₹199; 10 names checked by test |
+| Grams of gold for a loan | Only grams to loan could be worked out | Both ways |
+| "AU's rate is 12%" | A rate the customer named counted as approved | AU's own rate first, always |
+| An OTP typed beside a declined payment: "a scam" | The model's guess was trusted | Why payments are declined; a scam only when someone asked |
+| "earns" read as "years" | Spelling correction changed 825 words that AU's pages use, such as "payment" to "prepayment" | Real words are left alone |
+| "₹5,000 every month for 5 years" in Hindi: "save ₹70 a month" | What is paid in was read as the goal | ₹3,57,300, by the RD calculator |
+
 ### Engineering checks
 
-* Present build (one answer flow): 1,630 backend tests pass (5 expected failures); ruff clean, mypy clean on `calculators`, `evals` and `assist`.
+* After the live-site check below: 1,720 backend tests pass (5 expected failures); search finds the right page in the first five for 94.67% of 100
+  questions, the same as before.
+
+* Before it (one answer flow): 1,630 backend tests pass (5 expected failures); ruff clean, mypy clean on `calculators`, `evals` and `assist`.
   Widget: 500 tests pass, TypeScript clean.
 
 * Before that: 1,148 backend tests pass (5 expected failures); ruff check clean, mypy clean on the parts CI enforces. Widget: 187 tests pass, TypeScript clean, bundle 57.8 KB gzip (CI budget 60 KB).

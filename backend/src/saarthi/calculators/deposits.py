@@ -298,6 +298,7 @@ def calc_fd(
     maturity = _fd_maturity_exact(principal, rate_pct, years, compounding)
     interest = maturity - principal
     eff_yield = ((maturity / principal) ** (1.0 / years) - 1.0) * 100.0 if years > 0 else 0.0
+    fy_interest = fd_by_year(principal, rate_pct, years, compounding)[0]["interest"]  # the first year's, never an average no year earns
 
     # Build schedule: quarterly for <= 24m, annual rollup for > 24m (or single row for simple/short tenure).
     schedule: list[ScheduleRow] = []
@@ -376,7 +377,6 @@ def calc_fd(
                 )
             )
 
-    fy_interest = interest / years if years > 1.0 else interest
     tax_safety = _tax_safety_block(fy_interest, maturity, effective_category)
 
     assumptions = [

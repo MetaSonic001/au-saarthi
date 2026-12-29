@@ -17,14 +17,14 @@ from saarthi.agent import catalog
 from saarthi.agent import state as slots
 from saarthi.agent.ledger import EvidenceLedger
 from saarthi.assist import identity
-from saarthi.assist.gate import named_in, own_names
+from saarthi.assist.gate import name_words, named_in, own_names
 from saarthi.assist.shelf import Shelf
 from saarthi.domain import Answer, Chunk, Lang, RetrievedChunk, source_kind
 from saarthi.factsheets import store
 from saarthi.factsheets.governance import ANNUAL_FEE, FOREX, LABELS, WAIVER_FIRST, WAIVER_LATER, Ruling
 from saarthi.factsheets.store import Sheet
 from saarthi.ingest.facts import stale_dates
-from saarthi.lang import correct_spelling, hinglish_to_english
+from saarthi.lang import correct_spelling, hinglish_to_english, names_in_latin
 from saarthi.rag import goal_fastpath as goals
 from saarthi.rag import intent, loan_rates, named_pages, rate_overview, savings_overview, tool_fastpaths
 from saarthi.rag.compare import facets
@@ -118,11 +118,12 @@ class Evidence:
 async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, topic: dict[str, Any] | None) -> Query:
     """The English search text. A follow-up that names no product of its own is about the last one."""
     reply_in = next((name for name, a, b in _SCRIPTS if sum(a <= c <= b for c in question) >= 3), "")
+    sheets = [s for s in await shelf.all_sheets() if s.id != s.family]
+    question = names_in_latin(question, name_words(sheets))  # "अल्टुरा कार्ड" is the Altura card, here and in every later step
     plain = question if lang == Lang.EN and not reply_in else hinglish_to_english(question)
     english = correct_spelling(plain).strip() or question
     if topic and topic.get("search"):
         english = str(topic["search"])
-    sheets = [s for s in await shelf.all_sheets() if s.id != s.family]
     cards = [s for s in sheets if s.kind == "card"]
     named = store.mentioned(sheets, f"{english} {question}", limit=4)
     if not named and _OF_A_CARD.search(f"{english} {question}"):
@@ -143,6 +144,20 @@ async def read(question: str, lang: Lang, sess: dict[str, Any], shelf: Shelf, to
 
 
 # ---------------------------------------------------------------------- answers that need no model
+_CHANGED = re.compile(  # how a changed sum is said: "and if I invest ₹20 lakh instead?", "aur 25 lakh daalun to?"
+    r"\b(?:instead|invest(?:ed|ing)?|deposit(?:ed|ing)?|put(?:ting)?|keep|make it|only|just|then|agar|daa?l\w*|rakh\w*|laga\w*|kar(?:u|un|oon|dun|doon)|jama|toh?)\b"
+    r"|अगर|तो|डाल[ा-ौंँ]*|रख[ा-ौंँ]*|लगा[ा-ौंँऊ]*|करूँ|करूं|\bmonthly\b|\bevery month\b|\bhar mahin[ae]\b|\bincome\b|हर महीने|मासिक|आय",
+    re.I,
+)
+
+
+def _only_changed(question: str, lang: Lang) -> bool:
+    """Nothing but a new amount, time or customer for the deposit sum just worked out; no other product."""
+    if any(p.area != "deposits" for p in catalog.find(question)) or slots.extract_slots_from_text(question).product not in (None, "fd", "rd"):
+        return False
+    return _plain(f"{_CHANGED.sub(' ', _FOR_WHOM.sub(' ', question))} FD rate", lang)
+
+
 def _paid_monthly(s: slots.BankingSlots) -> bool:
     """An FD that pays its interest every month. An RD is paid *into* every month, which is no such thing."""
     return s.product == "fd" and s.payout_mode == "monthly"
@@ -178,8 +193,7 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
     if sess.get("turns") and slots.is_slot_followup(question, before, now, None) and before.product in ("fd", "rd") and not _paid_monthly(before):
         both = slots.merge_slots(before, now)
         months = both.tenure_months or (both.tenure_days or 0) / (365 / 12)
-        rest = _FOR_WHOM.sub(" ", question)  # "and for a senior citizen?", "18 months ke liye": one detail changed, nothing else asked
-        if both.product in ("fd", "rd") and both.amount and months and intent.plain_ask(f"{rest} FD rate"):
+        if both.product in ("fd", "rd") and both.amount and months and _only_changed(question, lang):  # "and for a senior citizen?"
             if ans := await rate_overview.calculate(reader, cfg, (both.product, both.amount, months), lang, both.customer_category):
                 slots.save_slots(sess, both)
                 sess["_slots_touched"] = True
@@ -208,12 +222,21 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
             return a, "same sum, paid monthly"
     if sess.get("turns") and _paid_monthly(before) and before.amount:  # "and for 2 years?", "how will I get it?" after a monthly income
         how = tool_fastpaths.payout_mechanics_asked(question, before.payout_mode)
-        again = (before.amount, before.tenure_months) if how else tool_fastpaths.monthly_income_followup(question, english, before.amount, before.payout_mode)
+        other_sum = now.amount if len(intent.amount_spans(question)) == 1 and not intent.is_income(question, now.amount or 0) else None
+        if other_sum and _only_changed(question, lang):
+            again: tuple[float, float | None] | None = (
+                other_sum,
+                now.tenure_months or before.tenure_months,
+            )  # "and what if I put ₹20 lakh?": the same question, another sum
+        else:
+            again = (
+                (before.amount, before.tenure_months) if how else tool_fastpaths.monthly_income_followup(question, english, before.amount, before.payout_mode)
+            )
         who = slots.extract_category(question) or before.customer_category
         if again and (a := await tool_fastpaths.build_monthly_income(
             reader, cfg, again, question, english, lang, category=who, followup=not how, mechanics=how, **link
         )):  # fmt: skip
-            slots.save_slots(sess, before.model_copy(update={"tenure_months": again[1], "customer_category": who}))
+            slots.save_slots(sess, before.model_copy(update={"amount": again[0], "tenure_months": again[1], "customer_category": who}))
             sess["_slots_touched"] = True
             return a, "same monthly income"
 
@@ -229,14 +252,14 @@ async def exact(q: Query, sess: dict[str, Any], cfg: dict[str, Any], reader: Any
     if sess.get("turns") and last and now.tenure_months and not now.amount and intent.plain_ask(f"{_FOR_WHOM.sub(' ', question)} FD rate"):
         if done := await goal(goals.GoalAsk(last["principal"], last["target"], now.tenure_months)):
             return done
-    if not q.follows and (wanted := goals.goal_asked(question)) and (done := await goal(wanted)):
-        return done
-    if not q.follows and (monthly := goals.rd_goal_asked(question)):
+    if not q.follows and (monthly := goals.rd_goal_asked(question)):  # before the lump sum: they ask what to save a month
         who = slots.extract_category(question)
         if a := await goals.build_rd_goal(reader, cfg, monthly, lang, category=who):
             slots.save_slots(sess, slots.BankingSlots(product="rd", tenure_months=monthly[1], customer_category=who))
             sess["_slots_touched"] = True
             return a, "monthly saving for a goal"
+    if not q.follows and (wanted := goals.goal_asked(question)) and (done := await goal(wanted)):
+        return done
     if not q.follows and len(intent.amount_spans(question)) == 1:  # "keep ₹11 lakh in savings or in an FD?" is worked out whole
         if (pair := tool_fastpaths.savings_vs_fd_asked(question, english)) and (
             a := await tool_fastpaths.build_savings_vs_fd(reader, cfg, pair, question, english, lang, **link)

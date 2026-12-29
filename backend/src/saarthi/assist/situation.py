@@ -26,6 +26,13 @@ MARK = "@CASE"
 Known = Literal["yes", "no", "unknown"]
 
 
+_MONEY_LEFT = re.compile(
+    r"\b(?:debit\w*|deduct\w*|cut|taken|took|gone|went|left|charged?|lost|lose|money|amount|balance|refund\w*|back|kat\w*|kaa?t\w*|gay[aei]\w*|chal[aei]\w*|nikal\w*|"
+    r"paise|paisa|wapas)\b|₹|\brs\b|कट|काट|गए|गये|गया पैस|चले|निकल|डेबिट|पैस|रुपय|रुपए|वापस|रिफंड",
+    re.I,
+)
+
+
 class Payment(StrEnum):
     FAILED = "payment.failed"
     NOT_RECEIVED = "payment.not_received"  # it left the account, or shows success, and the other side has nothing
@@ -70,12 +77,26 @@ class Situation(BaseModel):
     @classmethod
     def read(cls, line: str) -> Situation | None:
         """The facts in "@CASE {...}"; None when the line cannot be read."""
-        m = re.search(r"\{.*\}", line, re.S)
-        try:
-            data = json.loads(m[0]) if m else None
-        except ValueError:
-            return None
-        return cls.model_validate(data) if isinstance(data, dict) else None
+        data: dict[str, Any] = {}
+        for part in re.findall(r"\{[^{}]*\}", line):  # now and then in two pieces: {"payment":"failed"}{"also_asks":"yes"}
+            try:
+                data |= json.loads(part)
+            except ValueError:
+                return None
+        return cls.model_validate(data) if data else None
+
+    def with_own_secret(self) -> Situation:
+        """They typed their own code or card number here, beside a payment of theirs. Nobody asked them for it: that alone is
+        no scam and no unexpected code. Anyone who did ask reached them somehow, and then `contact` says how."""
+        if self.payment == "none" or self.contact not in ("none", "unknown"):
+            return self
+        return self.model_copy(update={"asked_for_details": "unknown", "unexpected_code": "unknown"})
+
+    def as_said(self, question: str) -> Situation:
+        """Money is said to have left, or not to have, only when their own words speak of it; else the reply covers both, which is true either way."""
+        if self.debited == "unknown" or self.payment != "failed" or not re.search(r"[a-z\u0900-\u097f]", question, re.I) or _MONEY_LEFT.search(question):
+            return self
+        return self.model_copy(update={"debited": "unknown"})
 
     @property
     def payment_state(self) -> Payment | None:
@@ -206,6 +227,11 @@ _SAY: dict[str, dict[str, str]] = {
         "hi": "आपके पैसे कटे, लेकिन भुगतान पूरा नहीं हुआ। यह एक असफल भुगतान है, और सिर्फ़ इससे धोखाधड़ी का संकेत नहीं मिलता।",
         "hinglish": "Aapke paise kate, lekin payment poora nahi hua. Yeh ek failed payment hai, aur sirf isse fraud ka sign nahi milta.",
     },
+    "failed_unsaid": {  # they did not say whether money left
+        "en": "A payment that did not go through is not, on its own, a sign of fraud. If no money left your account, you can simply try again. If money did leave, it is a failed payment and it should come back.",
+        "hi": "जो भुगतान पूरा नहीं हुआ, सिर्फ़ उससे धोखाधड़ी का संकेत नहीं मिलता। अगर पैसे नहीं कटे, तो आप फिर से भुगतान कर सकते हैं। अगर पैसे कटे हैं, तो यह असफल भुगतान है और पैसा वापस आना चाहिए।",
+        "hinglish": "Jo payment poora nahi hua, sirf usse fraud ka sign nahi milta. Agar paise nahi kate, to aap phir se payment kar sakte hain. Agar paise kate hain, to yeh failed payment hai aur paisa wapas aana chahiye.",
+    },
     Payment.NOT_RECEIVED: {
         "en": "Your payment has not reached the other side yet. That is usually a payment problem, and on its own it is not a sign of fraud.",
         "hi": "आपका भुगतान अभी सामने वाले तक नहीं पहुँचा है। यह आमतौर पर भुगतान की समस्या होती है, और सिर्फ़ इससे धोखाधड़ी का संकेत नहीं मिलता।",
@@ -329,4 +355,5 @@ def _payment(s: Situation, state: Payment, lang: str, found: dict[str, Limit], c
         days = (one if limit.days == 1 else many).format(limit.days)
         lines.append(say(f"limit_{to}").format(method=s.method.upper(), days=days, pay=limit.per_day, cite=cite(limit), edition=edition))
     lines.append(say("not_back" if lines else "ask_au"))
-    return f"{say(state)}\n\n{' '.join(lines)}"
+    opening = "failed_unsaid" if state is Payment.FAILED and s.debited != "yes" else state
+    return f"{say(opening)}\n\n{' '.join(lines)}"
