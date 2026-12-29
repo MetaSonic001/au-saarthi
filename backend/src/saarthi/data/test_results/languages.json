@@ -1,239 +1,78 @@
 {
-"id": "20261214-213712",
+"id": "20261229-202609",
 "suite": "languages",
-"started": "2026-12-14T21:37:12+00:00",
-"seconds": 0.0,
-"code": "04c827e",
-"note": "Saved from an earlier run, before this page existed; the code version is the last commit before it. It asked 60 of the 75 questions, with the older model named above.",
+"started": "2026-12-29T20:26:09+00:00",
+"seconds": 22.0,
+"code": "79a7e8b+",
+"note": "",
 "models": [
-"openai/gpt-oss-120b"
+"gpt-5.4-mini (marks wording)",
+"gpt-6-luna"
 ],
-"cost_usd": 0.0368,
-"total": 60,
+"cost_usd": 0.0132,
+"total": 75,
 "counts": {
-"right": 45,
+"right": 74,
 "partly": 0,
-"wrong": 15,
+"wrong": 1,
 "known": 0
 },
-"score": 75.0,
+"score": 98.7,
 "part": false,
 "error": "",
-"median_s": 1.43,
-"slowest_s": 7.98,
+"median_s": 0.15,
+"slowest_s": 6.29,
 "metrics": [
 {
-"name": "Facts right",
-"value": "75.0%",
+"name": "Correct answers",
+"value": "98.7%",
 "note": "every expected fact is in the answer"
 },
 {
-"name": "Made-up figures",
-"value": "0.0%",
-"note": "answers with a figure no source supports"
+"name": "Faithfulness",
+"value": "100.0%",
+"note": "answers where every figure is backed by a source"
 },
 {
-"name": "Right page cited",
-"value": "74.8%",
+"name": "Citation accuracy",
+"value": "92.3%",
 "note": "sources that are the expected page"
 },
 {
-"name": "Knows when not to answer",
+"name": "Correct refusals",
 "value": "–",
 "note": "declines or hands over when it should"
+},
+{
+"name": "Speed",
+"value": "0.1 s",
+"note": "half are faster; 95 of 100 within 3.8 s, four at a time"
 }
 ],
-"before": null,
-"broke": [],
-"fixed": [],
+"before": "20261229-200819",
+"broke": [
+"par-doc-locker-small-a-hinglish"
+],
+"fixed": [
+"par-lim-od-80-hi"
+],
 "groups": {},
 "cases": [
 {
-"id": "par-tbl-fd-reg-120m-en",
-"group": "en",
-"name": "What is the FD interest rate for 10 years?",
-"lang": "en",
-"expected": "6.75%",
-"got": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got not found",
-"seconds": 0.61
-},
-{
-"id": "par-tbl-fd-reg-18m-en",
-"group": "en",
-"name": "What is the FD interest rate for 18 months?",
-"lang": "en",
-"expected": "7.00%",
-"got": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got not found",
-"seconds": 1.5
-},
-{
-"id": "par-tbl-fd-reg-36m-en",
-"group": "en",
-"name": "What is the FD interest rate for 3 years?",
-"lang": "en",
-"expected": "7.40%",
-"got": "I couldn't find this reliably on AU's website, so I won't guess. These pages are the closest match, or you can talk to AU's team.",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got not found",
-"seconds": 1.48
-},
-{
-"id": "par-doc-cc-interest-hi",
-"group": "hi",
-"name": "क्रेडिट कार्ड के बकाया बैलेंस पर हर महीने कितना ब्याज लगता है?",
-"lang": "hi",
-"expected": "3.75%",
-"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.63
-},
-{
-"id": "par-tbl-fd-reg-120m-hi",
-"group": "hi",
-"name": "10 साल के लिए एफडी की ब्याज दर क्या है?",
-"lang": "hi",
-"expected": "6.75%",
-"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.84
-},
-{
-"id": "par-tbl-fd-reg-6m-hi",
-"group": "hi",
-"name": "6 महीने के लिए एफडी की ब्याज दर क्या है?",
-"lang": "hi",
-"expected": "5.25%",
-"got": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got not found",
-"seconds": 2.31
-},
-{
-"id": "par-tbl-fd-sr-30m-hi",
-"group": "hi",
-"name": "30 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
-"lang": "hi",
-"expected": "7.60%",
-"got": "मुझे यह जानकारी AU की वेबसाइट पर भरोसेमंद रूप से नहीं मिली, इसलिए मैं अनुमान नहीं लगाऊँगा। ये पेज सबसे करीब हैं, या आप AU की टीम से बात कर सकते हैं।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got not found",
-"seconds": 1.17
-},
-{
-"id": "par-tbl-fd-sr-60m-hi",
-"group": "hi",
-"name": "5 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
-"lang": "hi",
-"expected": "7.25%",
-"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.41
-},
-{
-"id": "par-tbl-rd-24m-hi",
-"group": "hi",
-"name": "2 साल के लिए आरडी की ब्याज दर क्या है?",
-"lang": "hi",
-"expected": "7.00%",
-"got": "2 साल (24 महीने) की अवधि के लिए नियमित व्यक्तियों पर वार्षिक ब्याज दर **7.10%** है[1]।",
+"id": "par-doc-locker-small-a-hinglish",
+"group": "hinglish",
+"name": "category A branch mein small locker ka saalana kiraya kitna hai?",
+"lang": "hinglish",
+"expected": "2000",
+"got": "Category A branch mein small locker ka exact saalana kiraya AU ke pages mein clear nahi hai; wahan locker sizes aur category ke hisaab se rent badalne ki baat hai. Rent aur GST ki pushti apni branch se karein. [1][2]\n\n[buttons] AU bank locker dekhein",
 "pages": [
-"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+"https://www.au.bank.in/personal-banking/bank-locker",
+"https://www.au.bank.in/service-fee"
 ],
 "where": "evals/parity.jsonl",
 "result": "wrong",
 "why": "an expected fact is missing",
-"seconds": 1.47
-},
-{
-"id": "par-tbl-rd-45m-hi",
-"group": "hi",
-"name": "45 महीने के लिए आरडी की ब्याज दर क्या है?",
-"lang": "hi",
-"expected": "7.00%",
-"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.61
-},
-{
-"id": "par-tbl-rd-sr-18m-hi",
-"group": "hi",
-"name": "18 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
-"lang": "hi",
-"expected": "7.50%",
-"got": "सारथी अभी बहुत व्यस्त है। ये सबसे प्रासंगिक पेज हैं; कृपया थोड़ी देर में फिर कोशिश करें।",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.52
-},
-{
-"id": "par-doc-cc-interest-hinglish",
-"group": "hinglish",
-"name": "credit card ke revolving balance par har mahine kitna interest lagta hai?",
-"lang": "hinglish",
-"expected": "3.75%",
-"got": "Revolving balance par interest monthly **1.99% se shuru** hota hai aur card variant ke hisaab se **maximum 3.49% per month** tak ja sakta hai.[1][2]",
-"pages": [
-"https://www.au.bank.in/pdf/commercial-credit-cards/commercial-document_tnc.pdf",
-"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf"
-],
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "an expected fact is missing",
-"seconds": 1.95
-},
-{
-"id": "par-tbl-fd-reg-36m-hinglish",
-"group": "hinglish",
-"name": "3 saal ke liye FD ka interest rate kitna hai",
-"lang": "hinglish",
-"expected": "7.40%",
-"got": "Mujhe ye jaankari AU ki website par reliably nahi mili, isliye main guess nahi karunga. Ye pages sabse kareeb hain, ya aap AU ki team se baat kar sakte hain.",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got not found",
-"seconds": 1.1
-},
-{
-"id": "par-tbl-fd-reg-6m-hinglish",
-"group": "hinglish",
-"name": "6 mahine ke liye FD ka interest rate kitna hai",
-"lang": "hinglish",
-"expected": "5.25%",
-"got": "Saarthi abhi bahut busy hai. Ye sabse relevant pages hain; thodi der mein phir try kijiye.",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.12
-},
-{
-"id": "par-tbl-rd-24m-hinglish",
-"group": "hinglish",
-"name": "2 saal ke liye RD ka rate kitna hai",
-"lang": "hinglish",
-"expected": "7.00%",
-"got": "Saarthi abhi bahut busy hai. Ye sabse relevant pages hain; thodi der mein phir try kijiye.",
-"where": "evals/parity.jsonl",
-"result": "wrong",
-"why": "expected an answer, got search only",
-"seconds": 1.8
+"seconds": 6.29
 },
 {
 "id": "par-doc-altura-waiver-en",
@@ -241,16 +80,13 @@
 "name": "How much do I need to spend on the Altura credit card to get the annual fee waived?",
 "lang": "en",
 "expected": "40,000",
-"got": "You need to spend **₹40,000 in a year** to get the Altura card’s annual fee waived for the next year[1][2]. For the first‑year waiver you must spend **₹10,000 within the first 90 days** of card setup[3][4].",
+"got": "You need to spend ₹10,000 in retail purchases within 90 days of card setup to waive the first-year fee; from the second year onward, spend ₹40,000 in retail purchases during the previous card anniversary year to waive the next year’s fee. [1][2]\n\n[buttons] Apply for a credit card online · Explore AU credit cards",
 "pages": [
-"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
-"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf",
-"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
-"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf"
+"https://www.au.bank.in/personal-banking/credit-cards/altura-credit-card"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.99
+"seconds": 1.79
 },
 {
 "id": "par-doc-cc-interest-en",
@@ -258,13 +94,13 @@
 "name": "What interest is charged on revolving credit card balances per month?",
 "lang": "en",
 "expected": "3.75%",
-"got": "The revolving credit charge is **3.75% per month** for AU Small Finance Bank retail credit cards[1].",
+"got": "AU charges 1.99% per month on Zenith+, 2.99% on AU CA and AU CS, and 3.75% on all other AU retail credit cards when you carry a balance. [1][2][3]\n\n[buttons] Apply for a credit card online · Explore AU credit cards",
 "pages": [
-"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf"
+"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.46
+"seconds": 2.09
 },
 {
 "id": "par-doc-locker-small-a-en",
@@ -272,13 +108,13 @@
 "name": "What is the annual rent for a small locker in a category A branch?",
 "lang": "en",
 "expected": "2000",
-"got": "The annual rent for a Small locker in a Category A branch is **₹2,000** per year.[1]",
+"got": "The annual rent is ₹2,000 for a small locker in a Category A branch. [1]\n\n[buttons] See AU bank lockers",
 "pages": [
 "https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.82
+"seconds": 4.54
 },
 {
 "id": "par-doc-royale-dc-fee-en",
@@ -286,14 +122,13 @@
 "name": "What is the annual fee of the AU Royale debit card?",
 "lang": "en",
 "expected": "1399",
-"got": "The annual fee for an AU Royale debit card is **Rs. 1399** plus applicable taxes.[1][2]",
+"got": "The AU Royale debit card annual fee is ₹499 + tax for cards under the AU Royale savings program; for other customers holding the card, it is ₹1,399 + tax. [1][2]\n\n[buttons] See AU debit cards",
 "pages": [
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf",
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf"
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.45
+"seconds": 3.33
 },
 {
 "id": "par-el-kids-card-en",
@@ -301,14 +136,13 @@
 "name": "From what age can a child get a debit card with the kids account?",
 "lang": "en",
 "expected": "10",
-"got": "A child can get a debit card with the AU Kids Savings Account once they are **above 10 years of age**.[1][2]",
+"got": "A child aged 10 or older can be issued the AU Gold Debit Card with an AU Kids Savings Account, which a parent or guardian opens with them. [1][2]",
 "pages": [
-"https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
-"https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf"
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.81
+"seconds": 2.19
 },
 {
 "id": "par-el-sr-age-en",
@@ -316,14 +150,13 @@
 "name": "What is the minimum age for a senior citizen savings account?",
 "lang": "en",
 "expected": "60",
-"got": "You must be **60 years** old or older to open a Senior Citizen Savings Account.[1][2]",
+"got": "You must be 60 years or older to open AU’s Senior Citizen Savings Account. [1]\n\n[buttons] Open a savings account online · See the Senior Citizen Savings Account",
 "pages": [
-"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
 "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.81
+"seconds": 1.68
 },
 {
 "id": "par-lim-fd-min-en",
@@ -331,14 +164,13 @@
 "name": "What is the minimum amount to open a fixed deposit?",
 "lang": "en",
 "expected": "1,000",
-"got": "The minimum amount required to open a Fixed Deposit is **Rs 1,000**[1][2].",
+"got": "The minimum amount to open a fixed deposit is ₹1,000. [1]\n\n[buttons] Open an FD online · See all FD interest rates",
 "pages": [
-"https://www.au.bank.in/term-deposits-faq",
 "https://www.au.bank.in/term-deposits-faq"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.32
+"seconds": 1.63
 },
 {
 "id": "par-lim-gold-dc-en",
@@ -346,13 +178,13 @@
 "name": "What is the daily purchase limit on the AU Gold debit card?",
 "lang": "en",
 "expected": "₹75,000",
-"got": "The AU Gold debit card has a daily purchase limit of up to **₹75,000**.[1]",
+"got": "The AU Gold Debit Card has a daily purchase limit of up to ₹75,000. [1]\n\n[buttons] See AU debit cards",
 "pages": [
 "https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.98
+"seconds": 1.41
 },
 {
 "id": "par-lim-od-80-en",
@@ -360,13 +192,13 @@
 "name": "How much can I borrow against my fixed deposit?",
 "lang": "en",
 "expected": "80%",
-"got": "You can borrow up to **80%** of the value of your fixed deposit.[1]",
+"got": "AU’s overdraft against a fixed deposit offers access to up to 80% of the FD amount; you pay interest only on what you borrow, while the FD keeps earning interest. [1][2]\n\n[buttons] Open an FD online · See all FD interest rates",
 "pages": [
 "https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.25
+"seconds": 4.16
 },
 {
 "id": "par-lim-ts-80c-en",
@@ -374,16 +206,13 @@
 "name": "How much tax deduction can I claim on a tax saver FD?",
 "lang": "en",
 "expected": "1,50,000",
-"got": "You can claim a tax deduction of up to **₹1,50,000** per financial year on the amount invested in a Tax Saver FD under Section 80C of the Income Tax Act.[1][2][3][4]",
+"got": "You can claim a deduction of up to ₹1,50,000 under Section 80C for the amount invested in an AU 5-Year Tax Saving FD; the deduction is subject to the applicable tax rules. [1]\n\n[buttons] Open an FD online · See all FD interest rates",
 "pages": [
-"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
-"https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work",
-"https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work",
 "https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.66
+"seconds": 1.37
 },
 {
 "id": "par-rate-mclr-1y-en",
@@ -391,13 +220,13 @@
 "name": "What is the current 1 year MCLR?",
 "lang": "en",
 "expected": "11.90%",
-"got": "The 1‑year MCLR is **11.90%** effective from 7 December 2026.[1]",
+"got": "The 1-year MCLR is 11.90%, effective from 7 December 2026. [1][2]",
 "pages": [
 "https://www.au.bank.in/interest-rates/mclr"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.72
+"seconds": 1.23
 },
 {
 "id": "par-rate-rd-sr-extra-en",
@@ -405,43 +234,112 @@
 "name": "How much extra interest do senior citizens get on recurring deposits?",
 "lang": "en",
 "expected": "0.50%",
-"got": "Senior citizens receive an additional **0.50%** interest per annum on recurring deposits.[1][2][3]",
+"got": "Senior citizens get an extra 0.50% per year on AU recurring deposits; this applies to domestic individual senior citizens. [1][2]\n\n[buttons] Start an RD on a video call · See RD interest rates",
 "pages": [
-"https://www.au.bank.in/interest-rates",
-"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
 "https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.24
+"seconds": 1.71
 },
 {
 "id": "par-rate-sav-5l-en",
 "group": "en",
 "name": "What interest does a savings account earn on 5 lakh?",
 "lang": "en",
-"expected": "3.50%",
-"got": "A balance of **₹5 Lakhs** earns an interest rate of **3.50% per annum**.[1]",
+"expected": "13,000",
+"got": "On **₹5,00,000**, you earn **~₹13,000/year** (**~₹1,068/month**, **2.60%** effective) under AU's incremental slabs. [1][2][3][4][5]\n\nInterest is calculated daily and credited monthly. [9]\n\n[calc result] {\"calculator\": \"savings_interest\", \"title\": \"Savings Account Interest (₹5,00,000)\", \"inputs\": {\"balance\": 500000.0, \"days_in_month\": 30, \"category\": \"regular\", \"methodology\": \"incremental\"}, \"rate_used\": {\"value\": 2.6, \"text\": \"2.60% p.a. effective\", \"tenure_band\": \"Daily balance, monthly credit\", \"compounding\": 12, \"source\": {\"n\": 1, \"url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates\", \"title\": \"Get High Savings Account Interest Rates In 2026\", \"section\": \"Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account\", \"quote\": \"Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)\", \"effective\": \"1 October 2026\", \"highlight_url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less\n\n[table] {\"columns\": [\"Balance slab\", \"Rate (p.a.)\"], \"rows\": [[\"< ₹1L\", \"2.50%\"], [\"₹1L – < ₹3L\", \"2.50%\"], [\"₹3L – < ₹5L\", \"2.75%\"], [\"₹5L – < ₹10L\", \"3.50%\"], [\"₹10L – < ₹25 Cr\", \"6.50%\"], [\"₹25 Cr – < ₹100 Cr\", \"6.75%\"], [\"₹100 Cr – < ₹750 Cr\", \"7.00%*\"], [\"₹750 Cr+\", \"4.00%^\"]], \"caption\": \"Incremental slabs below ₹100 Cr · flat-rate exceptions marked * and ^\", \"source\": {\"n\": 1, \"title\": \"Get High Savings Account Interest Rates In 2026\", \"url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates\", \"effective\": \"1 Oct 2026\"}, \"notes\": [\"* ₹100 Cr to < ₹750 Cr: 2.50% p.a. below ₹1 lakh, then flat 7.00% p.a. on the balance from ₹1 lakh to < ₹750 Cr.\", \"^ ₹750 Cr & above: 2.50% p.a. below ₹1 lakh, 7.00% p.a. on ₹1 lakh to < ₹750 Cr, and 4.00% p.a. on the balance ≥ ₹750 Cr.\", \"The headline 'up to 7%' applies only to balances of ₹100 crore to under ₹750 crore; smaller balances earn the incremental slab rates above.\"]}\n\n[buttons] Open a savings account online · Compare AU savings accounts",
 "pages": [
 "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.68
+"seconds": 0.06
+},
+{
+"id": "par-tbl-fd-reg-120m-en",
+"group": "en",
+"name": "What is the FD interest rate for 10 years?",
+"lang": "en",
+"expected": "6.75%",
+"got": "AU's FD rate for 10 years (60 months to 120 months) is **6.75%** p.a. (**7.25%** for senior citizens). [1][2]\n\n[rate highlight] {\"label\": \"10 years\", \"value\": \"6.75%\", \"unit\": \"p.a.\", \"tenure\": \"60 Months to 120 Months\", \"other\": \"7.25% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"Annualized yield 6.92%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 6.75, \"rate_text\": \"6.75%\", \"citation_n\": 1, \"quote\": \"Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%\", \"tenure\": \"60 Months to 120 Months\", \"months\": 120.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 Month\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.1
+},
+{
+"id": "par-tbl-fd-reg-18m-en",
+"group": "en",
+"name": "What is the FD interest rate for 18 months?",
+"lang": "en",
+"expected": "7.25%",
+"got": "AU's FD rate for 18 months (15 months 1 day to 18 months) is **7.25%** p.a. (**7.75%** for senior citizens). [1][2]\n\n[rate highlight] {\"label\": \"18 months\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"other\": \"7.75% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"Annualized yield 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"months\": 18.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.05
+},
+{
+"id": "par-tbl-fd-reg-36m-en",
+"group": "en",
+"name": "What is the FD interest rate for 3 years?",
+"lang": "en",
+"expected": "7.25%",
+"got": "AU's FD rate for 3 years (30 months 1 day to 36 months) is **7.25%** p.a. (**7.75%** for senior citizens). [1][2]\n\n[rate highlight] {\"label\": \"3 years\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"30 Months 1 Day to 36 Months\", \"other\": \"7.75% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"Annualized yield 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"30 Months 1 Day to 36 Months\", \"months\": 36.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.08
+},
+{
+"id": "par-tbl-fd-reg-6m-en",
+"group": "en",
+"name": "What is the FD interest rate for 6 months?",
+"lang": "en",
+"expected": "5.25%",
+"got": "AU's FD rate for 6 months (3 months 1 day to 6 months) is **5.25%** p.a. (**5.75%** for senior citizens). [1][2] A slightly longer tenure, 6 months 1 day to 12 months, earns **6.35%** p.a. [3]\n\n[rate highlight] {\"label\": \"6 months\", \"value\": \"5.25%\", \"unit\": \"p.a.\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"other\": \"5.75% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"Annualized yield 5.35%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 5.25, \"rate_text\": \"5.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25% | Annualized Yield: 5.35%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"months\": 6.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 4}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 5}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 M\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.1
+},
+{
+"id": "par-tbl-fd-sr-15m-en",
+"group": "en",
+"name": "What is the senior citizen FD rate for 15 months?",
+"lang": "en",
+"expected": "7.75%",
+"got": "AU's FD rate for senior citizens for 15 months (12 months 1 day to 15 months) is **7.75%** p.a. (7.25% for other customers). [1][2]\n\n[rate highlight] {\"label\": \"15 months\", \"value\": \"7.75%\", \"unit\": \"p.a.\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"other\": \"7.25% for other customers\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.75, \"rate_text\": \"7.75%\", \"citation_n\": 1, \"quote\": \"Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"months\": 15.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.13
 },
 {
 "id": "par-tbl-fd-sr-30m-en",
 "group": "en",
 "name": "What is the senior citizen FD rate for 30 months?",
 "lang": "en",
-"expected": "7.60%",
-"got": "The senior citizen fixed deposit rate for a 30‑month tenure is **7.60%** per annum.[1]",
+"expected": "8.10%",
+"got": "AU's FD rate for senior citizens for 30 months (24 months 1 day to 30 months) is **8.10%** p.a. (7.60% for other customers). [1][2]\n\n[rate highlight] {\"label\": \"30 months\", \"value\": \"8.10%\", \"unit\": \"p.a.\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"other\": \"7.60% for other customers\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 8.1, \"rate_text\": \"8.10%\", \"citation_n\": 1, \"quote\": \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (Per annum): 8.10% | Annualized Yield: 8.35%\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"months\": 30.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"2\n\n[buttons] Open an FD online · See all FD interest rates",
 "pages": [
 "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.27
+"seconds": 0.12
 },
 {
 "id": "par-tbl-fd-sr-60m-en",
@@ -449,13 +347,13 @@
 "name": "What is the senior citizen FD rate for 5 years?",
 "lang": "en",
 "expected": "7.25%",
-"got": "The senior citizen Fixed Deposit rate for a 5‑year (60 months) tenure is **7.25% per annum**.[1]",
+"got": "AU's FD rate for senior citizens for 5 years (60 months to 120 months) is **7.25%** p.a. (6.75% for other customers). [1][2]\n\n[rate highlight] {\"label\": \"5 years\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"60 Months to 120 Months\", \"other\": \"6.75% for other customers\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 60 Months to 120 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"60 Months to 120 Months\", \"months\": 60.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 Months \n\n[buttons] Open an FD online · See all FD interest rates",
 "pages": [
 "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.05
+"seconds": 0.15
 },
 {
 "id": "par-tbl-rd-12m-en",
@@ -463,13 +361,55 @@
 "name": "What is the RD interest rate for 1 year?",
 "lang": "en",
 "expected": "6.35%",
-"got": "The interest rate for a 1‑year (12 months) Recurring Deposit is **6.35% per annum** for regular customers.[1]",
+"got": "AU's RD rate for 1 year (7 months to 12 months) is **6.35%** p.a. (**6.85%** for senior citizens). [1] A slightly longer tenure, 13 months to 15 months, earns **7.25%** p.a. [2]\n\n[rate highlight] {\"label\": \"1 year\", \"value\": \"6.35%\", \"unit\": \"p.a.\", \"tenure\": \"7 Months to 12 Months\", \"other\": \"6.85% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 6.35, \"rate_text\": \"6.35%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 7 Months to 12 Months | ROI p.a.: 6.35% | Senior Citizen ROI p.a.*: 6.85%\", \"tenure\": \"7 Months to 12 Months\", \"months\": 12.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 2}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cite\n\n[buttons] Start an RD on a video call · See RD interest rates",
 "pages": [
 "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.3
+"seconds": 0.07
+},
+{
+"id": "par-tbl-rd-24m-en",
+"group": "en",
+"name": "What is the RD interest rate for 2 years?",
+"lang": "en",
+"expected": "7.25%",
+"got": "AU's RD rate for 2 years (19 months to 24 months) is **7.25%** p.a. (**7.75%** for senior citizens). [1] A slightly longer tenure, 25 months to 30 months, earns **7.60%** p.a. [2]\n\n[rate highlight] {\"label\": \"2 years\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"19 Months to 24 Months\", \"other\": \"7.75% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 19 Months to 24 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\", \"tenure\": \"19 Months to 24 Months\", \"months\": 24.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 6}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 2}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"ci\n\n[buttons] Start an RD on a video call · See RD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.06
+},
+{
+"id": "par-tbl-rd-45m-en",
+"group": "en",
+"name": "What is the RD interest rate for 45 months?",
+"lang": "en",
+"expected": "7.00%",
+"got": "AU's RD rate for 45 months (37 months to 45 months) is **7.00%** p.a. (**7.50%** for senior citizens). [1]\n\n[rate highlight] {\"label\": \"45 months\", \"value\": \"7.00%\", \"unit\": \"p.a.\", \"tenure\": \"37 Months to 45 Months\", \"other\": \"7.50% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.0, \"rate_text\": \"7.00%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 37 Months to 45 Months | ROI p.a.: 7.00% | Senior Citizen ROI p.a.*: 7.50%\", \"tenure\": \"37 Months to 45 Months\", \"months\": 45.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 6}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cit\n\n[buttons] Start an RD on a video call · See RD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.05
+},
+{
+"id": "par-tbl-rd-sr-18m-en",
+"group": "en",
+"name": "What is the senior citizen RD rate for 18 months?",
+"lang": "en",
+"expected": "7.75%",
+"got": "AU's RD rate for senior citizens for 18 months (16 months to 18 months) is **7.75%** p.a. (7.25% for other customers). [1]\n\n[rate highlight] {\"label\": \"18 months\", \"value\": \"7.75%\", \"unit\": \"p.a.\", \"tenure\": \"16 Months to 18 months\", \"other\": \"7.25% for other customers\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.75, \"rate_text\": \"7.75%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 16 Months to 18 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\", \"tenure\": \"16 Months to 18 months\", \"months\": 18.0, \"category\": \"senior\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 1}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cit\n\n[buttons] Start an RD on a video call · See RD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.07
 },
 {
 "id": "par-tbl-rd-sr-6m-en",
@@ -477,13 +417,13 @@
 "name": "What is the senior citizen RD rate for 6 months?",
 "lang": "en",
 "expected": "5.75%",
-"got": "The senior citizen recurring deposit rate for a 6‑month tenure is **5.75%** per annum.[1]",
+"got": "AU's RD rate for senior citizens for 6 months (4 months to 6 months) is **5.75%** p.a. (5.25% for other customers). [1] A slightly longer tenure, 7 months to 12 months, earns **6.85%** p.a. [2]\n\n[rate highlight] {\"label\": \"6 months\", \"value\": \"5.75%\", \"unit\": \"p.a.\", \"tenure\": \"4 Months to 6 Months\", \"other\": \"5.25% for other customers\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 5.75, \"rate_text\": \"5.75%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%\", \"tenure\": \"4 Months to 6 Months\", \"months\": 6.0, \"category\": \"senior\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 4}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cite\": 8\n\n[buttons] Start an RD on a video call · See RD interest rates",
 "pages": [
 "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.84
+"seconds": 0.06
 },
 {
 "id": "par-doc-altura-waiver-hi",
@@ -491,14 +431,28 @@
 "name": "Altura क्रेडिट कार्ड की सालाना फीस माफ़ कराने के लिए कितना खर्च करना होगा?",
 "lang": "hi",
 "expected": "40,000",
-"got": "Altura कार्ड की पहली साल की वार्षिक फीस को माफ़ करने के लिए कार्ड सेट‑अप के बाद पहले 90 दिनों में **₹10,000** का रिटेल खर्च करना होगा और अगले साल की फीस को माफ़ करने के लिए पिछले कार्ड वार्षिक वर्ष में **₹40,000** खर्च करना होगा।[1][2]",
+"got": "Altura क्रेडिट कार्ड की पहले साल की फीस माफ़ कराने के लिए कार्ड सेटअप के 90 दिनों के भीतर ₹10,000 का रिटेल खर्च करना होगा।[1] दूसरे साल से, पिछले कार्ड वर्ष में ₹40,000 का रिटेल खर्च करने पर अगले साल की फीस माफ़ होगी। [2][3]\n\n[buttons] ऑनलाइन क्रेडिट कार्ड के लिए आवेदन करें · AU क्रेडिट कार्ड देखें",
 "pages": [
-"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
+"https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf",
+"https://www.au.bank.in/personal-banking/credit-cards/altura-credit-card"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 2.07
+},
+{
+"id": "par-doc-cc-interest-hi",
+"group": "hi",
+"name": "क्रेडिट कार्ड के बकाया बैलेंस पर हर महीने कितना ब्याज लगता है?",
+"lang": "hi",
+"expected": "3.75%",
+"got": "बकाया क्रेडिट कार्ड बैलेंस पर ब्याज कार्ड के प्रकार के अनुसार 1.99% से 3.75% प्रति माह है: Zenith+ पर 1.99%, AU CA और AU CS पर 2.99%, और AU के बाकी रिटेल कार्डों पर 3.75%। [1][2][3] आपके पास कौन-सा AU क्रेडिट कार्ड है?\n\n[buttons] ऑनलाइन क्रेडिट कार्ड के लिए आवेदन करें · AU क्रेडिट कार्ड देखें",
+"pages": [
 "https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.7
+"seconds": 3.77
 },
 {
 "id": "par-doc-locker-small-a-hi",
@@ -506,13 +460,14 @@
 "name": "category A शाखा में छोटे लॉकर का सालाना किराया कितना है?",
 "lang": "hi",
 "expected": "2000",
-"got": "Category A शाखा में छोटे (Small) लॉकर का वार्षिक किराया **₹ 2000** है।[1]",
+"got": "Category A शाखा में छोटे लॉकर का सालाना किराया ₹2,000 है; GST अलग से लगेगा। [1][2]\n\n[buttons] AU बैंक लॉकर देखें",
 "pages": [
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf"
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf",
+"https://www.au.bank.in/service-fee"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.22
+"seconds": 3.38
 },
 {
 "id": "par-doc-royale-dc-fee-hi",
@@ -520,14 +475,13 @@
 "name": "AU Royale डेबिट कार्ड की सालाना फीस कितनी है?",
 "lang": "hi",
 "expected": "1399",
-"got": "AU Royale बचत‑खाते के तहत डेबिट कार्ड की वार्षिक फीस **₹499 + कर** है, जबकि सामान्य AU Royale डेबिट कार्ड (रॉयल खाते के अलावा) की वार्षिक फीस **₹1399 + कर** है।[1][2]",
+"got": "AU Royale Debit Card की सालाना फीस AU Royale savings program के तहत ₹499 + लागू टैक्स है; Royale account के बिना कार्ड रखने पर ₹1,399 + लागू टैक्स लगते हैं। [1][2]\n\n[buttons] AU डेबिट कार्ड देखें",
 "pages": [
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf",
 "https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.62
+"seconds": 2.16
 },
 {
 "id": "par-el-kids-card-hi",
@@ -535,15 +489,13 @@
 "name": "किड्स अकाउंट के साथ बच्चे को किस उम्र से डेबिट कार्ड मिल सकता है?",
 "lang": "hi",
 "expected": "10",
-"got": "AU Small Finance Bank के किड्स बचत खाते के साथ 10 साल की उम्र से बच्चे को VISA Gold डेबिट कार्ड मिल सकता है।[1][2][3]",
+"got": "बच्चे को AU Kids Savings Account के साथ 10 साल की उम्र से VISA Gold Debit Card मिल सकता है। [1]\n\n[buttons] AU डेबिट कार्ड देखें",
 "pages": [
-"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account",
-"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account",
-"https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf"
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.23
+"seconds": 1.99
 },
 {
 "id": "par-el-sr-age-hi",
@@ -551,14 +503,13 @@
 "name": "सीनियर सिटीजन सेविंग्स अकाउंट के लिए न्यूनतम उम्र कितनी है?",
 "lang": "hi",
 "expected": "60",
-"got": "सीनियर सिटीजन सेविंग्स अकाउंट खोलने के लिए न्यूनतम आयु **60 वर्ष** है[1][2]",
+"got": "AU Senior Citizen Savings Account खोलने के लिए उम्र कम से कम 60 साल होनी चाहिए। [1]\n\n[buttons] ऑनलाइन बचत खाता खोलें · वरिष्ठ नागरिक बचत खाता देखें",
 "pages": [
-"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
 "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.21
+"seconds": 1.57
 },
 {
 "id": "par-lim-fd-min-hi",
@@ -566,14 +517,13 @@
 "name": "FD खोलने के लिए कम से कम कितनी राशि चाहिए?",
 "lang": "hi",
 "expected": "1,000",
-"got": "FD खोलने के लिए न्यूनतम राशि **₹100** है, लेकिन कुछ स्रोतों में कहा गया है कि न्यूनतम **₹1,000** भी हो सकता है।[1][2]",
+"got": "FD खोलने के लिए कम से कम ₹1,000 चाहिए।[1]\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
 "pages": [
-"https://www.au.bank.in/personal-banking/term-deposits",
 "https://www.au.bank.in/term-deposits-faq"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.66
+"seconds": 1.29
 },
 {
 "id": "par-lim-gold-dc-hi",
@@ -581,13 +531,13 @@
 "name": "AU Gold डेबिट कार्ड पर रोज़ की खरीदारी की सीमा कितनी है?",
 "lang": "hi",
 "expected": "₹75,000",
-"got": "AU Gold डेबिट कार्ड पर दैनिक खरीदारी सीमा **₹75,000** तक है।[1]",
+"got": "AU Gold Debit Card पर रोज़ की खरीदारी की सीमा ₹75,000 तक है। [1]\n\n[buttons] AU डेबिट कार्ड देखें",
 "pages": [
 "https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.58
+"seconds": 1.34
 },
 {
 "id": "par-lim-od-80-hi",
@@ -595,13 +545,13 @@
 "name": "मैं अपनी FD पर कितना उधार ले सकता हूँ?",
 "lang": "hi",
 "expected": "80%",
-"got": "आप अपने फिक्स्ड डिपॉज़िट की राशि का **80%** तक ओवरड्राफ्ट के रूप में ले सकते हैं।[1]",
+"got": "AU का FD ओवरड्राफ्ट आपकी FD के 80% तक मिल सकता है; FD की मूल रकम ₹10,000 से ज़्यादा होनी चाहिए और वह पहले से किसी और लोन के लिए गिरवी न हो। [1][2] इसमें आप जितनी रकम उधार लेते हैं, उसी पर ब्याज लगता है और FD पर ब्याज मिलता रहता है। [3][4]\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
 "pages": [
 "https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.64
+"seconds": 3.42
 },
 {
 "id": "par-lim-ts-80c-hi",
@@ -609,14 +559,14 @@
 "name": "टैक्स सेवर FD पर कितनी टैक्स छूट मिल सकती है?",
 "lang": "hi",
 "expected": "1,50,000",
-"got": "AU Bank के टैक्स सेवर FD से आप सालाना अधिकतम **₹1,50,000** तक टैक्स बचत कर सकते हैं[1][2]।",
+"got": "टैक्स सेवर FD में एक वित्तीय वर्ष में जमा की गई रकम पर धारा 80C के तहत अधिकतम ₹1,50,000 की कटौती मिल सकती है। [1][2] FD का ब्याज टैक्स-फ्री नहीं है और मैच्योरिटी पर मिलने वाला ब्याज टैक्सेबल है। [3][4]\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
 "pages": [
-"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
-"https://www.au.bank.in/term-deposits-faq"
+"https://www.au.bank.in/term-deposits-faq",
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.48
+"seconds": 1.55
 },
 {
 "id": "par-rate-mclr-1y-hi",
@@ -624,13 +574,13 @@
 "name": "अभी 1 साल का MCLR कितना है?",
 "lang": "hi",
 "expected": "11.90%",
-"got": "1 वर्ष का MCLR **11.90%** है।[1]",
+"got": "1 साल का MCLR 11.90% है, 7 दिसंबर 2026 से लागू। [1][2]",
 "pages": [
 "https://www.au.bank.in/interest-rates/mclr"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 7.98
+"seconds": 1.42
 },
 {
 "id": "par-rate-rd-sr-extra-hi",
@@ -638,45 +588,195 @@
 "name": "वरिष्ठ नागरिकों को रेकरिंग डिपॉज़िट पर कितना अतिरिक्त ब्याज मिलता है?",
 "lang": "hi",
 "expected": "0.50%",
-"got": "वरिष्ठ नागरिकों को रेकरिंग डिपॉज़िट पर **0.50%** अतिरिक्त ब्याज मिलता है।[1][2][3]",
+"got": "वरिष्ठ नागरिकों को रेकरिंग डिपॉज़िट पर नियमित दर से सालाना 0.50% अतिरिक्त ब्याज मिलता है। [1]\n\n[buttons] वीडियो कॉल पर RD शुरू करें · RD ब्याज दरें देखें",
 "pages": [
-"https://www.au.bank.in/interest-rates",
-"https://www.au.bank.in/term-deposits-faq",
-"https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
+"https://www.au.bank.in/term-deposits-faq"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.33
+"seconds": 1.63
 },
 {
 "id": "par-rate-sav-5l-hi",
 "group": "hi",
 "name": "5 लाख रुपये पर सेविंग्स अकाउंट में कितना ब्याज मिलता है?",
 "lang": "hi",
-"expected": "3.50%",
-"got": "₹5 लाख की बचत खाते की शेष राशि पर वार्षिक ब्याज दर **3.50%** है[1][2]",
+"expected": "13,000",
+"got": "**₹5,00,000** पर AU के इंक्रीमेंटल स्लैब से **~₹13,000/साल** (**~₹1,068/महीना**, **2.60%** प्रभावी) मिलेगा। [1][2][3][4][5]\n\nब्याज रोज़ गिना जाता है और हर महीने जमा होता है। [9]\n\n[calc result] {\"calculator\": \"savings_interest\", \"title\": \"Savings Account Interest (₹5,00,000)\", \"inputs\": {\"balance\": 500000.0, \"days_in_month\": 30, \"category\": \"regular\", \"methodology\": \"incremental\"}, \"rate_used\": {\"value\": 2.6, \"text\": \"2.60% p.a. effective\", \"tenure_band\": \"Daily balance, monthly credit\", \"compounding\": 12, \"source\": {\"n\": 1, \"url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates\", \"title\": \"Get High Savings Account Interest Rates In 2026\", \"section\": \"Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account\", \"quote\": \"Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)\", \"effective\": \"1 October 2026\", \"highlight_url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less\n\n[table] {\"columns\": [\"बैलेंस स्लैब\", \"दर (सालाना)\"], \"rows\": [[\"< ₹1L\", \"2.50%\"], [\"₹1L – < ₹3L\", \"2.50%\"], [\"₹3L – < ₹5L\", \"2.75%\"], [\"₹5L – < ₹10L\", \"3.50%\"], [\"₹10L – < ₹25 Cr\", \"6.50%\"], [\"₹25 Cr – < ₹100 Cr\", \"6.75%\"], [\"₹100 Cr – < ₹750 Cr\", \"7.00%*\"], [\"₹750 Cr+\", \"4.00%^\"]], \"caption\": \"₹100 करोड़ से कम पर इंक्रीमेंटल स्लैब · * और ^ अपवाद नीचे देखें\", \"source\": {\"n\": 1, \"title\": \"Get High Savings Account Interest Rates In 2026\", \"url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates\", \"effective\": \"1 Oct 2026\"}, \"notes\": [\"* ₹100 करोड़ से < ₹750 करोड़: ₹1 लाख से कम पर 2.50% सालाना, ₹1 लाख से < ₹750 करोड़ के पूरे बैलेंस पर फ्लैट 7.00% सालाना।\", \"^ ₹750 करोड़ और उससे ऊपर: ₹1 लाख से कम पर 2.50%, ₹1 लाख से < ₹750 करोड़ पर 7.00%, और ≥ ₹750 करोड़ पर 4.00% सालाना।\", \"'7% तक' केवल ₹100 करोड़ से < ₹750 करोड़ के बड़े बैलेंस पर लागू होता है — रिटेल बैलेंस को ऊपर दिए गए इंक्रीमेंटल स्लैब रेट मिलते हैं।\"]}\n\n[buttons] ऑनलाइन बचत खाता खोलें · AU बचत खातों की तुलना करें",
 "pages": [
-"https://www.au.bank.in/interest-rates/savings-account-interest-rates",
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf"
+"https://www.au.bank.in/interest-rates/savings-account-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.51
+"seconds": 0.12
+},
+{
+"id": "par-tbl-fd-reg-120m-hi",
+"group": "hi",
+"name": "10 साल के लिए एफडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "6.75%",
+"got": "10 साल (60 महीने से 120 महीने) के लिए AU की FD दर **6.75%** सालाना है (वरिष्ठ नागरिकों के लिए **7.25%**)। [1][2]\n\n[rate highlight] {\"label\": \"10 साल\", \"value\": \"6.75%\", \"unit\": \"p.a.\", \"tenure\": \"60 Months to 120 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 7.25%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"सालाना यील्ड 6.92%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 6.75, \"rate_text\": \"6.75%\", \"citation_n\": 1, \"quote\": \"Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%\", \"tenure\": \"60 Months to 120 Months\", \"months\": 120.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 Month\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.12
 },
 {
 "id": "par-tbl-fd-reg-18m-hi",
 "group": "hi",
 "name": "18 महीने के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
-"expected": "7.00%",
-"got": "18 महीने की अवधि के लिए सामान्य (नॉन‑सीनियर) फिक्स्ड डिपॉज़िट पर ब्याज दर **7.00% प्रति वर्ष** है[1][2]।",
+"expected": "7.25%",
+"got": "18 महीने (15 महीने 1 दिन से 18 महीने) के लिए AU की FD दर **7.25%** सालाना है (वरिष्ठ नागरिकों के लिए **7.75%**)। [1][2]\n\n[rate highlight] {\"label\": \"18 महीने\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 7.75%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"सालाना यील्ड 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"months\": 18.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
 "pages": [
-"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.95
+"seconds": 0.08
+},
+{
+"id": "par-tbl-fd-reg-36m-hi",
+"group": "hi",
+"name": "3 साल के लिए एफडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "7.25%",
+"got": "3 साल (30 महीने 1 दिन से 36 महीने) के लिए AU की FD दर **7.25%** सालाना है (वरिष्ठ नागरिकों के लिए **7.75%**)। [1][2]\n\n[rate highlight] {\"label\": \"3 साल\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"30 Months 1 Day to 36 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 7.75%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"सालाना यील्ड 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"30 Months 1 Day to 36 Months\", \"months\": 36.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.09
+},
+{
+"id": "par-tbl-fd-reg-6m-hi",
+"group": "hi",
+"name": "6 महीने के लिए एफडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "5.25%",
+"got": "6 महीने (3 महीने 1 दिन से 6 महीने) के लिए AU की FD दर **5.25%** सालाना है (वरिष्ठ नागरिकों के लिए **5.75%**)। [1][2] थोड़ी लंबी अवधि, 6 महीने 1 दिन से 12 महीने, पर **6.35%** सालाना मिलता है। [3]\n\n[rate highlight] {\"label\": \"6 महीने\", \"value\": \"5.25%\", \"unit\": \"p.a.\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 5.75%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"सालाना यील्ड 5.35%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 5.25, \"rate_text\": \"5.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25% | Annualized Yield: 5.35%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"months\": 6.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 4}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 5}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 M\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.48
+},
+{
+"id": "par-tbl-fd-sr-15m-hi",
+"group": "hi",
+"name": "15 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
+"lang": "hi",
+"expected": "7.75%",
+"got": "15 महीने (12 महीने 1 दिन से 15 महीने) के लिए वरिष्ठ नागरिकों की AU FD दर **7.75%** सालाना है (बाकी ग्राहकों के लिए 7.25%)। [1][2]\n\n[rate highlight] {\"label\": \"15 महीने\", \"value\": \"7.75%\", \"unit\": \"p.a.\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"other\": \"बाकी ग्राहकों के लिए 7.25%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.75, \"rate_text\": \"7.75%\", \"citation_n\": 1, \"quote\": \"Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"months\": 15.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.13
+},
+{
+"id": "par-tbl-fd-sr-30m-hi",
+"group": "hi",
+"name": "30 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
+"lang": "hi",
+"expected": "8.10%",
+"got": "30 महीने (24 महीने 1 दिन से 30 महीने) के लिए वरिष्ठ नागरिकों की AU FD दर **8.10%** सालाना है (बाकी ग्राहकों के लिए 7.60%)। [1][2]\n\n[rate highlight] {\"label\": \"30 महीने\", \"value\": \"8.10%\", \"unit\": \"p.a.\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"other\": \"बाकी ग्राहकों के लिए 7.60%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 8.1, \"rate_text\": \"8.10%\", \"citation_n\": 1, \"quote\": \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (Per annum): 8.10% | Annualized Yield: 8.35%\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"months\": 30.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"2\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.1
+},
+{
+"id": "par-tbl-fd-sr-60m-hi",
+"group": "hi",
+"name": "5 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
+"lang": "hi",
+"expected": "7.25%",
+"got": "5 साल (60 महीने से 120 महीने) के लिए वरिष्ठ नागरिकों की AU FD दर **7.25%** सालाना है (बाकी ग्राहकों के लिए 6.75%)। [1][2]\n\n[rate highlight] {\"label\": \"5 साल\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"60 Months to 120 Months\", \"other\": \"बाकी ग्राहकों के लिए 6.75%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 60 Months to 120 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"60 Months to 120 Months\", \"months\": 60.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 Months \n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.13
+},
+{
+"id": "par-tbl-rd-12m-hi",
+"group": "hi",
+"name": "1 साल के लिए आरडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "6.35%",
+"got": "1 साल (7 महीने से 12 महीने) के लिए AU की RD दर **6.35%** सालाना है (वरिष्ठ नागरिकों के लिए **6.85%**)। [1] थोड़ी लंबी अवधि, 13 महीने से 15 महीने, पर **7.25%** सालाना मिलता है। [2]\n\n[rate highlight] {\"label\": \"1 साल\", \"value\": \"6.35%\", \"unit\": \"p.a.\", \"tenure\": \"7 Months to 12 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 6.85%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 6.35, \"rate_text\": \"6.35%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 7 Months to 12 Months | ROI p.a.: 6.35% | Senior Citizen ROI p.a.*: 6.85%\", \"tenure\": \"7 Months to 12 Months\", \"months\": 12.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 2}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cite\n\n[buttons] वीडियो कॉल पर RD शुरू करें · RD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.07
+},
+{
+"id": "par-tbl-rd-24m-hi",
+"group": "hi",
+"name": "2 साल के लिए आरडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "7.25%",
+"got": "2 साल (19 महीने से 24 महीने) के लिए AU की RD दर **7.25%** सालाना है (वरिष्ठ नागरिकों के लिए **7.75%**)। [1] थोड़ी लंबी अवधि, 25 महीने से 30 महीने, पर **7.60%** सालाना मिलता है। [2]\n\n[rate highlight] {\"label\": \"2 साल\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"19 Months to 24 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 7.75%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 19 Months to 24 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\", \"tenure\": \"19 Months to 24 Months\", \"months\": 24.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 6}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 2}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"ci\n\n[buttons] वीडियो कॉल पर RD शुरू करें · RD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.08
+},
+{
+"id": "par-tbl-rd-45m-hi",
+"group": "hi",
+"name": "45 महीने के लिए आरडी की ब्याज दर क्या है?",
+"lang": "hi",
+"expected": "7.00%",
+"got": "45 महीने (37 महीने से 45 महीने) के लिए AU की RD दर **7.00%** सालाना है (वरिष्ठ नागरिकों के लिए **7.50%**)। [1]\n\n[rate highlight] {\"label\": \"45 महीने\", \"value\": \"7.00%\", \"unit\": \"p.a.\", \"tenure\": \"37 Months to 45 Months\", \"other\": \"वरिष्ठ नागरिकों के लिए 7.50%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.0, \"rate_text\": \"7.00%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 37 Months to 45 Months | ROI p.a.: 7.00% | Senior Citizen ROI p.a.*: 7.50%\", \"tenure\": \"37 Months to 45 Months\", \"months\": 45.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 6}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cit\n\n[buttons] वीडियो कॉल पर RD शुरू करें · RD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.07
+},
+{
+"id": "par-tbl-rd-sr-18m-hi",
+"group": "hi",
+"name": "18 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
+"lang": "hi",
+"expected": "7.75%",
+"got": "18 महीने (16 महीने से 18 महीने) के लिए वरिष्ठ नागरिकों की AU RD दर **7.75%** सालाना है (बाकी ग्राहकों के लिए 7.25%)। [1]\n\n[rate highlight] {\"label\": \"18 महीने\", \"value\": \"7.75%\", \"unit\": \"p.a.\", \"tenure\": \"16 Months to 18 months\", \"other\": \"बाकी ग्राहकों के लिए 7.25%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.75, \"rate_text\": \"7.75%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 16 Months to 18 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\", \"tenure\": \"16 Months to 18 months\", \"months\": 18.0, \"category\": \"senior\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 1}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cit\n\n[buttons] वीडियो कॉल पर RD शुरू करें · RD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.08
+},
+{
+"id": "par-tbl-rd-sr-6m-hi",
+"group": "hi",
+"name": "6 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
+"lang": "hi",
+"expected": "5.75%",
+"got": "6 महीने (4 महीने से 6 महीने) के लिए वरिष्ठ नागरिकों की AU RD दर **5.75%** सालाना है (बाकी ग्राहकों के लिए 5.25%)। [1] थोड़ी लंबी अवधि, 7 महीने से 12 महीने, पर **6.85%** सालाना मिलता है। [2]\n\n[rate highlight] {\"label\": \"6 महीने\", \"value\": \"5.75%\", \"unit\": \"p.a.\", \"tenure\": \"4 Months to 6 Months\", \"other\": \"बाकी ग्राहकों के लिए 5.25%\", \"effective\": \"16 Dec 2026 से लागू\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 5.75, \"rate_text\": \"5.75%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%\", \"tenure\": \"4 Months to 6 Months\", \"months\": 6.0, \"category\": \"senior\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 4}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cite\": 8\n\n[buttons] वीडियो कॉल पर RD शुरू करें · RD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.09
 },
 {
 "id": "par-doc-altura-waiver-hinglish",
@@ -684,28 +784,27 @@
 "name": "Altura credit card ki annual fee waive karane ke liye kitna spend karna padega?",
 "lang": "hinglish",
 "expected": "40,000",
-"got": "To get the annual fee waived on an Altura credit card, you need to spend **₹40,000** in a year. This spend is considered only on retail transactions.[1][2]",
+"got": "Altura Credit Card ki pehle saal ki ₹199 + GST annual fee waive karane ke liye card set up hone ke 90 din ke andar ₹10,000 retail spend karein. [1][2] Agle saalon mein, pichhle card anniversary year mein ₹40,000 retail spend par fee waive hoti hai. [3]\n\n[buttons] Online credit card ke liye apply karein · AU credit cards dekhein",
 "pages": [
-"https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf",
-"https://www.au.bank.in/pdf/xpress-loan/mitc(with-schedule-of-charges).pdf"
+"https://www.au.bank.in/personal-banking/credit-cards/altura-credit-card"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.56
+"seconds": 1.89
 },
 {
-"id": "par-doc-locker-small-a-hinglish",
+"id": "par-doc-cc-interest-hinglish",
 "group": "hinglish",
-"name": "category A branch mein small locker ka saalana kiraya kitna hai?",
+"name": "credit card ke revolving balance par har mahine kitna interest lagta hai?",
 "lang": "hinglish",
-"expected": "2000",
-"got": "Category A branch mein Small locker ka annual rent **₹2000** hai.[1]",
+"expected": "3.75%",
+"got": "Zenith+ par revolving balance ka interest 1.99% per month hai; AU CA/AU CS par 2.99% per month aur baaki AU retail credit cards par 3.75% per month lagta hai. [1]\n\n[buttons] Online credit card ke liye apply karein · AU credit cards dekhein",
 "pages": [
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf"
+"https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.32
+"seconds": 1.62
 },
 {
 "id": "par-doc-royale-dc-fee-hinglish",
@@ -713,16 +812,13 @@
 "name": "AU Royale debit card ki annual fee kitni hai?",
 "lang": "hinglish",
 "expected": "1399",
-"got": "AU Royale debit card ka annual fee **Rs.1399 + applicable taxes** hai[1][2]. Kuch specific Royale accounts jaise Royale Salary, Royale World aur Royale Business ke liye ye fee waive ki ja sakti hai[3][4].",
+"got": "AU Royale Debit Card ki annual fee ₹499 + tax hai agar card Royale Savings Program ke under hai; Royale account ke bina ₹1,399 + tax hai.[1][2] Royale Salary, Royale World, Royale Current aur Royale Employee Salary account programs mein card fee nahi hai. [1][2][3]\n\n[buttons] AU debit cards dekhein",
 "pages": [
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf",
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf",
-"https://www.au.bank.in/content-fragmnets/pdf/service-fees/au-casa-service-fee.pdf",
 "https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.35
+"seconds": 2.78
 },
 {
 "id": "par-el-kids-card-hinglish",
@@ -730,14 +826,13 @@
 "name": "kids account mein bachche ko kis age se debit card mil sakta hai?",
 "lang": "hinglish",
 "expected": "10",
-"got": "AU Minor Savings Account ke liye debit card sirf 10 saal ki umar ke baad hi milta hai[1][2]",
+"got": "10 saal ki umar se bachche ko AU Kids Savings Account ke saath VISA Gold Debit Card mil sakta hai. [1]",
 "pages": [
-"https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
-"https://www.au.bank.in/terms-and-conditions/terms-and-conditions-mitc-doc.pdf"
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 2.57
+"seconds": 2.38
 },
 {
 "id": "par-el-sr-age-hinglish",
@@ -745,14 +840,13 @@
 "name": "senior citizen savings account ke liye minimum age kitni hai?",
 "lang": "hinglish",
 "expected": "60",
-"got": "Senior citizen Savings Account ke liye aapko **60 years** ki umra honi chahiye.[1][2]",
+"got": "Senior Citizen Savings Account ke liye minimum age 60 saal hai. [1]\n\n[buttons] Online savings account kholein · Senior Citizen Savings Account dekhein",
 "pages": [
-"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
 "https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.49
+"seconds": 1.87
 },
 {
 "id": "par-lim-fd-min-hinglish",
@@ -760,15 +854,13 @@
 "name": "FD kholne ke liye minimum kitna amount chahiye?",
 "lang": "hinglish",
 "expected": "1,000",
-"got": "AU Small Finance Bank mein FD kholne ke liye minimum deposit amount **₹1,000** hai[1][2] aur kuch FD products ke liye **₹100** bhi chahiye[3].",
+"got": "FD kholne ke liye minimum ₹1,000 chahiye. [1]\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
 "pages": [
-"https://www.au.bank.in/term-deposits-faq",
-"https://www.au.bank.in/term-deposits-faq",
-"https://www.au.bank.in/personal-banking/term-deposits"
+"https://www.au.bank.in/term-deposits-faq"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.38
+"seconds": 1.83
 },
 {
 "id": "par-lim-gold-dc-hinglish",
@@ -776,13 +868,13 @@
 "name": "AU Gold debit card ki daily purchase limit kitni hai?",
 "lang": "hinglish",
 "expected": "₹75,000",
-"got": "AU Gold debit card ka daily purchase limit **₹75,000** tak hai.[1]",
+"got": "AU Gold Debit Card ki daily purchase limit ₹75,000 tak hai. [1]\n\n[buttons] AU debit cards dekhein",
 "pages": [
 "https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.22
+"seconds": 1.44
 },
 {
 "id": "par-lim-od-80-hinglish",
@@ -790,13 +882,13 @@
 "name": "apni FD ke against kitna borrow kar sakta hoon?",
 "lang": "hinglish",
 "expected": "80%",
-"got": "Aap apne FD ka **80 %** tak instant overdraft ke roop mein borrow kar sakte hain.[1]",
+"got": "AU ke Fixed Deposit Overdraft mein aap apni FD ka 80% tak borrow kar sakte hain; interest sirf li hui rakam par dena hota hai, aur FD par interest milta rehta hai. [1][2][3]\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
 "pages": [
 "https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.19
+"seconds": 3.77
 },
 {
 "id": "par-lim-ts-80c-hinglish",
@@ -804,15 +896,13 @@
 "name": "tax saver FD par kitna tax deduction claim kar sakte hain?",
 "lang": "hinglish",
 "expected": "1,50,000",
-"got": "Tax Saver FD ke liye aap Section 80C ke tahat **₹1,50,000** tak ka deduction claim kar sakte hain.[1][2][3]",
+"got": "Tax Saver FD mein ₹1,50,000 tak ka deduction Section 80C ke tehat claim kar sakte hain. [1]\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
 "pages": [
-"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
-"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
-"https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work"
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.27
+"seconds": 1.43
 },
 {
 "id": "par-rate-mclr-1y-hinglish",
@@ -820,13 +910,13 @@
 "name": "abhi 1 saal ka MCLR kitna hai?",
 "lang": "hinglish",
 "expected": "11.90%",
-"got": "1 Year ka MCLR **11.90%** hai.[1]",
+"got": "AU ka 1 saal ka MCLR 11.90% hai, jo 7 December 2026 se lagu hai. [1][2]",
 "pages": [
 "https://www.au.bank.in/interest-rates/mclr"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 0.98
+"seconds": 2.88
 },
 {
 "id": "par-rate-rd-sr-extra-hinglish",
@@ -834,29 +924,112 @@
 "name": "senior citizens ko RD par kitna extra interest milta hai?",
 "lang": "hinglish",
 "expected": "0.50%",
-"got": "Senior citizens ko Recurring Deposit par **0.50% extra interest** milta hai.[1][2][3]",
+"got": "Senior citizens ko AU RD par regular rate se 0.50% extra interest milta hai; yeh extra rate sirf domestic individual senior citizens ke liye hai [1][2].\n\n[buttons] Video call par RD shuru karein · RD interest rates dekhein",
 "pages": [
-"https://www.au.bank.in/interest-rates",
-"https://www.au.bank.in/term-deposits-faq",
-"https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits"
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
+"https://www.au.bank.in/term-deposits-faq"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.48
+"seconds": 1.83
 },
 {
 "id": "par-rate-sav-5l-hinglish",
 "group": "hinglish",
 "name": "5 lakh par savings account mein kitna interest milta hai?",
 "lang": "hinglish",
-"expected": "3.50%",
-"got": "Aapke ₹5 lakh ke balance par savings account ka interest rate **3.50% per annum** hai.[1]",
+"expected": "13,000",
+"got": "**₹5,00,000** par AU ke incremental slabs se **~₹13,000/year** (**~₹1,068/month**, **2.60%** effective) milega. [1][2][3][4][5]\n\nInterest roz calculate hota hai aur har mahine credit hota hai. [9]\n\n[calc result] {\"calculator\": \"savings_interest\", \"title\": \"Savings Account Interest (₹5,00,000)\", \"inputs\": {\"balance\": 500000.0, \"days_in_month\": 30, \"category\": \"regular\", \"methodology\": \"incremental\"}, \"rate_used\": {\"value\": 2.6, \"text\": \"2.60% p.a. effective\", \"tenure_band\": \"Daily balance, monthly credit\", \"compounding\": 12, \"source\": {\"n\": 1, \"url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates\", \"title\": \"Get High Savings Account Interest Rates In 2026\", \"section\": \"Savings Account Interest Rates › For Domestic / NRE / NRO Savings Account\", \"quote\": \"Balance Slab: Less than INR 1 Lakh | Rate of Interest applicable (per annum): 2.50% | Interest Calculation Methodology: Interest will be calculated on an incremental slab basis for balances of less than ₹100 Crores. The applicable interest rate will be applied to the balance falling within each slab. For e.g. : A/c Balance of ₹30 Crores Less than ₹3 Lakhs (2.50%),next ₹2 Lakhs (2.75%), next ₹5 Lakhs (3.50%), next ₹24.90 Crores (6.50%),next ₹5 Crores (6.75%)\", \"effective\": \"1 October 2026\", \"highlight_url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates#saarthi=a171ac917473c0d8757d%3A1:~:text=Less\n\n[table] {\"columns\": [\"Balance slab\", \"Rate (p.a.)\"], \"rows\": [[\"< ₹1L\", \"2.50%\"], [\"₹1L – < ₹3L\", \"2.50%\"], [\"₹3L – < ₹5L\", \"2.75%\"], [\"₹5L – < ₹10L\", \"3.50%\"], [\"₹10L – < ₹25 Cr\", \"6.50%\"], [\"₹25 Cr – < ₹100 Cr\", \"6.75%\"], [\"₹100 Cr – < ₹750 Cr\", \"7.00%*\"], [\"₹750 Cr+\", \"4.00%^\"]], \"caption\": \"₹100 Cr se kam par incremental slabs · * aur ^ exceptions neeche dekhein\", \"source\": {\"n\": 1, \"title\": \"Get High Savings Account Interest Rates In 2026\", \"url\": \"https://www.au.bank.in/interest-rates/savings-account-interest-rates\", \"effective\": \"1 Oct 2026\"}, \"notes\": [\"* ₹100 Cr se < ₹750 Cr: ₹1 lakh se kam par 2.50% p.a., aur ₹1 lakh se < ₹750 Cr ke poore balance par flat 7.00% p.a.\", \"^ ₹750 Cr aur usse upar: ₹1 lakh se kam par 2.50%, ₹1 lakh se < ₹750 Cr par 7.00%, aur ≥ ₹750 Cr par 4.00% p.a.\", \"'Up to 7%' sirf ₹100 Cr se < ₹750 Cr ke balance par lagu hota hai; isse kam balance par upar diye incremental slabs lagte hain.\"]}\n\n[buttons] Online savings account kholein · AU savings accounts compare karein",
 "pages": [
 "https://www.au.bank.in/interest-rates/savings-account-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.24
+"seconds": 0.11
+},
+{
+"id": "par-tbl-fd-reg-120m-hinglish",
+"group": "hinglish",
+"name": "10 saal ke liye FD ka interest rate kitna hai",
+"lang": "hinglish",
+"expected": "6.75%",
+"got": "10 saal (60 months to 120 months) ke liye AU ki FD rate **6.75%** p.a. hai (senior citizens ke liye **7.25%**). [1][2]\n\n[rate highlight] {\"label\": \"10 saal\", \"value\": \"6.75%\", \"unit\": \"p.a.\", \"tenure\": \"60 Months to 120 Months\", \"other\": \"senior citizens ke liye 7.25%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"Annualized yield 6.92%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 6.75, \"rate_text\": \"6.75%\", \"citation_n\": 1, \"quote\": \"Tenures: 60 Months to 120 Months | Interest Rates (per annum): 6.75% | Annualized Yield: 6.92%\", \"tenure\": \"60 Months to 120 Months\", \"months\": 120.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 Month\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.09
+},
+{
+"id": "par-tbl-fd-reg-18m-hinglish",
+"group": "hinglish",
+"name": "18 mahine ke liye FD ka interest rate kitna hai",
+"lang": "hinglish",
+"expected": "7.25%",
+"got": "18 mahine (15 months 1 day to 18 months) ke liye AU ki FD rate **7.25%** p.a. hai (senior citizens ke liye **7.75%**). [1][2]\n\n[rate highlight] {\"label\": \"18 mahine\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"other\": \"senior citizens ke liye 7.75%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"Annualized yield 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 15 Months 1 Day to 18 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"months\": 18.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.05
+},
+{
+"id": "par-tbl-fd-reg-36m-hinglish",
+"group": "hinglish",
+"name": "3 saal ke liye FD ka interest rate kitna hai",
+"lang": "hinglish",
+"expected": "7.25%",
+"got": "3 saal (30 months 1 day to 36 months) ke liye AU ki FD rate **7.25%** p.a. hai (senior citizens ke liye **7.75%**). [1][2]\n\n[rate highlight] {\"label\": \"3 saal\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"30 Months 1 Day to 36 Months\", \"other\": \"senior citizens ke liye 7.75%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"Annualized yield 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 30 Months 1 Day to 36 Months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"30 Months 1 Day to 36 Months\", \"months\": 36.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.08
+},
+{
+"id": "par-tbl-fd-reg-6m-hinglish",
+"group": "hinglish",
+"name": "6 mahine ke liye FD ka interest rate kitna hai",
+"lang": "hinglish",
+"expected": "5.25%",
+"got": "6 mahine (3 months 1 day to 6 months) ke liye AU ki FD rate **5.25%** p.a. hai (senior citizens ke liye **5.75%**). [1][2] Thodi lambi tenure, 6 months 1 day to 12 months, par **6.35%** p.a. milta hai. [3]\n\n[rate highlight] {\"label\": \"6 mahine\", \"value\": \"5.25%\", \"unit\": \"p.a.\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"other\": \"senior citizens ke liye 5.75%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"Annualized yield 5.35%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 5.25, \"rate_text\": \"5.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 3 Months 1 Day to 6 Months | Interest Rates (per annum): 5.25% | Annualized Yield: 5.35%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"months\": 6.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 4}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 5}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 M\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.06
+},
+{
+"id": "par-tbl-fd-sr-15m-hinglish",
+"group": "hinglish",
+"name": "15 mahine ke liye senior citizen FD rate kitna hai",
+"lang": "hinglish",
+"expected": "7.75%",
+"got": "15 mahine (12 months 1 day to 15 months) ke liye senior citizens ki AU FD rate **7.75%** p.a. hai (baaki customers ke liye 7.25%). [1][2]\n\n[rate highlight] {\"label\": \"15 mahine\", \"value\": \"7.75%\", \"unit\": \"p.a.\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"other\": \"baaki customers ke liye 7.25%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.75, \"rate_text\": \"7.75%\", \"citation_n\": 1, \"quote\": \"Tenures: 12 Months 1 Day to 15 Months | Interest Rates (Per annum): 7.75% | Annualized Yield: 7.98%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"months\": 15.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.09
+},
+{
+"id": "par-tbl-fd-sr-30m-hinglish",
+"group": "hinglish",
+"name": "30 mahine ke liye senior citizen FD rate kitna hai",
+"lang": "hinglish",
+"expected": "8.10%",
+"got": "30 mahine (24 months 1 day to 30 months) ke liye senior citizens ki AU FD rate **8.10%** p.a. hai (baaki customers ke liye 7.60%). [1][2]\n\n[rate highlight] {\"label\": \"30 mahine\", \"value\": \"8.10%\", \"unit\": \"p.a.\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"other\": \"baaki customers ke liye 7.60%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 8.1, \"rate_text\": \"8.10%\", \"citation_n\": 1, \"quote\": \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (Per annum): 8.10% | Annualized Yield: 8.35%\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"months\": 30.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"2\n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.12
 },
 {
 "id": "par-tbl-fd-sr-60m-hinglish",
@@ -864,13 +1037,13 @@
 "name": "5 saal ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "7.25%",
-"got": "Senior citizen Fixed Deposit ke liye 5 saal (60 mahine) ki tenure par per annum **7.25%** interest rate milta hai.[1]",
+"got": "5 saal (60 months to 120 months) ke liye senior citizens ki AU FD rate **7.25%** p.a. hai (baaki customers ke liye 6.75%). [1][2]\n\n[rate highlight] {\"label\": \"5 saal\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"60 Months to 120 Months\", \"other\": \"baaki customers ke liye 6.75%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 60 Months to 120 Months | Interest Rates (Per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"60 Months to 120 Months\", \"months\": 60.0, \"category\": \"senior\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 3}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 4}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 9}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"24 Months \n\n[buttons] Online FD kholein · Saari FD interest rates dekhein",
 "pages": [
 "https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 1.5
+"seconds": 0.13
 },
 {
 "id": "par-tbl-rd-12m-hinglish",
@@ -878,30 +1051,393 @@
 "name": "1 saal ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "6.35%",
-"got": "1 saal ke liye RD ka rate **6.35%** per annum hai.[1]",
+"got": "1 saal (7 months to 12 months) ke liye AU ki RD rate **6.35%** p.a. hai (senior citizens ke liye **6.85%**). [1] Thodi lambi tenure, 13 months to 15 months, par **7.25%** p.a. milta hai. [2]\n\n[rate highlight] {\"label\": \"1 saal\", \"value\": \"6.35%\", \"unit\": \"p.a.\", \"tenure\": \"7 Months to 12 Months\", \"other\": \"senior citizens ke liye 6.85%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 6.35, \"rate_text\": \"6.35%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 7 Months to 12 Months | ROI p.a.: 6.35% | Senior Citizen ROI p.a.*: 6.85%\", \"tenure\": \"7 Months to 12 Months\", \"months\": 12.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 2}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cite\n\n[buttons] Video call par RD shuru karein · RD interest rates dekhein",
 "pages": [
 "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 4.56
+"seconds": 0.09
+},
+{
+"id": "par-tbl-rd-24m-hinglish",
+"group": "hinglish",
+"name": "2 saal ke liye RD ka rate kitna hai",
+"lang": "hinglish",
+"expected": "7.25%",
+"got": "2 saal (19 months to 24 months) ke liye AU ki RD rate **7.25%** p.a. hai (senior citizens ke liye **7.75%**). [1] Thodi lambi tenure, 25 months to 30 months, par **7.60%** p.a. milta hai. [2]\n\n[rate highlight] {\"label\": \"2 saal\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"19 Months to 24 Months\", \"other\": \"senior citizens ke liye 7.75%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 19 Months to 24 Months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\", \"tenure\": \"19 Months to 24 Months\", \"months\": 24.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 6}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 2}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"ci\n\n[buttons] Video call par RD shuru karein · RD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.07
+},
+{
+"id": "par-tbl-rd-45m-hinglish",
+"group": "hinglish",
+"name": "45 mahine ke liye RD ka rate kitna hai",
+"lang": "hinglish",
+"expected": "7.00%",
+"got": "45 mahine (37 months to 45 months) ke liye AU ki RD rate **7.00%** p.a. hai (senior citizens ke liye **7.50%**). [1]\n\n[rate highlight] {\"label\": \"45 mahine\", \"value\": \"7.00%\", \"unit\": \"p.a.\", \"tenure\": \"37 Months to 45 Months\", \"other\": \"senior citizens ke liye 7.50%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.0, \"rate_text\": \"7.00%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 37 Months to 45 Months | ROI p.a.: 7.00% | Senior Citizen ROI p.a.*: 7.50%\", \"tenure\": \"37 Months to 45 Months\", \"months\": 45.0, \"category\": \"regular\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 6}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cit\n\n[buttons] Video call par RD shuru karein · RD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.07
 },
 {
 "id": "par-tbl-rd-sr-18m-hinglish",
 "group": "hinglish",
 "name": "18 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
-"expected": "7.50%",
-"got": "Senior citizen ke liye 18 mahine ke Recurring Deposit par ROI **7.50%** p.a. hai.[1]",
+"expected": "7.75%",
+"got": "18 mahine (16 months to 18 months) ke liye senior citizens ki AU RD rate **7.75%** p.a. hai (baaki customers ke liye 7.25%). [1]\n\n[rate highlight] {\"label\": \"18 mahine\", \"value\": \"7.75%\", \"unit\": \"p.a.\", \"tenure\": \"16 Months to 18 months\", \"other\": \"baaki customers ke liye 7.25%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 7.75, \"rate_text\": \"7.75%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 16 Months to 18 months | ROI p.a.: 7.25% | Senior Citizen ROI p.a.*: 7.75%\", \"tenure\": \"16 Months to 18 months\", \"months\": 18.0, \"category\": \"senior\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 1}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cit\n\n[buttons] Video call par RD shuru karein · RD interest rates dekhein",
 "pages": [
 "https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
 ],
 "where": "evals/parity.jsonl",
 "result": "right",
-"seconds": 3.56
+"seconds": 0.09
+},
+{
+"id": "par-tbl-rd-sr-6m-hinglish",
+"group": "hinglish",
+"name": "6 mahine ke liye senior citizen RD rate kitna hai",
+"lang": "hinglish",
+"expected": "5.75%",
+"got": "6 mahine (4 months to 6 months) ke liye senior citizens ki AU RD rate **5.75%** p.a. hai (baaki customers ke liye 5.25%). [1] Thodi lambi tenure, 7 months to 12 months, par **6.85%** p.a. milta hai. [2]\n\n[rate highlight] {\"label\": \"6 mahine\", \"value\": \"5.75%\", \"unit\": \"p.a.\", \"tenure\": \"4 Months to 6 Months\", \"other\": \"baaki customers ke liye 5.25%\", \"effective\": \"16 Dec 2026 se lagu\", \"yield\": \"\", \"cite\": 1}\n\n[rd calculator] {\"rate\": 5.75, \"rate_text\": \"5.75%\", \"citation_n\": 1, \"quote\": \"For Resident Individuals / NRO / NRE* / Corporate Recurring Deposits: 4 Months to 6 Months | ROI p.a.: 5.25% | Senior Citizen ROI p.a.*: 5.75%\", \"tenure\": \"4 Months to 6 Months\", \"months\": 6.0, \"category\": \"senior\", \"table\": [{\"lo\": 3.0, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"3 Months\", \"n\": 4, \"cite\": 3}, {\"lo\": 4.0, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"4 Months to 6 Months\", \"n\": 4, \"cite\": 1}, {\"lo\": 7.0, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"7 Months to 12 Months\", \"n\": 4, \"cite\": 2}, {\"lo\": 13.0, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"13 Months to 15 months\", \"n\": 4, \"cite\": 4}, {\"lo\": 16.0, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"16 Months to 18 months\", \"n\": 4, \"cite\": 5}, {\"lo\": 19.0, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"19 Months to 24 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 25.0, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"25 Months to 30 months\", \"n\": 4, \"cite\": 7}, {\"lo\": 31.0, \"hi\": 36.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"31 Months to 36 Months\", \"n\": 4, \"cite\": 8\n\n[buttons] Video call par RD shuru karein · RD interest rates dekhein",
+"pages": [
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/parity.jsonl",
+"result": "right",
+"seconds": 0.08
 }
 ],
 "history": [
+{
+"id": "20261229-202609",
+"suite": "languages",
+"started": "2026-12-29T20:26:09+00:00",
+"seconds": 22.0,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks wording)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0132,
+"total": 75,
+"counts": {
+"right": 74,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 98.7,
+"part": false,
+"error": "",
+"median_s": 0.15,
+"slowest_s": 6.29,
+"metrics": [
+{
+"name": "Correct answers",
+"value": "98.7%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Faithfulness",
+"value": "100.0%",
+"note": "answers where every figure is backed by a source"
+},
+{
+"name": "Citation accuracy",
+"value": "92.3%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Correct refusals",
+"value": "–",
+"note": "declines or hands over when it should"
+},
+{
+"name": "Speed",
+"value": "0.1 s",
+"note": "half are faster; 95 of 100 within 3.8 s, four at a time"
+}
+],
+"before": "20261229-200819",
+"broke": [
+"par-doc-locker-small-a-hinglish"
+],
+"fixed": [
+"par-lim-od-80-hi"
+]
+},
+{
+"id": "20261229-200819",
+"suite": "languages",
+"started": "2026-12-29T20:08:19+00:00",
+"seconds": 23.4,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks wording)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0141,
+"total": 75,
+"counts": {
+"right": 74,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 98.7,
+"part": false,
+"error": "",
+"median_s": 0.12,
+"slowest_s": 5.04,
+"metrics": [
+{
+"name": "Correct answers",
+"value": "98.7%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Faithfulness",
+"value": "100.0%",
+"note": "answers where every figure is backed by a source"
+},
+{
+"name": "Citation accuracy",
+"value": "88.8%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Correct refusals",
+"value": "–",
+"note": "declines or hands over when it should"
+},
+{
+"name": "Speed",
+"value": "0.1 s",
+"note": "half are faster; 95 of 100 within 4.0 s, four at a time"
+}
+],
+"before": "20261229-194502",
+"broke": [
+"par-lim-od-80-hi"
+],
+"fixed": []
+},
+{
+"id": "20261229-194502",
+"suite": "languages",
+"started": "2026-12-29T19:45:02+00:00",
+"seconds": 23.1,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks wording)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0117,
+"total": 75,
+"counts": {
+"right": 75,
+"partly": 0,
+"wrong": 0,
+"known": 0
+},
+"score": 100.0,
+"part": false,
+"error": "",
+"median_s": 0.1,
+"slowest_s": 6.64,
+"metrics": [
+{
+"name": "Correct answers",
+"value": "100.0%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Faithfulness",
+"value": "100.0%",
+"note": "answers where every figure is backed by a source"
+},
+{
+"name": "Citation accuracy",
+"value": "90.0%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Correct refusals",
+"value": "–",
+"note": "declines or hands over when it should"
+},
+{
+"name": "Speed",
+"value": "0.1 s",
+"note": "half are faster; 95 of 100 within 3.5 s, four at a time"
+}
+],
+"before": "20261229-191548",
+"broke": [],
+"fixed": [
+"par-tbl-rd-24m-en",
+"par-tbl-rd-24m-hinglish",
+"par-tbl-rd-24m-hi"
+]
+},
+{
+"id": "20261229-191548",
+"suite": "languages",
+"started": "2026-12-29T19:15:48+00:00",
+"seconds": 20.6,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks wording)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0124,
+"total": 75,
+"counts": {
+"right": 72,
+"partly": 0,
+"wrong": 3,
+"known": 0
+},
+"score": 96.0,
+"part": false,
+"error": "",
+"median_s": 0.12,
+"slowest_s": 6.03,
+"metrics": [
+{
+"name": "Correct answers",
+"value": "96.0%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Faithfulness",
+"value": "100.0%",
+"note": "answers where every figure is backed by a source"
+},
+{
+"name": "Citation accuracy",
+"value": "88.7%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Correct refusals",
+"value": "–",
+"note": "declines or hands over when it should"
+},
+{
+"name": "Speed",
+"value": "0.1 s",
+"note": "half are faster; 95 of 100 within 3.3 s, four at a time"
+}
+],
+"before": "20261229-183514",
+"broke": [],
+"fixed": [
+"par-doc-locker-small-a-hinglish",
+"par-rate-sav-5l-en",
+"par-rate-sav-5l-hi",
+"par-rate-sav-5l-hinglish",
+"par-lim-od-80-hi",
+"par-tbl-fd-reg-18m-en",
+"par-tbl-fd-reg-18m-hinglish",
+"par-tbl-fd-reg-18m-hi",
+"par-tbl-fd-reg-36m-en",
+"par-tbl-fd-reg-36m-hinglish",
+"par-tbl-fd-reg-36m-hi",
+"par-tbl-fd-sr-15m-en",
+"par-tbl-fd-sr-15m-hinglish",
+"par-tbl-fd-sr-15m-hi",
+"par-tbl-rd-sr-18m-en",
+"par-tbl-rd-sr-18m-hi",
+"par-tbl-rd-sr-18m-hinglish"
+]
+},
+{
+"id": "20261229-183514",
+"suite": "languages",
+"started": "2026-12-29T18:35:14+00:00",
+"seconds": 24.2,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks wording)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0127,
+"total": 75,
+"counts": {
+"right": 55,
+"partly": 0,
+"wrong": 20,
+"known": 0
+},
+"score": 73.3,
+"part": false,
+"error": "",
+"median_s": 0.84,
+"slowest_s": 6.93,
+"metrics": [
+{
+"name": "Correct answers",
+"value": "73.3%",
+"note": "every expected fact is in the answer"
+},
+{
+"name": "Faithfulness",
+"value": "96.0%",
+"note": "answers where every figure is backed by a source"
+},
+{
+"name": "Citation accuracy",
+"value": "86.3%",
+"note": "sources that are the expected page"
+},
+{
+"name": "Correct refusals",
+"value": "–",
+"note": "declines or hands over when it should"
+},
+{
+"name": "Speed",
+"value": "0.8 s",
+"note": "half are faster; 95 of 100 within 3.8 s, four at a time"
+}
+],
+"before": "20261214-213712",
+"broke": [
+"par-doc-locker-small-a-hinglish",
+"par-rate-sav-5l-en",
+"par-rate-sav-5l-hi",
+"par-rate-sav-5l-hinglish",
+"par-lim-od-80-hi",
+"par-tbl-fd-reg-18m-hi",
+"par-tbl-rd-sr-18m-hinglish"
+],
+"fixed": [
+"par-doc-cc-interest-hi",
+"par-doc-cc-interest-hinglish",
+"par-tbl-fd-reg-6m-hinglish",
+"par-tbl-fd-reg-6m-hi",
+"par-tbl-fd-reg-120m-en",
+"par-tbl-fd-reg-120m-hi",
+"par-tbl-fd-sr-30m-hi",
+"par-tbl-fd-sr-60m-hi",
+"par-tbl-rd-45m-hi"
+]
+},
 {
 "id": "20261214-213712",
 "suite": "languages",

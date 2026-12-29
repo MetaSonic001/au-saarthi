@@ -118,7 +118,7 @@ Sign-in: local key for development; in AWS, the bank's SSO (Cognito, MFA require
 and only members of the `saarthi-admin` group can use the admin API.
 
 ### 3.5 Quality: tests, benchmark and the judge
-- **1,761 backend tests + 508 widget tests** (30 December 2026), offline (fake LLM, hashing embedder), run in CI on every change. Another 20 use
+- **1,806 backend tests + 508 widget tests** (30 December 2026), offline (fake LLM, hashing embedder), run in CI on every change. Another 20 use
   the real search and privacy models.
 - **Benchmark**: 327 questions (183 English, 83 Hinglish, 61 Hindi) covering rates, limits, eligibility,
   products, processes, comparisons, follow-ups, typos, out-of-scope, secure-channel, attacks and credential
@@ -126,7 +126,8 @@ and only members of the `saarthi-admin` group can use the admin API.
   - Search only, 29 December: the right page was found for **271 of 277** questions (97.8%).
   - Full answers with `gpt-6-luna`, 29 December: **322 of 327** right, 3 partly right, 2 wrong, after a reading of every failure.
 - **387 everyday questions on a laptop and on the live site**, 30 December: 322 right, 48 partly and 17 wrong on the laptop; 265, 44 and
-  24 of the 333 asked on the live site. The causes are in [RESULTS.md](RESULTS.md).
+  24 of the 333 asked on the live site. The causes, what was fixed since and the newest
+  scores are in [RESULTS.md](RESULTS.md).
 - **LLM as judge (offline only)**: a different model family from the answer model scores answers for
   groundedness, right page and completeness. It runs nightly on a sample, and on demand from the admin panel.
   Low scores become fix suggestions. It never sits in the live answer path (no extra latency or cost per
@@ -182,7 +183,7 @@ cd widget; npm ci; npm run build; npm run build:extension  # widget, admin conso
 uv run saarthi crawl --no-fetch                              # re-process stored pages
 uv run saarthi eval --retrieval-only                         # benchmark, no LLM needed
 uv run saarthi judge --sample 20                             # judge recent answers (server must be stopped locally)
-uv run pytest -q                                             # 1,761 tests, offline
+uv run pytest -q                                             # 1,806 tests, offline
 ```
 Local = one process: SQLite, embedded Qdrant (on disk), in-memory cache, the OpenAI API for the LLM, CPU embeddings.
 Docker Compose runs the production-like stack (Postgres, Qdrant server, Valkey) on one machine.
@@ -284,7 +285,7 @@ short-cuts usually remove 20–40% of LLM calls. The nightly judge on 100 answer
 | Dimension | How it scales |
 | --- | --- |
 | Traffic | API tasks are stateless (sessions, cache and rate limits live in Valkey). Autoscaling adds tasks on CPU; ALB spreads load. Most of a request's time is spent waiting on the LLM, which is async, so one task holds many conversations at once. Raise `api_max_tasks` for peaks (salary day, rate changes). |
-| LLM rate limits | Concurrency cap per task, waits as long as the provider asks, one retry for a lost request, a limit of 3 calls and 20 seconds per question, circuit breaker → search-only mode instead of errors. Ask the provider for a quota that matches peak QPS. **Known fault (30 December):** when the quota runs out, the customer is told the answer could not be found. |
+| LLM rate limits | Concurrency cap per task, waits as long as the provider asks, one retry for a lost request, a limit of 3 calls and 20 seconds per question, circuit breaker → search-only mode instead of errors. Ask the provider for a quota that matches peak QPS. When the quota runs out, the customer is told that Saarthi is busy and to try again. |
 | Content size | AU's site (~thousands of pages) is ~50–100k passages: a few hundred MB of vectors, so one small Qdrant task is enough. At millions of passages, enable Qdrant scalar/binary quantisation or move to a Qdrant cluster; the code doesn't change. |
 | Crawl time | Incremental: unchanged pages cost one conditional request; only changed passages are re-embedded. A full rebuild of thousands of pages fits in the nightly window on one 4 vCPU task. |
 | Database | Small tables; Postgres handles it easily. Interaction logs are purged after 30 days. |
@@ -347,5 +348,4 @@ See [RESULTS.md](RESULTS.md) §5 for the current list. In short:
 - The OpenAI account's limit is reached with about six chats at once: real traffic and an LLM-backed load test need a higher one.
 - Crawling needs AU's CDN to allow-list the crawler; about 80 scanned PDFs still wait for OCR (Hindi OCR is fair).
 - One JavaScript-only page indexes empty; one poster-style PDF loses which variant a figure belongs to.
-- The Terraform defaults still name old models (`gpt-luna`, `gpt-luna-mini` in `infra/terraform/variables.tf`): set `gpt-6-luna` before applying.
 - The extension demo needs Chrome/Edge with Developer mode; it is not for customers.

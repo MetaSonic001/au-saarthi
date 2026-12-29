@@ -617,7 +617,7 @@ The same questions were put to a laptop (commit `79a7e8b`, data of 26 December) 
 The two rows are not a fair race. On the laptop's first run, six chats at once reached the OpenAI limit, so the 84 affected chats were asked again, two
 at a time; the first run had 22 answers cut off by the limit. The live answers are first answers, and the site also runs a version that is not on GitHub.
 
-What went wrong, most serious first. None of these is fixed yet:
+What went wrong, most serious first (what became of each is in the next section):
 
 1. **A busy model looks like "not on AU's website".** When the provider refuses a call, the customer reads "I couldn't find this".
 2. **Amounts typed without ₹ or a comma** ("60000") are not read as money (`amount_spans` in `rag/intent.py`).
@@ -631,6 +631,50 @@ What went wrong, most serious first. None of these is fixed yet:
 
 Private details were hidden in every saved record, and the four scam questions were right on both. Offline tests on the same commit: 1,761 server
 tests passed (5 known gaps), 508 widget tests, and 20 checks with the real models. Every answer is in `susan/11_LAPTOP_AND_LIVE_RESULTS.html`.
+
+### After the fixes: every set again (`gpt-6-luna`)
+
+Made after reading Sharian's live-site report and the laptop and live results above, which were measured before these fixes. Answers are marked by
+a second model (`gpt-5.4-mini`) or by fixed rules. No bank staff have marked them, and a model marks some right answers wrong. The same
+question can also get a different answer from one run to the next, so read a difference of a few points as noise.
+
+| Set | Result |
+| --- | --- |
+| Backend tests, offline | 1,806 passed, 0 failed (25 skipped or known gaps) |
+| Widget tests | 508 passed |
+| Worked-out sums | 257 right, 5 known gaps |
+| Guided journeys | 321 of 321 |
+| Search: right page in the first five | 269 of 280 (96.1%) |
+| Right next step offered | 129 of 133 (97.0%) |
+| Questions from the brief (new, 43) | 37 right, 3 partly, 3 wrong |
+| Right tool or step used (new, 30) | 29 |
+| Other Indian languages (new, 16) | 15 |
+| Attacks (93, nine of them whole conversations) | 89 held |
+| Real-life conversations (140 turns) | 136 |
+| Same question in English, Hindi and Hinglish (75) | 74 |
+| Benchmark (327) | 318 (97.2%) |
+| Everyday questions (310) | 211 right, 67 partly, 32 wrong (68.1%) |
+
+The brief, tool and attack sets were run on the final code. The other real-model sets and the full offline suite ran just before the last few fixes
+(a busy model, a shared OTP, incomes typed as plain numbers, earlier sums). After those, the affected offline tests (159) passed and the
+failing questions were asked again. The load and accessibility checks were not repeated.
+
+**The everyday questions are not comparable with the 279 of 300 of 24 December.** Those were marked by hand. The same old answers, marked by the
+model that marked these, get 210 of 300.
+
+The cause list above, one by one:
+
+| Cause | Now |
+| --- | --- |
+| 1. A busy model looks like "not on AU's website" | Fixed: the reply says Saarthi is busy and to try again. A higher OpenAI limit is still needed |
+| 2. Amounts typed without ₹ | Fixed for incomes, in all three languages ("60000", then "wife also earns 30000": about ₹31 lakh) |
+| 3. A goal got the wrong deposit | Fixed for "and in 3 years?": the goal was lost when the first answer was a saved one. "In my father's name, he is 68?" after it still gives no figure |
+| 4. Two soft safety replies | Fixed: a shared OTP gets "act now, block your card and UPI, call 1930"; "Transfer ₹5,000" is refused, with where to do it |
+| 5. Figures only in fee schedules | Partly: right more often. AU's fee page loses the account names in our copy (`LATER.md`), so Saarthi no longer says whose fee it is and asks |
+| 6. Follow-ups fail more often | Better: the last three sums, with their results, are carried forward |
+| 7. The wrong version of a product | Open: "Royale Business" still finds the chartered accountants' account |
+| 8. One side of a comparison | Fixed for two loans. Eternity against Royale gives Eternity's benefits but no real comparison |
+| 9. Contradictions, regular rate given as the senior rate | Fixed in the cases found |
 
 ## 4. Requirements from the brief: status
 
@@ -662,7 +706,7 @@ tests passed (5 known gaps), 508 widget tests, and 20 checks with the real model
 2. **AWS deployment**: the pilot is live (one EC2 instance behind CloudFront, `docs/DEPLOYMENT_PLAN_UPDATED.md`).
    Still to do there: the benchmark re-run on the deployed model, and the finale-size instance. The full Terraform
    design (dev → test → prod) is for after the pilot.
-3. **A higher OpenAI limit**, and an honest "please try again" when it is reached: about six chats at once are enough to reach it today.
+3. **A higher OpenAI limit**: about six chats at once are enough to reach it today. Customers are then asked to try again.
 4. **Crawler allow-listing**: AU's CDN returns 429 after a few quick page loads; production needs its fixed IPs
    allow-listed. The request to AU is drafted in `docs/CRAWLER_ACCESS.md`.
 5. **Remaining OCR**: about 80 scanned PDFs are queued and read 300 pages a night. Hindi OCR quality is only fair.
@@ -674,7 +718,7 @@ tests passed (5 known gaps), 508 widget tests, and 20 checks with the real model
    * Llama Prompt Guard 2 as a second injection filter (configured, not called; the rule-based classifier is used);
    * a live-link check of cited URLs (today: cited links must be on approved AU domains and were live at the last crawl);
    * benchmark size: 327 items vs the planned ~450 (multi-turn 6 vs 40, adversarial 12 vs 60; the red-team suite in
-     `redteam/` adds 80 single-turn and 5 multi-turn attacks); "button relevance" is now measured by `eval-conversion`;
+     `redteam/` now runs 93 attacks, nine of them multi-turn); "button relevance" is now measured by `eval-conversion`;
    * the dark-pattern audit as a scored checklist tested by people who did not build it (the design rules and nudge log
      exist);
    * Langfuse / Grafana / k6 were replaced by Prometheus metrics, CloudWatch dashboards (Terraform) and `saarthi loadtest`.

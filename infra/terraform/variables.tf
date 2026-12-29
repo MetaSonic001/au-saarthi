@@ -52,11 +52,11 @@ variable "llm_provider" {
 }
 variable "llm_model_answer" {
   type    = string
-  default = "gpt-luna"
+  default = "gpt-6-luna"
 }
 variable "llm_model_fast" {
   type    = string
-  default = "gpt-luna-mini"
+  default = "gpt-6-luna"
 }
 variable "api_cpu" {
   type    = number
@@ -115,7 +115,7 @@ variable "admin_callback_urls" {
 variable "llm_model_judge" {
   description = "Offline judge model: a different family from the answer model"
   type        = string
-  default     = "gpt-luna-mini"
+  default     = "gpt-5.4-mini"
 }
 variable "judge_sample" {
   type    = number

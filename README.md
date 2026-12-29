@@ -129,6 +129,7 @@ A release asset must be under 2 GB, so bigger archives are split into `.001`, `.
 Tests: `cd backend; uv run pytest -q` (offline) · `cd widget; npm test`.
 Latest run (30 December 2026, `gpt-6-luna`): the same 387 questions on a laptop (322 right, 48 partly, 17 wrong) and on the live
 site (265, 44, 24 of 333 asked). Every answer: `susan/11_LAPTOP_AND_LIVE_RESULTS.html`.
+What was fixed after that run, and the newest scores: `docs/RESULTS.md`.
 Test 1 results (older build): 327-question benchmark routing 0.945, hit@5 0.957, answer-decision F1 0.966;
 broad rate questions 10/10. Details: [docs/RESULTS.md](docs/RESULTS.md).
 Accessibility: `uv run python ../scripts/a11y_audit.py` with the API running (axe-core WCAG 2.2 AA + keyboard checks).

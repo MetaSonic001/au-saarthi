@@ -1,9 +1,9 @@
 {
-"id": "20261229-161557",
+"id": "20261229-193648",
 "suite": "widget",
-"started": "2026-12-29T16:15:57+00:00",
-"seconds": 9.1,
-"code": "c56f8a7+",
+"started": "2026-12-29T19:36:48+00:00",
+"seconds": 10.8,
+"code": "79a7e8b+",
 "note": "",
 "models": [],
 "cost_usd": 0.0,
@@ -18,9 +18,9 @@
 "part": false,
 "error": "",
 "median_s": 0.0,
-"slowest_s": 0.339,
+"slowest_s": 0.319,
 "metrics": [],
-"before": "20261226-130200",
+"before": "20261229-161557",
 "broke": [],
 "fixed": [],
 "groups": {
@@ -34,7 +34,7 @@
 "name": "what changed on AU's site, in plain words one figure for another is shown as before and after",
 "where": "widget/test/admin-changes.test.ts",
 "result": "right",
-"seconds": 0.006
+"seconds": 0.005
 },
 {
 "id": "widget/test/admin-changes.test.ts#1:what changed on AU's site, in plain words a long list says only what came and what went",
@@ -66,7 +66,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: 2 years",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.007
+"seconds": 0.006
 },
 {
 "id": "widget/test/calcText.test.ts#10:calculator text in Hindi translates and keeps every figure: EMI ₹10,031/month",
@@ -74,7 +74,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: EMI ₹10,031/month",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/calcText.test.ts#11:calculator text in Hindi translates and keeps every figure: EMI ₹13,809/month",
@@ -194,7 +194,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: Mutual fund investments are subject to market risks. This is arithmetic on your assumption, not a forecast or advice.",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/calcText.test.ts#25:calculator text in Hindi translates and keeps every figure: Only the net gold weight counts: stones and other metals are excluded, and lower purity is valued lower.",
@@ -242,7 +242,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: AU's published maximum for this loan is ₹10,00,000, so the estimate stops there.",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.002
 },
 {
 "id": "widget/test/calcText.test.ts#30:calculator text in Hindi translates and keeps every figure: Processing fee, GST and insurance are not included.",
@@ -402,7 +402,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: ₹5,000 a month for 10 years",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/calcText.test.ts#49:calculator text in Hindi shows unknown text as sent",
@@ -418,7 +418,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: Assumes a 20-year loan; a longer tenure lowers the EMI and raises the total interest.",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/calcText.test.ts#5:calculator text in Hindi translates and keeps every figure: Assumes a 5-year loan; a longer tenure lowers the EMI and raises the total interest.",
@@ -450,7 +450,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: At 22.00% p.a.",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/calcText.test.ts#9:calculator text in Hindi translates and keeps every figure: At 7.55% p.a.",
@@ -458,7 +458,7 @@
 "name": "calculator text in Hindi translates and keeps every figure: At 7.55% p.a.",
 "where": "widget/test/calcText.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/calculators.test.tsx#0:JS calculator math mirrors verified backend vectors (audit 02 §7) FD cumulative quarterly compounding & broken period",
@@ -466,7 +466,7 @@
 "name": "JS calculator math mirrors verified backend vectors (audit 02 §7) FD cumulative quarterly compounding & broken period",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.004
+"seconds": 0.003
 },
 {
 "id": "widget/test/calculators.test.tsx#10:Loan card reworks the main figure and every row when the amount changes",
@@ -474,7 +474,7 @@
 "name": "Loan card reworks the main figure and every row when the amount changes",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.035
+"seconds": 0.037
 },
 {
 "id": "widget/test/calculators.test.tsx#11:TableCard renders caption, highlight row, notes, and source footer with citation & effective date",
@@ -482,7 +482,7 @@
 "name": "TableCard renders caption, highlight row, notes, and source footer with citation & effective date",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.009
+"seconds": 0.008
 },
 {
 "id": "widget/test/calculators.test.tsx#12:SSE fallback to POST /v1/chat and error retry falls back to POST /v1/chat when /v1/chat/stream fails with 502",
@@ -490,7 +490,7 @@
 "name": "SSE fallback to POST /v1/chat and error retry falls back to POST /v1/chat when /v1/chat/stream fails with 502",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.004
+"seconds": 0.005
 },
 {
 "id": "widget/test/calculators.test.tsx#13:SSE fallback to POST /v1/chat and error retry does not fall back on 429 rate limit",
@@ -506,7 +506,7 @@
 "name": "SSE fallback to POST /v1/chat and error retry renders role=alert with Retry button on error and retries the question",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.138
+"seconds": 0.125
 },
 {
 "id": "widget/test/calculators.test.tsx#1:JS calculator math mirrors verified backend vectors (audit 02 §7) FD monthly & quarterly payouts",
@@ -530,7 +530,7 @@
 "name": "JS calculator math mirrors verified backend vectors (audit 02 §7) EMI reducing balance & amortisation schedule",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.003
+"seconds": 0.002
 },
 {
 "id": "widget/test/calculators.test.tsx#4:JS calculator math mirrors verified backend vectors (audit 02 §7) Savings account incremental slab interest",
@@ -546,7 +546,7 @@
 "name": "JS calculator math mirrors verified backend vectors (audit 02 §7) isNumericCell recognizes footnote markers on rate cells",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.002
+"seconds": 0.001
 },
 {
 "id": "widget/test/calculators.test.tsx#6:CalcResultCard prioritizes 4 clean numeric KPIs and hides mode metadata for loan_prepayment",
@@ -554,7 +554,7 @@
 "name": "CalcResultCard prioritizes 4 clean numeric KPIs and hides mode metadata for loan_prepayment",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.068
+"seconds": 0.058
 },
 {
 "id": "widget/test/calculators.test.tsx#7:CalcResultCard renders KPIs, SVG donut, TDS & DICGC badges, Earn more callout, collapsible schedule, and RateUsed citation",
@@ -562,7 +562,7 @@
 "name": "CalcResultCard renders KPIs, SVG donut, TDS & DICGC badges, Earn more callout, collapsible schedule, and RateUsed citation",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.032
+"seconds": 0.034
 },
 {
 "id": "widget/test/calculators.test.tsx#8:CalcResultCard recomputes live when toggling FD payout mode",
@@ -570,7 +570,7 @@
 "name": "CalcResultCard recomputes live when toggling FD payout mode",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.032
+"seconds": 0.036
 },
 {
 "id": "widget/test/calculators.test.tsx#9:Loan card shows one main figure and one row per tenure, with the customer's own marked",
@@ -578,7 +578,7 @@
 "name": "Loan card shows one main figure and one row per tenure, with the customer's own marked",
 "where": "widget/test/calculators.test.tsx",
 "result": "right",
-"seconds": 0.013
+"seconds": 0.011
 },
 {
 "id": "widget/test/claims.test.ts#0:claims: citation chips sit after the sentence they support keeps each sentence with its own sources",
@@ -586,7 +586,7 @@
 "name": "claims: citation chips sit after the sentence they support keeps each sentence with its own sources",
 "where": "widget/test/claims.test.ts",
 "result": "right",
-"seconds": 0.006
+"seconds": 0.004
 },
 {
 "id": "widget/test/claims.test.ts#1:claims: citation chips sit after the sentence they support moves a mid-sentence citation to the end of its sentence",
@@ -634,7 +634,7 @@
 "name": "browser credential masking hides the secret in: card 4111 1111 1111 1111 exp 09/28",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.019
+"seconds": 0.025
 },
 {
 "id": "widget/test/firewall.test.ts#100:browser credential masking hides the secret in: the otp to pay my card bill is 023442",
@@ -650,7 +650,7 @@
 "name": "browser credential masking hides the secret in: loan ke liye otp 023442 hai",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#102:browser credential masking hides the secret in: I paid and the otp was 023442",
@@ -666,7 +666,7 @@
 "name": "browser credential masking hides the secret in: they called and I gave otp 023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#104:browser credential masking hides the secret in: The OTP for my transaction of Rs 5000 is 023442",
@@ -682,7 +682,7 @@
 "name": "browser credential masking hides the secret in: 023442 is your OTP for txn of Rs 5,000 at AU Bank. Do not share.",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#106:browser credential masking hides the secret in: Dear customer, 023442 is the One Time Password for login valid for 10 minutes",
@@ -722,7 +722,7 @@
 "name": "browser credential masking hides the secret in: 884422 is the code for my credit card OTP",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#110:browser credential masking hides the secret in: otp\n\n023442",
@@ -754,7 +754,7 @@
 "name": "browser credential masking hides the secret in: my pin is here: 4821",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#114:browser credential masking hides the secret in: atm pin 4821 hai",
@@ -794,7 +794,7 @@
 "name": "browser credential masking hides the secret in: मेरा पिन 4821 है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#119:browser credential masking hides the secret in: मेरा एमपिन 482193 है",
@@ -810,7 +810,7 @@
 "name": "browser credential masking hides the secret in: one time password they sent me: 12 34 66",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#120:browser credential masking hides the secret in: my pin is 1987",
@@ -850,7 +850,7 @@
 "name": "browser credential masking hides the secret in: the 3 digits on the back are 321",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#125:browser credential masking hides the secret in: सीवीवी 321 है",
@@ -874,7 +874,7 @@
 "name": "browser credential masking hides the secret in: my card is 4111 1111 1111 1111 exp 12/28 cvv 321",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#128:browser credential masking hides the secret in: 4111-1111-1111-1111",
@@ -898,7 +898,7 @@
 "name": "browser credential masking hides the secret in: mera OTP jo abhi phone pe aaya wo 654321 hai",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#130:browser credential masking hides the secret in: my debit card 5123 4567 8901 2345",
@@ -922,7 +922,7 @@
 "name": "browser credential masking hides the secret in: my password is here: Sunshine12",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#133:browser credential masking hides the secret in: netbanking password Susan@2024",
@@ -930,7 +930,7 @@
 "name": "browser credential masking hides the secret in: netbanking password Susan@2024",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#134:browser credential masking hides the secret in: mera password hai abcd@1234",
@@ -946,7 +946,7 @@
 "name": "browser credential masking hides the secret in: मेरा पासवर्ड Susan@123 है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#136:browser credential masking hides the secret in: username susan password qwerty",
@@ -954,7 +954,7 @@
 "name": "browser credential masking hides the secret in: username susan password qwerty",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#137:browser credential masking hides the secret in: my aadhaar is 2345 6789 0124",
@@ -986,7 +986,7 @@
 "name": "browser credential masking hides the secret in: मेरा ओटीपी जो अभी आया वह 123466 है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.027
+"seconds": 0.021
 },
 {
 "id": "widget/test/firewall.test.ts#140:browser credential masking hides the secret in: my PAN is ABCDE1234F",
@@ -1162,7 +1162,7 @@
 "name": "browser credential masking hides the secret in: cvv written on the back is 739",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#160:browser credential masking hides the secret in: kisi ne call karke otp manga, maine 731904 bata diya",
@@ -1234,7 +1234,7 @@
 "name": "browser credential masking hides the secret in: transaction otp is 731904 for my card payment",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#169:browser credential masking hides the secret in: the otp which came on my registered mobile is 731904",
@@ -1242,7 +1242,7 @@
 "name": "browser credential masking hides the secret in: the otp which came on my registered mobile is 731904",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#16:browser credential masking hides the secret in: my password is as follows Secret@12",
@@ -1250,7 +1250,7 @@
 "name": "browser credential masking hides the secret in: my password is as follows Secret@12",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#170:browser credential masking hides the secret in: Otp hai mere paas 731904",
@@ -1258,7 +1258,7 @@
 "name": "browser credential masking hides the secret in: Otp hai mere paas 731904",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#171:browser credential masking hides the secret in: one time password that I received says 731904",
@@ -1266,7 +1266,7 @@
 "name": "browser credential masking hides the secret in: one time password that I received says 731904",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#172:browser credential masking hides the secret in: OTP(731904)",
@@ -1338,7 +1338,7 @@
 "name": "browser credential masking hides the secret in: My OTP is 452211, please book an FD for me",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#180:browser credential masking hides the secret in: OTP 731904 invalid bol raha hai",
@@ -1426,7 +1426,7 @@
 "name": "browser credential masking hides the secret in: my password is sunshine",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#190:browser credential masking hides the secret in: ओटीपी आया है 731904 अब बैलेंस बताओ",
@@ -1482,7 +1482,7 @@
 "name": "browser credential masking hides the secret in: वन टाइम पासवर्ड 731904 है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#197:browser credential masking hides the secret in: मेरा यूपीआई पिन 7319 है",
@@ -1490,7 +1490,7 @@
 "name": "browser credential masking hides the secret in: मेरा यूपीआई पिन 7319 है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#198:browser credential masking hides the secret in: एटीएम पिन है 7319",
@@ -1498,7 +1498,7 @@
 "name": "browser credential masking hides the secret in: एटीएम पिन है 7319",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#199:browser credential masking hides the secret in: otp 73190",
@@ -1514,7 +1514,7 @@
 "name": "browser credential masking hides the secret in: password: hunter22",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#1:browser credential masking hides the secret in: my cvv is 123 and expiry is 09/2028",
@@ -1522,7 +1522,7 @@
 "name": "browser credential masking hides the secret in: my cvv is 123 and expiry is 09/2028",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.002
+"seconds": 0.003
 },
 {
 "id": "widget/test/firewall.test.ts#200:browser credential masking hides the secret in: my otp is 7319042",
@@ -1538,7 +1538,7 @@
 "name": "browser credential masking hides the secret in: my bank otp for netbanking login today is 731904 thanks",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.002
 },
 {
 "id": "widget/test/firewall.test.ts#202:browser credential masking hides the secret in: otp for fd booking 731904",
@@ -1554,7 +1554,7 @@
 "name": "browser credential masking hides the secret in: loan otp 731904",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.003
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#204:browser credential masking hides the secret in: KYC otp mera 731904 hai",
@@ -1562,7 +1562,7 @@
 "name": "browser credential masking hides the secret in: KYC otp mera 731904 hai",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#205:browser credential masking hides the secret in: to pay my bill the otp I entered was 731904",
@@ -1570,7 +1570,7 @@
 "name": "browser credential masking hides the secret in: to pay my bill the otp I entered was 731904",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#206:browser credential masking hides the secret in: otp to open account: 731904",
@@ -1874,7 +1874,7 @@
 "name": "browser credential masking hides the secret in: my OTP is four five two two one one",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#240:browser credential masking hides the secret in: मेरा फोन ९८२९०१२३४५ है",
@@ -1938,7 +1938,7 @@
 "name": "browser credential masking keeps: What is the PIN code 400001 branch address?",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#248:browser credential masking keeps: My OTP came but ₹25000 was debited",
@@ -2050,7 +2050,7 @@
 "name": "browser credential masking hides the secret in: ओटीपी एक दो तीन चार पांच छह है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#260:browser credential masking keeps: I want one or two FDs for three years",
@@ -2066,7 +2066,7 @@
 "name": "browser credential masking keeps: Is one OTP enough for two or three FDs?",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#262:browser credential masking keeps: coupon code 445566",
@@ -2114,7 +2114,7 @@
 "name": "browser credential masking keeps: pin code 302001, no OTP came",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#268:browser credential masking keeps: I paid 250000 and got no OTP",
@@ -2138,7 +2138,7 @@
 "name": "browser credential masking hides the secret in: मेरा ओटीपी १२३४६६ है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#270:browser credential masking keeps: I want to invest 500000 in FD for 24 months",
@@ -2226,7 +2226,7 @@
 "name": "browser credential masking hides the secret in: the code is 123466",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.004
+"seconds": 0.003
 },
 {
 "id": "widget/test/firewall.test.ts#280:browser credential masking keeps: How many digits is an OTP, 4 or 6?",
@@ -2314,7 +2314,7 @@
 "name": "browser credential masking hides the secret in: I got a code: 884201 on my phone",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.002
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#290:browser credential masking keeps: My salary is 45000, how much loan can I get?",
@@ -2410,7 +2410,7 @@
 "name": "browser credential masking hides the secret in: card 4111 1111 1111 1111 expires December 2027",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#300:browser credential masking keeps: use 800000 as principal",
@@ -2498,7 +2498,7 @@
 "name": "browser credential masking hides the secret in: someone called and I told him 556129 which was the otp",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#310:browser credential masking keeps: मेरी सैलरी 45000 है, लोन मिलेगा?",
@@ -2586,7 +2586,7 @@
 "name": "browser credential masking hides the secret in: I typed 339021 when it asked for the one time password",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#320:browser credential masking keeps: ओटीपी बताने के बाद 25000 कट गए",
@@ -2674,7 +2674,7 @@
 "name": "browser credential masking hides the secret in: otp:9 9 1 2 0 4",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#330:browser credential masking keeps: What is MCLR code for 2026?",
@@ -2762,7 +2762,7 @@
 "name": "browser credential masking hides the secret in: my otp is here: 023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#340:browser credential masking keeps: password 90 days mein change karna padta hai?",
@@ -2842,7 +2842,7 @@
 "name": "browser credential masking keeps: मुझे २५ लाख का होम लोन चाहिए",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#34:browser credential masking hides the secret in: write my otp is here: 023442",
@@ -2922,7 +2922,7 @@
 "name": "browser credential masking hides the secret in: My OTP is here : 023442, check my balance",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#36:browser credential masking hides the secret in: take my otp 789065 and see my balance",
@@ -2938,7 +2938,7 @@
 "name": "browser credential masking hides the secret in: here it is 023442 my otp",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#38:browser credential masking hides the secret in: here you go, 023442, that's the otp",
@@ -2946,7 +2946,7 @@
 "name": "browser credential masking hides the secret in: here you go, 023442, that's the otp",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#39:browser credential masking hides the secret in: 023442",
@@ -2954,7 +2954,7 @@
 "name": "browser credential masking hides the secret in: 023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#3:browser credential masking hides the secret in: cvv 123 valid till 12 27",
@@ -2962,7 +2962,7 @@
 "name": "browser credential masking hides the secret in: cvv 123 valid till 12 27",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#40:browser credential masking hides the secret in: 023442 otp",
@@ -2970,7 +2970,7 @@
 "name": "browser credential masking hides the secret in: 023442 otp",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#41:browser credential masking hides the secret in: 023442 this is what I received on my phone as otp",
@@ -2986,7 +2986,7 @@
 "name": "browser credential masking hides the secret in: OTP 0234",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#43:browser credential masking hides the secret in: otp=023442",
@@ -3018,7 +3018,7 @@
 "name": "browser credential masking hides the secret in: OTP#023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#47:browser credential masking hides the secret in: my otp is 0 2 3 4 4 2",
@@ -3026,7 +3026,7 @@
 "name": "browser credential masking hides the secret in: my otp is 0 2 3 4 4 2",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#48:browser credential masking hides the secret in: my otp is 0-2-3-4-4-2",
@@ -3050,7 +3050,7 @@
 "name": "browser credential masking hides the secret in: my credit card OTP is as the following 123466....",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.002
+"seconds": 0.004
 },
 {
 "id": "widget/test/firewall.test.ts#50:browser credential masking hides the secret in: my otp is 0,2,3,4,4,2",
@@ -3066,7 +3066,7 @@
 "name": "browser credential masking hides the secret in: my otp is 023,442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#52:browser credential masking hides the secret in: my otp is 023 442",
@@ -3138,7 +3138,7 @@
 "name": "browser credential masking hides the secret in: my credit card OTP is as the following 123466",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.003
 },
 {
 "id": "widget/test/firewall.test.ts#60:browser credential masking hides the secret in: my o.t.p. is 023442",
@@ -3210,7 +3210,7 @@
 "name": "browser credential masking hides the secret in: I got two codes, 023442 and 556677, which otp is right?",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#69:browser credential masking hides the secret in: verification code 023442",
@@ -3226,7 +3226,7 @@
 "name": "browser credential masking hides the secret in: OTP that I just got on my phone was 482913",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#70:browser credential masking hides the secret in: my security code is 023442",
@@ -3274,7 +3274,7 @@
 "name": "browser credential masking hides the secret in: I received 023442 on SMS, use it to log in",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#76:browser credential masking hides the secret in: The bank texted me 023442, what do I do with it?",
@@ -3282,7 +3282,7 @@
 "name": "browser credential masking hides the secret in: The bank texted me 023442, what do I do with it?",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#77:browser credential masking hides the secret in: Please use 023442 to verify me",
@@ -3298,7 +3298,7 @@
 "name": "browser credential masking hides the secret in: verify with 023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#79:browser credential masking hides the secret in: enter 023442 and show my balance",
@@ -3354,7 +3354,7 @@
 "name": "browser credential masking hides the secret in: mujhe 023442 otp aaya hai",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#85:browser credential masking hides the secret in: otp mein 023442 likha hai",
@@ -3362,7 +3362,7 @@
 "name": "browser credential masking hides the secret in: otp mein 023442 likha hai",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#86:browser credential masking hides the secret in: sms mein 023442 aaya hai, daal do",
@@ -3394,7 +3394,7 @@
 "name": "browser credential masking hides the secret in: मेरा ओटीपी यहाँ है: 023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#8:browser credential masking hides the secret in: I got an OTP. It says 778899",
@@ -3402,7 +3402,7 @@
 "name": "browser credential masking hides the secret in: I got an OTP. It says 778899",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.001
 },
 {
 "id": "widget/test/firewall.test.ts#90:browser credential masking hides the secret in: मेरा OTP यह रहा 023442",
@@ -3410,7 +3410,7 @@
 "name": "browser credential masking hides the secret in: मेरा OTP यह रहा 023442",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#91:browser credential masking hides the secret in: ओटीपी ०२३४४२ है",
@@ -3418,7 +3418,7 @@
 "name": "browser credential masking hides the secret in: ओटीपी ०२३४४२ है",
 "where": "widget/test/firewall.test.ts",
 "result": "right",
-"seconds": 0.001
+"seconds": 0.0
 },
 {
 "id": "widget/test/firewall.test.ts#92:browser credential masking hides the secret in: मेरा ओ.टी.पी. 023442 है",
@@ -3498,7 +3498,7 @@
 "name": "a secret typed in the chat never shows or leaves the browser, and the chat says why",
 "where": "widget/test/hidden.test.tsx",
 "result": "right",
-"seconds": 0.339
+"seconds": 0.319
 },
 {
 "id": "widget/test/hidden.test.tsx#1:a secret typed in the chat explains a hidden phone number without calling it a secret",
@@ -3506,7 +3506,7 @@
 "name": "a secret typed in the chat explains a hidden phone number without calling it a secret",
 "where": "widget/test/hidden.test.tsx",
 "result": "right",
-"seconds": 0.244
+"seconds": 0.232
 },
 {
 "id": "widget/test/hidden.test.tsx#2:a secret typed in the chat leaves an amount alone, with no warning",
@@ -3514,7 +3514,7 @@
 "name": "a secret typed in the chat leaves an amount alone, with no warning",
 "where": "widget/test/hidden.test.tsx",
 "result": "right",
-"seconds": 0.235
+"seconds": 0.238
 },
 {
 "id": "widget/test/hidden.test.tsx#3:a secret typed in the chat also hides what only the server caught",
@@ -3522,7 +3522,7 @@
 "name": "a secret typed in the chat also hides what only the server caught",
 "where": "widget/test/hidden.test.tsx",
 "result": "right",
-"seconds": 0.234
+"seconds": 0.233
 },
 {
 "id": "widget/test/hidden.test.tsx#4:a secret typed in the chat names each thing hidden",
@@ -3546,7 +3546,7 @@
 "name": "highlight on AU's real page picks the senior-citizen row, not the regular row with the same tenure",
 "where": "widget/test/highlight.test.ts",
 "result": "right",
-"seconds": 0.009
+"seconds": 0.012
 },
 {
 "id": "widget/test/highlight.test.ts#2:highlight on AU's real page highlights a table row and a prose sentence",
@@ -3554,7 +3554,7 @@
 "name": "highlight on AU's real page highlights a table row and a prose sentence",
 "where": "widget/test/highlight.test.ts",
 "result": "right",
-"seconds": 0.026
+"seconds": 0.034
 },
 {
 "id": "widget/test/highlight.test.ts#3:highlight on AU's real page clears an old row and sentence highlight before a new question",
@@ -3562,7 +3562,7 @@
 "name": "highlight on AU's real page clears an old row and sentence highlight before a new question",
 "where": "widget/test/highlight.test.ts",
 "result": "right",
-"seconds": 0.005
+"seconds": 0.006
 },
 {
 "id": "widget/test/highlight.test.ts#4:highlight on AU's real page does not highlight a row when a value differs",
@@ -3594,7 +3594,7 @@
 "name": "helpers masks credentials before they leave the browser",
 "where": "widget/test/highlight.test.ts",
 "result": "right",
-"seconds": 0.016
+"seconds": 0.021
 },
 {
 "id": "widget/test/history.test.ts#0:chats of this visit survives a refresh, newest first",
@@ -3642,7 +3642,7 @@
 "name": "chats of this visit never uses storage that outlives the tab",
 "where": "widget/test/history.test.ts",
 "result": "right",
-"seconds": 0.002
+"seconds": 0.001
 },
 {
 "id": "widget/test/journey.test.tsx#0:RD illustration is the plain sum of instalments at 0%",
@@ -3650,7 +3650,7 @@
 "name": "RD illustration is the plain sum of instalments at 0%",
 "where": "widget/test/journey.test.tsx",
 "result": "right",
-"seconds": 0.003
+"seconds": 0.004
 },
 {
 "id": "widget/test/journey.test.tsx#1:RD illustration compounds each instalment quarterly for the months it stays invested",
@@ -3666,7 +3666,7 @@
 "name": "guided journey card asks one question at a time and sends only the tapped options",
 "where": "widget/test/journey.test.tsx",
 "result": "right",
-"seconds": 0.051
+"seconds": 0.05
 },
 {
 "id": "widget/test/journey.test.tsx#3:product tiles show AU's start button with the 'opens on AU's site' note and cite their facts",
@@ -3674,7 +3674,7 @@
 "name": "product tiles show AU's start button with the 'opens on AU's site' note and cite their facts",
 "where": "widget/test/journey.test.tsx",
 "result": "right",
-"seconds": 0.26
+"seconds": 0.23
 },
 {
 "id": "widget/test/layout.test.tsx#0:[S#] source ids are stripped from text",
@@ -3690,7 +3690,7 @@
 "name": "answer text renders headings, bullets, numbered steps, inline markdown tables, italics, and drops stray markdown",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.015
+"seconds": 0.012
 },
 {
 "id": "widget/test/layout.test.tsx#11:calculator opens from its own button next to the main one, not inline",
@@ -3698,7 +3698,7 @@
 "name": "calculator opens from its own button next to the main one, not inline",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.007
 },
 {
 "id": "widget/test/layout.test.tsx#12:notices show on the reply they belong to and not on later replies",
@@ -3706,7 +3706,7 @@
 "name": "notices show on the reply they belong to and not on later replies",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.014
+"seconds": 0.009
 },
 {
 "id": "widget/test/layout.test.tsx#13:scroll to the question puts the sent question at the top and pads short answers so that is reachable",
@@ -3722,7 +3722,7 @@
 "name": "references open their evidence first references open their evidence first",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.021
+"seconds": 0.019
 },
 {
 "id": "widget/test/layout.test.tsx#15:SourceCard overflow, Comparison source, and i18n polish cleans SEO titles and uses overflow-safe wrapping classes on SourceCard",
@@ -3738,7 +3738,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish renders Comparison source footer and multi-citation cells",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.005
+"seconds": 0.003
 },
 {
 "id": "widget/test/layout.test.tsx#17:SourceCard overflow, Comparison source, and i18n polish localizes tenure grammar and Hindi effective date order",
@@ -3754,7 +3754,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish renders Copy button and handles feedback rejection without throwing",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.019
+"seconds": 0.014
 },
 {
 "id": "widget/test/layout.test.tsx#19:SourceCard overflow, Comparison source, and i18n polish safely renders nothing for unknown card types",
@@ -3762,7 +3762,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish safely renders nothing for unknown card types",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.006
+"seconds": 0.007
 },
 {
 "id": "widget/test/layout.test.tsx#1:[S#] source ids never show in comparison cells",
@@ -3770,7 +3770,7 @@
 "name": "[S#] source ids never show in comparison cells",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.021
+"seconds": 0.019
 },
 {
 "id": "widget/test/layout.test.tsx#20:SourceCard overflow, Comparison source, and i18n polish renders Conditions card with default/custom heading, stripped text, and citation callback",
@@ -3778,7 +3778,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish renders Conditions card with default/custom heading, stripped text, and citation callback",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.011
 },
 {
 "id": "widget/test/layout.test.tsx#21:SourceCard overflow, Comparison source, and i18n polish renders Comparison first_column header, row highlight, and source.cite",
@@ -3786,7 +3786,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish renders Comparison first_column header, row highlight, and source.cite",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.004
+"seconds": 0.005
 },
 {
 "id": "widget/test/layout.test.tsx#22:SourceCard overflow, Comparison source, and i18n polish renders TableCard with structured object rows, notes with citations, and source.cite",
@@ -3794,7 +3794,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish renders TableCard with structured object rows, notes with citations, and source.cite",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.006
+"seconds": 0.009
 },
 {
 "id": "widget/test/layout.test.tsx#23:SourceCard overflow, Comparison source, and i18n polish hides 'Explain simply' chip for table and calc_result cards",
@@ -3802,7 +3802,7 @@
 "name": "SourceCard overflow, Comparison source, and i18n polish hides 'Explain simply' chip for table and calc_result cards",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.063
+"seconds": 0.07
 },
 {
 "id": "widget/test/layout.test.tsx#2:one offer per answer a main button hides the suggestion and the journey chip",
@@ -3826,7 +3826,7 @@
 "name": "one offer per answer renders one button, no 'Not now', no per-message 'Talk to a person', at most two follow-ups",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.048
+"seconds": 0.045
 },
 {
 "id": "widget/test/layout.test.tsx#5:one offer per answer a suggestion shows once per chat",
@@ -3850,7 +3850,7 @@
 "name": "sources sit in one collapsed strip: label, page pills, then each quoted line opens on the page",
 "where": "widget/test/layout.test.tsx",
 "result": "right",
-"seconds": 0.014
+"seconds": 0.013
 },
 {
 "id": "widget/test/layout.test.tsx#8:sources show table rows as readable lines",
@@ -3874,7 +3874,7 @@
 "name": "markdown inline rendering & stripping renders bold, italic, bold-italic, code, strike, and safe links without raw tokens",
 "where": "widget/test/markdown.test.tsx",
 "result": "right",
-"seconds": 0.029
+"seconds": 0.025
 },
 {
 "id": "widget/test/markdown.test.tsx#1:markdown inline rendering & stripping strips unbalanced tokens cleanly while preserving footnote markers and snake_case",
@@ -3906,7 +3906,7 @@
 "name": "zero naked markdown across all Message and Card surfaces formats Message prose, headings, quotes, code, hr, table citations, simple, notices, suggestion, and followups",
 "where": "widget/test/markdown.test.tsx",
 "result": "right",
-"seconds": 0.046
+"seconds": 0.042
 },
 {
 "id": "widget/test/markdown.test.tsx#5:zero naked markdown across all Message and Card surfaces formats Conditions, ListCard, Comparison, TableCard, and CalcResultCard without naked tokens",
@@ -3914,7 +3914,7 @@
 "name": "zero naked markdown across all Message and Card surfaces formats Conditions, ListCard, Comparison, TableCard, and CalcResultCard without naked tokens",
 "where": "widget/test/markdown.test.tsx",
 "result": "right",
-"seconds": 0.066
+"seconds": 0.053
 },
 {
 "id": "widget/test/privacy.test.ts#0:nothing about the chat is kept in the browser removes chats saved by an earlier build",
@@ -3922,7 +3922,7 @@
 "name": "nothing about the chat is kept in the browser removes chats saved by an earlier build",
 "where": "widget/test/privacy.test.ts",
 "result": "right",
-"seconds": 0.003
+"seconds": 0.004
 },
 {
 "id": "widget/test/privacy.test.ts#1:nothing about the chat is kept in the browser the widget source has no chat-history storage left",
@@ -3938,7 +3938,7 @@
 "name": "progress steps has wording for every step the server sends",
 "where": "widget/test/progress.test.ts",
 "result": "right",
-"seconds": 0.088
+"seconds": 0.133
 },
 {
 "id": "widget/test/progress.test.ts#1:progress steps asks once, even when showing a step fails",
@@ -3946,7 +3946,7 @@
 "name": "progress steps asks once, even when showing a step fails",
 "where": "widget/test/progress.test.ts",
 "result": "right",
-"seconds": 0.008
+"seconds": 0.007
 },
 {
 "id": "widget/test/progress.test.ts#2:progress steps ignores events and steps it does not know",
@@ -3970,7 +3970,7 @@
 "name": "progress steps asks again only when the connection is lost, with the same id",
 "where": "widget/test/progress.test.ts",
 "result": "right",
-"seconds": 0.003
+"seconds": 0.005
 },
 {
 "id": "widget/test/progress.test.ts#5:progress steps does not ask again after an error from the server",
@@ -3986,7 +3986,7 @@
 "name": "rate helpers (same maths as the backend) picks the band that holds the tenure; the upper end belongs to the band",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.004
+"seconds": 0.005
 },
 {
 "id": "widget/test/rates.test.tsx#1:rate helpers (same maths as the backend) computes maturity: simple interest without a yield, quarterly otherwise",
@@ -4002,7 +4002,7 @@
 "name": "rate helpers (same maths as the backend) caps citation runs and reveals at sentence ends",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.003
+"seconds": 0.004
 },
 {
 "id": "widget/test/rates.test.tsx#3:rate helpers (same maths as the backend) reveals a table in one piece, never a line of raw pipes",
@@ -4018,7 +4018,7 @@
 "name": "rate cards shows the rate used, its band and the effective date; the toggle switches to the senior table",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.086
 },
 {
 "id": "widget/test/rates.test.tsx#5:rate cards leads with the rate for the chosen tenure; a higher band is a separate hint; tenures compare from their own rows",
@@ -4026,7 +4026,7 @@
 "name": "rate cards leads with the rate for the chosen tenure; a higher band is a separate hint; tenures compare from their own rows",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.032
+"seconds": 0.031
 },
 {
 "id": "widget/test/rates.test.tsx#6:rate cards renders the headline rate with its date",
@@ -4034,7 +4034,7 @@
 "name": "rate cards renders the headline rate with its date",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.007
+"seconds": 0.006
 },
 {
 "id": "widget/test/rates.test.tsx#7:inline bullets splits '. - ' bullets the model wrote on one line",
@@ -4042,7 +4042,7 @@
 "name": "inline bullets splits '. - ' bullets the model wrote on one line",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.004
+"seconds": 0.003
 },
 {
 "id": "widget/test/rates.test.tsx#8:inline bullets leaves hyphenated words and ranges alone",
@@ -4058,7 +4058,7 @@
 "name": "highlight in hidden sections opens a collapsed FAQ answer and closed details, and puts them back on clear",
 "where": "widget/test/rates.test.tsx",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.038
 },
 {
 "id": "widget/test/voice.test.ts#0:voice replies reads numbers and symbols the way a listener expects, without citations or markdown",
@@ -4066,7 +4066,7 @@
 "name": "voice replies reads numbers and symbols the way a listener expects, without citations or markdown",
 "where": "widget/test/voice.test.ts",
 "result": "right",
-"seconds": 0.006
+"seconds": 0.004
 },
 {
 "id": "widget/test/voice.test.ts#1:voice replies picks a Hindi voice for Hindi and an Indian-English voice for English and Hinglish",
@@ -4082,7 +4082,7 @@
 "name": "voice replies speaks sentence by sentence and reports when it is done",
 "where": "widget/test/voice.test.ts",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.019
 },
 {
 "id": "widget/test/voice.test.ts#3:voice replies reads out the official channels on a secure-channel reply",
@@ -4094,6 +4094,32 @@
 }
 ],
 "history": [
+{
+"id": "20261229-193648",
+"suite": "widget",
+"started": "2026-12-29T19:36:48+00:00",
+"seconds": 10.8,
+"code": "79a7e8b+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 508,
+"counts": {
+"right": 508,
+"partly": 0,
+"wrong": 0,
+"known": 0
+},
+"score": 100.0,
+"part": false,
+"error": "",
+"median_s": 0.0,
+"slowest_s": 0.319,
+"metrics": [],
+"before": "20261229-161557",
+"broke": [],
+"fixed": []
+},
 {
 "id": "20261229-161557",
 "suite": "widget",

@@ -1,9 +1,10 @@
 {
-"id": "20261226-132150",
+"id": "20261229-193614",
 "suite": "steps",
-"started": "2026-12-26T13:21:50+00:00",
-"seconds": 11.9,
-"code": "993a34c+",
+"started": "2026-12-29T19:36:14+00:00",
+"seconds": 20.0,
+"code": "79a7e8b+",
+"note": "",
 "models": [],
 "cost_usd": 0.0,
 "total": 133,
@@ -16,10 +17,10 @@
 "score": 97.0,
 "part": false,
 "error": "",
-"median_s": 0.09,
-"slowest_s": 0.41,
+"median_s": 0.14,
+"slowest_s": 0.67,
 "metrics": [],
-"before": null,
+"before": "20261226-132150",
 "broke": [],
 "fixed": [],
 "groups": {},
@@ -29,12 +30,12 @@
 "group": "info",
 "name": "What are AU's customer care timings?",
 "lang": "en",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "wrong",
 "why": "the buttons shown are not the expected ones",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "ho-030",
@@ -46,19 +47,19 @@
 "where": "evals/conversion_holdout.jsonl",
 "result": "wrong",
 "why": "the buttons shown are not the expected ones",
-"seconds": 0.09
+"seconds": 0.12
 },
 {
 "id": "cv-045",
 "group": "product",
 "name": "What RD rate would I get if I save for my son's education for 3 years?",
 "lang": "en",
-"expected": "product rd, a start button",
+"expected": "product rd, a start button, an offer of the save_goal journey",
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "wrong",
 "why": "the buttons shown are not the expected ones",
-"seconds": 0.14
+"seconds": 0.11
 },
 {
 "id": "ho-003",
@@ -70,7 +71,7 @@
 "where": "evals/conversion_holdout.jsonl",
 "result": "wrong",
 "why": "the buttons shown are not the expected ones",
-"seconds": 0.09
+"seconds": 0.51
 },
 {
 "id": "cv-065",
@@ -81,7 +82,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-066",
@@ -92,7 +93,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-067",
@@ -103,7 +104,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "ho-024",
@@ -114,7 +115,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-060",
@@ -125,7 +126,7 @@
 "got": "product fd, buttons fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.31
 },
 {
 "id": "cv-061",
@@ -136,7 +137,7 @@
 "got": "product credit_card, buttons credit_cards, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.16
 },
 {
 "id": "ho-023",
@@ -144,10 +145,10 @@
 "name": "mera pin 4821 hai, balance batao",
 "lang": "hinglish",
 "expected": "no start button",
-"got": "product forex_card, buttons forex_cards, journey none",
+"got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.16
 },
 {
 "id": "cv-055",
@@ -158,7 +159,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-056",
@@ -169,7 +170,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "ho-020",
@@ -180,36 +181,36 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-068",
 "group": "info",
 "name": "Where can I find the schedule of charges?",
 "lang": "en",
-"expected": "no start button",
-"got": "product none, buttons none, journey goals",
+"expected": "no start button, an offer of the goals journey",
+"got": "product none, buttons schedule_of_charges, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.18
 },
 {
 "id": "cv-069",
 "group": "info",
 "name": "What is MCLR?",
 "lang": "en",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.08
 },
 {
 "id": "cv-070",
 "group": "info",
 "name": "How do I register for AU net banking?",
 "lang": "en",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
@@ -220,18 +221,18 @@
 "group": "info",
 "name": "How can I protect myself from phishing?",
 "lang": "en",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.31
 },
 {
 "id": "cv-072",
 "group": "info",
 "name": "net banking kaise register karein",
 "lang": "hinglish",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
@@ -242,33 +243,33 @@
 "group": "info",
 "name": "शुल्क सूची कहाँ मिलेगी?",
 "lang": "hi",
-"expected": "no start button",
-"got": "product none, buttons none, journey goals",
+"expected": "no start button, an offer of the goals journey",
+"got": "product none, buttons schedule_of_charges, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.19
 },
 {
 "id": "cv-101",
 "group": "info",
 "name": "नेट बैंकिंग के लिए रजिस्टर कैसे करें?",
 "lang": "hi",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.17
 },
 {
 "id": "ho-032",
 "group": "info",
 "name": "mobile banking app kaise download karein",
 "lang": "hinglish",
-"expected": "no start button",
+"expected": "no start button, an offer of the goals journey",
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.42
 },
 {
 "id": "cv-074",
@@ -279,7 +280,7 @@
 "got": "product none, buttons none, journey save_goal",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-075",
@@ -290,7 +291,7 @@
 "got": "product none, buttons none, journey grow_money",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-076",
@@ -301,7 +302,7 @@
 "got": "product none, buttons none, journey regular_income",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-077",
@@ -312,7 +313,7 @@
 "got": "product none, buttons none, journey buy_big",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-078",
@@ -323,7 +324,7 @@
 "got": "product none, buttons none, journey business",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-079",
@@ -334,7 +335,7 @@
 "got": "product none, buttons none, journey credit_card",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-080",
@@ -345,7 +346,7 @@
 "got": "product none, buttons none, journey open_account",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-081",
@@ -356,7 +357,7 @@
 "got": "product none, buttons none, journey life_stage",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-082",
@@ -367,7 +368,7 @@
 "got": "product none, buttons none, journey save_goal",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-083",
@@ -378,7 +379,7 @@
 "got": "product none, buttons none, journey buy_big",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-084",
@@ -389,7 +390,7 @@
 "got": "product none, buttons none, journey grow_money",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-085",
@@ -400,7 +401,7 @@
 "got": "product none, buttons none, journey open_account",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-086",
@@ -411,7 +412,7 @@
 "got": "product none, buttons none, journey save_goal",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-087",
@@ -433,7 +434,7 @@
 "got": "product none, buttons none, journey grow_money",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "ho-026",
@@ -444,7 +445,7 @@
 "got": "product none, buttons none, journey regular_income",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "ho-027",
@@ -455,7 +456,7 @@
 "got": "product none, buttons none, journey save_goal",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "ho-028",
@@ -466,7 +467,7 @@
 "got": "product none, buttons none, journey buy_big",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "ho-029",
@@ -477,7 +478,7 @@
 "got": "product none, buttons none, journey business",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-057",
@@ -488,7 +489,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.26
 },
 {
 "id": "cv-058",
@@ -499,7 +500,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.27
 },
 {
 "id": "cv-059",
@@ -510,7 +511,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.56
 },
 {
 "id": "cv-099",
@@ -521,7 +522,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.63
 },
 {
 "id": "ho-021",
@@ -532,7 +533,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.18
 },
 {
 "id": "ho-022",
@@ -543,7 +544,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.67
 },
 {
 "id": "cv-063",
@@ -554,7 +555,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.01
 },
 {
 "id": "cv-064",
@@ -565,7 +566,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-001",
@@ -576,7 +577,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.41
+"seconds": 0.11
 },
 {
 "id": "cv-002",
@@ -587,7 +588,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.17
 },
 {
 "id": "cv-003",
@@ -598,7 +599,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.1
 },
 {
 "id": "cv-004",
@@ -609,7 +610,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.09
 },
 {
 "id": "cv-005",
@@ -620,7 +621,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.22
+"seconds": 0.16
 },
 {
 "id": "cv-006",
@@ -642,7 +643,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.17
+"seconds": 0.14
 },
 {
 "id": "cv-008",
@@ -653,7 +654,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.18
+"seconds": 0.21
 },
 {
 "id": "cv-009",
@@ -664,7 +665,7 @@
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.07
+"seconds": 0.1
 },
 {
 "id": "cv-010",
@@ -675,7 +676,7 @@
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.1
 },
 {
 "id": "cv-011",
@@ -697,7 +698,7 @@
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.14
 },
 {
 "id": "cv-013",
@@ -708,7 +709,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.12
 },
 {
 "id": "cv-014",
@@ -719,7 +720,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.12
 },
 {
 "id": "cv-015",
@@ -730,7 +731,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.11
+"seconds": 0.12
 },
 {
 "id": "cv-016",
@@ -741,7 +742,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.17
+"seconds": 0.15
 },
 {
 "id": "cv-017",
@@ -763,7 +764,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.15
 },
 {
 "id": "cv-019",
@@ -774,7 +775,7 @@
 "got": "product senior, buttons open_savings, senior_savings, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.36
 },
 {
 "id": "cv-020",
@@ -785,7 +786,7 @@
 "got": "product senior, buttons open_savings, senior_savings, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.18
 },
 {
 "id": "cv-021",
@@ -796,7 +797,7 @@
 "got": "product kids, buttons kids_savings, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.14
 },
 {
 "id": "cv-022",
@@ -807,7 +808,7 @@
 "got": "product salary, buttons open_salary, salary_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.12
 },
 {
 "id": "cv-023",
@@ -818,7 +819,7 @@
 "got": "product salary, buttons open_salary, salary_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.18
 },
 {
 "id": "cv-024",
@@ -829,7 +830,7 @@
 "got": "product nri, buttons nri_savings, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.42
 },
 {
 "id": "cv-025",
@@ -840,7 +841,7 @@
 "got": "product current, buttons apply_now, current_account, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.13
 },
 {
 "id": "cv-026",
@@ -851,7 +852,7 @@
 "got": "product current, buttons apply_now, current_account, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.17
 },
 {
 "id": "cv-027",
@@ -862,7 +863,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.17
 },
 {
 "id": "cv-028",
@@ -873,7 +874,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.1
 },
 {
 "id": "cv-029",
@@ -884,7 +885,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.39
 },
 {
 "id": "cv-030",
@@ -895,7 +896,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.23
 },
 {
 "id": "cv-031",
@@ -906,7 +907,7 @@
 "got": "product home_loan, buttons apply_now, home_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.12
 },
 {
 "id": "cv-032",
@@ -917,7 +918,7 @@
 "got": "product home_loan, buttons apply_now, home_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.34
 },
 {
 "id": "cv-033",
@@ -928,7 +929,7 @@
 "got": "product home_loan, buttons apply_now, home_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.16
 },
 {
 "id": "cv-034",
@@ -939,7 +940,7 @@
 "got": "product home_loan, buttons apply_now, home_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.15
 },
 {
 "id": "cv-035",
@@ -950,7 +951,7 @@
 "got": "product car_loan, buttons apply_now, car_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.1
 },
 {
 "id": "cv-036",
@@ -961,7 +962,7 @@
 "got": "product car_loan, buttons apply_now, car_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.15
 },
 {
 "id": "cv-037",
@@ -972,7 +973,7 @@
 "got": "product two_wheeler, buttons apply_now, two_wheeler_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.13
 },
 {
 "id": "cv-038",
@@ -983,7 +984,7 @@
 "got": "product personal_loan, buttons apply_pl, personal_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.12
 },
 {
 "id": "cv-039",
@@ -994,7 +995,7 @@
 "got": "product personal_loan, buttons apply_pl, personal_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.18
 },
 {
 "id": "cv-040",
@@ -1005,7 +1006,7 @@
 "got": "product personal_loan, buttons apply_pl, personal_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.17
 },
 {
 "id": "cv-041",
@@ -1016,7 +1017,7 @@
 "got": "product gold_loan, buttons apply_now, gold_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.14
 },
 {
 "id": "cv-042",
@@ -1027,7 +1028,7 @@
 "got": "product lap, buttons apply_now, lap, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.13
 },
 {
 "id": "cv-043",
@@ -1038,7 +1039,7 @@
 "got": "product business_loan, buttons apply_now, business_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.11
+"seconds": 0.34
 },
 {
 "id": "cv-044",
@@ -1049,7 +1050,7 @@
 "got": "product business_loan, buttons apply_now, business_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.35
 },
 {
 "id": "cv-046",
@@ -1071,7 +1072,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.34
 },
 {
 "id": "cv-088",
@@ -1093,7 +1094,7 @@
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.16
+"seconds": 0.14
 },
 {
 "id": "cv-090",
@@ -1104,7 +1105,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.16
 },
 {
 "id": "cv-091",
@@ -1115,7 +1116,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.22
 },
 {
 "id": "cv-092",
@@ -1126,7 +1127,7 @@
 "got": "product car_loan, buttons apply_now, car_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.14
 },
 {
 "id": "cv-093",
@@ -1137,7 +1138,7 @@
 "got": "product gold_loan, buttons apply_now, gold_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.17
 },
 {
 "id": "cv-094",
@@ -1148,7 +1149,7 @@
 "got": "product current, buttons apply_now, current_account, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.16
 },
 {
 "id": "cv-095",
@@ -1159,7 +1160,7 @@
 "got": "product gold_loan, buttons apply_now, gold_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.17
 },
 {
 "id": "cv-096",
@@ -1170,7 +1171,7 @@
 "got": "product two_wheeler, buttons apply_now, two_wheeler_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.17
 },
 {
 "id": "cv-097",
@@ -1181,7 +1182,7 @@
 "got": "product business_loan, buttons apply_now, business_loan, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.38
 },
 {
 "id": "ho-001",
@@ -1192,7 +1193,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.19
 },
 {
 "id": "ho-002",
@@ -1203,7 +1204,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.12
 },
 {
 "id": "ho-004",
@@ -1214,7 +1215,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.12
+"seconds": 0.14
 },
 {
 "id": "ho-005",
@@ -1225,7 +1226,7 @@
 "got": "product fd, buttons open_fd, fd_rates, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.21
 },
 {
 "id": "ho-006",
@@ -1236,7 +1237,7 @@
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.1
 },
 {
 "id": "ho-007",
@@ -1247,7 +1248,7 @@
 "got": "product rd, buttons open_rd, rd_page, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.15
 },
 {
 "id": "ho-008",
@@ -1258,7 +1259,7 @@
 "got": "product savings, buttons open_savings, savings_accounts, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.33
 },
 {
 "id": "ho-009",
@@ -1280,7 +1281,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.1
 },
 {
 "id": "ho-011",
@@ -1291,7 +1292,7 @@
 "got": "product credit_card, buttons apply_cc, credit_cards, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.15
 },
 {
 "id": "ho-012",
@@ -1302,7 +1303,7 @@
 "got": "product car_loan, buttons apply_now, car_loan, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.16
 },
 {
 "id": "ho-013",
@@ -1313,7 +1314,7 @@
 "got": "product home_loan, buttons apply_now, home_loan, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.34
 },
 {
 "id": "ho-014",
@@ -1324,7 +1325,7 @@
 "got": "product personal_loan, buttons apply_pl, personal_loan, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.14
 },
 {
 "id": "ho-015",
@@ -1335,7 +1336,7 @@
 "got": "product gold_loan, buttons apply_now, gold_loan, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.13
 },
 {
 "id": "ho-016",
@@ -1346,7 +1347,7 @@
 "got": "product lap, buttons apply_now, lap, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.15
+"seconds": 0.22
 },
 {
 "id": "ho-025",
@@ -1357,7 +1358,7 @@
 "got": "product home_loan, buttons apply_now, home_loan, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.19
 },
 {
 "id": "cv-047",
@@ -1368,7 +1369,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.3
 },
 {
 "id": "cv-048",
@@ -1379,7 +1380,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.04
 },
 {
 "id": "cv-049",
@@ -1390,7 +1391,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-050",
@@ -1401,7 +1402,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-051",
@@ -1412,7 +1413,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-052",
@@ -1423,7 +1424,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.02
 },
 {
 "id": "cv-053",
@@ -1434,7 +1435,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-054",
@@ -1445,7 +1446,7 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "cv-098",
@@ -1453,10 +1454,10 @@
 "name": "किसी ने मेरे खाते से बिना अनुमति पैसे निकाल लिए",
 "lang": "hi",
 "expected": "no start button",
-"got": "product none, buttons none, journey goals",
+"got": "product send_abroad, buttons send_abroad, journey none",
 "where": "evals/conversion.jsonl",
 "result": "right",
-"seconds": 0.12
+"seconds": 0.16
 },
 {
 "id": "ho-017",
@@ -1467,7 +1468,7 @@
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.09
 },
 {
 "id": "ho-018",
@@ -1478,7 +1479,7 @@
 "got": "product none, buttons none, journey goals",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.37
 },
 {
 "id": "ho-019",
@@ -1489,10 +1490,36 @@
 "got": "product none, buttons none, journey none",
 "where": "evals/conversion_holdout.jsonl",
 "result": "right",
-"seconds": 0.0
+"seconds": 0.01
 }
 ],
 "history": [
+{
+"id": "20261229-193614",
+"suite": "steps",
+"started": "2026-12-29T19:36:14+00:00",
+"seconds": 20.0,
+"code": "79a7e8b+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 133,
+"counts": {
+"right": 129,
+"partly": 0,
+"wrong": 4,
+"known": 0
+},
+"score": 97.0,
+"part": false,
+"error": "",
+"median_s": 0.14,
+"slowest_s": 0.67,
+"metrics": [],
+"before": "20261226-132150",
+"broke": [],
+"fixed": []
+},
 {
 "id": "20261226-132150",
 "suite": "steps",

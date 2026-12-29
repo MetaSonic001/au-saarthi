@@ -1,9 +1,10 @@
 {
-"id": "20261226-131838",
+"id": "20261229-193634",
 "suite": "journeys",
-"started": "2026-12-26T13:18:38+00:00",
-"seconds": 11.7,
-"code": "993a34c+",
+"started": "2026-12-29T19:36:34+00:00",
+"seconds": 9.6,
+"code": "79a7e8b+",
+"note": "",
 "models": [],
 "cost_usd": 0.0,
 "total": 321,
@@ -16,10 +17,10 @@
 "score": 100.0,
 "part": false,
 "error": "",
-"median_s": 0.03,
-"slowest_s": 0.89,
+"median_s": 0.02,
+"slowest_s": 0.12,
 "metrics": [],
-"before": null,
+"before": "20261226-131838",
 "broke": [],
 "fixed": [],
 "groups": {},
@@ -33,7 +34,7 @@
 "got": "Current Account · 8 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "business:need: account:hi",
@@ -44,7 +45,7 @@
 "got": "चालू खाता · 8 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "business:need: account:hinglish",
@@ -55,7 +56,7 @@
 "got": "Current Account · 8 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "business:need: loan:en",
@@ -66,7 +67,7 @@
 "got": "Business Loan · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "business:need: loan:hi",
@@ -77,7 +78,7 @@
 "got": "बिज़नेस लोन · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "business:need: loan:hinglish",
@@ -88,7 +89,7 @@
 "got": "Business Loan · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.06
 },
 {
 "id": "business:need: property:en",
@@ -99,7 +100,7 @@
 "got": "Loan Against Property · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "business:need: property:hi",
@@ -110,7 +111,7 @@
 "got": "प्रॉपर्टी पर लोन · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "business:need: property:hinglish",
@@ -121,7 +122,7 @@
 "got": "Loan Against Property · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "buy_big:what: home:en",
@@ -154,7 +155,7 @@
 "got": "Home Loan · 3 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.1
 },
 {
 "id": "buy_big:what: new car:en",
@@ -165,7 +166,7 @@
 "got": "Car Loan · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.01
 },
 {
 "id": "buy_big:what: new car:hi",
@@ -176,7 +177,7 @@
 "got": "कार लोन · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "buy_big:what: new car:hinglish",
@@ -187,7 +188,7 @@
 "got": "Car Loan · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "buy_big:what: two wheeler:en",
@@ -195,10 +196,10 @@
 "name": "what: two wheeler",
 "lang": "en",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "Two-Wheeler Loan · 11 sources",
+"got": "Two-Wheeler Loan · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.09
 },
 {
 "id": "buy_big:what: two wheeler:hi",
@@ -206,10 +207,10 @@
 "name": "what: two wheeler",
 "lang": "hi",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "टू-व्हीलर लोन · 11 sources",
+"got": "टू-व्हीलर लोन · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "buy_big:what: two wheeler:hinglish",
@@ -217,10 +218,10 @@
 "name": "what: two wheeler",
 "lang": "hinglish",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "Two-Wheeler Loan · 11 sources",
+"got": "Two-Wheeler Loan · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "buy_big:what: used car:en",
@@ -242,7 +243,7 @@
 "got": "कार लोन · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.1
 },
 {
 "id": "buy_big:what: used car:hinglish",
@@ -253,7 +254,7 @@
 "got": "Car Loan · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "credit_card:use: everyday:en",
@@ -275,7 +276,7 @@
 "got": "Altura Credit Card, Altura Plus Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "credit_card:use: everyday:hinglish",
@@ -286,7 +287,7 @@
 "got": "Altura Credit Card, Altura Plus Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "credit_card:use: first card:en",
@@ -308,7 +309,7 @@
 "got": "NOMO FD Credit Card · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "credit_card:use: first card:hinglish",
@@ -319,7 +320,7 @@
 "got": "NOMO FD Credit Card · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "credit_card:use: premium:en",
@@ -330,7 +331,7 @@
 "got": "Zenith Credit Card, Vetta Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "credit_card:use: premium:hi",
@@ -341,7 +342,7 @@
 "got": "Zenith Credit Card, Vetta Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "credit_card:use: premium:hinglish",
@@ -352,7 +353,7 @@
 "got": "Zenith Credit Card, Vetta Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "credit_card:use: travel:en",
@@ -374,7 +375,7 @@
 "got": "ixigo AU Credit Card · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.06
 },
 {
 "id": "credit_card:use: travel:hinglish",
@@ -385,7 +386,7 @@
 "got": "ixigo AU Credit Card · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "credit_card:use: upi:en",
@@ -396,7 +397,7 @@
 "got": "InstaPay RuPay Credit Card for UPI & QR Payments, Paytm AU Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "credit_card:use: upi:hi",
@@ -407,7 +408,7 @@
 "got": "InstaPay RuPay Credit Card for UPI & QR Payments, Paytm AU Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "credit_card:use: upi:hinglish",
@@ -418,7 +419,7 @@
 "got": "InstaPay RuPay Credit Card for UPI & QR Payments, Paytm AU Credit Card · 2 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.08
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 1 3y, age: 60 plus:en",
@@ -429,7 +430,7 @@
 "got": "Fixed Deposit · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 1 3y, age: 60 plus:hi",
@@ -440,7 +441,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 1 3y, age: 60 plus:hinglish",
@@ -462,7 +463,7 @@
 "got": "Fixed Deposit · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.04
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 1 3y, age: below 60:hi",
@@ -473,7 +474,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 1 3y, age: below 60:hinglish",
@@ -484,7 +485,7 @@
 "got": "Fixed Deposit (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 3 5y, age: 60 plus:en",
@@ -506,7 +507,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 3 5y, age: 60 plus:hinglish",
@@ -528,7 +529,7 @@
 "got": "Fixed Deposit · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 3 5y, age: below 60:hi",
@@ -539,7 +540,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.04
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 3 5y, age: below 60:hinglish",
@@ -561,7 +562,7 @@
 "got": "Fixed Deposit · 27 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.12
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 5y plus, age: 60 plus:hi",
@@ -572,7 +573,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 27 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 5y plus, age: 60 plus:hinglish",
@@ -583,7 +584,7 @@
 "got": "Fixed Deposit (FD) · 27 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.08
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 5y plus, age: below 60:en",
@@ -594,7 +595,7 @@
 "got": "Fixed Deposit · 27 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.09
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 5y plus, age: below 60:hi",
@@ -605,7 +606,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 27 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: 5y plus, age: below 60:hinglish",
@@ -616,7 +617,7 @@
 "got": "Fixed Deposit (FD) · 27 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "grow_money:mode: lump sum, horizon: lt 1y, age: 60 plus:en",
@@ -627,7 +628,7 @@
 "got": "Fixed Deposit · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "grow_money:mode: lump sum, horizon: lt 1y, age: 60 plus:hi",
@@ -638,7 +639,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: lt 1y, age: 60 plus:hinglish",
@@ -649,7 +650,7 @@
 "got": "Fixed Deposit (FD) · 26 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: lump sum, horizon: lt 1y, age: below 60:en",
@@ -693,7 +694,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.1
 },
 {
 "id": "grow_money:mode: monthly, horizon: 1 3y, age: 60 plus:hi",
@@ -704,7 +705,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 1 3y, age: 60 plus:hinglish",
@@ -715,7 +716,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.09
 },
 {
 "id": "grow_money:mode: monthly, horizon: 1 3y, age: below 60:en",
@@ -726,7 +727,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 1 3y, age: below 60:hi",
@@ -737,7 +738,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.07
 },
 {
 "id": "grow_money:mode: monthly, horizon: 1 3y, age: below 60:hinglish",
@@ -748,7 +749,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 3 5y, age: 60 plus:en",
@@ -759,7 +760,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 3 5y, age: 60 plus:hi",
@@ -770,7 +771,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.05
 },
 {
 "id": "grow_money:mode: monthly, horizon: 3 5y, age: 60 plus:hinglish",
@@ -781,7 +782,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 3 5y, age: below 60:en",
@@ -792,7 +793,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 3 5y, age: below 60:hi",
@@ -803,7 +804,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 3 5y, age: below 60:hinglish",
@@ -814,7 +815,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "grow_money:mode: monthly, horizon: 5y plus, age: 60 plus:en",
@@ -825,7 +826,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 5y plus, age: 60 plus:hi",
@@ -836,7 +837,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.1
 },
 {
 "id": "grow_money:mode: monthly, horizon: 5y plus, age: 60 plus:hinglish",
@@ -847,7 +848,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 5y plus, age: below 60:en",
@@ -858,7 +859,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.02
 },
 {
 "id": "grow_money:mode: monthly, horizon: 5y plus, age: below 60:hi",
@@ -869,7 +870,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: 5y plus, age: below 60:hinglish",
@@ -880,7 +881,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "grow_money:mode: monthly, horizon: lt 1y, age: 60 plus:en",
@@ -891,7 +892,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "grow_money:mode: monthly, horizon: lt 1y, age: 60 plus:hi",
@@ -902,7 +903,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "grow_money:mode: monthly, horizon: lt 1y, age: 60 plus:hinglish",
@@ -913,7 +914,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.04
 },
 {
 "id": "grow_money:mode: monthly, horizon: lt 1y, age: below 60:en",
@@ -954,7 +955,7 @@
 "name": "who: child",
 "lang": "en",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "Kids Savings Account · 7 sources",
+"got": "Kids Savings Account · 6 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
 "seconds": 0.01
@@ -965,10 +966,10 @@
 "name": "who: child",
 "lang": "hi",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "किड्स बचत खाता · 7 sources",
+"got": "किड्स बचत खाता · 6 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.04
 },
 {
 "id": "life_stage:who: child:hinglish",
@@ -976,10 +977,10 @@
 "name": "who: child",
 "lang": "hinglish",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "Kids Savings Account · 7 sources",
+"got": "Kids Savings Account · 6 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "life_stage:who: nri:en",
@@ -1001,7 +1002,7 @@
 "got": "NRI खाता · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "life_stage:who: nri:hinglish",
@@ -1012,7 +1013,7 @@
 "got": "NRI Account · 1 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "life_stage:who: senior:en",
@@ -1020,10 +1021,10 @@
 "name": "who: senior",
 "lang": "en",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "Senior Citizen Savings Account, Fixed Deposit · 34 sources",
+"got": "Senior Citizen Savings Account, Fixed Deposit · 36 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.1
+"seconds": 0.04
 },
 {
 "id": "life_stage:who: senior:hi",
@@ -1031,10 +1032,10 @@
 "name": "who: senior",
 "lang": "hi",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "वरिष्ठ नागरिक बचत खाता, फिक्स्ड डिपॉज़िट (FD) · 34 sources",
+"got": "वरिष्ठ नागरिक बचत खाता, फिक्स्ड डिपॉज़िट (FD) · 36 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "life_stage:who: senior:hinglish",
@@ -1042,7 +1043,7 @@
 "name": "who: senior",
 "lang": "hinglish",
 "expected": "products found, AU links only, every rate on its cited page, nothing sold to a minor",
-"got": "Senior Citizen Savings Account, Fixed Deposit (FD) · 34 sources",
+"got": "Senior Citizen Savings Account, Fixed Deposit (FD) · 36 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
 "seconds": 0.05
@@ -1056,7 +1057,7 @@
 "got": "AU Royale Savings Account, AU Platinum Savings Account, Current accounts for business · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: 18 59, balance: high:hi",
@@ -1078,7 +1079,7 @@
 "got": "AU Royale Savings Account, AU Platinum Savings Account, Current accounts for business · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.07
 },
 {
 "id": "open_account:purpose: business, age: 18 59, balance: low or zero:en",
@@ -1089,7 +1090,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.06
 },
 {
 "id": "open_account:purpose: business, age: 18 59, balance: low or zero:hi",
@@ -1100,7 +1101,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: business, age: 18 59, balance: low or zero:hinglish",
@@ -1111,7 +1112,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: 18 59, balance: medium:en",
@@ -1122,7 +1123,7 @@
 "got": "AU Platinum Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: business, age: 18 59, balance: medium:hi",
@@ -1144,7 +1145,7 @@
 "got": "AU Platinum Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: 60 plus, balance: high:en",
@@ -1155,7 +1156,7 @@
 "got": "AU Royale Savings Account, AU Platinum Savings Account, Current accounts for business · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: 60 plus, balance: high:hi",
@@ -1166,7 +1167,7 @@
 "got": "AU Royale Savings Account, AU Platinum Savings Account, Current accounts for business · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: 60 plus, balance: high:hinglish",
@@ -1177,7 +1178,7 @@
 "got": "AU Royale Savings Account, AU Platinum Savings Account, Current accounts for business · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: 60 plus, balance: low or zero:en",
@@ -1221,7 +1222,7 @@
 "got": "AU Platinum Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.07
 },
 {
 "id": "open_account:purpose: business, age: 60 plus, balance: medium:hi",
@@ -1243,7 +1244,7 @@
 "got": "AU Platinum Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: business, age: under 18, balance: high:en",
@@ -1254,7 +1255,7 @@
 "got": "AU Kids Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: under 18, balance: high:hi",
@@ -1298,7 +1299,7 @@
 "got": "AU Kids Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.1
 },
 {
 "id": "open_account:purpose: business, age: under 18, balance: low or zero:hinglish",
@@ -1309,7 +1310,7 @@
 "got": "AU Kids Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: business, age: under 18, balance: medium:en",
@@ -1320,7 +1321,7 @@
 "got": "AU Kids Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: business, age: under 18, balance: medium:hi",
@@ -1331,7 +1332,7 @@
 "got": "AU Kids Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: business, age: under 18, balance: medium:hinglish",
@@ -1342,7 +1343,7 @@
 "got": "AU Kids Savings Account, Current accounts for business · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: high:en",
@@ -1353,7 +1354,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account, AU Platinum Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.04
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: high:hi",
@@ -1364,7 +1365,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account, AU Platinum Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: high:hinglish",
@@ -1375,7 +1376,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account, AU Platinum Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: low or zero:en",
@@ -1386,7 +1387,7 @@
 "got": "AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.12
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: low or zero:hi",
@@ -1397,7 +1398,7 @@
 "got": "AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.07
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: low or zero:hinglish",
@@ -1408,7 +1409,7 @@
 "got": "AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: medium:en",
@@ -1419,7 +1420,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: medium:hi",
@@ -1430,7 +1431,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 18 59, balance: medium:hinglish",
@@ -1452,7 +1453,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: high:hi",
@@ -1463,7 +1464,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: high:hinglish",
@@ -1474,7 +1475,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.07
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: low or zero:en",
@@ -1485,7 +1486,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: low or zero:hi",
@@ -1496,7 +1497,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: low or zero:hinglish",
@@ -1507,7 +1508,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.13
+"seconds": 0.06
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: medium:en",
@@ -1518,7 +1519,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.18
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: medium:hi",
@@ -1529,7 +1530,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.14
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: 60 plus, balance: medium:hinglish",
@@ -1540,7 +1541,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.89
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: under 18, balance: high:en",
@@ -1551,7 +1552,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: everyday, age: under 18, balance: high:hi",
@@ -1584,7 +1585,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: everyday, age: under 18, balance: low or zero:hi",
@@ -1595,7 +1596,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: everyday, age: under 18, balance: low or zero:hinglish",
@@ -1617,7 +1618,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: under 18, balance: medium:hi",
@@ -1628,7 +1629,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: everyday, age: under 18, balance: medium:hinglish",
@@ -1650,7 +1651,7 @@
 "got": "AU Salary Account, AU Royale Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: salary, age: 18 59, balance: high:hi",
@@ -1661,7 +1662,7 @@
 "got": "AU Salary Account, AU Royale Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: salary, age: 18 59, balance: high:hinglish",
@@ -1672,7 +1673,7 @@
 "got": "AU Salary Account, AU Royale Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: salary, age: 18 59, balance: low or zero:en",
@@ -1683,7 +1684,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.05
 },
 {
 "id": "open_account:purpose: salary, age: 18 59, balance: low or zero:hi",
@@ -1694,7 +1695,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: salary, age: 18 59, balance: low or zero:hinglish",
@@ -1727,7 +1728,7 @@
 "got": "AU Salary Account, AU Platinum Savings Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: salary, age: 18 59, balance: medium:hinglish",
@@ -1738,7 +1739,7 @@
 "got": "AU Salary Account, AU Platinum Savings Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: salary, age: 60 plus, balance: high:en",
@@ -1749,7 +1750,7 @@
 "got": "AU Salary Account, AU Royale Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: salary, age: 60 plus, balance: high:hi",
@@ -1782,7 +1783,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: salary, age: 60 plus, balance: low or zero:hi",
@@ -1804,7 +1805,7 @@
 "got": "AU Basic Savings Bank Deposit Account (BSBDA), AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: salary, age: 60 plus, balance: medium:en",
@@ -1815,7 +1816,7 @@
 "got": "AU Salary Account, AU Platinum Savings Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: salary, age: 60 plus, balance: medium:hi",
@@ -1837,7 +1838,7 @@
 "got": "AU Salary Account, AU Platinum Savings Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: salary, age: under 18, balance: high:en",
@@ -1870,7 +1871,7 @@
 "got": "AU Kids Savings Account, AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "open_account:purpose: salary, age: under 18, balance: low or zero:en",
@@ -1881,7 +1882,7 @@
 "got": "AU Kids Savings Account, AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: salary, age: under 18, balance: low or zero:hi",
@@ -1892,7 +1893,7 @@
 "got": "AU Kids Savings Account, AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: salary, age: under 18, balance: low or zero:hinglish",
@@ -1914,7 +1915,7 @@
 "got": "AU Kids Savings Account, AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: salary, age: under 18, balance: medium:hi",
@@ -1925,7 +1926,7 @@
 "got": "AU Kids Savings Account, AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "open_account:purpose: salary, age: under 18, balance: medium:hinglish",
@@ -1936,7 +1937,7 @@
 "got": "AU Kids Savings Account, AU Salary Account · 11 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: high:en",
@@ -1947,7 +1948,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account, AU Platinum Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: high:hi",
@@ -1958,7 +1959,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account, AU Platinum Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: high:hinglish",
@@ -1969,7 +1970,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account, AU Platinum Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: low or zero:en",
@@ -1980,7 +1981,7 @@
 "got": "AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.05
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: low or zero:hi",
@@ -1991,7 +1992,7 @@
 "got": "AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.09
+"seconds": 0.04
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: low or zero:hinglish",
@@ -2013,7 +2014,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.07
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 18 59, balance: medium:hi",
@@ -2035,7 +2036,7 @@
 "got": "AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.06
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: high:en",
@@ -2046,7 +2047,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: high:hi",
@@ -2057,7 +2058,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: high:hinglish",
@@ -2068,7 +2069,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Royale Savings Account · 15 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: low or zero:en",
@@ -2079,7 +2080,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: low or zero:hi",
@@ -2090,7 +2091,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: low or zero:hinglish",
@@ -2101,7 +2102,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Basic Savings Bank Deposit Account (BSBDA), AU Women Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: medium:en",
@@ -2112,7 +2113,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: medium:hi",
@@ -2123,7 +2124,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: 60 plus, balance: medium:hinglish",
@@ -2134,7 +2135,7 @@
 "got": "AU Senior Citizen Savings Account, AU Digital Savings Account, AU Women Savings Account, AU Platinum Savings Account · 14 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: under 18, balance: high:en",
@@ -2145,7 +2146,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.04
 },
 {
 "id": "open_account:purpose: saving more, age: under 18, balance: high:hi",
@@ -2156,7 +2157,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "open_account:purpose: saving more, age: under 18, balance: high:hinglish",
@@ -2167,7 +2168,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.02
 },
 {
 "id": "open_account:purpose: saving more, age: under 18, balance: low or zero:en",
@@ -2200,7 +2201,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.03
 },
 {
 "id": "open_account:purpose: saving more, age: under 18, balance: medium:en",
@@ -2222,7 +2223,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.01
+"seconds": 0.04
 },
 {
 "id": "open_account:purpose: saving more, age: under 18, balance: medium:hinglish",
@@ -2233,7 +2234,7 @@
 "got": "AU Kids Savings Account · 10 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: 60 plus, horizon: 1 3y:en",
@@ -2244,7 +2245,7 @@
 "got": "Fixed Deposit, Senior Citizen Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.03
 },
 {
 "id": "regular_income:age: 60 plus, horizon: 1 3y:hi",
@@ -2255,7 +2256,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD), वरिष्ठ नागरिक बचत खाता · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.07
+"seconds": 0.02
 },
 {
 "id": "regular_income:age: 60 plus, horizon: 1 3y:hinglish",
@@ -2288,7 +2289,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD), वरिष्ठ नागरिक बचत खाता · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.1
 },
 {
 "id": "regular_income:age: 60 plus, horizon: 3 5y:hinglish",
@@ -2310,7 +2311,7 @@
 "got": "Fixed Deposit, Senior Citizen Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.08
+"seconds": 0.03
 },
 {
 "id": "regular_income:age: 60 plus, horizon: 5y plus:hi",
@@ -2332,7 +2333,7 @@
 "got": "Fixed Deposit (FD), Senior Citizen Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.04
 },
 {
 "id": "regular_income:age: 60 plus, horizon: lt 1y:en",
@@ -2343,7 +2344,7 @@
 "got": "Fixed Deposit, Senior Citizen Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.04
 },
 {
 "id": "regular_income:age: 60 plus, horizon: lt 1y:hi",
@@ -2354,7 +2355,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD), वरिष्ठ नागरिक बचत खाता · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "regular_income:age: 60 plus, horizon: lt 1y:hinglish",
@@ -2365,7 +2366,7 @@
 "got": "Fixed Deposit (FD), Senior Citizen Savings Account · 13 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.03
 },
 {
 "id": "regular_income:age: below 60, horizon: 1 3y:en",
@@ -2376,7 +2377,7 @@
 "got": "Fixed Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "regular_income:age: below 60, horizon: 1 3y:hi",
@@ -2387,7 +2388,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: below 60, horizon: 1 3y:hinglish",
@@ -2398,7 +2399,7 @@
 "got": "Fixed Deposit (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.07
 },
 {
 "id": "regular_income:age: below 60, horizon: 3 5y:en",
@@ -2420,7 +2421,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.11
 },
 {
 "id": "regular_income:age: below 60, horizon: 3 5y:hinglish",
@@ -2431,7 +2432,7 @@
 "got": "Fixed Deposit (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: below 60, horizon: 5y plus:en",
@@ -2442,7 +2443,7 @@
 "got": "Fixed Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "regular_income:age: below 60, horizon: 5y plus:hi",
@@ -2453,7 +2454,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: below 60, horizon: 5y plus:hinglish",
@@ -2464,7 +2465,7 @@
 "got": "Fixed Deposit (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: below 60, horizon: lt 1y:en",
@@ -2475,7 +2476,7 @@
 "got": "Fixed Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: below 60, horizon: lt 1y:hi",
@@ -2486,7 +2487,7 @@
 "got": "फिक्स्ड डिपॉज़िट (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "regular_income:age: below 60, horizon: lt 1y:hinglish",
@@ -2497,7 +2498,7 @@
 "got": "Fixed Deposit (FD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 1y, age: 60 plus:en",
@@ -2508,7 +2509,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 1y, age: 60 plus:hi",
@@ -2519,7 +2520,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 1y, age: 60 plus:hinglish",
@@ -2530,7 +2531,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 1y, age: below 60:en",
@@ -2541,7 +2542,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 1y, age: below 60:hi",
@@ -2552,7 +2553,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 1y, age: below 60:hinglish",
@@ -2563,7 +2564,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 2y, age: 60 plus:en",
@@ -2574,7 +2575,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 2y, age: 60 plus:hi",
@@ -2585,7 +2586,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 2y, age: 60 plus:hinglish",
@@ -2596,7 +2597,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 2y, age: below 60:en",
@@ -2607,7 +2608,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 2y, age: below 60:hi",
@@ -2618,7 +2619,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.12
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 2y, age: below 60:hinglish",
@@ -2629,7 +2630,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 3y, age: 60 plus:en",
@@ -2640,7 +2641,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 3y, age: 60 plus:hi",
@@ -2651,7 +2652,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 3y, age: 60 plus:hinglish",
@@ -2673,7 +2674,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 3y, age: below 60:hi",
@@ -2684,7 +2685,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 3y, age: below 60:hinglish",
@@ -2695,7 +2696,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 5y, age: 60 plus:en",
@@ -2706,7 +2707,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 5y, age: 60 plus:hi",
@@ -2717,7 +2718,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 5y, age: 60 plus:hinglish",
@@ -2728,7 +2729,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 5y, age: below 60:en",
@@ -2739,7 +2740,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 5y, age: below 60:hi",
@@ -2750,7 +2751,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.11
 },
 {
 "id": "save_goal:target: 1 5l, horizon: 5y, age: below 60:hinglish",
@@ -2761,7 +2762,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 1y, age: 60 plus:en",
@@ -2772,7 +2773,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 1y, age: 60 plus:hi",
@@ -2783,7 +2784,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 1y, age: 60 plus:hinglish",
@@ -2794,7 +2795,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 1y, age: below 60:en",
@@ -2805,7 +2806,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.04
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 1y, age: below 60:hi",
@@ -2816,7 +2817,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 1y, age: below 60:hinglish",
@@ -2838,7 +2839,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 2y, age: 60 plus:hi",
@@ -2849,7 +2850,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.06
+"seconds": 0.1
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 2y, age: 60 plus:hinglish",
@@ -2871,7 +2872,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 2y, age: below 60:hi",
@@ -2882,7 +2883,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 2y, age: below 60:hinglish",
@@ -2893,7 +2894,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 3y, age: 60 plus:en",
@@ -2904,7 +2905,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 3y, age: 60 plus:hi",
@@ -2915,7 +2916,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 3y, age: 60 plus:hinglish",
@@ -2937,7 +2938,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.02
+"seconds": 0.07
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 3y, age: below 60:hi",
@@ -2948,7 +2949,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 3y, age: below 60:hinglish",
@@ -2959,7 +2960,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 5y, age: 60 plus:en",
@@ -2970,7 +2971,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 5y, age: 60 plus:hi",
@@ -2981,7 +2982,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 5y, age: 60 plus:hinglish",
@@ -3003,7 +3004,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 5y, age: below 60:hi",
@@ -3014,7 +3015,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 10l plus, horizon: 5y, age: below 60:hinglish",
@@ -3025,7 +3026,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 1y, age: 60 plus:en",
@@ -3036,7 +3037,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 1y, age: 60 plus:hi",
@@ -3058,7 +3059,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 1y, age: below 60:en",
@@ -3069,7 +3070,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 1y, age: below 60:hi",
@@ -3080,7 +3081,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 1y, age: below 60:hinglish",
@@ -3091,7 +3092,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 2y, age: 60 plus:en",
@@ -3102,7 +3103,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 2y, age: 60 plus:hi",
@@ -3113,7 +3114,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 2y, age: 60 plus:hinglish",
@@ -3124,7 +3125,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.05
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 2y, age: below 60:en",
@@ -3135,7 +3136,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.12
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 2y, age: below 60:hi",
@@ -3146,7 +3147,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 2y, age: below 60:hinglish",
@@ -3157,7 +3158,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 3y, age: 60 plus:en",
@@ -3168,7 +3169,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 3y, age: 60 plus:hi",
@@ -3179,7 +3180,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 3y, age: 60 plus:hinglish",
@@ -3190,7 +3191,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 3y, age: below 60:en",
@@ -3201,7 +3202,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 3y, age: below 60:hi",
@@ -3212,7 +3213,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.09
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 3y, age: below 60:hinglish",
@@ -3223,7 +3224,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 5y, age: 60 plus:en",
@@ -3234,7 +3235,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 5y, age: 60 plus:hi",
@@ -3245,7 +3246,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 5y, age: 60 plus:hinglish",
@@ -3256,7 +3257,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 5y, age: below 60:en",
@@ -3267,7 +3268,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 5y, age: below 60:hi",
@@ -3278,7 +3279,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: 5 10l, horizon: 5y, age: below 60:hinglish",
@@ -3311,7 +3312,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 1y, age: 60 plus:hinglish",
@@ -3322,7 +3323,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 1y, age: below 60:en",
@@ -3333,7 +3334,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 1y, age: below 60:hi",
@@ -3355,7 +3356,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.04
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 2y, age: 60 plus:en",
@@ -3366,7 +3367,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 2y, age: 60 plus:hi",
@@ -3377,7 +3378,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 2y, age: 60 plus:hinglish",
@@ -3388,7 +3389,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 2y, age: below 60:en",
@@ -3399,7 +3400,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 2y, age: below 60:hi",
@@ -3410,7 +3411,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.12
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 2y, age: below 60:hinglish",
@@ -3421,7 +3422,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.05
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 3y, age: 60 plus:en",
@@ -3432,7 +3433,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 3y, age: 60 plus:hi",
@@ -3443,7 +3444,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.06
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 3y, age: 60 plus:hinglish",
@@ -3454,7 +3455,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 3y, age: below 60:en",
@@ -3465,7 +3466,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 3y, age: below 60:hi",
@@ -3476,7 +3477,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 3y, age: below 60:hinglish",
@@ -3487,7 +3488,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 5y, age: 60 plus:en",
@@ -3498,7 +3499,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.02
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 5y, age: 60 plus:hi",
@@ -3509,7 +3510,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 5y, age: 60 plus:hinglish",
@@ -3520,7 +3521,7 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.07
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 5y, age: below 60:en",
@@ -3531,7 +3532,7 @@
 "got": "Recurring Deposit · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 5y, age: below 60:hi",
@@ -3542,7 +3543,7 @@
 "got": "रेकरिंग डिपॉज़िट (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.06
 },
 {
 "id": "save_goal:target: lt 1l, horizon: 5y, age: below 60:hinglish",
@@ -3553,10 +3554,36 @@
 "got": "Recurring Deposit (RD) · 12 sources",
 "where": "backend/src/saarthi/evals/conversion.py",
 "result": "right",
-"seconds": 0.03
+"seconds": 0.01
 }
 ],
 "history": [
+{
+"id": "20261229-193634",
+"suite": "journeys",
+"started": "2026-12-29T19:36:34+00:00",
+"seconds": 9.6,
+"code": "79a7e8b+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 321,
+"counts": {
+"right": 321,
+"partly": 0,
+"wrong": 0,
+"known": 0
+},
+"score": 100.0,
+"part": false,
+"error": "",
+"median_s": 0.02,
+"slowest_s": 0.12,
+"metrics": [],
+"before": "20261226-131838",
+"broke": [],
+"fixed": []
+},
 {
 "id": "20261226-131838",
 "suite": "journeys",

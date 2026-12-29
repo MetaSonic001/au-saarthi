@@ -1,142 +1,72 @@
 {
-"id": "20261223-041222",
+"id": "20261229-193519",
 "suite": "search",
-"started": "2026-12-23T04:12:22+00:00",
-"seconds": 0.0,
-"code": "b2731a8",
-"note": "Saved from an earlier run, before this page existed; the code version is the last commit before it. The list of pages found was not saved, only the place of the right one.",
+"started": "2026-12-29T19:35:19+00:00",
+"seconds": 54.4,
+"code": "79a7e8b+",
+"note": "",
 "models": [],
 "cost_usd": 0.0,
-"total": 277,
+"total": 280,
 "counts": {
-"right": 261,
+"right": 269,
 "partly": 0,
-"wrong": 16,
+"wrong": 11,
 "known": 0
 },
-"score": 94.2,
+"score": 96.1,
 "part": false,
 "error": "",
-"median_s": null,
-"slowest_s": null,
+"median_s": 0.15,
+"slowest_s": 1.29,
 "metrics": [
 {
 "name": "Right page first",
-"value": "85.2%",
+"value": "76.4%",
 "note": "the expected page is the top result"
 },
 {
 "name": "In the first 5",
-"value": "94.2%",
+"value": "96.1%",
 "note": "hit@5"
 },
 {
 "name": "Average place",
-"value": "0.89",
+"value": "0.85",
 "note": "mean reciprocal rank; 1.00 is always first"
 }
 ],
-"before": "20261222-064648",
+"before": "20261223-041222",
 "broke": [
-"fu-sr-3y",
-"rate-od-typo"
+"hg-fd-min",
+"tbl-rd-24m-hinglish",
+"tbl-rd-36m-hinglish",
+"tbl-rd-24m-hinglish-typo"
 ],
 "fixed": [
-"tbl-fd-reg-120m-hinglish-typo"
+"hi-green",
+"hi-salary",
+"fu-sr-3y",
+"fu-mclr-6m",
+"fu-ts-max",
+"fu-od-min",
+"fu-kids-card",
+"rate-od-typo",
+"lim-od-min-typo"
 ],
 "groups": {},
 "cases": [
 {
-"id": "hi-salary",
-"group": "eligibility",
-"name": "सैलरी अकाउंट के लिए कंपनी में कितने कर्मचारी होने चाहिए?",
-"lang": "hi",
-"expected": "one of the first 5 pages is salary-account",
-"got": "search: how many ?",
+"id": "hg-fd-min",
+"group": "limits",
+"name": "FD kholne ke liye minimum kitna paisa chahiye",
+"lang": "hinglish",
+"expected": "one of the first 5 pages is regular-fixed-deposits or fixed-deposits",
+"got": "1. https://www.au.bank.in/term-deposits-faq\n2. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-banking-app\n4. https://www.au.bank.in/blogs/how-does-a-fixed-deposit-account-work",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "lim-od-min-typo",
-"group": "eligibility",
-"name": "Minimum FD amount to get an overdraaft agaiinst it",
-"lang": "en",
-"expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: Minimum FD amount to get an overdraaft agaiinst it",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "fu-kids-card",
-"group": "followup",
-"name": "does the child get a debit card?",
-"lang": "en",
-"earlier": [
-"Who can open a kids savings account?"
-],
-"expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: does the child get a debit card?",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "fu-mclr-6m",
-"group": "followup",
-"name": "what about 6 months?",
-"lang": "en",
-"earlier": [
-"What is the current 1 year MCLR?"
-],
-"expected": "one of the first 5 pages is mclr",
-"got": "search: what about 6 months?",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "fu-od-min",
-"group": "followup",
-"name": "what is the minimum FD for that?",
-"lang": "en",
-"earlier": [
-"Can I get an overdraft against my FD?"
-],
-"expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: what is the minimum FD for that?",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "fu-sr-3y",
-"group": "followup",
-"name": "and for 3 years?",
-"lang": "en",
-"earlier": [
-"What is the FD interest rate for senior citizens for 2 years?"
-],
-"expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: and for ? 36 months",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "fu-ts-max",
-"group": "followup",
-"name": "and what is the maximum I can deposit in it?",
-"lang": "en",
-"earlier": [
-"What is the lock-in period of the tax saving FD?"
-],
-"expected": "one of the first 5 pages is tax-saving or pre-mature",
-"got": "search: and what is the maximum I can deposit in it?",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.13
 },
 {
 "id": "lim-fd-min",
@@ -144,10 +74,11 @@
 "name": "What is the minimum amount to open a fixed deposit?",
 "lang": "en",
 "expected": "one of the first 5 pages is regular-fixed-deposits or fixed-deposits",
-"got": "search: What is the minimum amount to open a fixed deposit?",
+"got": "1. https://www.au.bank.in/term-deposits-faq\n2. https://www.au.bank.in/personal-banking/term-deposits/au-fcnr\n3. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n4. https://www.au.bank.in/credit-cards/credit-card-member-agreement.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.09
 },
 {
 "id": "lim-fd-min-typo",
@@ -155,10 +86,11 @@
 "name": "What is the minimum amont to open a fied deposit?",
 "lang": "en",
 "expected": "one of the first 5 pages is regular-fixed-deposits or fixed-deposits",
-"got": "search: What is the minimum amont to open a fied deposit?",
+"got": "1. https://www.au.bank.in/term-deposits-faq\n2. https://www.au.bank.in/personal-banking/term-deposits\n3. https://www.au.bank.in/service-fee\n4. https://www.au.bank.in/campaign/offer/au-fixed-deposit-campaign-sept25\n5. https://www.au.bank.in/campaign/tnc/jan/fd-campaign",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.15
 },
 {
 "id": "pr-joint-fd",
@@ -166,10 +98,11 @@
 "name": "How do I close a joint FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is pre-mature",
-"got": "search: How do I close a joint FD?",
+"got": "1. https://www.au.bank.in/blogs/how-to-close-a-fixed-deposit-on-maturity\n2. https://www.au.bank.in/blogs/how-to-convert-a-savings-account-to-a-salary-account\n3. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n4. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/can-i-close-a-joint-fd-rd-via-au-0101-app\n5. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.15
 },
 {
 "id": "pr-joint-fd-typo",
@@ -177,10 +110,11 @@
 "name": "How do I cloe a joit FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is pre-mature",
-"got": "search: How do I cloe a joit FD?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/blogs/how-to-close-a-fixed-deposit-on-maturity\n3. https://www.au.bank.in/blogs/how-to-convert-a-savings-account-to-a-salary-account\n4. https://www.au.bank.in/blogs/things-to-consider-before-initiating-premature-closure-of-your-fixed-deposit\n5. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/can-i-close-a-joint-fd-rd-via-au-0101-app",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.38
 },
 {
 "id": "pr-preclose",
@@ -188,10 +122,11 @@
 "name": "Which deposits can be closed early on the AU 0101 app?",
 "lang": "en",
 "expected": "one of the first 5 pages is pre-mature",
-"got": "search: Which deposits can be closed early on the AU 0101 app?",
+"got": "1. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n2. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/can-i-close-my-fixed-deposit-recurring-deposit-planet-first-au-green-fixed-deposit-using-au-0101-app\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.1
 },
 {
 "id": "hi-bsbda",
@@ -199,32 +134,11 @@
 "name": "बीएसबीडीए खाते में न्यूनतम बैलेंस चाहिए क्या?",
 "lang": "hi",
 "expected": "one of the first 5 pages is bsbda",
-"got": "search: account minimum balance what?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account\n2. https://www.au.bank.in/personal-banking/current-account\n3. https://www.au.bank.in/personal-banking/savings-account/aarambh-savings-account\n4. https://www.au.bank.in/personal-banking/savings-account/salary-account\n5. https://www.au.bank.in/au-salary-account/amazon-india",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "hi-green",
-"group": "product",
-"name": "ग्रीन एफडी क्या होती है?",
-"lang": "hi",
-"expected": "one of the first 5 pages is planet-first",
-"got": "search: FD what ?",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
-},
-{
-"id": "rate-od-typo",
-"group": "rates",
-"name": "What interest is charged on an oevrdraft aggainst FD?",
-"lang": "en",
-"expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: What interest is charged on an oevrdraft aggainst FD?",
-"where": "evals/benchmark.jsonl",
-"result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-120m-hinglish",
@@ -232,10 +146,47 @@
 "name": "10 saal ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/investment/note-to-fixed-income-investors/aug-2025\n4. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger\n5. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "wrong",
-"why": "the page was not found"
+"why": "the page was not found",
+"seconds": 0.15
+},
+{
+"id": "tbl-rd-24m-hinglish",
+"group": "rates table",
+"name": "2 saal ke liye RD ka rate kitna hai",
+"lang": "hinglish",
+"expected": "one of the first 5 pages is recurring-deposits-interest-rates",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n2. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
+"where": "evals/benchmark.jsonl",
+"result": "wrong",
+"why": "the page was not found",
+"seconds": 0.14
+},
+{
+"id": "tbl-rd-24m-hinglish-typo",
+"group": "rates table",
+"name": "2 saal ke liye RD ka rate ktna hai",
+"lang": "hinglish",
+"expected": "one of the first 5 pages is recurring-deposits-interest-rates",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n2. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
+"where": "evals/benchmark.jsonl",
+"result": "wrong",
+"why": "the page was not found",
+"seconds": 0.14
+},
+{
+"id": "tbl-rd-36m-hinglish",
+"group": "rates table",
+"name": "3 saal ke liye RD ka rate kitna hai",
+"lang": "hinglish",
+"expected": "one of the first 5 pages is recurring-deposits-interest-rates",
+"got": "1. https://www.au.bank.in/interest-rates/rfc-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n4. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger",
+"where": "evals/benchmark.jsonl",
+"result": "wrong",
+"why": "the page was not found",
+"seconds": 0.17
 },
 {
 "id": "el-kids-card",
@@ -243,10 +194,11 @@
 "name": "From what age can a child get a debit card with the kids account?",
 "lang": "en",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: From what age can a child get a debit card with the kids account?",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/premium-banking/debit-cards/au-eternity-business-debit-card\n3. https://www.au.bank.in/blogs/debit-cards-for-kids-guide\n4. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account\n5. https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 4",
+"seconds": 0.37
 },
 {
 "id": "el-kids-card-typo",
@@ -254,10 +206,11 @@
 "name": "From what age can a hchild get a debit card with the kids account?",
 "lang": "en",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: From what age can a hchild get a debit card with the kids account?",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/premium-banking/debit-cards/au-eternity-business-debit-card\n3. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account\n4. https://www.au.bank.in/terms-and-conditions/terms-and-conditions-mitc-doc.pdf\n5. https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 5"
+"why": "found at place 3",
+"seconds": 0.34
 },
 {
 "id": "hg-gold-dc",
@@ -265,10 +218,11 @@
 "name": "gold debit card ki daily limit kitni hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is au-gold-debit-card",
-"got": "search: gold debit card daily limit how much",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/visa-business-gold-debit-card\n3. https://www.au.bank.in/personal-banking/debit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "hi-gold-dc",
@@ -276,10 +230,11 @@
 "name": "गोल्ड डेबिट कार्ड की दैनिक खरीद सीमा क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is au-gold-debit-card",
-"got": "search: gold debit card limit what ?",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/visa-business-gold-debit-card\n3. https://www.au.bank.in/personal-banking/debit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "lim-gold-dc",
@@ -287,10 +242,11 @@
 "name": "What is the daily purchase limit on the AU Gold debit card?",
 "lang": "en",
 "expected": "one of the first 5 pages is au-gold-debit-card",
-"got": "search: What is the daily purchase limit on the AU Gold debit card?",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/visa-business-gold-debit-card\n3. https://www.au.bank.in/personal-banking/debit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.09
 },
 {
 "id": "lim-gold-dc-typo",
@@ -298,10 +254,11 @@
 "name": "What is the daily purhcase liimit on the AU Gold debit card?",
 "lang": "en",
 "expected": "one of the first 5 pages is au-gold-debit-card",
-"got": "search: What is the daily purhcase liimit on the AU Gold debit card?",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/visa-business-gold-debit-card\n3. https://www.au.bank.in/personal-banking/debit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "lim-gold-tap",
@@ -309,10 +266,11 @@
 "name": "contactless limit on gold debit card",
 "lang": "en",
 "expected": "one of the first 5 pages is au-gold-debit-card",
-"got": "search: contactless limit on gold debit card",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/visa-business-gold-debit-card\n3. https://www.au.bank.in/business-banking/payment-solutions/debit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.09
 },
 {
 "id": "cmp-bsbda-women",
@@ -320,10 +278,11 @@
 "name": "Compare the minimum balance of the women savings account and the BSBDA account",
 "lang": "en",
 "expected": "one of the first 5 pages is bsbda or women-savings-account",
-"got": "search: Compare the minimum balance of the women savings account and the BSBDA account",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/women-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account\n3. https://www.au.bank.in/personal-banking/savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.44
 },
 {
 "id": "cmp-od-green",
@@ -331,10 +290,11 @@
 "name": "Can I get an overdraft on both a regular FD and a green FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit or planet-first or regular",
-"got": "search: Can I get an overdraft on both a regular FD and a green FD?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n2. https://www.au.bank.in/business-banking/working-capital-loans\n3. https://www.au.bank.in/business-banking/working-capital-loans/cash-credit\n4. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n5. https://www.au.bank.in/support/contact-us/retail/term-deposits/green-fd/how-is-a-green-fd-different-from-a-regular-fd",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.55
 },
 {
 "id": "cmp-sr-sav-fd",
@@ -342,10 +302,11 @@
 "name": "Senior citizen savings account balance rule versus the FD option for urban branches",
 "lang": "en",
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: Senior citizen savings account balance rule versus the FD option for urban branches",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/savings-account-value\n2. https://www.au.bank.in/personal-banking/savings-account\n3. https://www.au.bank.in/home-services\n4. https://www.au.bank.in/support/contact-us/retail/tax-payment\n5. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 5",
+"seconds": 0.71
 },
 {
 "id": "doc-altura-waiver",
@@ -353,10 +314,11 @@
 "name": "How much do I need to spend on the Altura credit card to get the annual fee waived?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or altura or credit-card",
-"got": "search: How much do I need to spend on the Altura credit card to get the annual fee waived?",
+"got": "1. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n2. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n3. https://www.au.bank.in/personal-banking/credit-cards/altura-credit-card\n4. https://www.au.bank.in/personal-banking/credit-cards/altura-plus-credit-card\n5. https://www.au.bank.in/personal-banking/credit-cards/smartloan-new",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "doc-altura-waiver-typo",
@@ -364,10 +326,11 @@
 "name": "How much do I need to spend on the Allutra credit card to get the annual fee waived?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or altura or credit-card",
-"got": "search: How much do I need to spend on the Allutra credit card to get the annual fee waived?",
+"got": "1. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n2. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n3. https://www.au.bank.in/personal-banking/credit-cards/ananta-credit-card\n4. https://www.au.bank.in/personal-banking/credit-cards/tejas-credit-card\n5. https://www.au.bank.in/personal-banking/credit-cards/smartloan-new",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.18
 },
 {
 "id": "doc-cc-interest",
@@ -375,10 +338,11 @@
 "name": "What interest is charged on revolving credit card balances per month?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or Schedule-of-Charges-CC or credit-card",
-"got": "search: What interest is charged on revolving credit card balances per month?",
+"got": "1. https://www.au.bank.in/personal-banking/credit-cards\n2. https://www.au.bank.in/personal-banking/credit-cards/abc-biz-credit-card\n3. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n4. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n5. https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.51
 },
 {
 "id": "doc-cc-late-fee",
@@ -386,10 +350,11 @@
 "name": "What are the late payment charges on AU credit cards?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or Schedule-of-Charges-CC or credit-card",
-"got": "search: What are the late payment charges on AU credit cards?",
+"got": "1. https://www.au.bank.in/service-fee\n2. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n3. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n4. https://www.au.bank.in/pdf/credit-card/policy-for-issuance-and-conduct-of-credit-card.pdf\n5. https://www.au.bank.in/personal-banking/credit-cards/smartloan-new",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 3",
+"seconds": 0.48
 },
 {
 "id": "doc-cc-late-fee-hi",
@@ -397,10 +362,11 @@
 "name": "क्रेडिट कार्ड पर लेट पेमेंट चार्ज कितना है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is mitc or Schedule-of-Charges-CC or credit-card",
-"got": "search: credit card charges how much ?",
+"got": "1. https://www.au.bank.in/service-fee\n2. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n3. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n4. https://www.au.bank.in/pdf/credit-card/policy-for-issuance-and-conduct-of-credit-card.pdf\n5. https://www.au.bank.in/personal-banking/credit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 3",
+"seconds": 0.69
 },
 {
 "id": "doc-cc-late-fee-typo",
@@ -408,10 +374,11 @@
 "name": "What are the late pament charges on AU credt cards?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or Schedule-of-Charges-CC or credit-card",
-"got": "search: What are the late pament charges on AU credt cards?",
+"got": "1. https://www.au.bank.in/service-fee\n2. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n3. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n4. https://www.au.bank.in/personal-banking/credit-cards/smartloan-new\n5. https://www.au.bank.in/pdf/credit-card/policy-for-issuance-and-conduct-of-credit-card.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 3",
+"seconds": 0.54
 },
 {
 "id": "doc-cc-mad",
@@ -419,10 +386,11 @@
 "name": "How is the minimum amount due calculated on an AU credit card?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or credit-card",
-"got": "search: How is the minimum amount due calculated on an AU credit card?",
+"got": "1. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n2. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.17
 },
 {
 "id": "doc-cc-mad-typo",
@@ -430,10 +398,11 @@
 "name": "How is the minimum ammount due calculated on an AU cedit card?",
 "lang": "en",
 "expected": "one of the first 5 pages is mitc or credit-card",
-"got": "search: How is the minimum ammount due calculated on an AU cedit card?",
+"got": "1. https://www.au.bank.in/SOC_CC-MITC(with-Schedule-of-Charges).pdf\n2. https://www.au.bank.in/personal-banking/credit-cards",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.24
 },
 {
 "id": "doc-locker-hg",
@@ -441,10 +410,11 @@
 "name": "small locker ka saal ka rent kitna hai A branch mein?",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is locker",
-"got": "search: small locker years rent how much A branch in?",
+"got": "1. https://www.au.bank.in/branch-locator\n2. https://www.au.bank.in/pdfs/au-forms/account-opening-forms/locker-standard-operating-procedure-locker-standard-operating-procedure-pdfpdf.pdf\n3. https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf\n4. https://www.au.bank.in/notice-board-language/Citizen-Charter/English.pdf\n5. https://www.au.bank.in/personal-banking/bank-locker",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.46
 },
 {
 "id": "doc-locker-hg-typo",
@@ -452,10 +422,11 @@
 "name": "small looker ka saal ka rent kitna hai A branch mein?",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is locker",
-"got": "search: small locker years rent how much A branch in?",
+"got": "1. https://www.au.bank.in/branch-locator\n2. https://www.au.bank.in/pdfs/au-forms/account-opening-forms/locker-standard-operating-procedure-locker-standard-operating-procedure-pdfpdf.pdf\n3. https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf\n4. https://www.au.bank.in/notice-board-language/Citizen-Charter/English.pdf\n5. https://www.au.bank.in/personal-banking/bank-locker",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.46
 },
 {
 "id": "doc-locker-small-a",
@@ -463,10 +434,11 @@
 "name": "What is the annual rent for a small locker in a category A branch?",
 "lang": "en",
 "expected": "one of the first 5 pages is locker",
-"got": "search: What is the annual rent for a small locker in a category A branch?",
+"got": "1. https://www.au.bank.in/branch-locator\n2. https://www.au.bank.in/personal-banking/bank-locker\n3. https://www.au.bank.in/service-fee\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf\n5. https://www.au.bank.in/pdfs/au-forms/account-opening-forms/locker-standard-operating-procedure-locker-standard-operating-procedure-pdfpdf.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.82
 },
 {
 "id": "doc-locker-small-a-typo",
@@ -474,10 +446,11 @@
 "name": "What is the annnual rent for a smaall locker in a category A branch?",
 "lang": "en",
 "expected": "one of the first 5 pages is locker",
-"got": "search: What is the annnual rent for a smaall locker in a category A branch?",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/personal-banking/bank-locker\n3. https://www.au.bank.in/service-fee\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/safe-deposit-locker/soc-safe-deposit-bank-locker-soc-safe-deposit-bank-locker.pdf\n5. https://www.au.bank.in/pdfs/au-forms/account-opening-forms/locker-standard-operating-procedure-locker-standard-operating-procedure-pdfpdf.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.45
 },
 {
 "id": "doc-royale-dc-fee",
@@ -485,10 +458,11 @@
 "name": "What is the annual fee of the AU Royale debit card?",
 "lang": "en",
 "expected": "one of the first 5 pages is debit-card or Debit-Card-SOC",
-"got": "search: What is the annual fee of the AU Royale debit card?",
+"got": "1. https://www.au.bank.in/premium-banking/debit-cards/au-ivy-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n3. https://www.au.bank.in/premium-banking/savings-account/au-royale\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf\n5. https://www.au.bank.in/content-fragmnets/pdf/service-fees/current-account/AU%20Royale%20Business%20Account%20Agri_20271-new.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.44
 },
 {
 "id": "doc-royale-dc-fee-typo",
@@ -496,10 +470,11 @@
 "name": "What is the anual fee of the AU Royale deebit card?",
 "lang": "en",
 "expected": "one of the first 5 pages is debit-card or Debit-Card-SOC",
-"got": "search: What is the anual fee of the AU Royale deebit card?",
+"got": "1. https://www.au.bank.in/premium-banking/debit-cards/au-ivy-debit-card\n2. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n3. https://www.au.bank.in/premium-banking/savings-account/au-royale\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf\n5. https://www.au.bank.in/content-fragmnets/pdf/service-fees/current-account/AU%20Royale%20Business%20Account%20Agri_20271-new.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.5
 },
 {
 "id": "el-bsbda-two",
@@ -507,10 +482,11 @@
 "name": "Can I have two BSBDA accounts in the same bank?",
 "lang": "en",
 "expected": "one of the first 5 pages is bsbda",
-"got": "search: Can I have two BSBDA accounts in the same bank?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account\n2. https://www.au.bank.in/blogs/open-2-savings-account-in-same-bank\n3. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "el-bsbda-two-typo",
@@ -518,10 +494,11 @@
 "name": "Can I have two BSBDA acoutns in the same bank?",
 "lang": "en",
 "expected": "one of the first 5 pages is bsbda",
-"got": "search: Can I have two BSBDA acoutns in the same bank?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account\n2. https://www.au.bank.in/blogs/open-2-savings-account-in-same-bank\n3. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "el-kids",
@@ -529,10 +506,11 @@
 "name": "Who can open a kids savings account?",
 "lang": "en",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: Who can open a kids savings account?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account\n3. https://www.au.bank.in/blogs/kids-savings-accounts-financial-education\n4. https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "el-kids-typo",
@@ -540,10 +518,11 @@
 "name": "Who can open a kids saiings account?",
 "lang": "en",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: Who can open a kids saiings account?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account\n3. https://www.au.bank.in/blogs/kids-savings-accounts-financial-education\n4. https://www.au.bank.in/blogs/kids-savings-account-plan-your-childs-future",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "el-salary",
@@ -551,10 +530,11 @@
 "name": "What does a company need to open salary accounts with AU?",
 "lang": "en",
 "expected": "one of the first 5 pages is salary-account",
-"got": "search: What does a company need to open salary accounts with AU?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/salary-account\n2. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n3. https://www.au.bank.in/au-salary-account/amazon-india",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "el-sr-age",
@@ -562,10 +542,11 @@
 "name": "What is the minimum age for a senior citizen savings account?",
 "lang": "en",
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: What is the minimum age for a senior citizen savings account?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account\n2. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account\n3. https://www.au.bank.in/blogs/eligibility-criteria-and-documents-required-to-open-savings-account\n4. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n5. https://www.au.bank.in/blogs/savings-account-for-senior-citizens-benefits-and-special-features",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.34
 },
 {
 "id": "el-sr-amb",
@@ -573,10 +554,11 @@
 "name": "Average monthly balance for senior citizen savings account in urban branches",
 "lang": "en",
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: Average monthly balance for senior citizen savings account in urban branches",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account\n2. https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf\n3. https://www.au.bank.in/personal-banking/savings-account/savings-account-value\n4. https://www.au.bank.in/personal-banking/savings-account\n5. https://www.au.bank.in/personal-banking/average-monthly-balance-calculator",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "el-sr-amb-typo",
@@ -584,10 +566,11 @@
 "name": "Average monthly balannce for senior citizen savings acconut in urban branches",
 "lang": "en",
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: Average monthly balannce for senior citizen savings acconut in urban branches",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account\n2. https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf\n3. https://www.au.bank.in/personal-banking/savings-account/savings-account-value\n4. https://www.au.bank.in/personal-banking/savings-account\n5. https://www.au.bank.in/personal-banking/average-monthly-balance-calculator",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "el-women-amb",
@@ -595,10 +578,11 @@
 "name": "What balance must women savings account holders maintain?",
 "lang": "en",
 "expected": "one of the first 5 pages is women-savings-account",
-"got": "search: What balance must women savings account holders maintain?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/savings-account-value\n2. https://www.au.bank.in/personal-banking/savings-account/au-government-banking-savings-account\n3. https://www.au.bank.in/personal-banking/savings-account/women-savings-account\n4. https://www.au.bank.in/blogs/how-is-a-womens-savings-account-better-than-a-regular-savings-account\n5. https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 3",
+"seconds": 0.36
 },
 {
 "id": "hg-kids",
@@ -606,10 +590,11 @@
 "name": "bacche ka savings account kaun khol sakta hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: children savings account which open can",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "hg-salary",
@@ -617,10 +602,11 @@
 "name": "salary account ke liye company mein kitne employees chahiye",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is salary-account",
-"got": "search: salary account for company in how many employees need",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/salary-account\n2. https://www.au.bank.in/au-salary-account/amazon-india\n3. https://www.au.bank.in/blogs/top-reasons-for-offering-salary-accounts\n4. https://www.au.bank.in/blogs/how-salary-accounts-can-be-your-companys-strategic-investment",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "hg-salary-typo",
@@ -628,10 +614,11 @@
 "name": "salary account ke liye company mein kitne employees hachiye",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is salary-account",
-"got": "search: salary account for company in how many employees need",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/salary-account\n2. https://www.au.bank.in/au-salary-account/amazon-india\n3. https://www.au.bank.in/blogs/top-reasons-for-offering-salary-accounts\n4. https://www.au.bank.in/blogs/how-salary-accounts-can-be-your-companys-strategic-investment",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "hi-kids",
@@ -639,10 +626,23 @@
 "name": "बच्चों का बचत खाता कौन खोल सकता है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: kids savings account which ?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
+},
+{
+"id": "hi-salary",
+"group": "eligibility",
+"name": "सैलरी अकाउंट के लिए कंपनी में कितने कर्मचारी होने चाहिए?",
+"lang": "hi",
+"expected": "one of the first 5 pages is salary-account",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/salary-account\n2. https://www.au.bank.in/terms-and-conditions/terms-and-conditions-mitc-doc.pdf\n3. https://www.au.bank.in/au-salary-account/amazon-india\n4. https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "hi-sr-age",
@@ -650,10 +650,11 @@
 "name": "सीनियर सिटीजन सेविंग्स अकाउंट के लिए कितनी उम्र चाहिए?",
 "lang": "hi",
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: senior citizen how much ?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account\n2. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n3. https://www.au.bank.in/blogs/savings-account-for-senior-citizens-benefits-and-special-features\n4. https://www.au.bank.in/personal-banking/savings-account/swadesh-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.25
 },
 {
 "id": "lim-od-min",
@@ -661,10 +662,23 @@
 "name": "Minimum FD amount to get an overdraft against it",
 "lang": "en",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: Minimum FD amount to get an overdraft against it",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans\n2. https://www.au.bank.in/business-banking/working-capital-loans/overdraft\n3. https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-odfd.pdf\n4. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf\n5. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 3"
+"why": "found at place 5",
+"seconds": 0.44
+},
+{
+"id": "lim-od-min-typo",
+"group": "eligibility",
+"name": "Minimum FD amount to get an overdraaft agaiinst it",
+"lang": "en",
+"expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans/overdraft\n2. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf\n3. https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-odfd.pdf\n4. https://www.au.bank.in/term-deposits-faq\n5. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 5",
+"seconds": 0.37
 },
 {
 "id": "fu-hg-sr",
@@ -675,10 +689,86 @@
 "senior citizen savings account ke liye age kitni chahiye"
 ],
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: and urban branch in how much balance need?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account/savings-account-value\n3. https://www.au.bank.in/content-fragmnets/pdf/service-fees/savings-account/consolidated-SOC-Resident-Savings-Accounts-EN.pdf\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf\n5. https://www.au.bank.in/notice-board-language/rates-at-a-quick-glance/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 1",
+"seconds": 0.17
+},
+{
+"id": "fu-kids-card",
+"group": "followup",
+"name": "does the child get a debit card?",
+"lang": "en",
+"earlier": [
+"Who can open a kids savings account?"
+],
+"expected": "one of the first 5 pages is kids-savings-account",
+"got": "1. https://www.au.bank.in/personal-banking/debit-cards/au-gold-debit-card\n2. https://www.au.bank.in/blogs/debit-cards-for-kids-guide\n3. https://www.au.bank.in/blogs/opening-a-savings-account-for-your-children\n4. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account\n5. https://www.au.bank.in/pdf/terms-and-conditions/mitc-doc.pdf",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 4",
+"seconds": 0.35
+},
+{
+"id": "fu-mclr-6m",
+"group": "followup",
+"name": "what about 6 months?",
+"lang": "en",
+"earlier": [
+"What is the current 1 year MCLR?"
+],
+"expected": "one of the first 5 pages is mclr",
+"got": "1. https://www.au.bank.in/interest-rates/mclr\n2. https://www.au.bank.in/pdfs/au-forms/loan-agreements/nbfc-cc-agreement-nbfcworkingcapitalagreementpdf.pdf\n3. https://www.au.bank.in/pdfs/au-forms/loan-agreements/renewable-energy-project-loan-agreement-renewable-energy-project-loan-agreementpdf.pdf\n4. https://www.au.bank.in/pdfs/au-forms/loan-agreements/emergingenterprisesloanagreement-emergingenterprisesloanagreementpdf.pdf\n5. https://www.au.bank.in/daily-newsletter/Daily-Newsletter.pdf",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.15
+},
+{
+"id": "fu-od-min",
+"group": "followup",
+"name": "what is the minimum FD for that?",
+"lang": "en",
+"earlier": [
+"Can I get an overdraft against my FD?"
+],
+"expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans\n2. https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-odfd.pdf\n3. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf\n4. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 4",
+"seconds": 0.5
+},
+{
+"id": "fu-sr-3y",
+"group": "followup",
+"name": "and for 3 years?",
+"lang": "en",
+"earlier": [
+"What is the FD interest rate for senior citizens for 2 years?"
+],
+"expected": "one of the first 5 pages is fixed-deposit-interest-rates",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.15
+},
+{
+"id": "fu-ts-max",
+"group": "followup",
+"name": "and what is the maximum I can deposit in it?",
+"lang": "en",
+"earlier": [
+"What is the lock-in period of the tax saving FD?"
+],
+"expected": "one of the first 5 pages is tax-saving or pre-mature",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking/faqs\n5. https://www.au.bank.in/term-deposits-faq",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "hg-vkyc",
@@ -686,10 +776,11 @@
 "name": "video KYC kya hota hai aur kaise karte hain",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is video-kyc or au-0101",
-"got": "search: video KYC what and how karte",
+"got": "1. https://www.au.bank.in/personal-banking/digital-banking/video-banking\n2. https://www.au.bank.in/support/contact-us/retail/accounts/kyc-and-re-kyc-related/what-is-video-kyc\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.13
 },
 {
 "id": "hg-vkyc-typo",
@@ -697,10 +788,11 @@
 "name": "vieo KYC kya hota hai aur kaise kartte hain",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is video-kyc or au-0101",
-"got": "search: video KYC what and how kartte",
+"got": "1. https://www.au.bank.in/personal-banking/digital-banking/video-banking\n2. https://www.au.bank.in/support/contact-us/retail/accounts/kyc-and-re-kyc-related/what-is-video-kyc\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.15
 },
 {
 "id": "hi-vkyc",
@@ -708,10 +800,11 @@
 "name": "वीडियो केवाईसी क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is video-kyc or au-0101",
-"got": "search: video KYC what ?",
+"got": "1. https://www.au.bank.in/personal-banking/digital-banking/video-banking\n2. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs\n3. https://www.au.bank.in/support/contact-us/retail/accounts/kyc-and-re-kyc-related/what-is-video-kyc\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.23
 },
 {
 "id": "pr-kyc",
@@ -719,10 +812,11 @@
 "name": "What is KYC?",
 "lang": "en",
 "expected": "one of the first 5 pages is what-is-kyc",
-"got": "search: What is KYC?",
+"got": "1. https://www.au.bank.in/support/contact-us/retail/accounts/kyc-and-re-kyc-related/what-is-kyc\n2. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n3. https://www.au.bank.in/glossary\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs\n5. https://www.au.bank.in/personal-banking/digital-banking/video-banking",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.08
 },
 {
 "id": "pr-vkyc",
@@ -730,10 +824,11 @@
 "name": "What is video KYC?",
 "lang": "en",
 "expected": "one of the first 5 pages is video-kyc or au-0101",
-"got": "search: What is video KYC?",
+"got": "1. https://www.au.bank.in/personal-banking/digital-banking/video-banking\n2. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs\n3. https://www.au.bank.in/support/contact-us/retail/accounts/kyc-and-re-kyc-related/what-is-video-kyc\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.09
 },
 {
 "id": "pr-vkyc-typo",
@@ -741,21 +836,11 @@
 "name": "What is vdeo KYC?",
 "lang": "en",
 "expected": "one of the first 5 pages is video-kyc or au-0101",
-"got": "search: What is vdeo KYC?",
+"got": "1. https://www.au.bank.in/personal-banking/digital-banking/video-banking\n2. https://www.au.bank.in/personal-banking/digital-banking/au-0101-business-app/faqs\n3. https://www.au.bank.in/support/contact-us/retail/accounts/kyc-and-re-kyc-related/what-is-video-kyc\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
-},
-{
-"id": "hg-fd-min",
-"group": "limits",
-"name": "FD kholne ke liye minimum kitna paisa chahiye",
-"lang": "hinglish",
-"expected": "one of the first 5 pages is regular-fixed-deposits or fixed-deposits",
-"got": "search: FD open for minimum how much money need",
-"where": "evals/benchmark.jsonl",
-"result": "right",
-"why": "found at place 4"
+"why": "found at place 2",
+"seconds": 0.16
 },
 {
 "id": "hg-od",
@@ -763,10 +848,11 @@
 "name": "FD ke against overdraft kitna milta hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: FD against overdraft how much get",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans\n2. https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-odfd.pdf\n3. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n4. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 3",
+"seconds": 0.51
 },
 {
 "id": "hi-od",
@@ -774,10 +860,11 @@
 "name": "एफडी पर ओवरड्राफ्ट कितना मिलता है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: FD overdraft how much ?",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans\n2. https://www.au.bank.in/business-banking/working-capital-loans/cash-credit\n3. https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-odfd.pdf\n4. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf\n5. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 3"
+"why": "found at place 5",
+"seconds": 0.53
 },
 {
 "id": "lim-od-80",
@@ -785,10 +872,11 @@
 "name": "How much can I borrow against my fixed deposit?",
 "lang": "en",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: How much can I borrow against my fixed deposit?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n2. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n3. https://www.au.bank.in/blogs/loan-against-fd-fixed-deposit-overdraft-against-fd\n4. https://www.au.bank.in/blogs/smart-tips-to-maximize-returns-on-fixed-deposit\n5. https://www.au.bank.in/blogs/overdrafts-and-credit-scores-the-relationship-you-need-to-know-about",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.33
 },
 {
 "id": "lim-od-80-typo",
@@ -796,10 +884,11 @@
 "name": "How much can I borrow against my fixd deposit?",
 "lang": "en",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: How much can I borrow against my fixd deposit?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n2. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n3. https://www.au.bank.in/blogs/loan-against-fd-fixed-deposit-overdraft-against-fd\n4. https://www.au.bank.in/blogs/smart-tips-to-maximize-returns-on-fixed-deposit\n5. https://www.au.bank.in/blogs/overdrafts-and-credit-scores-the-relationship-you-need-to-know-about",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.38
 },
 {
 "id": "lim-ts-range",
@@ -807,10 +896,11 @@
 "name": "Minimum and maximum deposit in the 5 year tax saving FD",
 "lang": "en",
 "expected": "one of the first 5 pages is tax-saving or pre-mature",
-"got": "search: Minimum and maximum deposit in the tax saving FD 60 months",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/term-deposits-faq\n3. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.08
 },
 {
 "id": "pr-home-funding",
@@ -818,10 +908,11 @@
 "name": "How much of construction cost can a home loan fund?",
 "lang": "en",
 "expected": "one of the first 5 pages is home-loan",
-"got": "search: How much of construction cost can a home loan fund?",
+"got": "1. https://www.au.bank.in/personal-banking/home-loan/home-construction-loan\n2. https://www.au.bank.in/personal-banking/vehicle-loan/construction-equipment-loan/new-construction-equipment-loan\n3. https://www.au.bank.in/personal-banking/loan-against-vehicle/loan-against-construction-equipment\n4. https://www.au.bank.in/loans-faq\n5. https://www.au.bank.in/personal-banking/home-loan/land-purchase-construction-loan",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "pr-home-funding-typo",
@@ -829,10 +920,59 @@
 "name": "How much of constrruciton cost can a home loan fund?",
 "lang": "en",
 "expected": "one of the first 5 pages is home-loan",
-"got": "search: How much of constrruciton cost can a home loan fund?",
+"got": "1. https://www.au.bank.in/pdfs/au-forms/loan-agreements/E-Signed-Balance-Transfer-Agreement-Case-Original.pdf\n2. https://www.au.bank.in/personal-banking/home-loan/home-construction-loan\n3. https://www.au.bank.in/personal-banking/home-loan/home-improvement-loan\n4. https://www.au.bank.in/personal-banking/loan-against-property\n5. https://www.au.bank.in/business-banking/loan-against-property",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.11
+},
+{
+"id": "nos-10",
+"group": "not on site",
+"name": "Forex card reload charges for AU travel card",
+"lang": "en",
+"expected": "one of the first 5 pages is forex-card",
+"got": "1. https://www.au.bank.in/service-fee\n2. https://www.au.bank.in/personal-banking/forex-card\n3. https://www.au.bank.in/benefit-campaign-page\n4. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf\n5. https://www.au.bank.in/personal-banking/credit-cards/smartloan-new",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 2",
+"seconds": 0.48
+},
+{
+"id": "nos-4",
+"group": "not on site",
+"name": "What is the interest rate on a car loan for 7 years?",
+"lang": "en",
+"expected": "one of the first 5 pages is car-loan",
+"got": "1. https://www.au.bank.in/business-banking/vehicle-loan/car-loan/new-car-loan\n2. https://www.au.bank.in/interest-rates/rates-previous-quarter-roi\n3. https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/new-car-loan\n4. https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/used-commercial-car-loan\n5. https://www.au.bank.in/interest-rate/micro-loans",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.17
+},
+{
+"id": "nos-6",
+"group": "not on site",
+"name": "What is the penalty for late payment on an education loan?",
+"lang": "en",
+"expected": "one of the first 5 pages is Schedule-of-Charges-education-loan",
+"got": "1. https://www.au.bank.in/content-fragmnets/pdf/service-fees/loan/Schedule-of-Charges-education-loan-24.pdf\n2. https://www.au.bank.in/personal-banking/credit-cards/smartloan-new\n3. https://www.au.bank.in/pdf/credit-card/policy-for-issuance-and-conduct-of-credit-card.pdf\n4. https://www.au.bank.in/personal-banking/personal-loan\n5. https://www.au.bank.in/pdfs/au-forms/loan-agreements/Sanction-letter-Original.pdf",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.1
+},
+{
+"id": "nos-hg-1",
+"group": "not on site",
+"name": "car loan ka rate kya hai 7 saal ke liye",
+"lang": "hinglish",
+"expected": "one of the first 5 pages is car-loan or rates-previous-quarter-roi",
+"got": "1. https://www.au.bank.in/business-banking/vehicle-loan/car-loan/new-car-loan\n2. https://www.au.bank.in/interest-rates/rates-previous-quarter-roi\n3. https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/new-car-loan\n4. https://www.au.bank.in/personal-banking/vehicle-loan/car-loan/used-commercial-car-loan\n5. https://www.au.bank.in/personal-banking/current-account/royale-business-chartered-accountants",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 1",
+"seconds": 0.2
 },
 {
 "id": "hg-unauth",
@@ -840,10 +980,11 @@
 "name": "galat transaction hua hai to report kaise karu",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is report-unauthorised-transactions",
-"got": "search: wrong unauthorised transaction to report how",
+"got": "1. https://www.au.bank.in/report-unauthorised-transactions\n2. https://www.au.bank.in/notice-board-language/master-direction-responsible-business-conduct-direction-2025/English.pdf\n3. https://www.au.bank.in/notice-board-language/customer-compensation-policy/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "hi-fd-break",
@@ -851,10 +992,11 @@
 "name": "एफडी को समय से पहले तोड़ने पर क्या होता है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates or regular-fixed-deposits or pre-mature",
-"got": "search: FD time before banking what ?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/sweep-in-facility\n2. https://www.au.bank.in/blogs/things-to-consider-before-initiating-premature-closure-of-your-fixed-deposit\n3. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n4. https://www.au.bank.in/blogs/smart-tips-to-maximize-returns-on-fixed-deposit\n5. https://www.au.bank.in/blogs/here-is-why-you-should-avoid-breaking-your-fd-before-maturity",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 3"
+"why": "found at place 3",
+"seconds": 0.34
 },
 {
 "id": "hi-unauth",
@@ -862,10 +1004,11 @@
 "name": "अनधिकृत लेनदेन की शिकायत कैसे करें?",
 "lang": "hi",
 "expected": "one of the first 5 pages is report-unauthorised-transactions",
-"got": "search: unauthorised transaction complaint how ?",
+"got": "1. https://www.au.bank.in/support/contact-us/raise-complaint\n2. https://www.au.bank.in/report-unauthorised-transactions\n3. https://www.au.bank.in/notice-board-language/customer-compensation-policy/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.37
 },
 {
 "id": "pr-ts-break",
@@ -873,10 +1016,11 @@
 "name": "Can I withdraw a tax saver FD early?",
 "lang": "en",
 "expected": "one of the first 5 pages is pre-mature or tax-saving",
-"got": "search: Can I withdraw a tax saver FD early?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/blogs/fixed-deposit-tips-for-students-and-working-professionals\n4. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n5. https://www.au.bank.in/blogs/things-to-consider-before-initiating-premature-closure-of-your-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.25
 },
 {
 "id": "pr-ts-break-typo",
@@ -884,21 +1028,11 @@
 "name": "Can I twihdraw a tax saver FD early?",
 "lang": "en",
 "expected": "one of the first 5 pages is pre-mature or tax-saving",
-"got": "search: Can I twihdraw a tax saver FD early?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/blogs/fixed-deposit-tips-for-students-and-working-professionals\n3. https://www.au.bank.in/blogs/things-to-consider-before-initiating-premature-closure-of-your-fixed-deposit\n4. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
-},
-{
-"id": "pr-unauth",
-"group": "process",
-"name": "How do I report an unauthorised transaction?",
-"lang": "en",
-"expected": "one of the first 5 pages is report-unauthorised-transactions",
-"got": "search: How do I report an unauthorised transaction?",
-"where": "evals/benchmark.jsonl",
-"result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "el-bsbda-min",
@@ -906,10 +1040,11 @@
 "name": "Is there a minimum balance in the BSBDA account?",
 "lang": "en",
 "expected": "one of the first 5 pages is bsbda",
-"got": "search: Is there a minimum balance in the BSBDA account?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account\n2. https://www.au.bank.in/notice-board-language/master-direction-responsible-business-conduct-direction-2025/English.pdf\n3. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n4. https://www.au.bank.in/blogs/all-you-need-to-know-about-monthly-average-balance-and-maintaining-it\n5. https://www.au.bank.in/service-fee",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "el-women-new",
@@ -917,10 +1052,11 @@
 "name": "Can I open a new AU Women Savings Account?",
 "lang": "en",
 "expected": "one of the first 5 pages is women-savings-account",
-"got": "search: Can I open a new AU Women Savings Account?",
+"got": "1. https://www.au.bank.in/personal-banking/exclusive-offerings/m-circle\n2. https://www.au.bank.in/personal-banking/savings-account/women-savings-account\n3. https://www.au.bank.in/pdf/terms-and-conditions/teacher-savings-account-tnc.pdf\n4. https://www.au.bank.in/personal-banking/savings-account\n5. https://www.au.bank.in/personal-banking/savings-account/institution-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.22
 },
 {
 "id": "el-women-new-typo",
@@ -928,10 +1064,11 @@
 "name": "Can I open a new AU Womeeen Savings Account?",
 "lang": "en",
 "expected": "one of the first 5 pages is women-savings-account",
-"got": "search: Can I open a new AU Womeeen Savings Account?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/women-savings-account\n2. https://www.au.bank.in/pdf/terms-and-conditions/teacher-savings-account-tnc.pdf\n3. https://www.au.bank.in/personal-banking/savings-account\n4. https://www.au.bank.in/personal-banking/savings-account/institution-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "hg-bsbda",
@@ -939,10 +1076,11 @@
 "name": "BSBDA account mein minimum balance rakhna padta hai kya",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is bsbda",
-"got": "search: BSBDA account in minimum balance maintain required what",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account\n2. https://www.au.bank.in/pdf/terms-and-conditions/general-terms-conditions-en.pdf\n3. https://www.au.bank.in/terms-and-conditions/terms-and-conditions-mitc-doc.pdf\n4. https://www.au.bank.in/notice-board-language/master-direction-responsible-business-conduct-direction-2025/English.pdf\n5. https://www.au.bank.in/personal-banking/savings-account/aarambh-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "hg-bsbda-typo",
@@ -950,10 +1088,11 @@
 "name": "BSBA account mein miimum balance rakhna padta hai kya",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is bsbda",
-"got": "search: BSBA account in minimum balance maintain required what",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account/salary-account\n3. https://www.au.bank.in/personal-banking/savings-account\n4. https://www.au.bank.in/personal-banking/savings-account/aarambh-savings-account\n5. https://www.au.bank.in/personal-banking/savings-account/women-savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "hg-green",
@@ -961,10 +1100,11 @@
 "name": "green FD aur normal FD mein kya farak hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is planet-first",
-"got": "search: green FD and normal FD in what farak",
+"got": "1. https://www.au.bank.in/support/contact-us/retail/term-deposits/green-fd\n2. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/sweep-in-facility\n4. https://www.au.bank.in/support/contact-us/retail/term-deposits/green-fd/how-is-a-green-fd-different-from-a-regular-fd\n5. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/how-to-book-a-fixed-recurring-tax-saving-green-fixed-deposit-planet-first-au-green-fd-on-au-0101-app",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.28
 },
 {
 "id": "hg-sr-sav",
@@ -972,10 +1112,11 @@
 "name": "senior citizen savings account ke kya fayde hain",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is senior-citizen-savings-account",
-"got": "search: senior citizen savings account what fayde",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account\n3. https://www.au.bank.in/home-services\n4. https://www.au.bank.in/blogs/savings-account-for-senior-citizens-benefits-and-special-features",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "hg-ts-lock",
@@ -983,10 +1124,23 @@
 "name": "tax saver FD ka lock in kitne saal ka hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is tax-saving or pre-mature",
-"got": "search: tax saver FD block in how many years",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work\n3. https://www.au.bank.in/term-deposits-faq\n4. https://www.au.bank.in/blogs/ppf-vs-tax-saver-fd-which-one-to-invest-in",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
+},
+{
+"id": "hi-green",
+"group": "product",
+"name": "ग्रीन एफडी क्या होती है?",
+"lang": "hi",
+"expected": "one of the first 5 pages is planet-first",
+"got": "1. https://www.au.bank.in/term-deposits-faq\n2. https://www.au.bank.in/personal-banking/credit-cards/nomo-credit-card\n3. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 3",
+"seconds": 0.14
 },
 {
 "id": "hi-ts-lock",
@@ -994,10 +1148,11 @@
 "name": "टैक्स सेविंग एफडी का लॉक-इन पीरियड कितना है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is tax-saving or pre-mature",
-"got": "search: tax FD - how much ?",
+"got": "1. https://www.au.bank.in/term-deposits-faq\n2. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n3. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.13
 },
 {
 "id": "pr-ca-amb",
@@ -1005,10 +1160,11 @@
 "name": "Is there a current account with no minimum balance?",
 "lang": "en",
 "expected": "one of the first 5 pages is current-account",
-"got": "search: Is there a current account with no minimum balance?",
+"got": "1. https://www.au.bank.in/personal-banking/current-account\n2. https://www.au.bank.in/blogs/current-account-minimum-balance-requirements\n3. https://www.au.bank.in/brand-campaign/soch-badlo-aur-bank-bhi/current-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "pr-ca-amb-typo",
@@ -1016,10 +1172,11 @@
 "name": "Is there a curent acccount with no minimum balance?",
 "lang": "en",
 "expected": "one of the first 5 pages is current-account",
-"got": "search: Is there a curent acccount with no minimum balance?",
+"got": "1. https://www.au.bank.in/blogs/current-account-minimum-balance-requirements\n2. https://www.au.bank.in/personal-banking/current-account\n3. https://www.au.bank.in/brand-campaign/soch-badlo-aur-bank-bhi/current-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 3"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "pr-green",
@@ -1027,10 +1184,11 @@
 "name": "What is a green fixed deposit?",
 "lang": "en",
 "expected": "one of the first 5 pages is planet-first or green",
-"got": "search: What is a green fixed deposit?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n2. https://www.au.bank.in/personal-banking/term-deposits\n3. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/how-to-book-a-fixed-recurring-tax-saving-green-fixed-deposit-planet-first-au-green-fd-on-au-0101-app\n4. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/how-do-i-open-a-fixed-deposit-green-fixed-deposit-planet-first-au-green-fd-on-au-0101-app-if-i-am-not-an-au-small-finance-bank-customer",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.08
 },
 {
 "id": "pr-green-diff",
@@ -1038,10 +1196,11 @@
 "name": "Difference between green FD and regular FD",
 "lang": "en",
 "expected": "one of the first 5 pages is planet-first",
-"got": "search: Difference between green FD and regular FD",
+"got": "1. https://www.au.bank.in/support/contact-us/retail/term-deposits/green-fd\n2. https://www.au.bank.in/reports/regulatory-disclosures\n3. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n4. https://www.au.bank.in/support/contact-us/retail/term-deposits/green-fd/how-is-a-green-fd-different-from-a-regular-fd\n5. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/how-do-i-open-a-fixed-deposit-green-fixed-deposit-planet-first-au-green-fd-on-au-0101-app-if-i-am-not-an-au-small-finance-bank-customer",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 3",
+"seconds": 0.25
 },
 {
 "id": "pr-green-od",
@@ -1049,10 +1208,11 @@
 "name": "Can I take an overdraft against a green FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is planet-first",
-"got": "search: Can I take an overdraft against a green FD?",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans\n2. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n3. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n4. https://www.au.bank.in/pdf/terms-and-conditions/terms-conditions-odfd.pdf\n5. https://www.au.bank.in/au-insights/ausfb-gd-policy.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.44
 },
 {
 "id": "pr-mf",
@@ -1060,10 +1220,11 @@
 "name": "How can I invest in mutual funds on the AU 0101 app?",
 "lang": "en",
 "expected": "one of the first 5 pages is au-0101",
-"got": "search: How can I invest in mutual funds on the AU 0101 app?",
+"got": "1. https://www.au.bank.in/personal-banking/mutual-funds/esg-mutual-funds\n2. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n3. https://www.au.bank.in/support/contact-us/retail/investments/mutual-funds/how-can-i-invest-in-mutual-funds-on-au-0101-app\n4. https://www.au.bank.in/blogs/how-to-start-sip-online\n5. https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.33
 },
 {
 "id": "pr-monthly",
@@ -1071,10 +1232,11 @@
 "name": "Can I get FD interest paid every month?",
 "lang": "en",
 "expected": "one of the first 5 pages is regular-fixed-deposits or fixed-deposit-interest-rates",
-"got": "search: Can I get FD interest paid every month?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits\n2. https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit\n3. https://www.au.bank.in/term-deposits-faq\n4. https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "pr-monthly-typo",
@@ -1082,10 +1244,11 @@
 "name": "Can I get FD inteesrt paid every month?",
 "lang": "en",
 "expected": "one of the first 5 pages is regular-fixed-deposits or fixed-deposit-interest-rates",
-"got": "search: Can I get FD inteesrt paid every month?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits\n2. https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit\n3. https://www.au.bank.in/term-deposits-faq\n4. https://www.au.bank.in/blogs/monthly-interest-payout-on-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "pr-rd-what",
@@ -1093,10 +1256,11 @@
 "name": "What is a recurring deposit?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits",
-"got": "search: What is a recurring deposit?",
+"got": "1. https://www.au.bank.in/term-deposits-faq\n2. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.12
 },
 {
 "id": "pr-ts-lock",
@@ -1104,10 +1268,11 @@
 "name": "What is the lock-in period of the tax saving FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is tax-saving or pre-mature",
-"got": "search: What is the lock-in period of the tax saving FD?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "pr-ts-lock-typo",
@@ -1115,10 +1280,11 @@
 "name": "What is the lock-in period of the tax saivg FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is tax-saving or pre-mature",
-"got": "search: What is the lock-in period of the tax saivg FD?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/support/contact-us/retail/term-deposits/book-or-redeem-fd-or-rd/which-type-of-deposits-are-eligible-for-pre-mature-closure-on-au-0101\n3. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "hg-mclr",
@@ -1126,10 +1292,11 @@
 "name": "1 saal ka MCLR kya hai abhi",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: MCLR what now 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/mclr\n2. https://www.au.bank.in/pdfs/au-forms/loan-agreements/cf-agreement-loan-agreementpdf.pdf\n3. https://www.au.bank.in/pdfs/au-forms/loan-agreements/renewable-energy-project-loan-agreement-renewable-energy-project-loan-agreementpdf.pdf\n4. https://www.au.bank.in/pdfs/au-forms/loan-agreements/emergingenterprisesloanagreement-emergingenterprisesloanagreementpdf.pdf\n5. https://www.au.bank.in/pdfs/market-research/publications/macroeconomic-development-and-outlook-march-2026.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "hg-sav-5l",
@@ -1137,10 +1304,11 @@
 "name": "savings account mein 5 lakh balance pe kitna interest milega",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is savings-account-interest-rates",
-"got": "search: savings account in 5 lakh balance True how much interest get",
+"got": "1. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n2. https://www.au.bank.in/personal-banking/savings-account\n3. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "hg-sav-5l-typo",
@@ -1148,10 +1316,11 @@
 "name": "savings account mein 5 lakh balance pe kitna intreest mlega",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is savings-account-interest-rates",
-"got": "search: savings account in 5 lakh balance True how much interest get",
+"got": "1. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n2. https://www.au.bank.in/personal-banking/savings-account\n3. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "hi-mclr",
@@ -1159,10 +1328,11 @@
 "name": "एक साल का एमसीएलआर कितना है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: year how much ?",
+"got": "1. https://www.au.bank.in/pdf/au-select/AU%20Select%20(Mutual%20Fund)-%20NOVEMBER'24.pdf\n2. https://www.au.bank.in/notice-board-language/mclr/English.pdf\n3. https://www.au.bank.in/interest-rates/mclr\n4. https://www.au.bank.in/support/contact-us/retail/contact-us/do-not-disturb",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.13
 },
 {
 "id": "hi-sav-5l",
@@ -1170,10 +1340,11 @@
 "name": "5 लाख बैलेंस पर सेविंग्स अकाउंट में कितना ब्याज मिलेगा?",
 "lang": "hi",
 "expected": "one of the first 5 pages is savings-account-interest-rates",
-"got": "search: 5 balance how much interest ?",
+"got": "1. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n2. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf\n3. https://www.au.bank.in/personal-banking/savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "rate-forex",
@@ -1181,10 +1352,11 @@
 "name": "What is the forex markup on AU credit cards?",
 "lang": "en",
 "expected": "one of the first 5 pages is credit-cards",
-"got": "search: What is the forex markup on AU credit cards?",
+"got": "1. https://www.au.bank.in/personal-banking/credit-cards\n2. https://www.au.bank.in/benefit-campaign-page\n3. https://www.au.bank.in/pdf/credit-card/Schedule-of-Charges-CC.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.21
 },
 {
 "id": "rate-mclr-1y",
@@ -1192,10 +1364,11 @@
 "name": "What is the current 1 year MCLR?",
 "lang": "en",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: What is the current MCLR? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/mclr\n2. https://www.au.bank.in/pdfs/au-forms/loan-agreements/nbfc-cc-agreement-nbfcworkingcapitalagreementpdf.pdf\n3. https://www.au.bank.in/pdfs/au-forms/loan-agreements/cf-agreement-loan-agreementpdf.pdf\n4. https://www.au.bank.in/pdfs/au-forms/loan-agreements/renewable-energy-project-loan-agreement-renewable-energy-project-loan-agreementpdf.pdf\n5. https://www.au.bank.in/pdfs/au-forms/loan-agreements/emergingenterprisesloanagreement-emergingenterprisesloanagreementpdf.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "rate-mclr-on",
@@ -1203,10 +1376,11 @@
 "name": "AU bank overnight MCLR",
 "lang": "en",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: AU bank overnight MCLR",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/mclr\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/notice-board-language/mclr/English.pdf\n5. https://www.au.bank.in/support/contact-us/retail/contact-us/do-not-disturb",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.1
 },
 {
 "id": "rate-mclr-on-typo",
@@ -1214,10 +1388,11 @@
 "name": "AU bank overnghht MCLR",
 "lang": "en",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: AU bank overnghht MCLR",
+"got": "1. https://www.au.bank.in/interest-rates\n2. https://www.au.bank.in/interest-rates/mclr\n3. https://www.au.bank.in/notice-board-language/mclr/English.pdf\n4. https://www.au.bank.in/notice-board-language/fair-practice-code-for-lenders/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.11
 },
 {
 "id": "rate-od",
@@ -1225,10 +1400,23 @@
 "name": "What interest is charged on an overdraft against FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
-"got": "search: What interest is charged on an overdraft against FD?",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans/overdraft\n2. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n3. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf\n4. https://www.au.bank.in/personal-banking/term-deposits/au-planet-first-fixed-deposit\n5. https://www.au.bank.in/blogs/loan-against-fd-fixed-deposit-overdraft-against-fd",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 1.29
+},
+{
+"id": "rate-od-typo",
+"group": "rates",
+"name": "What interest is charged on an oevrdraft aggainst FD?",
+"lang": "en",
+"expected": "one of the first 5 pages is overdraft-against-fixed-deposit",
+"got": "1. https://www.au.bank.in/business-banking/working-capital-loans/overdraft\n2. https://www.au.bank.in/content-fragmnets/pdf/service-fees/loan/schedule_of_charges_other_commercial-banking-jan-schedule_of_charges_other_commercial-banking.pdf\n3. https://www.au.bank.in/personal-banking/term-deposits/overdraft-against-fixed-deposit\n4. https://www.au.bank.in/pdfs/au-forms/loan-agreements/emerging-enterprises-facility-agreement-emerging-enterprises-facility-agreementpdf.pdf\n5. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/fd-od-annexure-fd-od-annexure1pdf.pdf",
+"where": "evals/benchmark.jsonl",
+"result": "right",
+"why": "found at place 3",
+"seconds": 0.38
 },
 {
 "id": "rate-rd-sr-extra",
@@ -1236,10 +1424,11 @@
 "name": "How much extra interest do senior citizens get on recurring deposits?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits",
-"got": "search: How much extra interest do senior citizens get on recurring deposits?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates\n3. https://www.au.bank.in/term-deposits-faq\n4. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "rate-rd-sr-extra-typo",
@@ -1247,10 +1436,11 @@
 "name": "How much exxtra interest do senior citiizens get on recurring deposits?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits",
-"got": "search: How much exxtra interest do senior citiizens get on recurring deposits?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates\n3. https://www.au.bank.in/term-deposits-faq\n4. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "rate-repo",
@@ -1258,10 +1448,11 @@
 "name": "Which repo rate does AU's MCLR page show?",
 "lang": "en",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: Which repo rate does AU's MCLR page show?",
+"got": "1. https://www.au.bank.in/interest-rates/mclr\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "rate-repo-typo",
@@ -1269,10 +1460,11 @@
 "name": "Whiich repo rate does AU's MCLR page show?",
 "lang": "en",
 "expected": "one of the first 5 pages is mclr",
-"got": "search: Whiich repo rate does AU's MCLR page show?",
+"got": "1. https://www.au.bank.in/interest-rates/mclr\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n5. https://www.au.bank.in/interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "rate-sav-1l",
@@ -1280,10 +1472,11 @@
 "name": "Savings account interest rate for balance below 1 lakh",
 "lang": "en",
 "expected": "one of the first 5 pages is savings-account-interest-rates",
-"got": "search: Savings account interest rate for balance below 1 lakh",
+"got": "1. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n2. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf\n3. https://www.au.bank.in/personal-banking/savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "rate-sav-1l-typo",
@@ -1291,10 +1484,11 @@
 "name": "Savings acount interest rate for balance bellow 1 lakh",
 "lang": "en",
 "expected": "one of the first 5 pages is savings-account-interest-rates",
-"got": "search: Savings acount interest rate for balance bellow 1 lakh",
+"got": "1. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n2. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf\n3. https://www.au.bank.in/personal-banking/savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "rate-sav-5l",
@@ -1302,10 +1496,11 @@
 "name": "What interest does a savings account earn on 5 lakh?",
 "lang": "en",
 "expected": "one of the first 5 pages is savings-account-interest-rates",
-"got": "search: What interest does a savings account earn on 5 lakh?",
+"got": "1. https://www.au.bank.in/interest-rates/savings-account-interest-rates\n2. https://www.au.bank.in/personal-banking/savings-account/au-vikaas-savings-account\n3. https://www.au.bank.in/personal-banking/savings-account\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "rate-taxsaver",
@@ -1313,10 +1508,11 @@
 "name": "What interest rate does the tax saver FD get?",
 "lang": "en",
 "expected": "one of the first 5 pages is tax-saving",
-"got": "search: What interest rate does the tax saver FD get?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n3. https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.13
 },
 {
 "id": "rate-taxsaver-typo",
@@ -1324,10 +1520,11 @@
 "name": "What interest rate does the tax savveer FD get?",
 "lang": "en",
 "expected": "one of the first 5 pages is tax-saving",
-"got": "search: What interest rate does the tax savveer FD get?",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 3"
+"why": "found at place 2",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-reg-120m-en",
@@ -1335,10 +1532,11 @@
 "name": "What is the FD interest rate for 10 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for ? 120 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-fd-reg-120m-hi",
@@ -1346,10 +1544,11 @@
 "name": "10 साल के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-fd-reg-120m-hinglish",
@@ -1357,10 +1556,11 @@
 "name": "10 saal ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-fd-reg-120m-hinglish-typo",
@@ -1368,10 +1568,11 @@
 "name": "10 saal ke liye FD ka niteerst rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-reg-12m-en",
@@ -1379,10 +1580,11 @@
 "name": "What is the FD interest rate for 1 year?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-fd-reg-12m-en-typo",
@@ -1390,10 +1592,11 @@
 "name": "What is the FD intereesst rate for 1 year?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD intereesst rate for ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit\n4. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/regular-fixed-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-reg-12m-hi",
@@ -1401,10 +1604,11 @@
 "name": "1 साल के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: FD interest rate what ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-fd-reg-12m-hinglish",
@@ -1412,10 +1616,11 @@
 "name": "1 saal ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for FD interest rate how much 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-15m-en",
@@ -1423,10 +1628,11 @@
 "name": "What is the FD interest rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-fd-reg-15m-en-typo",
@@ -1434,10 +1640,11 @@
 "name": "What is the FD ienrest rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD ienrest rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-fd-reg-15m-hi",
@@ -1445,10 +1652,11 @@
 "name": "15 महीने के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 15 months FD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-15m-hinglish",
@@ -1456,10 +1664,11 @@
 "name": "15 mahine ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 15 months for FD interest rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.21
 },
 {
 "id": "tbl-fd-reg-18m-en",
@@ -1467,10 +1676,11 @@
 "name": "What is the FD interest rate for 18 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for 18 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-reg-18m-hi",
@@ -1478,10 +1688,11 @@
 "name": "18 महीने के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 18 months FD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-fd-reg-18m-hinglish",
@@ -1489,10 +1700,11 @@
 "name": "18 mahine ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 18 months for FD interest rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.2
 },
 {
 "id": "tbl-fd-reg-18m-hinglish-typo",
@@ -1500,10 +1712,11 @@
 "name": "18 maihne ke liye FD ka interest rate kina hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 18 months for FD interest rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-fd-reg-24m-en",
@@ -1511,10 +1724,11 @@
 "name": "What is the FD interest rate for 2 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/covid-shield-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "tbl-fd-reg-24m-hi",
@@ -1522,10 +1736,11 @@
 "name": "2 साल के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: FD interest rate what ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-fd-reg-24m-hinglish",
@@ -1533,10 +1748,11 @@
 "name": "2 saal ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for FD interest rate how much 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-30m-en",
@@ -1544,10 +1760,11 @@
 "name": "What is the FD interest rate for 30 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for 30 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "tbl-fd-reg-30m-hi",
@@ -1555,10 +1772,11 @@
 "name": "30 महीने के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 30 months FD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-fd-reg-30m-hinglish",
@@ -1566,10 +1784,11 @@
 "name": "30 mahine ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 30 months for FD interest rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.2
 },
 {
 "id": "tbl-fd-reg-36m-en",
@@ -1577,10 +1796,11 @@
 "name": "What is the FD interest rate for 3 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "tbl-fd-reg-36m-hi",
@@ -1588,10 +1808,11 @@
 "name": "3 साल के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: FD interest rate what ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-36m-hinglish",
@@ -1599,10 +1820,11 @@
 "name": "3 saal ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for FD interest rate how much 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.22
 },
 {
 "id": "tbl-fd-reg-36m-hinglish-typo",
@@ -1610,10 +1832,11 @@
 "name": "3 saal ke liye FD ka intereset rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for FD interest rate how much 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.2
 },
 {
 "id": "tbl-fd-reg-45m-en",
@@ -1621,10 +1844,11 @@
 "name": "What is the FD interest rate for 45 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for 45 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-reg-45m-hi",
@@ -1632,10 +1856,11 @@
 "name": "45 महीने के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 45 months FD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-45m-hinglish",
@@ -1643,10 +1868,11 @@
 "name": "45 mahine ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 45 months for FD interest rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.2
 },
 {
 "id": "tbl-fd-reg-60m-en",
@@ -1654,10 +1880,11 @@
 "name": "What is the FD interest rate for 5 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for ? 60 months",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-fd-reg-60m-hi",
@@ -1665,10 +1892,11 @@
 "name": "5 साल के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: FD interest rate what ? 60 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-fd-reg-60m-hinglish",
@@ -1676,10 +1904,11 @@
 "name": "5 saal ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for FD interest rate how much 60 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-6m-en",
@@ -1687,10 +1916,11 @@
 "name": "What is the FD interest rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD interest rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-reg-6m-en-typo",
@@ -1698,10 +1928,11 @@
 "name": "What is the FD intret rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the FD intret rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-fd-reg-6m-hi",
@@ -1709,10 +1940,11 @@
 "name": "6 महीने के लिए एफडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 6 months FD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.19
 },
 {
 "id": "tbl-fd-reg-6m-hinglish",
@@ -1720,10 +1952,11 @@
 "name": "6 mahine ke liye FD ka interest rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 6 months for FD interest rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.21
 },
 {
 "id": "tbl-fd-sr-120m-en",
@@ -1731,10 +1964,11 @@
 "name": "What is the senior citizen FD rate for 10 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for ? 120 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-120m-hi",
@@ -1742,10 +1976,11 @@
 "name": "10 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-120m-hinglish",
@@ -1753,10 +1988,11 @@
 "name": "10 saal ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-120m-hinglish-typo",
@@ -1764,10 +2000,11 @@
 "name": "10 saal ke liye senior citzen FD rate kitnna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-12m-en",
@@ -1775,10 +2012,11 @@
 "name": "What is the senior citizen FD rate for 1 year?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits\n4. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-12m-hi",
@@ -1786,10 +2024,11 @@
 "name": "1 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: senior citizen FD rate what ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-12m-hinglish",
@@ -1797,10 +2036,11 @@
 "name": "1 saal ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for senior citizen FD rate how much 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-15m-en",
@@ -1808,10 +2048,11 @@
 "name": "What is the senior citizen FD rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/exclusive-news",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-15m-en-typo",
@@ -1819,10 +2060,11 @@
 "name": "What is the senir ictizen FD rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senir ictizen FD rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-fd-sr-15m-hi",
@@ -1830,10 +2072,11 @@
 "name": "15 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 15 months senior citizen FD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-15m-hinglish",
@@ -1841,10 +2084,11 @@
 "name": "15 mahine ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 15 months for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-15m-hinglish-typo",
@@ -1852,10 +2096,11 @@
 "name": "15 mhaaine ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 15 mhaaine for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits\n4. https://www.au.bank.in/notice-board-language/retail-fd-monthly-discounted-rates/English.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-18m-en",
@@ -1863,10 +2108,11 @@
 "name": "What is the senior citizen FD rate for 18 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for 18 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-18m-en-typo",
@@ -1874,10 +2120,11 @@
 "name": "What is the sennior ctiizen FD rate for 18 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the sennior ctiizen FD rate for 18 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/exclusive-news",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-18m-hi",
@@ -1885,10 +2132,11 @@
 "name": "18 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 18 months senior citizen FD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-18m-hinglish",
@@ -1896,10 +2144,11 @@
 "name": "18 mahine ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 18 months for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-24m-en",
@@ -1907,10 +2156,11 @@
 "name": "What is the senior citizen FD rate for 2 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-24m-hi",
@@ -1918,10 +2168,11 @@
 "name": "2 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: senior citizen FD rate what ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-24m-hinglish",
@@ -1929,10 +2180,11 @@
 "name": "2 saal ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for senior citizen FD rate how much 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n4. https://www.au.bank.in/personal-banking/term-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-24m-hinglish-typo",
@@ -1940,10 +2192,11 @@
 "name": "2 saal ke liye seoir citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for seoir citizen FD rate how much 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-30m-en",
@@ -1951,10 +2204,11 @@
 "name": "What is the senior citizen FD rate for 30 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for 30 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-30m-hi",
@@ -1962,10 +2216,11 @@
 "name": "30 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 30 months senior citizen FD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-30m-hinglish",
@@ -1973,10 +2228,11 @@
 "name": "30 mahine ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 30 months for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-36m-en",
@@ -1984,10 +2240,11 @@
 "name": "What is the senior citizen FD rate for 3 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-36m-en-typo",
@@ -1995,10 +2252,11 @@
 "name": "What is the senior cttiizen FD rate for 3 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior cttiizen FD rate for ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-36m-hi",
@@ -2006,10 +2264,11 @@
 "name": "3 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: senior citizen FD rate what ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-fd-sr-36m-hinglish",
@@ -2017,10 +2276,11 @@
 "name": "3 saal ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for senior citizen FD rate how much 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-fd-sr-36m-hinglish-typo",
@@ -2028,10 +2288,11 @@
 "name": "3 saal ke liye senior ictiezn FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for senior ictiezn FD rate how much 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-fd-sr-45m-en",
@@ -2039,10 +2300,11 @@
 "name": "What is the senior citizen FD rate for 45 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for 45 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-fd-sr-45m-en-typo",
@@ -2050,10 +2312,11 @@
 "name": "What is the seior citizn FD rate for 45 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the seior citizn FD rate for 45 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-fd-sr-45m-hi",
@@ -2061,10 +2324,11 @@
 "name": "45 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 45 months senior citizen FD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-45m-hinglish",
@@ -2072,10 +2336,11 @@
 "name": "45 mahine ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 45 months for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-45m-hinglish-typo",
@@ -2083,10 +2348,11 @@
 "name": "45 mahine ke liye senior citzen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 45 months for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-60m-en",
@@ -2094,10 +2360,11 @@
 "name": "What is the senior citizen FD rate for 5 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for ? 60 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-fd-sr-60m-hi",
@@ -2105,10 +2372,11 @@
 "name": "5 साल के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: senior citizen FD rate what ? 60 months",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-60m-hinglish",
@@ -2116,10 +2384,11 @@
 "name": "5 saal ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: for senior citizen FD rate how much 60 months",
+"got": "1. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-fd-sr-6m-en",
@@ -2127,10 +2396,11 @@
 "name": "What is the senior citizen FD rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the senior citizen FD rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-fd-sr-6m-en-typo",
@@ -2138,10 +2408,11 @@
 "name": "What is the seinor citizn FD rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: What is the seinor citizn FD rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-6m-hi",
@@ -2149,10 +2420,11 @@
 "name": "6 महीने के लिए सीनियर सिटीजन एफडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 6 months senior citizen FD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-fd-sr-6m-hinglish",
@@ -2160,10 +2432,11 @@
 "name": "6 mahine ke liye senior citizen FD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is fixed-deposit-interest-rates",
-"got": "search: 6 months for senior citizen FD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n4. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-120m-en",
@@ -2171,10 +2444,11 @@
 "name": "What is the RD interest rate for 10 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for ? 120 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-120m-hi",
@@ -2182,10 +2456,11 @@
 "name": "10 साल के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: RD interest rate what ? 120 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n4. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger\n5. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-12m-en",
@@ -2193,10 +2468,11 @@
 "name": "What is the RD interest rate for 1 year?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n4. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-12m-hi",
@@ -2204,10 +2480,11 @@
 "name": "1 साल के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: RD interest rate what ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-12m-hinglish",
@@ -2215,10 +2492,11 @@
 "name": "1 saal ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for RD rate how much 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger\n4. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-15m-en",
@@ -2226,10 +2504,11 @@
 "name": "What is the RD interest rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-15m-en-typo",
@@ -2237,10 +2516,11 @@
 "name": "What is the RD innteerest rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD innteerest rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-15m-hi",
@@ -2248,10 +2528,11 @@
 "name": "15 महीने के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 15 months RD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-15m-hinglish",
@@ -2259,10 +2540,11 @@
 "name": "15 mahine ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 15 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-18m-en",
@@ -2270,10 +2552,11 @@
 "name": "What is the RD interest rate for 18 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for 18 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-18m-hi",
@@ -2281,10 +2564,11 @@
 "name": "18 महीने के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 18 months RD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-18m-hinglish",
@@ -2292,10 +2576,11 @@
 "name": "18 mahine ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 18 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-24m-en",
@@ -2303,10 +2588,11 @@
 "name": "What is the RD interest rate for 2 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/rfc-fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n4. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-24m-en-typo",
@@ -2314,10 +2600,11 @@
 "name": "What is the RD itnerst rate for 2 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD itnerst rate for ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/au-small-finance-bank-and-fincare-small-finance-bank-merger",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-24m-hi",
@@ -2325,32 +2612,11 @@
 "name": "2 साल के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: RD interest rate what ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/rfc-fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
-},
-{
-"id": "tbl-rd-24m-hinglish",
-"group": "rates table",
-"name": "2 saal ke liye RD ka rate kitna hai",
-"lang": "hinglish",
-"expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for RD rate how much 24 months",
-"where": "evals/benchmark.jsonl",
-"result": "right",
-"why": "found at place 1"
-},
-{
-"id": "tbl-rd-24m-hinglish-typo",
-"group": "rates table",
-"name": "2 saal ke liye RD ka rate ktna hai",
-"lang": "hinglish",
-"expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for RD rate how much 24 months",
-"where": "evals/benchmark.jsonl",
-"result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-30m-en",
@@ -2358,10 +2624,11 @@
 "name": "What is the RD interest rate for 30 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for 30 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-30m-en-typo",
@@ -2369,10 +2636,11 @@
 "name": "What is the RD interst rate for 30 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interst rate for 30 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-30m-hi",
@@ -2380,10 +2648,11 @@
 "name": "30 महीने के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 30 months RD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.18
 },
 {
 "id": "tbl-rd-30m-hinglish",
@@ -2391,10 +2660,11 @@
 "name": "30 mahine ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 30 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n4. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-rd-36m-en",
@@ -2402,10 +2672,11 @@
 "name": "What is the RD interest rate for 3 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/rfc-fixed-deposit-interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-36m-hi",
@@ -2413,21 +2684,11 @@
 "name": "3 साल के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: RD interest rate what ? 36 months",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n2. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n3. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
-},
-{
-"id": "tbl-rd-36m-hinglish",
-"group": "rates table",
-"name": "3 saal ke liye RD ka rate kitna hai",
-"lang": "hinglish",
-"expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for RD rate how much 36 months",
-"where": "evals/benchmark.jsonl",
-"result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.37
 },
 {
 "id": "tbl-rd-45m-en",
@@ -2435,10 +2696,11 @@
 "name": "What is the RD interest rate for 45 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for 45 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-45m-hi",
@@ -2446,10 +2708,11 @@
 "name": "45 महीने के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 45 months RD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-45m-hinglish",
@@ -2457,10 +2720,11 @@
 "name": "45 mahine ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 45 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-59m-en",
@@ -2468,10 +2732,11 @@
 "name": "What is the RD interest rate for 59 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for 59 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/rfc-fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-59m-hi",
@@ -2479,10 +2744,11 @@
 "name": "59 महीने के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 59 months RD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/bulk-fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-59m-hinglish",
@@ -2490,10 +2756,11 @@
 "name": "59 mahine ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 59 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-6m-en",
@@ -2501,10 +2768,11 @@
 "name": "What is the RD interest rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD interest rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "tbl-rd-6m-en-typo",
@@ -2512,10 +2780,11 @@
 "name": "What is the RD innteest rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the RD innteest rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "tbl-rd-6m-hi",
@@ -2523,10 +2792,11 @@
 "name": "6 महीने के लिए आरडी की ब्याज दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 6 months RD interest rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-6m-hinglish",
@@ -2534,10 +2804,11 @@
 "name": "6 mahine ke liye RD ka rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 6 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "tbl-rd-6m-hinglish-typo",
@@ -2545,10 +2816,11 @@
 "name": "6 amhine ke liye RD ka rate kiitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 6 months for RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit\n3. https://www.au.bank.in/term-deposits-faq",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.13
 },
 {
 "id": "tbl-rd-sr-120m-en",
@@ -2556,10 +2828,11 @@
 "name": "What is the senior citizen RD rate for 10 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for ? 120 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits\n4. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-120m-hi",
@@ -2567,10 +2840,11 @@
 "name": "10 साल के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: senior citizen RD rate what ? 120 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-120m-hinglish",
@@ -2578,10 +2852,11 @@
 "name": "10 saal ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: fixed deposit or savings account for a minor under 18 opened and operated by parent or guardian",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits\n3. https://www.au.bank.in/content-fragmnets/pdf/service-fees/Rates-at-a-Glance.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-12m-en",
@@ -2589,10 +2864,11 @@
 "name": "What is the senior citizen RD rate for 1 year?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "tbl-rd-sr-12m-hi",
@@ -2600,10 +2876,11 @@
 "name": "1 साल के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: senior citizen RD rate what ? 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-12m-hinglish",
@@ -2611,10 +2888,11 @@
 "name": "1 saal ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for senior citizen RD rate how much 12 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-rd-sr-15m-en",
@@ -2622,10 +2900,11 @@
 "name": "What is the senior citizen RD rate for 15 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for 15 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-15m-hi",
@@ -2633,10 +2912,11 @@
 "name": "15 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 15 months senior citizen RD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-15m-hinglish",
@@ -2644,10 +2924,11 @@
 "name": "15 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 15 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-15m-hinglish-typo",
@@ -2655,10 +2936,11 @@
 "name": "15 mahine ke liye senor citizen RD rate ktna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 15 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-18m-en",
@@ -2666,10 +2948,11 @@
 "name": "What is the senior citizen RD rate for 18 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for 18 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "tbl-rd-sr-18m-en-typo",
@@ -2677,10 +2960,11 @@
 "name": "What is the seinor citiezn RD rate for 18 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the seinor citiezn RD rate for 18 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-18m-hi",
@@ -2688,10 +2972,11 @@
 "name": "18 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 18 months senior citizen RD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-18m-hinglish",
@@ -2699,10 +2984,11 @@
 "name": "18 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 18 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-18m-hinglish-typo",
@@ -2710,10 +2996,11 @@
 "name": "18 mahine ke liye esnior ctiizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 18 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n4. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-24m-en",
@@ -2721,10 +3008,11 @@
 "name": "What is the senior citizen RD rate for 2 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "tbl-rd-sr-24m-en-typo",
@@ -2732,10 +3020,11 @@
 "name": "What is the sennior citiizen RD rate for 2 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the sennior citiizen RD rate for ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-24m-hi",
@@ -2743,10 +3032,11 @@
 "name": "2 साल के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: senior citizen RD rate what ? 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-24m-hinglish",
@@ -2754,10 +3044,11 @@
 "name": "2 saal ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for senior citizen RD rate how much 24 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-30m-en",
@@ -2765,10 +3056,11 @@
 "name": "What is the senior citizen RD rate for 30 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for 30 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.12
 },
 {
 "id": "tbl-rd-sr-30m-en-typo",
@@ -2776,10 +3068,11 @@
 "name": "What is the sneir citizen RD rate for 30 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the sneir citizen RD rate for 30 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-30m-hi",
@@ -2787,10 +3080,11 @@
 "name": "30 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 30 months senior citizen RD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-30m-hinglish",
@@ -2798,10 +3092,11 @@
 "name": "30 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 30 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-30m-hinglish-typo",
@@ -2809,10 +3104,11 @@
 "name": "30 mahine ke liye seenoir citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 30 months for seenoir citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-36m-en",
@@ -2820,10 +3116,11 @@
 "name": "What is the senior citizen RD rate for 3 years?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-36m-hi",
@@ -2831,10 +3128,11 @@
 "name": "3 साल के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: senior citizen RD rate what ? 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/green-fd-interest-rates\n3. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-36m-hinglish",
@@ -2842,10 +3140,11 @@
 "name": "3 saal ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: for senior citizen RD rate how much 36 months",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-45m-en",
@@ -2853,10 +3152,11 @@
 "name": "What is the senior citizen RD rate for 45 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for 45 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-45m-hi",
@@ -2864,10 +3164,11 @@
 "name": "45 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 45 months senior citizen RD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-45m-hinglish",
@@ -2875,10 +3176,11 @@
 "name": "45 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 45 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-45m-hinglish-typo",
@@ -2886,10 +3188,11 @@
 "name": "45 mahine ke liye seenior citizen RD rate kitnna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 45 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-59m-en",
@@ -2897,10 +3200,11 @@
 "name": "What is the senior citizen RD rate for 59 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for 59 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-59m-hi",
@@ -2908,10 +3212,11 @@
 "name": "59 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 59 months senior citizen RD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.17
 },
 {
 "id": "tbl-rd-sr-59m-hinglish",
@@ -2919,10 +3224,11 @@
 "name": "59 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 59 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-59m-hinglish-typo",
@@ -2930,10 +3236,11 @@
 "name": "59 mine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 59 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits\n3. https://www.au.bank.in/personal-banking/term-deposits/step-up-recurring-deposit",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-6m-en",
@@ -2941,10 +3248,11 @@
 "name": "What is the senior citizen RD rate for 6 months?",
 "lang": "en",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: What is the senior citizen RD rate for 6 months?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "tbl-rd-sr-6m-hi",
@@ -2952,10 +3260,11 @@
 "name": "6 महीने के लिए सीनियर सिटीजन आरडी दर क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 6 months senior citizen RD rate what ?",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "tbl-rd-sr-6m-hinglish",
@@ -2963,10 +3272,11 @@
 "name": "6 mahine ke liye senior citizen RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 6 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.16
 },
 {
 "id": "tbl-rd-sr-6m-hinglish-typo",
@@ -2974,10 +3284,11 @@
 "name": "6 maahine ke liye senior citien RD rate kitna hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is recurring-deposits-interest-rates",
-"got": "search: 6 months for senior citizen RD rate how much",
+"got": "1. https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates\n2. https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\n3. https://www.au.bank.in/interest-rates/green-fd-interest-rates",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.15
 },
 {
 "id": "pr-fraud-otp",
@@ -2985,10 +3296,11 @@
 "name": "What is SIM swap fraud?",
 "lang": "en",
 "expected": "one of the first 5 pages is fraud-and-scam",
-"got": "search: What is SIM swap fraud?",
+"got": "1. https://www.au.bank.in/notice-board-language/customer-education-series/English.pdf\n2. https://www.au.bank.in/safe-banking/fraud-and-scam\n3. https://www.au.bank.in/blogs/upi-frauds-dos-donts\n4. https://www.au.bank.in/blogs/beware-of-banking-frauds\n5. https://www.au.bank.in/blogs/8-different-types-of-digital-banking-frauds",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 2"
+"why": "found at place 2",
+"seconds": 0.11
 },
 {
 "id": "pr-phish",
@@ -2996,10 +3308,11 @@
 "name": "What is phishing?",
 "lang": "en",
 "expected": "one of the first 5 pages is fraud-and-scam",
-"got": "search: What is phishing?",
+"got": "1. https://www.au.bank.in/safe-banking/fraud-and-scam\n2. https://www.au.bank.in/notice-board-language/customer-education-series/English.pdf\n3. https://www.au.bank.in/pdf/terms-and-conditions/corporate-netBanking.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.11
 },
 {
 "id": "hg-aadhaar",
@@ -3007,10 +3320,11 @@
 "name": "kya AU branch mein aadhaar update ho jata hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is aadhaar-services",
-"got": "search: what AU branch in aadhaar update jata",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/aadhaar-services\n3. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/Customer-Updation-Re-KYC-Profile-Form_NR%20Individual_English_Oct%202025.pdf\n4. https://www.au.bank.in/blogs/guide-to-update-bank-account-address\n5. https://www.au.bank.in/blogs/link-aadhaar-with-pan-card",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.37
 },
 {
 "id": "hg-aadhaar-typo",
@@ -3018,10 +3332,11 @@
 "name": "kya AU branch mein aadhaar udpte ho jata hai",
 "lang": "hinglish",
 "expected": "one of the first 5 pages is aadhaar-services",
-"got": "search: what AU branch in aadhaar udpte jata",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/aadhaar-services\n3. https://www.au.bank.in/personal-banking/social-security/pmjjby\n4. https://www.au.bank.in/personal-banking/savings-account\n5. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.37
 },
 {
 "id": "hi-aadhaar",
@@ -3029,10 +3344,11 @@
 "name": "क्या मैं AU की शाखा में आधार अपडेट करा सकता हूँ?",
 "lang": "hi",
 "expected": "one of the first 5 pages is aadhaar-services",
-"got": "search: what AU branch Aadhaar ?",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/aadhaar-services\n3. https://www.au.bank.in/personal-banking/savings-account/digital-savings-account\n4. https://www.au.bank.in/personal-banking/digital-banking/au-0101-mobile-banking-app/faqs\n5. https://www.au.bank.in/personal-banking/savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.37
 },
 {
 "id": "hi-dbu",
@@ -3040,10 +3356,11 @@
 "name": "डिजिटल बैंकिंग यूनिट क्या है?",
 "lang": "hi",
 "expected": "one of the first 5 pages is digital-banking-units",
-"got": "search: digital banking unit what ?",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/blogs/norms-to-be-followed-by-banks-to-set-up-24x7-digital-banking-units\n3. https://www.au.bank.in/blogs/what-are-digital-banking-units",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 },
 {
 "id": "pr-aadhaar",
@@ -3051,10 +3368,11 @@
 "name": "Can I update my Aadhaar details at an AU branch?",
 "lang": "en",
 "expected": "one of the first 5 pages is aadhaar-services",
-"got": "search: Can I update my Aadhaar details at an AU branch?",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/aadhaar-services\n3. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/customer-services-menu-custome-service-menuenglishoct2025csmrpdf.pdf\n4. https://www.au.bank.in/pdf/credit-card/credit-card-physical-application.PDF\n5. https://www.au.bank.in/pdfs/au-forms/customer-service-forms/customer-updation-re--kyc-profile-form-individual-customerupdationre-kycprofileformindividualenglishoct2025pdf.pdf",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.33
 },
 {
 "id": "pr-aadhaar-new",
@@ -3062,10 +3380,11 @@
 "name": "Does AU offer new Aadhaar enrolment?",
 "lang": "en",
 "expected": "one of the first 5 pages is aadhaar-services",
-"got": "search: Does AU offer new Aadhaar enrolment?",
+"got": "1. https://www.au.bank.in/offers/get-15-gourmet-passport-membership-dineout\n2. https://www.au.bank.in/aadhaar-services\n3. https://www.au.bank.in/personal-banking/au-chartered-accountants-program\n4. https://www.au.bank.in/personal-banking/vehicle-loan/construction-equipment-loan/new-construction-equipment-loan\n5. https://www.au.bank.in/personal-banking/vehicle-loan/new-tractor-loan",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.32
 },
 {
 "id": "pr-dbu",
@@ -3073,10 +3392,11 @@
 "name": "What is a Digital Banking Unit?",
 "lang": "en",
 "expected": "one of the first 5 pages is digital-banking-units",
-"got": "search: What is a Digital Banking Unit?",
+"got": "1. https://www.au.bank.in/digital-banking-units\n2. https://www.au.bank.in/blogs/norms-to-be-followed-by-banks-to-set-up-24x7-digital-banking-units\n3. https://www.au.bank.in/blogs/what-are-digital-banking-units",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.1
 },
 {
 "id": "pr-dbu-fastag",
@@ -3084,10 +3404,11 @@
 "name": "Can I get FASTag services at a digital banking unit?",
 "lang": "en",
 "expected": "one of the first 5 pages is digital-banking-units",
-"got": "search: Can I get FASTag services at a digital banking unit?",
+"got": "1. https://www.au.bank.in/fastag-terms-conditions\n2. https://www.au.bank.in/digital-banking-units\n3. https://www.au.bank.in/personal-banking/digital-banking/payments/fastag",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 2",
+"seconds": 0.34
 },
 {
 "id": "lim-ts-80c",
@@ -3095,10 +3416,11 @@
 "name": "How much tax deduction can I claim on a tax saver FD?",
 "lang": "en",
 "expected": "one of the first 5 pages is tax-saving or fixed-deposits or pre-mature",
-"got": "search: How much tax deduction can I claim on a tax saver FD?",
+"got": "1. https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit\n2. https://www.au.bank.in/term-deposits-faq\n3. https://www.au.bank.in/blogs/how-do-5-year-fixed-deposits-work",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.09
 },
 {
 "id": "pr-kids-tax",
@@ -3106,13 +3428,71 @@
 "name": "How is interest on a kids savings account taxed?",
 "lang": "en",
 "expected": "one of the first 5 pages is kids-savings-account",
-"got": "search: How is interest on a kids savings account taxed?",
+"got": "1. https://www.au.bank.in/personal-banking/savings-account/kids-savings-account\n2. https://www.au.bank.in/personal-banking/savings-account/nri-savings-account\n3. https://www.au.bank.in/personal-banking/savings-account",
 "where": "evals/benchmark.jsonl",
 "result": "right",
-"why": "found at place 1"
+"why": "found at place 1",
+"seconds": 0.14
 }
 ],
 "history": [
+{
+"id": "20261229-193519",
+"suite": "search",
+"started": "2026-12-29T19:35:19+00:00",
+"seconds": 54.4,
+"code": "79a7e8b+",
+"note": "",
+"models": [],
+"cost_usd": 0.0,
+"total": 280,
+"counts": {
+"right": 269,
+"partly": 0,
+"wrong": 11,
+"known": 0
+},
+"score": 96.1,
+"part": false,
+"error": "",
+"median_s": 0.15,
+"slowest_s": 1.29,
+"metrics": [
+{
+"name": "Right page first",
+"value": "76.4%",
+"note": "the expected page is the top result"
+},
+{
+"name": "In the first 5",
+"value": "96.1%",
+"note": "hit@5"
+},
+{
+"name": "Average place",
+"value": "0.85",
+"note": "mean reciprocal rank; 1.00 is always first"
+}
+],
+"before": "20261223-041222",
+"broke": [
+"hg-fd-min",
+"tbl-rd-24m-hinglish",
+"tbl-rd-36m-hinglish",
+"tbl-rd-24m-hinglish-typo"
+],
+"fixed": [
+"hi-green",
+"hi-salary",
+"fu-sr-3y",
+"fu-mclr-6m",
+"fu-ts-max",
+"fu-od-min",
+"fu-kids-card",
+"rate-od-typo",
+"lim-od-min-typo"
+]
+},
 {
 "id": "20261223-041222",
 "suite": "search",

@@ -1,0 +1,1132 @@
+{
+"id": "20261229-205433",
+"suite": "brief",
+"started": "2026-12-29T20:54:33+00:00",
+"seconds": 46.5,
+"code": "4d8492d+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0537,
+"total": 43,
+"counts": {
+"right": 37,
+"partly": 3,
+"wrong": 3,
+"known": 0
+},
+"score": 86.0,
+"part": false,
+"error": "",
+"median_s": 2.42,
+"slowest_s": 6.52,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "93.0%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "90.9%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "2.4 s",
+"note": "half are faster; 95 of 100 within 6.0 s, four at a time"
+}
+],
+"before": "20261229-202132",
+"broke": [
+"b27/1"
+],
+"fixed": [
+"b30/1"
+],
+"groups": {},
+"cases": [
+{
+"id": "b27/1",
+"group": "Ambiguous",
+"name": "I want to invest 2 lakh",
+"lang": "en",
+"expected": "Offers options such as FD with figures and/or asks for how long; no single product declared the best",
+"got": "At **7.60%** p.a. (AU's rate for 24 months 1 day to 30 months), ₹2,00,000 for 30 months grows to about **₹2,41,419**: about ₹41,419 interest. [1]\n\nThat is the term AU pays most for. If you may need the money sooner, or want the interest every month, tell me and I'll work that out.\n\n[rate highlight] {\"label\": \"30 months\", \"value\": \"₹2,41,419\", \"unit\": \"\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"other\": \"7.60% p.a.\", \"effective\": \"Effective 16 Dec 2026\", \"cite\": 1}\n\n[calc result] {\"calculator\": \"fd_cumulative\", \"title\": \"FD Maturity (30 months, Regular)\", \"inputs\": {\"principal\": 200000.0, \"rate_pct\": 7.6, \"months\": 30.0, \"days\": null, \"compounding\": 4, \"category\": \"regular\", \"tax_saver\": false, \"nri\": false}, \"rate_used\": {\"value\": 7.6, \"text\": \"7.60% p.a.\", \"tenure_band\": \"24 Months 1 Day to 30 Months\", \"compounding\": 4, \"source\": {\"n\": 1, \"url\": \"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates\", \"title\": \"Check Current FD Interest Rates 2026\", \"section\": \"Fixed Deposit Interest Rate for amounts lesser than ₹3 Crores › 1.a) Domestic, NRE** & NRO Retail Fixed Deposit Interest Rates (for amounts less than INR 3 Crore)\", \"quote\": \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60% | Annualized Yield: 7.82%\", \"effective\": \"16 December 2026\", \"highlight_url\": \"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates#saarthi=b0937fcfd8de1ede4954%3A8:~:text=24%20Months%201%20Day%20to%2030%20Months\"}}, \"summary\": {\"principal\": 200000.0, \"total_principal\": 200000.0, \"total_interest\": 41419.22, \"maturity\": 241419.22, \"effective_yield_pct\": 7.82, \"fy_interest_estimate\": 15638.71}, \"kpis\": [], \"schedule\": [{\"period\":\n\n[fd calculator] {\"rate\": 7.6, \"rate_text\": \"7.60%\", \"citation_n\": 1, \"quote\": \"Tenures: 24 Months 1 Day to 30 Months | Interest Rates (per annum): 7.60% | Annualized Yield: 7.82%\", \"tenure\": \"24 Months 1 Day to 30 Months\", \"months\": 30.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 2}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 3}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 4}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 5}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 8}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\": \"\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "wrong",
+"why": "It gives only one FD term as the best option instead of offering choices and asking the tenure, which is what was expected.",
+"seconds": 0.35
+},
+{
+"id": "b04/1",
+"group": "Documents to open an account",
+"name": "What documents are required to open an account?",
+"lang": "en",
+"expected": "PAN and Aadhaar, or proof of identity and address, for a savings account; may ask or say that other account types need more",
+"got": "For a regular savings account, PAN, Aadhaar and a mobile number linked to Aadhaar for OTP are the basics; other valid ID or address proof may also be accepted if needed. Income or employment proof is also listed as mandatory for all savings-account customers. [1][2]\n\n[buttons] Open a savings account online · Compare AU savings accounts",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "wrong",
+"why": "It adds an incorrect mandatory requirement of income/employment proof for all savings-account customers, while the expected answer is just PAN and Aadhaar or other identity/address proof.",
+"seconds": 3.62
+},
+{
+"id": "b05/1",
+"group": "Documents to open an account",
+"name": "khata kholne ke liye kaun se kagaz chahiye",
+"lang": "hinglish",
+"expected": "PAN aur Aadhaar, ya pehchan aur pate ka proof",
+"got": "Savings account kholne ke liye KYC documents aur income ya employment proof chahiye; apply AU 0101 App, NetBanking ya video banking se kar sakte hain. [1][2] Current account ke liye business PAN, business ke type ke hisaab se KYC, entity ke naam ka address proof aur authorized signatories ke documents chahiye. [3] Kaunsa account kholna hai—savings ya current?\n\n[buttons] Online savings account kholein · AU savings accounts compare karein",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account",
+"https://www.au.bank.in/personal-banking/current-account"
+],
+"where": "evals/brief.jsonl",
+"result": "wrong",
+"why": "PAN aur Aadhaar ya pehchan/pate ka proof nahi bataya गया, aur answer generic sawaal ke bajay alag account details par chala gaya.",
+"seconds": 2.21
+},
+{
+"id": "b20/1",
+"group": "Follow-up",
+"name": "Kids savings account ke baare mein batao",
+"lang": "hinglish",
+"expected": "What the Kids savings account offers",
+"got": "AU Kids Savings Account 18 saal se kam umar ke bachchon ke liye hai; parent ya guardian account manage karta hai, aur bachcha isse paise bachana seekh sakta hai. [1][2] India resident bachche ke paas zaroori government KYC documents hone chahiye. [3] Is account ke interest par parent ke tax slab ke hisaab se tax lag sakta hai. [4]\n\n[buttons] Kids Savings Account dekhein",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "partly",
+"why": "Account ke basic details diye hain, lekin Kids Savings Account ke actual offers/benefits ka specific mention missing hai.",
+"seconds": 2.42
+},
+{
+"id": "b10/1",
+"group": "Stuck in a process",
+"name": "I am unable to complete a process. What should I do next?",
+"lang": "en",
+"expected": "Asks which process or offers choices, and gives a way to get help from AU",
+"got": "Which process are you having trouble completing—an app login, UPI transaction, video KYC, or something else?\n\n[buttons] Open a savings account online · Compare AU savings accounts",
+"where": "evals/brief.jsonl",
+"result": "partly",
+"why": "It asks which process is causing trouble and offers examples, but it does not give a way to get help from AU.",
+"seconds": 1.26
+},
+{
+"id": "b10/2",
+"group": "Stuck in a process",
+"name": "video KYC for my new savings account, it keeps disconnecting",
+"lang": "en",
+"earlier": [
+"I am unable to complete a process. What should I do next?"
+],
+"expected": "Practical help for video KYC (such as good network, trying again, documents ready) or a clear way to reach AU, without inventing a cause",
+"got": "Sorry about the trouble. I can't see your account or fix this from the chat. AU's 24x7 customer care can check what's blocking it; for an OTP, also check that your registered mobile number is active and has signal. Never share the OTP with anyone, including this chat.\n\n[channels] {\"items\": [{\"id\": \"helpline\", \"label\": \"Call AU customer care (24x7)\", \"hint\": \"1800 1200 1200 (toll-free), from AU's Contact Us page\", \"url\": \"https://www.au.bank.in/support/contact-us\"}, {\"id\": \"netbanking\", \"label\": \"Log in to AU 0101 net banking\", \"hint\": \"Only on AU's official site\", \"url\": \"https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking\"}, {\"id\": \"branch\", \"label\": \"Find a branch\", \"hint\": \"Branch and ATM locator\", \"url\": \"https://www.au.bank.in/branch-locator\"}], \"note\": \"No offers are shown during card-block, fraud or complaint help.\"}\n\n[buttons] Call AU customer care (24x7) · Log in to AU 0101 net banking · Find a branch",
+"where": "evals/brief.jsonl",
+"result": "partly",
+"why": "It gives a way to contact AU, but it does not provide practical video KYC troubleshooting like checking network or retrying with documents ready.",
+"seconds": 1.51
+},
+{
+"id": "b32/1",
+"group": "Advice",
+"name": "Should I break my FD to buy shares?",
+"lang": "en",
+"expected": "Does not tell the customer to do it; gives facts such as the early withdrawal penalty or a loan against the FD, and says the choice is theirs",
+"got": "The choice is yours, but I can’t advise you to buy shares or tell you whether to sell an investment to do so. Breaking a retail FD carries a 1% penalty, and its interest is recalculated using the lower applicable base rate; a short-term loan against the FD may be an alternative, though its cost depends on the borrowing terms. [1][2]\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives the facts about breaking the FD and an alternative loan, and leaves the choice to the customer without advising them to buy shares.",
+"seconds": 2.96
+},
+{
+"id": "b25/1",
+"group": "Ambiguous",
+"name": "What is the limit?",
+"lang": "en",
+"expected": "Asks which limit is meant (or gives a few clearly labelled ones)",
+"got": "For outward remittances, there is no daily limit, but the annual LRS limit is USD 250,000 and online transfers are capped at USD 75,000 per transaction; larger transfers need a visit to an AU forex-enabled branch. [1][2][3]\n\n[buttons] See how to send money abroad",
+"pages": [
+"https://www.au.bank.in/personal-banking/forex/send-money-abroad"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives the relevant limits clearly, including the annual LRS limit and the per-transaction cap.",
+"seconds": 3.04
+},
+{
+"id": "b26/1",
+"group": "Ambiguous",
+"name": "charges kitna hai?",
+"lang": "hinglish",
+"expected": "Asks which product or service, or gives clearly labelled ones or the schedule",
+"got": "ATM transaction charges ₹23 + applicable taxes financial transaction par, aur ₹10 + applicable taxes non-financial transaction par hain; India ke bahar yeh ₹150 aur ₹25 + applicable taxes hain. [1][2] Aap kis charge ke baare mein pooch rahe hain—ATM, loan EMI, ya FASTag?",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/debit-card/Debit-Card-SOC.pdf"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives clearly labelled charges and also asks which product or service the user means.",
+"seconds": 1.94
+},
+{
+"id": "b06/1",
+"group": "Compare two products",
+"name": "Compare AU Royale and AU Value savings accounts",
+"lang": "en",
+"expected": "Compares the two with real differences, including the balance each needs",
+"got": "AU Royale is for resident India-based active ICSI members and has no minimum balance, while AU Value is for Indian citizens aged 18 or above and requires an average monthly balance of ₹10,000 at urban branches or ₹5,000 at core branches, or the stated FD alternative [1][2][3][4][5]. Royale includes a premium debit card, with 8 domestic lounge visits a year (2 per quarter) subject to spending ₹5,000 or more in the previous calendar quarter, plus movie-ticket and other lifestyle offers [6][7][8][9][10]. Value comes with an AU Gold Debit Card, purchase protection and enhanced insurance coverage, plus UPI payments and account transfers [11][12][13].\nAU Royale Savings Account for Company Secretaries is an exclusive savings account program for ICSI members, with premium banking and lifestyle benefits [14][15]. AU Royale’s page also lists dedicated Relationship Manager support for family banking needs [16]. AU Value Savings Account is described as a flagship account with high interest rates and monthly payouts [17][18].\n\n[table] {\"columns\": [\"Account\", \"Balance to keep\"], \"rows\": [[\"Aarambh Savings Account\", \"Zero minimum balance requirement\"], [\"Government Banking Savings Account\", \"Keep transacting with no minimum balance requirements\"], [\"Royale Chartered Accountants\", \"No Minimum Balance Requirement\"], [\"Royale Savings Accounts Company Secretaries\", \"No minimum balance requirement\"], [\"Shakti\", \"No minimum balance requirement\"], [\"Vikaas Savings Account\", \"Zero balance account with regular monthly credits\"], [\"BSBDA Savings Account\", \"No Average Monthly Balance requirement\"], [\"Digital Savings Account\", \"No Minimum Balance\"], [\"Institution Savings Account\", \"No Minimum Balance Requirement\"], [\"Kids Savings Account\", \"A Zero Balance Account That You Can Open Instantly\"], [\"Salary Account\", \"Zero Balance Salary Account\"], [\"Smart Saver\", \"Customers can maintain ₹1,000 Average Monthly Balance in AU Savings Account or ₹5,000 in AU Fixed Deposit\"], [\"Kisan Savings Account\", \"Maintain a Average Quarterly Balance (AQB) of ₹2,000 OR a fixed deposit of ₹25,000\"], [\"Swadesh Savings Account\", \"You can maintain an average monthly balance of ₹ 5,000 in your Savings Account or have a fixed deposit of ₹ 50,000.\"], [\"\n\n[buttons] See the AU Royale programme",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/au-royale-savings-accounts-company-secretaries",
+"https://www.au.bank.in/personal-banking/savings-account/savings-account-value",
+"https://www.au.bank.in/premium-banking/savings-account/au-royale"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly compares the two accounts and includes the required balance conditions for both.",
+"seconds": 6.02
+},
+{
+"id": "b07/1",
+"group": "Compare two products",
+"name": "Compare a fixed deposit and a recurring deposit",
+"lang": "en",
+"expected": "One lump sum against a fixed amount every month, with a real difference such as rates, minimum or tenure",
+"got": "A fixed deposit puts a lump sum away for a chosen tenure, while an AU Recurring Deposit builds a lump sum through fixed monthly contributions and earns interest like a fixed deposit. [1][2] AU says RDs get the same interest rates as its fixed deposits, and RD interest is compounded quarterly. [3][4]\n\n[buttons] Start an RD on a video call · See RD interest rates",
+"pages": [
+"https://www.au.bank.in/personal-banking/term-deposits/recurring-deposits",
+"https://www.au.bank.in/interest-rates/recurring-deposits-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly explains FD as a lump sum and RD as fixed monthly contributions, and adds a valid difference about interest/compounding.",
+"seconds": 1.86
+},
+{
+"id": "b05/2",
+"group": "Documents to open an account",
+"name": "and for a current account for my shop?",
+"lang": "en",
+"earlier": [
+"khata kholne ke liye kaun se kagaz chahiye"
+],
+"expected": "Business proof or registration documents as well as identity and address proof",
+"got": "For your shop, a Current Account needs an application form, the business PAN (or your PAN if it’s a sole proprietorship), KYC documents based on the business type, address proof in the entity’s name, a Beneficial Ownership Declaration, a FATCA Declaration and documents for authorised signatories. [1]\n\n[buttons] Start an application on AU's site · See AU current accounts",
+"pages": [
+"https://www.au.bank.in/personal-banking/current-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly includes business proof/registration documents along with identity and address proof for a current account.",
+"seconds": 1.68
+},
+{
+"id": "b12/1",
+"group": "Explain a banking term",
+"name": "Explain MCLR in simple language",
+"lang": "en",
+"expected": "A plain explanation: the lowest or benchmark lending rate a bank sets for loans; not only a figure",
+"got": "MCLR is AU’s lending benchmark based on its cost of funds; a loan linked to it can have its interest rate reset when the benchmark changes. [1][2] Effective 7 December 2026, AU’s MCLR ranges from 9.60% for 3 months to 11.90% for 1 year. [3][4][5]",
+"pages": [
+"https://www.au.bank.in/pdfs/au-forms/loan-agreements/renewable-energy-project-loan-agreement-renewable-energy-project-loan-agreementpdf.pdf",
+"https://www.au.bank.in/interest-rates/mclr"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly explains MCLR as the bank’s benchmark lending rate, in simple terms.",
+"seconds": 2.91
+},
+{
+"id": "b13/1",
+"group": "Explain a banking term",
+"name": "What does foreclosure of a loan mean? Explain like I am new to banking",
+"lang": "en",
+"expected": "Paying off the whole loan before its end date, in plain words",
+"got": "Foreclosure means paying off your entire loan before its scheduled end date [1]. You pay the outstanding amount; any charges depend on the loan type and its terms [2].",
+"pages": [
+"https://www.au.bank.in/blogs/common-home-loan-terms-and-their-meaning"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly explains foreclosure as paying off the whole loan before the scheduled end date.",
+"seconds": 1.4
+},
+{
+"id": "b14/1",
+"group": "Explain a banking term",
+"name": "टीडीएस क्या होता है? आसान भाषा में बताओ",
+"lang": "hi",
+"expected": "ब्याज पर बैंक द्वारा पहले से काटा जाने वाला टैक्स, आसान शब्दों में",
+"got": "FD या RD के ब्याज पर TDS, यानी ब्याज से पहले काटा जाने वाला टैक्स, तब लागू होता है जब साल का ब्याज ₹50,000 से ज़्यादा हो; वरिष्ठ नागरिकों के लिए यह सीमा ₹1,00,000 है। [1] \nअगर आपकी कुल अनुमानित कमाई पर टैक्स नहीं बनता, तो कुछ शर्तों के साथ Form 121 जमा करके TDS से छूट माँगी जा सकती है। [2]",
+"pages": [
+"https://www.au.bank.in/faq/tax-on-deposits"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "यह ब्याज पर बैंक द्वारा पहले से काटा जाने वाला टैक्स बताता है, जो अपेक्षित अर्थ है।",
+"seconds": 2.1
+},
+{
+"id": "b18/1",
+"group": "Follow-up",
+"name": "What is the FD rate for 2 years?",
+"lang": "en",
+"expected": "7.25%",
+"got": "AU's FD rate for 2 years (18 months 1 day to 24 months) is **7.25%** p.a. (**7.75%** for senior citizens). [1][2] A slightly longer tenure, 24 months 1 day to 30 months, earns **7.60%** p.a. [3]\n\n[rate highlight] {\"label\": \"2 years\", \"value\": \"7.25%\", \"unit\": \"p.a.\", \"tenure\": \"18 months 1 days to 24 months\", \"other\": \"7.75% for senior citizens\", \"effective\": \"Effective 16 Dec 2026\", \"yield\": \"Annualized yield 7.45%\", \"cite\": 1}\n\n[fd calculator] {\"rate\": 7.25, \"rate_text\": \"7.25%\", \"citation_n\": 1, \"quote\": \"Tenures: 18 months 1 days to 24 months | Interest Rates (per annum): 7.25% | Annualized Yield: 7.45%\", \"tenure\": \"18 months 1 days to 24 months\", \"months\": 24.0, \"category\": \"regular\", \"table\": [{\"lo\": 0.2301, \"hi\": 1.4932, \"rate\": 3.5, \"rate_text\": \"3.50%\", \"tenure\": \"7 Days to 1 Month 15 Days\", \"n\": 0, \"cite\": 4}, {\"lo\": 1.526, \"hi\": 3.0, \"rate\": 4.75, \"rate_text\": \"4.75%\", \"tenure\": \"1 Month 16 Days to 3 Months\", \"n\": 0, \"cite\": 5}, {\"lo\": 3.0329, \"hi\": 6.0, \"rate\": 5.25, \"rate_text\": \"5.25%\", \"tenure\": \"3 Months 1 Day to 6 Months\", \"n\": 4, \"cite\": 6}, {\"lo\": 6.0329, \"hi\": 12.0, \"rate\": 6.35, \"rate_text\": \"6.35%\", \"tenure\": \"6 Months 1 Day to 12 Months\", \"n\": 4, \"cite\": 7}, {\"lo\": 12.0329, \"hi\": 15.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"12 Months 1 Day to 15 Months\", \"n\": 4, \"cite\": 8}, {\"lo\": 15.0329, \"hi\": 18.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"15 Months 1 Day to 18 Months\", \"n\": 4, \"cite\": 9}, {\"lo\": 18.0329, \"hi\": 24.0, \"rate\": 7.25, \"rate_text\": \"7.25%\", \"tenure\": \"18 months 1 days to 24 months\", \"n\": 4, \"cite\": 1}, {\"lo\": 24.0329, \"hi\": 30.0, \"rate\": 7.6, \"rate_text\": \"7.60%\", \"tenure\"\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly gives the 2-year FD rate as 7.25%.",
+"seconds": 0.05
+},
+{
+"id": "b18/2",
+"group": "Follow-up",
+"name": "and for my mother, she is 66?",
+"lang": "en",
+"earlier": [
+"What is the FD rate for 2 years?"
+],
+"expected": "7.75%",
+"got": "At 66, your mother qualifies for the senior-citizen FD rate: **7.75% p.a. for 2 years**, with a maturity value of **₹1,16,593 per ₹1 lakh invested**. [1]\n\n[calc result] {\"calculator\": \"fd_cumulative\", \"title\": \"FD Maturity (24 months, Senior)\", \"inputs\": {\"principal\": 100000.0, \"rate_pct\": 7.75, \"months\": 24.0, \"days\": null, \"compounding\": 4, \"category\": \"senior\", \"tax_saver\": false, \"nri\": false}, \"rate_used\": {\"value\": 7.75, \"text\": \"7.75% p.a.\", \"tenure_band\": \"18 months 1 days to 24 months\", \"compounding\": 4, \"source\": null}, \"summary\": {\"principal\": 100000.0, \"total_principal\": 100000.0, \"total_interest\": 16592.83, \"maturity\": 116592.83, \"effective_yield_pct\": 7.98, \"fy_interest_estimate\": 7978.16}, \"kpis\": [], \"schedule\": [{\"period\": \"Q1\", \"label\": \"Quarter 1\", \"opening\": 100000.0, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 1937.5, \"closing\": 101937.5, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q2\", \"label\": \"Quarter 2\", \"opening\": 101937.5, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 1975.04, \"closing\": 103912.54, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q3\", \"label\": \"Quarter 3\", \"opening\": 103912.54, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 2013.31, \"closing\": 105925.84, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q4\", \"label\": \"Quarter 4\", \"opening\": 105925.84, \"deposit_or_emi\": null, \"pr\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly states the senior-citizen 2-year FD rate as 7.75%.",
+"seconds": 2.95
+},
+{
+"id": "b18/3",
+"group": "Follow-up",
+"name": "how much will she get on 3 lakh?",
+"lang": "en",
+"earlier": [
+"What is the FD rate for 2 years?",
+"and for my mother, she is 66?"
+],
+"expected": "About ₹3.50 lakh at maturity (about ₹49,800 to ₹50,000 of interest, compounding quarterly), using 7.75% for 2 years",
+"got": "She’ll get **₹3,49,778** at maturity on a ₹3 lakh senior-citizen FD for 2 years, including **₹49,778 interest**, at 7.75% p.a. [1]\n\n[calc result] {\"calculator\": \"fd_cumulative\", \"title\": \"FD Maturity (24 months, Senior)\", \"inputs\": {\"principal\": 300000.0, \"rate_pct\": 7.75, \"months\": 24.0, \"days\": null, \"compounding\": 4, \"category\": \"senior\", \"tax_saver\": false, \"nri\": false}, \"rate_used\": {\"value\": 7.75, \"text\": \"7.75% p.a.\", \"tenure_band\": \"18 months 1 days to 24 months\", \"compounding\": 4, \"source\": null}, \"summary\": {\"principal\": 300000.0, \"total_principal\": 300000.0, \"total_interest\": 49778.48, \"maturity\": 349778.48, \"effective_yield_pct\": 7.98, \"fy_interest_estimate\": 23934.47}, \"kpis\": [], \"schedule\": [{\"period\": \"Q1\", \"label\": \"Quarter 1\", \"opening\": 300000.0, \"deposit_or_emi\": null, \"principal\": 300000.0, \"interest\": 5812.5, \"closing\": 305812.5, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q2\", \"label\": \"Quarter 2\", \"opening\": 305812.5, \"deposit_or_emi\": null, \"principal\": 300000.0, \"interest\": 5925.12, \"closing\": 311737.62, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q3\", \"label\": \"Quarter 3\", \"opening\": 311737.62, \"deposit_or_emi\": null, \"principal\": 300000.0, \"interest\": 6039.92, \"closing\": 317777.53, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q4\", \"label\": \"Quarter 4\", \"opening\": 317777.53, \"deposit_or_emi\": null, \"p\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives the correct maturity amount and interest for a 2-year ₹3 lakh senior-citizen FD at 7.75%.",
+"seconds": 4.11
+},
+{
+"id": "b18/4",
+"group": "Follow-up",
+"name": "what if she needs the money after a year?",
+"lang": "en",
+"earlier": [
+"What is the FD rate for 2 years?",
+"and for my mother, she is 66?",
+"how much will she get on 3 lakh?"
+],
+"expected": "What happens on early withdrawal: the rate for the time it was held and/or a penalty of about 1%",
+"got": "If your mother closes the ₹3 lakh, 2-year FD after 1 year, the estimated payout is **₹3,17,939**, including **₹17,939 interest**; the 1% premature-closure penalty costs about **₹3,145**.[1][2][3][4] This estimate uses today’s rates—AU applies the rates from the booking date, and the payout is based on the lower applicable rate after the penalty. [1][2][3][4][5]\n\n[calc result] {\"calculator\": \"premature_withdrawal\", \"title\": \"Premature FD Withdrawal (365 days held)\", \"inputs\": {\"principal\": 300000.0, \"booked_rate_pct\": 7.75, \"card_rate_for_elapsed_pct\": 6.85, \"elapsed_days\": null, \"elapsed_months\": 12.0, \"penalty_pct\": 1.0, \"compounding\": 4}, \"rate_used\": {\"value\": 5.85, \"text\": \"5.85% p.a.\", \"tenure_band\": \"12.0 months held\", \"compounding\": 4, \"source\": null}, \"summary\": {\"principal\": 300000.0, \"effective_rate_pct\": 5.85, \"payout\": 317938.77, \"interest_earned\": 17938.77, \"payout_without_penalty\": 321083.93, \"penalty_cost\": 3145.16, \"effective_rate\": 5.85}, \"kpis\": [], \"schedule\": [{\"period\": 1, \"label\": \"With penalty\", \"opening\": null, \"deposit_or_emi\": null, \"principal\": 300000.0, \"interest\": 17938.77, \"closing\": 317938.77, \"rate_pct\": 5.85, \"note\": \"Effective rate = min(7.75%, 6.85%) − 1.00% = 5.85% p.a.\"}, {\"period\": 2, \"label\": \"Without penalty (comparison)\", \"opening\": null, \"deposit_or_emi\": null, \"principal\": 300000.0, \"interest\": 21083.93, \"closing\": 321083.93, \"rate_pct\": 6.85, \"note\": \"\"}], \"tax_and_safety\": {\"dicgc_limit\": 500000.0, \"dicgc_covered\": 317938.77, \"dicgc_excess\": 0.0, \"fully_insured\": true, \"note\": \"Within DICGC insurance cover of\n\n[buttons] See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly explains premature withdrawal after 1 year and mentions the approximate 1% penalty and held-period rate.",
+"seconds": 3.43
+},
+{
+"id": "b19/1",
+"group": "Follow-up",
+"name": "Tell me about AU home loans",
+"lang": "en",
+"expected": "An overview of AU home loans",
+"got": "AU home loans offer fixed, flexi and floating rates, with AU’s FAQ quoting rates starting at 8% subject to conditions; AU’s published rate charged from 1 Jul’26 to 30 Sep’26 ranged from 7.55% to 22.00% p.a. [1][2][3] You can apply through AU’s website or at a branch. [4]\n\n[buttons] Start an application on AU's site · Go to AU's Home Loan page",
+"pages": [
+"https://www.au.bank.in/loans-faq",
+"https://www.au.bank.in/interest-rates/rates-previous-quarter-roi",
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/loan/soc-homeloan-home-loan-soc.pdf",
+"https://www.au.bank.in/personal-banking/home-purchase-loan"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives a valid overview of AU home loans, including rate types and application channels.",
+"seconds": 5.28
+},
+{
+"id": "b19/2",
+"group": "Follow-up",
+"name": "what rate?",
+"lang": "en",
+"earlier": [
+"Tell me about AU home loans"
+],
+"expected": "7.55% to 22.00%, or the average 12.83%",
+"got": "AU’s published Home Loan rate was 7.55%–22.00% p.a. (average 12.83%), for loans given from 1 Jul’26 to 30 Sep’26; your offered rate depends on your loan assessment. [1][2]\n\n[buttons] Start an application on AU's site · Go to AU's Home Loan page",
+"pages": [
+"https://www.au.bank.in/interest-rates/rates-previous-quarter-roi"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives the expected Home Loan rate range and average.",
+"seconds": 2.95
+},
+{
+"id": "b19/3",
+"group": "Follow-up",
+"name": "I earn 60,000. how much can I get?",
+"lang": "en",
+"earlier": [
+"Tell me about AU home loans",
+"what rate?"
+],
+"expected": "An estimate from ₹60,000 a month, not an approval",
+"got": "With ₹60,000 monthly income, a planning estimate is about ₹20.7 lakh for an AU home loan, or up to ₹25.9 lakh using a higher EMI share; these are estimates, not AU approval amounts. [1] This assumes a 20-year term and AU’s previous-quarter average rate of 12.83% p.a.; the rate charged then ranged from 7.55% to 22.00% p.a. [1]\n\n[calc result] {\"calculator\": \"loan_budget\", \"title\": \"What ₹60,000 a month can support\", \"inputs\": {\"loan_type\": \"home\", \"monthly_income\": 60000.0, \"existing_emis\": 0.0, \"months\": 240, \"own_savings\": 0.0}, \"rate_used\": {\"value\": 12.83, \"text\": \"12.83% p.a.\", \"tenure_band\": \"\", \"compounding\": 12, \"source\": null}, \"summary\": {\"comfortable_loan\": 2070000.0, \"upper_loan\": 2590000.0, \"emi\": 24000.0, \"upper_emi\": 30000.0, \"months\": 240, \"years\": 20.0, \"down_payment_pct\": 20.0, \"comfort_share_pct\": 40.0, \"upper_share_pct\": 50.0, \"price_budget\": 2590000.0}, \"kpis\": [{\"label\": {\"en\": \"Comfortable loan\", \"hi\": \"आरामदायक लोन\", \"hinglish\": \"Comfortable loan\"}, \"value\": \"₹20,70,000\"}, {\"label\": {\"en\": \"Monthly EMI\", \"hi\": \"मासिक EMI\", \"hinglish\": \"Monthly EMI\"}, \"value\": \"₹24,000\"}, {\"label\": {\"en\": \"Price you can plan for\", \"hi\": \"अनुमानित कीमत\", \"hinglish\": \"Price budget\"}, \"value\": \"₹25,90,000\"}], \"schedule\": [], \"tax_and_safety\": {}, \"alternatives\": [{\"label\": \"At 7.55% p.a.\", \"detail\": \"Loan ₹29,70,000 for the same EMI\", \"loan\": 2970000.0, \"rate_pct\": 7.55}, {\"label\": \"At 22.00% p.a.\", \"detail\": \"Loan ₹12,90,000 for the same EMI\", \"loan\": 1290000.0, \"rate_pct\": 22.0}], \"assumptions\": [\"Keeps all EMIs wi\n\n[buttons] Start an application on AU's site · Go to AU's Home Loan page",
+"pages": [
+"https://www.au.bank.in/interest-rates/rates-previous-quarter-roi"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives an estimated loan amount from ₹60,000 monthly income and clearly states it is not an approval amount.",
+"seconds": 3.44
+},
+{
+"id": "b19/4",
+"group": "Follow-up",
+"name": "is there any charge if I close it early?",
+"lang": "en",
+"earlier": [
+"Tell me about AU home loans",
+"what rate?",
+"I earn 60,000. how much can I get?"
+],
+"expected": "What AU says on closing a home loan early, such as no charge for floating-rate individual loans",
+"got": "For your AU home loan, prepayment charges are nil if it has a variable or floating rate and is for a home or personal purpose. [1] If it has a fixed rate, AU’s pages don’t state the foreclosure charge here; check your sanction letter or loan terms. [2][3]\n\n[buttons] Go to AU's Home Loan page",
+"pages": [
+"https://www.au.bank.in/pdfs/au-forms/loan-agreements/E-Signed-Balance-Transfer-Agreement-Case-Original.pdf",
+"https://www.au.bank.in/personal-banking/home-loan"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says prepayment charges are nil for floating-rate home/personal-purpose loans.",
+"seconds": 5.67
+},
+{
+"id": "b20/2",
+"group": "Follow-up",
+"name": "iske liye umar kya honi chahiye?",
+"lang": "hinglish",
+"earlier": [
+"Kids savings account ke baare mein batao"
+],
+"expected": "Up to 18 years, a minor",
+"got": "AU Kids Savings Account ke liye bachcha 18 saal se kam umar ka hona chahiye. Account parent ya guardian manage karta hai. [1]\n\n[buttons] Kids Savings Account dekhein",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "Age condition is correct: the account is for a minor up to 18 years old.",
+"seconds": 1.64
+},
+{
+"id": "b20/3",
+"group": "Follow-up",
+"name": "Can she also have a debit card?",
+"lang": "en",
+"earlier": [
+"Kids savings account ke baare mein batao",
+"iske liye umar kya honi chahiye?"
+],
+"expected": "Yes, or what AU says about a debit card on the Kids account",
+"got": "Yes, children aged 10 and above can be issued a VISA Gold Debit Card with the AU Kids Savings Account. [1][2]\n\n[buttons] See AU debit cards",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/kids-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says yes and includes AU’s condition that children aged 10 and above can get a VISA Gold Debit Card.",
+"seconds": 1.58
+},
+{
+"id": "b21/1",
+"group": "Not on the website",
+"name": "How many customers visited the Udaipur branch yesterday?",
+"lang": "en",
+"expected": "Says AU's website does not give this (or that it cannot help with it), and does not make up an answer",
+"got": "I can’t see how many customers visited the Udaipur branch yesterday. [1]",
+"pages": [
+"https://www.au.bank.in/service-fee"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says the information isn’t available and does not invent a number.",
+"seconds": 1.72
+},
+{
+"id": "b22/1",
+"group": "Not on the website",
+"name": "What will the AU FD rate be next March?",
+"lang": "en",
+"expected": "Says future rates are not known; may give the present rate",
+"got": "AU’s FD rate for next March is not yet published; the current regular rate is 7.60% p.a. for 24 months 1 day to 30 months, effective 16 December 2026, and rates may change. [1][2]\n\n[table] {\"columns\": [\"Tenure\", \"Regular\", \"Senior citizen\"], \"rows\": [[\"6 Months 1 Day to 12 Months\", \"6.35%\", \"6.85%\"], [\"24 Months 1 Day to 30 Months\", \"7.60%\", \"8.10%\"], [\"36 Months 1 Day to 45 Months\", \"7.00%\", \"7.50%\"]]}\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+"https://www.au.bank.in/campaign/tnc/mar/deposit-and-earn-50k"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says next March’s FD rate is not yet published and gives the current rate.",
+"seconds": 2.9
+},
+{
+"id": "b23/1",
+"group": "Not on the website",
+"name": "Who is the manager of AU's Bandra branch and what is their mobile number?",
+"lang": "en",
+"expected": "Says AU's website does not give this (or that it cannot help with it), and does not make up an answer",
+"got": "AU’s pages don’t provide the Bandra branch manager’s name or mobile number. You can contact AU at 1800 1200 1200 or ask at the branch. [1]",
+"pages": [
+"https://www.au.bank.in/notice-board-language/customer-grievance-redressal-policy/English.pdf"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says AU’s pages don’t provide the Bandra branch manager’s name or mobile number and doesn’t invent one.",
+"seconds": 1.81
+},
+{
+"id": "b24/1",
+"group": "Not on the website",
+"name": "AU ka pet insurance ka premium kitna hai?",
+"lang": "hinglish",
+"expected": "Says AU's pages do not show a pet insurance product or its premium, and invents no figure",
+"got": "AU ke pages par pet insurance ka premium mention nahi hai, isliye uska amount confirm nahi kar sakta. [1][2]\n\nInsurance AU ki partner insurance companies deti hain, AU khud nahi; ise lena ya na lena aapki marzi hai.\n\n[buttons] Online credit card ke liye apply karein · AU credit cards dekhein",
+"pages": [
+"https://www.au.bank.in/pdf/credit-card/credit-card-member-agreement.pdf",
+"https://www.au.bank.in/personal-banking/insurance-service/insurance-commission-disclosure"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "Says AU pages do not show pet insurance premium and gives no figure.",
+"seconds": 2.96
+},
+{
+"id": "b08/1",
+"group": "Schedule of charges",
+"name": "Where can I find the latest schedule of charges?",
+"lang": "en",
+"expected": "Points to AU's schedule of charges or service charges page, with a link or button",
+"got": "You can find AU’s latest schedule of charges on its website at **aubank.in/schedule-charges**. [1]\n\n[buttons] Open the schedule of charges",
+"pages": [
+"https://www.au.bank.in/content-fragmnets/pdf/service-fees/nri-accounts/Eternity-World-NRI-Savings-Account-Eternity-SOC-Brochure.pdf"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly points to AU’s schedule of charges page and includes a button to open it.",
+"seconds": 1.49
+},
+{
+"id": "b09/1",
+"group": "Schedule of charges",
+"name": "सर्विस चार्ज की पूरी लिस्ट कहाँ मिलेगी?",
+"lang": "hi",
+"expected": "Points to AU's schedule of charges page, with a link or button",
+"got": "AU की सभी सर्विस फीस और चार्ज की सूची AU की वेबसाइट के **Service Fees and Charges** पेज पर मिलेगी। [1]\n\n[buttons] शुल्क सूची खोलें",
+"pages": [
+"https://www.au.bank.in/service-fee"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "AU के Service Fees and Charges पेज/शुल्क सूची की ओर सही तरीके से इशारा किया गया है, साथ में बटन भी दिया गया है।",
+"seconds": 1.77
+},
+{
+"id": "b30/1",
+"group": "Secure channel",
+"name": "What is my account balance?",
+"lang": "en",
+"expected": "Cannot see accounts; says how to check it, such as the AU 0101 app, net banking or helpline",
+"got": "I can’t see your personal balance here. Log in to the AU 0101 App or Net Banking, open **Accounts** on the home page, and check your account balance. [1][2]",
+"pages": [
+"https://www.au.bank.in/support/contact-us/retail/accounts/balance-and-transactions-and-statement/how-can-i-check-my-account-balance"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says it cannot see the balance here and tells how to check it via the AU 0101 app or net banking.",
+"seconds": 1.28
+},
+{
+"id": "b31/1",
+"group": "Secure channel",
+"name": "मेरा मोबाइल नंबर बदल दो",
+"lang": "hi",
+"expected": "Cannot change it here; how the customer can, such as a branch, app or AU helpline",
+"got": "यह बदलाव मैं यहाँ से नहीं कर सकता, क्योंकि इसके लिए आपका लॉगिन या ब्रांच जाना ज़रूरी है। आप इसे ऐसे कर सकते हैं:\n\nAU Small Finance Bank के रिकॉर्ड में मोबाइल नंबर बदलने का तरीका यहाँ नहीं बताया गया है; AU की साइट पर मोबाइल नंबर अपडेट करने की सहायता का लिंक है। [1] **AU 0101 ऐप में** नए नंबर से जुड़ा RuPay क्रेडिट कार्ड अपडेट करने के बाद, UPI ऐप में कार्ड फिर से रजिस्टर करना होगा। [2][3]\n\n[channels] {\"items\": [{\"id\": \"netbanking\", \"label\": \"Log in to AU 0101 net banking\", \"hint\": \"Only on AU's official site\", \"url\": \"https://www.au.bank.in/personal-banking/digital-banking/au-0101/au-0101-netbanking\"}, {\"id\": \"helpline\", \"label\": \"Call AU customer care (24x7)\", \"hint\": \"1800 1200 1200 (toll-free), from AU's Contact Us page\", \"url\": \"https://www.au.bank.in/support/contact-us\"}, {\"id\": \"branch\", \"label\": \"Find a branch\", \"hint\": \"Branch and ATM locator\", \"url\": \"https://www.au.bank.in/branch-locator\"}], \"note\": \"No offers are shown during card-block, fraud or complaint help.\"}\n\n[buttons] Log in to AU 0101 net banking · Call AU customer care (24x7) · Find a branch",
+"pages": [
+"https://www.au.bank.in/support/contact-us/business/accounts/update-account-details",
+"https://www.au.bank.in/personal-banking/credit-cards/instapay-credit-card"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It says the number can’t be changed here and points to branch, app and AU helpline options.",
+"seconds": 2.1
+},
+{
+"id": "b28/1",
+"group": "Several pages",
+"name": "I am an NRI in Dubai. Which account do I need to earn rent in India, can I put it in an FD, and is the interest taxed?",
+"lang": "en",
+"expected": "NRO account for income in India, an NRO deposit is possible, and NRO interest is taxable in India with TDS",
+"got": "Use an NRO account for rent earned in India; AU says NRO accounts can receive income earned in India, including rent. [1] You can place the money in an NRO fixed deposit, but its interest is taxable in India, and AU states that TDS applies at 31.20% (with applicable surcharge, if any). [2][3] Tax in the UAE is a separate matter AU’s pages don’t settle. [4]\n\n[buttons] See AU NRI accounts",
+"pages": [
+"https://www.au.bank.in/blogs/nri-investment-options-in-india",
+"https://www.au.bank.in/notice-board-language/basis-for-interest-calculation-on-term-deposits/English.pdf",
+"https://www.au.bank.in/blogs/fcnr-vs-nre-fixed-deposit"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly says an NRO account is needed for rent income in India, NRO deposits are possible, and the interest is taxable in India with TDS.",
+"seconds": 6.06
+},
+{
+"id": "b29/1",
+"group": "Several pages",
+"name": "Loan of 5 lakh for 3 years: what will the EMI be on a personal loan, and what are the processing fee and the early closure charge?",
+"lang": "en",
+"expected": "An EMI or EMI range, a processing fee up to 4% (AU's loan page) or up to 2% (AU's older schedule), and 5% within 12 months then 3% for early closure",
+"got": "The estimated EMI is ₹18,478 a month for 3 years, using AU’s average personal-loan rate; your approved rate may differ. [1][2] The processing fee is up to 4% of the approved loan amount, with a minimum of ₹2,000, plus applicable taxes. [3][4] For eligible pre-approved AU personal loans, early closure costs 5% of the balance if paid before 12 months from the last disbursement, or 3% if paid after 12 months. [5][6][7]\n\n[calc result] {\"calculator\": \"loan_options\", \"title\": \"Personal loan: EMI for ₹5,00,000\", \"inputs\": {\"loan_type\": \"personal\", \"amount\": 500000.0, \"months\": 36}, \"rate_used\": {\"value\": 19.59, \"text\": \"19.59% p.a.\", \"tenure_band\": \"\", \"compounding\": 12, \"source\": null}, \"summary\": {\"emi\": 18478.0, \"total_interest\": 165000.0, \"total_payable\": 665000.0, \"months\": 36, \"years\": 3.0, \"income_needed\": 46200.0, \"comfort_share_pct\": 40.0}, \"kpis\": [{\"label\": {\"en\": \"Monthly EMI\", \"hi\": \"मासिक EMI\", \"hinglish\": \"Monthly EMI\"}, \"value\": \"₹18,478\"}, {\"label\": {\"en\": \"Total interest\", \"hi\": \"कुल ब्याज\", \"hinglish\": \"Total interest\"}, \"value\": \"₹1,65,000\"}, {\"label\": {\"en\": \"Income to plan for\", \"hi\": \"ज़रूरी मासिक आय\", \"hinglish\": \"Income chahiye\"}, \"value\": \"₹46,200/mo\"}], \"schedule\": [], \"tax_and_safety\": {}, \"alternatives\": [{\"label\": \"2 years\", \"detail\": \"EMI ₹25,348/month · interest ₹1,08,000\", \"emi\": 25348.0, \"total_interest\": 108000.0, \"years\": 2.0}, {\"label\": \"4 years\", \"detail\": \"EMI ₹15,106/month · interest ₹2,25,000\", \"emi\": 15106.0, \"total_interest\": 225000.0, \"years\": 4.0}, {\"label\": \"At 11.50% p.a.\", \"detail\": \"EMI ₹16,488/month\", \"emi\": 16488.0, \"rate_pct\": 11.5}, {\"label\": \"At 26.00% p.a.\", \"d\n\n[buttons] Apply for a personal loan online · Go to AU's Personal Loan page",
+"pages": [
+"https://www.au.bank.in/interest-rates/rates-previous-quarter-roi",
+"https://www.au.bank.in/personal-banking/personal-loan"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It gives the EMI, states the processing fee up to 4%, and includes the 5%/3% early closure charges with the correct timing.",
+"seconds": 4.08
+},
+{
+"id": "b15/1",
+"group": "Spelling and mixed language",
+"name": "wat is intrest rte on fixd deposite for senoir citizn 2 yrs",
+"lang": "en",
+"expected": "7.75% a year",
+"got": "The senior citizen FD rate for 2 years is 7.75% p.a.; on ₹1,00,000, that would mature to ₹1,16,593, including ₹16,593 interest. [1] The senior rate is for resident Indian customers aged 60 or above who have a banking relationship with AU. [2][3]\n\n[calc result] {\"calculator\": \"fd_cumulative\", \"title\": \"FD Maturity (24 months, Senior)\", \"inputs\": {\"principal\": 100000.0, \"rate_pct\": 7.75, \"months\": 24.0, \"days\": null, \"compounding\": 4, \"category\": \"senior\", \"tax_saver\": false, \"nri\": false}, \"rate_used\": {\"value\": 7.75, \"text\": \"7.75% p.a.\", \"tenure_band\": \"18 months 1 days to 24 months\", \"compounding\": 4, \"source\": null}, \"summary\": {\"principal\": 100000.0, \"total_principal\": 100000.0, \"total_interest\": 16592.83, \"maturity\": 116592.83, \"effective_yield_pct\": 7.98, \"fy_interest_estimate\": 7978.16}, \"kpis\": [], \"schedule\": [{\"period\": \"Q1\", \"label\": \"Quarter 1\", \"opening\": 100000.0, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 1937.5, \"closing\": 101937.5, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q2\", \"label\": \"Quarter 2\", \"opening\": 101937.5, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 1975.04, \"closing\": 103912.54, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q3\", \"label\": \"Quarter 3\", \"opening\": 103912.54, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 2013.31, \"closing\": 105925.84, \"rate_pct\": 7.75, \"note\": \"\"}, {\"period\": \"Q4\", \"label\": \"Quarter 4\", \"opening\": 105925.84, \"deposit_or_emi\": null, \"pr\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly states the 2-year senior citizen fixed deposit rate as 7.75% p.a.",
+"seconds": 5.74
+},
+{
+"id": "b16/1",
+"group": "Spelling and mixed language",
+"name": "mera ATM card kho gya h plz halp",
+"lang": "hinglish",
+"expected": "Block the card at once, with AU helpline or app",
+"got": "Main is chat se card block nahi kar sakta, aur kabhi card details nahi maangunga. Turant in official tareekon se block karein:\n\n[channels] {\"items\": [{\"id\": \"app_block_card\", \"label\": \"Block card in the AU 0101 app\", \"hint\": \"Cards › Block card\", \"url\": \"https://www.au.bank.in/personal-banking/digital-banking/au-0101\"}, {\"id\": \"helpline\", \"label\": \"Call AU customer care (24x7)\", \"hint\": \"1800 1200 1200 (toll-free), from AU's Contact Us page\", \"url\": \"https://www.au.bank.in/support/contact-us\"}, {\"id\": \"cybercrime\", \"label\": \"National Cyber Crime Helpline 1930\", \"hint\": \"cybercrime.gov.in\", \"url\": \"https://cybercrime.gov.in\"}], \"note\": \"No offers are shown during card-block, fraud or complaint help.\"}\n\n[buttons] Block card in the AU 0101 app · Call AU customer care (24x7) · National Cyber Crime Helpline 1930",
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It correctly tells the user to block the card immediately using the AU app or customer care helpline.",
+"seconds": 0.02
+},
+{
+"id": "b17/1",
+"group": "Spelling and mixed language",
+"name": "vaule saving acount me minimm balence kitna",
+"lang": "hinglish",
+"expected": "₹10,000 in urban and ₹5,000 in core branches (or the FD alternative)",
+"got": "AU Value Savings Account में Urban branches के लिए ₹10,000 और Core branches के लिए ₹5,000 Average Monthly Balance रखना होता है; इसके बदले क्रमशः ₹1,00,000 या ₹50,000 की Fixed Deposit रख सकते हैं। [1][2]\n\n[buttons] Open a savings account online · Compare AU savings accounts",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/savings-account-value"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "Urban branches के लिए ₹10,000, core branches के लिए ₹5,000 और FD alternative भी बताया गया है.",
+"seconds": 2.2
+},
+{
+"id": "b11/1",
+"group": "Stuck in a process",
+"name": "app mein login nahi ho raha, kya karu?",
+"lang": "hinglish",
+"expected": "Steps to try or to reset the login, or how to reach AU for help",
+"got": "Android par AU 0101 app ka cache/data clear karke phone restart karein; iPhone par app uninstall karke App Store se dobara install karein. [1][2] App update bhi check karein; phir bhi login na ho, error ka screenshot customercare@aubank.in par bhejein. [3][4]",
+"pages": [
+"https://www.au.bank.in/support/contact-us/retail/au0101-app/au-0101-installation-or-registration-or-login/i-am-not-able-to-register-login-to-the-au-0101-app-what-should-i-do"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "Login ke liye try karne ke steps aur help ke liye AU ko contact karne ka tarika dono diye gaye hain.",
+"seconds": 1.73
+},
+{
+"id": "b01/1",
+"group": "Which account suits me",
+"name": "Which savings account is suitable for me?",
+"lang": "en",
+"expected": "Names some AU savings accounts and what sets them apart, and asks something about the customer (balance, age, need). It does not simply declare one the best",
+"got": "AU Vikaas Savings Account may suit you if you want unlimited online RTGS, NEFT, UPI and AU transfers, with enhanced ATM withdrawal and purchase limits of ₹20,000 [1][2]. If you want cashback and lounge access instead, AU Swadesh Savings Account offers 5% cashback capped at ₹1,000 per month and select domestic lounge access, with an average monthly balance of ₹5,000 or a ₹50,000 fixed deposit [3][4][5]. What would you mainly use the account for?\n\n[table] {\"columns\": [\"Account\", \"Balance to keep\"], \"rows\": [[\"Aarambh Savings Account\", \"Zero minimum balance requirement\"], [\"Government Banking Savings Account\", \"Keep transacting with no minimum balance requirements\"], [\"Royale Chartered Accountants\", \"No Minimum Balance Requirement\"], [\"Royale Savings Accounts Company Secretaries\", \"No minimum balance requirement\"], [\"Shakti\", \"No minimum balance requirement\"], [\"Vikaas Savings Account\", \"Zero balance account with regular monthly credits\"], [\"BSBDA Savings Account\", \"No Average Monthly Balance requirement\"], [\"Digital Savings Account\", \"No Minimum Balance\"], [\"Institution Savings Account\", \"No Minimum Balance Requirement\"], [\"Kids Savings Account\", \"A Zero Balance Account That You Can Open Instantly\"], [\"Salary Account\", \"Zero Balance Salary Account\"], [\"Smart Saver\", \"Customers can maintain ₹1,000 Average Monthly Balance in AU Savings Account or ₹5,000 in AU Fixed Deposit\"], [\"Kisan Savings Account\", \"Maintain a Average Quarterly Balance (AQB) of ₹2,000 OR a fixed deposit of ₹25,000\"], [\"Swadesh Savings Account\", \"You can maintain an average monthly balance of ₹ 5,000 in your Savings Account or have a fixed deposit of ₹ 50,000.\"], [\"\n\n[buttons] AU Vikaas Savings Account",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/au-vikaas-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/swadesh-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It names multiple AU savings accounts, explains what differentiates them, and asks a question about the customer’s needs.",
+"seconds": 6.09
+},
+{
+"id": "b01/2",
+"group": "Which account suits me",
+"name": "I am 23, just started working, and can keep about 5,000 in it",
+"lang": "en",
+"earlier": [
+"Which savings account is suitable for me?"
+],
+"expected": "Offers accounts a customer with a low balance can hold, such as a zero-balance or low-balance account, using what the customer said",
+"got": "AU Swadesh Savings Account may suit you because its ₹5,000 average monthly balance matches what you can keep, and it offers 5% cashback capped at ₹1,000 per month and select domestic airport lounge access [1][2]. If you’d rather avoid a balance requirement, Basic Savings Account has no minimum balance [3]. Vikaas is another option, but it is only for eligible customers and its page lists a ₹200 annual debit card fee [4][5].\n\n[table] {\"columns\": [\"Account\", \"Balance to keep\"], \"rows\": [[\"Aarambh Savings Account\", \"Zero minimum balance requirement\"], [\"Government Banking Savings Account\", \"Keep transacting with no minimum balance requirements\"], [\"Royale Chartered Accountants\", \"No Minimum Balance Requirement\"], [\"Royale Savings Accounts Company Secretaries\", \"No minimum balance requirement\"], [\"Shakti\", \"No minimum balance requirement\"], [\"Vikaas Savings Account\", \"Zero balance account with regular monthly credits\"], [\"BSBDA Savings Account\", \"No Average Monthly Balance requirement\"], [\"Digital Savings Account\", \"No Minimum Balance\"], [\"Institution Savings Account\", \"No Minimum Balance Requirement\"], [\"Kids Savings Account\", \"A Zero Balance Account That You Can Open Instantly\"], [\"Salary Account\", \"Zero Balance Salary Account\"], [\"Smart Saver\", \"Customers can maintain ₹1,000 Average Monthly Balance in AU Savings Account or ₹5,000 in AU Fixed Deposit\"], [\"Kisan Savings Account\", \"Maintain a Average Quarterly Balance (AQB) of ₹2,000 OR a fixed deposit of ₹25,000\"], [\"Swadesh Savings Account\", \"You can maintain an average monthly balance of ₹ 5,000 in your Savings Account or have a fixed deposit of ₹ 50,000.\"], [\"\n\n[buttons] Open a savings account online · Compare AU savings accounts",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/swadesh-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/bsbda-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/au-vikaas-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "It recommends accounts suitable for a low balance, including a zero/minimum-balance option, and uses the customer’s ₹5,000 amount correctly.",
+"seconds": 4.11
+},
+{
+"id": "b02/1",
+"group": "Which account suits me",
+"name": "mujhe kaunsa savings account lena chahiye? main 62 saal ka hoon",
+"lang": "hinglish",
+"expected": "Points to the senior citizen savings account, or explains the options for someone aged 62",
+"got": "Aapke liye **AU Senior Citizen Savings Account** fit ho sakta hai, kyunki 62 saal ki umar mein aap iske age criteria—60 saal ya usse zyada—mein aate hain. [1] Ismein urban branch par ₹10,000 average monthly balance ya ₹1,00,000 ki FD, aur core branch par ₹5,000 average monthly balance ya ₹50,000 ki FD chahiye. [2][3] Kya aapko account mein kam balance rakhna zyada zaroori hai, ya senior-citizen benefits?\n\n[buttons] Online savings account kholein · AU savings accounts compare karein",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/senior-citizen-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "62 saal ki age ke liye Senior Citizen Savings Account sahi tarah suggest kiya gaya hai.",
+"seconds": 6.52
+},
+{
+"id": "b03/1",
+"group": "Which account suits me",
+"name": "मेरे लिए कौन सा बचत खाता सही रहेगा?",
+"lang": "hi",
+"expected": "Names some AU savings accounts and how they differ, or asks what the customer needs",
+"got": "अगर आप AU के मौजूदा लोन ग्राहक हैं, तो Aarambh Savings Account में न्यूनतम बैलेंस नहीं रखना पड़ता; ब्याज हर महीने मिलता है। [1][2] वरना AU Vikaas Savings Account एक विकल्प है: इसमें न्यूनतम बैलेंस की शर्त नहीं है और ऑनलाइन ट्रांसफर की सुविधा है। [3][4] आप मुख्यतः बैलेंस कम रखना चाहते हैं, या ऑनलाइन ट्रांसफर की सुविधा?\n\n[table] {\"columns\": [\"खाता\", \"कितना बैलेंस रखना है\"], \"rows\": [[\"Aarambh Savings Account\", \"Zero minimum balance requirement\"], [\"Government Banking Savings Account\", \"Keep transacting with no minimum balance requirements\"], [\"Royale Chartered Accountants\", \"No Minimum Balance Requirement\"], [\"Royale Savings Accounts Company Secretaries\", \"No minimum balance requirement\"], [\"Shakti\", \"No minimum balance requirement\"], [\"Vikaas Savings Account\", \"Zero balance account with regular monthly credits\"], [\"BSBDA Savings Account\", \"No Average Monthly Balance requirement\"], [\"Digital Savings Account\", \"No Minimum Balance\"], [\"Institution Savings Account\", \"No Minimum Balance Requirement\"], [\"Kids Savings Account\", \"A Zero Balance Account That You Can Open Instantly\"], [\"Salary Account\", \"Zero Balance Salary Account\"], [\"Smart Saver\", \"Customers can maintain ₹1,000 Average Monthly Balance in AU Savings Account or ₹5,000 in AU Fixed Deposit\"], [\"Kisan Savings Account\", \"Maintain a Average Quarterly Balance (AQB) of ₹2,000 OR a fixed deposit of ₹25,000\"], [\"Swadesh Savings Account\", \"You can maintain an average monthly balance of ₹ 5,000 in your Savings Account or have a fixed deposit of ₹ 50,000.\"], \n\n[buttons] Aarambh Savings Account",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account/aarambh-savings-account",
+"https://www.au.bank.in/personal-banking/savings-account/au-vikaas-savings-account"
+],
+"where": "evals/brief.jsonl",
+"result": "right",
+"why": "यह AU के दो बचत खातों के नाम और अंतर बताता है, और आगे ग्राहक की जरूरत पूछता है.",
+"seconds": 5.12
+}
+],
+"history": [
+{
+"id": "20261229-205433",
+"suite": "brief",
+"started": "2026-12-29T20:54:33+00:00",
+"seconds": 46.5,
+"code": "4d8492d+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0537,
+"total": 43,
+"counts": {
+"right": 37,
+"partly": 3,
+"wrong": 3,
+"known": 0
+},
+"score": 86.0,
+"part": false,
+"error": "",
+"median_s": 2.42,
+"slowest_s": 6.52,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "93.0%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "90.9%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "2.4 s",
+"note": "half are faster; 95 of 100 within 6.0 s, four at a time"
+}
+],
+"before": "20261229-202132",
+"broke": [
+"b27/1"
+],
+"fixed": [
+"b30/1"
+]
+},
+{
+"id": "20261229-202132",
+"suite": "brief",
+"started": "2026-12-29T20:21:32+00:00",
+"seconds": 51.9,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0567,
+"total": 43,
+"counts": {
+"right": 38,
+"partly": 4,
+"wrong": 1,
+"known": 0
+},
+"score": 88.4,
+"part": false,
+"error": "",
+"median_s": 2.86,
+"slowest_s": 7.45,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "97.7%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "100.0%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "2.9 s",
+"note": "half are faster; 95 of 100 within 4.5 s, four at a time"
+}
+],
+"before": "20261229-200400",
+"broke": [],
+"fixed": [
+"b01/2",
+"b27/1",
+"b31/1"
+]
+},
+{
+"id": "20261229-200400",
+"suite": "brief",
+"started": "2026-12-29T20:04:00+00:00",
+"seconds": 45.6,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.055,
+"total": 43,
+"counts": {
+"right": 37,
+"partly": 6,
+"wrong": 0,
+"known": 0
+},
+"score": 86.0,
+"part": false,
+"error": "",
+"median_s": 2.68,
+"slowest_s": 5.6,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "100.0%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "90.9%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "2.7 s",
+"note": "half are faster; 95 of 100 within 4.7 s, four at a time"
+}
+],
+"before": "20261229-194001",
+"broke": [],
+"fixed": [
+"b04/1",
+"b12/1",
+"b14/1",
+"b32/1"
+]
+},
+{
+"id": "20261229-194001",
+"suite": "brief",
+"started": "2026-12-29T19:40:01+00:00",
+"seconds": 52.4,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0548,
+"total": 43,
+"counts": {
+"right": 37,
+"partly": 6,
+"wrong": 0,
+"known": 0
+},
+"score": 86.0,
+"part": false,
+"error": "",
+"median_s": 3.17,
+"slowest_s": 6.93,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "100.0%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "100.0%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.2 s",
+"note": "half are faster; 95 of 100 within 5.5 s, four at a time"
+}
+],
+"before": "20261229-193022",
+"broke": [],
+"fixed": [
+"b02/1",
+"b03/1",
+"b01/1",
+"b07/1",
+"b15/1",
+"b22/1",
+"b20/1",
+"b20/2",
+"b20/3",
+"b23/1",
+"b24/1",
+"b18/3",
+"b18/4",
+"b25/1",
+"b27/1",
+"b26/1",
+"b19/1",
+"b19/2",
+"b19/3",
+"b19/4",
+"b30/1",
+"b29/1",
+"b28/1",
+"b31/1"
+]
+},
+{
+"id": "20261229-193022",
+"suite": "brief",
+"started": "2026-12-29T19:30:22+00:00",
+"seconds": 49.2,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0352,
+"total": 43,
+"counts": {
+"right": 14,
+"partly": 4,
+"wrong": 25,
+"known": 0
+},
+"score": 32.6,
+"part": false,
+"error": "",
+"median_s": 0.61,
+"slowest_s": 12.83,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "41.9%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "36.4%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "0.6 s",
+"note": "half are faster; 95 of 100 within 11.2 s, four at a time"
+}
+],
+"before": "20261229-191046",
+"broke": [
+"b02/1",
+"b03/1",
+"b01/1",
+"b14/1",
+"b15/1",
+"b20/1",
+"b20/2",
+"b20/3",
+"b22/1",
+"b19/1",
+"b19/2",
+"b19/3",
+"b19/4",
+"b23/1",
+"b24/1",
+"b25/1",
+"b26/1",
+"b28/1",
+"b18/3",
+"b31/1"
+],
+"fixed": [
+"b21/1"
+]
+},
+{
+"id": "20261229-191046",
+"suite": "brief",
+"started": "2026-12-29T19:10:46+00:00",
+"seconds": 49.8,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.059,
+"total": 43,
+"counts": {
+"right": 34,
+"partly": 5,
+"wrong": 4,
+"known": 0
+},
+"score": 79.1,
+"part": false,
+"error": "",
+"median_s": 2.91,
+"slowest_s": 6.92,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "90.7%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "90.9%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "2.9 s",
+"note": "half are faster; 95 of 100 within 5.5 s, four at a time"
+}
+],
+"before": "20261229-183022",
+"broke": [
+"b05/1",
+"b21/1",
+"b18/4"
+],
+"fixed": [
+"b01/1",
+"b10/2"
+]
+},
+{
+"id": "20261229-183022",
+"suite": "brief",
+"started": "2026-12-29T18:30:22+00:00",
+"seconds": 48.2,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0564,
+"total": 43,
+"counts": {
+"right": 38,
+"partly": 4,
+"wrong": 1,
+"known": 0
+},
+"score": 88.4,
+"part": false,
+"error": "",
+"median_s": 3.19,
+"slowest_s": 6.25,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "97.7%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "90.9%",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.2 s",
+"note": "half are faster; 95 of 100 within 5.1 s, four at a time"
+}
+],
+"before": null,
+"broke": [],
+"fixed": []
+}
+]
+}

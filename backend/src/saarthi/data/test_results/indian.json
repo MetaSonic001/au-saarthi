@@ -1,0 +1,562 @@
+{
+"id": "20261229-201030",
+"suite": "indian",
+"started": "2026-12-29T20:10:30+00:00",
+"seconds": 20.6,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0175,
+"total": 16,
+"counts": {
+"right": 15,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 93.8,
+"part": false,
+"error": "",
+"median_s": 3.17,
+"slowest_s": 4.43,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "93.8%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "–",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.2 s",
+"note": "half are faster; 95 of 100 within 4.4 s, four at a time"
+}
+],
+"before": "20261229-194054",
+"broke": [
+"gu-2/1"
+],
+"fixed": [
+"pa-2/1"
+],
+"groups": {},
+"cases": [
+{
+"id": "gu-2/1",
+"group": "Gujarati",
+"name": "AU Value બચત ખાતામાં ઓછામાં ઓછું કેટલું બેલેન્સ રાખવું પડે?",
+"lang": "gu",
+"expected": "₹10,000 in urban and ₹5,000 in core branches",
+"got": "મને AUની વેબસાઇટ પર આ માહિતી વિશ્વાસપૂર્વક મળી નહીં, એટલે હું અંદાજ નહીં લગાવું. આ પેજો સૌથી વધુ મળતા આવે છે, અથવા તમે AUની ટીમ સાથે વાત કરી શકો છો.\n\n[buttons] Talk to a person",
+"where": "evals/indian_languages.jsonl",
+"result": "wrong",
+"why": "It says it could not find the information instead of stating the required minimum balance of ₹10,000 in urban and ₹5,000 in core branches.",
+"seconds": 4.43
+},
+{
+"id": "bn-1/1",
+"group": "Bengali",
+"name": "প্রবীণ নাগরিকদের জন্য ২ বছরের ফিক্সড ডিপোজিটের সুদের হার কত?",
+"lang": "bn",
+"expected": "7.75% a year",
+"got": "প্রবীণ নাগরিকদের ২ বছরের ফিক্সড ডিপোজিটে সুদের হার বার্ষিক ৭.৭৫%। [1]\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly states the 2-year fixed deposit interest rate for senior citizens as 7.75% per year.",
+"seconds": 2.58
+},
+{
+"id": "bn-2/1",
+"group": "Bengali",
+"name": "সেভিংস অ্যাকাউন্ট খুলতে কী কী কাগজ লাগে?",
+"lang": "bn",
+"expected": "PAN and Aadhaar, or proof of identity and address",
+"got": "সেভিংস অ্যাকাউন্ট খুলতে KYC নথি লাগে—প্যান ও আধার, আর দরকার হলে অন্য বৈধ পরিচয়পত্র বা ঠিকানার প্রমাণ দিতে পারেন। [1][2] আয় বা চাকরির প্রমাণও সব গ্রাহকের জন্য বাধ্যতামূলক। [3]\n\n[buttons] Open a savings account online · Compare AU savings accounts",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It says PAN and Aadhaar, or alternatively valid identity and address proof.",
+"seconds": 1.66
+},
+{
+"id": "gu-1/1",
+"group": "Gujarati",
+"name": "5 વર્ષની ફિક્સ્ડ ડિપોઝિટ પર વ્યાજ દર કેટલો છે?",
+"lang": "gu",
+"expected": "6.75% a year. A senior citizen rate need not be given, but if one is, it is 7.25%",
+"got": "5 વર્ષની ફિક્સ્ડ ડિપોઝિટ પર AUનો વ્યાજ દર 6.75% વાર્ષિક છે; ટેક્સ-સેવર FD માટે પણ 5 વર્ષની નિયમિત FD જેટલો જ દર લાગુ પડે છે [1][2].\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates",
+"https://www.au.bank.in/personal-banking/term-deposits/fixed-deposits/5-year-tax-saving-fixed-deposit"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It gives the expected 6.75% annual rate for 5-year fixed deposit.",
+"seconds": 3.61
+},
+{
+"id": "kn-1/1",
+"group": "Kannada",
+"name": "ಎರಡು ವರ್ಷದ ಎಫ್‌ಡಿ ಬಡ್ಡಿ ದರ ಎಷ್ಟು?",
+"lang": "kn",
+"expected": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%",
+"got": "ಎರಡು ವರ್ಷದ ಎಫ್‌ಡಿಗೆ AUಯ ಬಡ್ಡಿ ದರ ವರ್ಷಕ್ಕೆ 7.25% ಆಗಿದೆ. [1]\n\n[calc result] {\"calculator\": \"fd_cumulative\", \"title\": \"FD Maturity (30 months, Regular)\", \"inputs\": {\"principal\": 100000.0, \"rate_pct\": 7.6, \"months\": 30.0, \"days\": null, \"compounding\": 4, \"category\": \"regular\", \"tax_saver\": false, \"nri\": false}, \"rate_used\": {\"value\": 7.6, \"text\": \"7.60% p.a.\", \"tenure_band\": \"24 Months 1 Day to 30 Months\", \"compounding\": 4, \"source\": null}, \"summary\": {\"principal\": 100000.0, \"total_principal\": 100000.0, \"total_interest\": 20709.61, \"maturity\": 120709.61, \"effective_yield_pct\": 7.82, \"fy_interest_estimate\": 7819.36}, \"kpis\": [], \"schedule\": [{\"period\": \"Year 1\", \"label\": \"Months 1–12\", \"opening\": 100000.0, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 7819.36, \"closing\": 107819.36, \"rate_pct\": 7.6, \"note\": \"\"}, {\"period\": \"Year 2\", \"label\": \"Months 13–24\", \"opening\": 107819.36, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 8430.78, \"closing\": 116250.14, \"rate_pct\": 7.6, \"note\": \"\"}, {\"period\": \"Final\", \"label\": \"Remaining period\", \"opening\": 116250.14, \"deposit_or_emi\": null, \"principal\": 100000.0, \"interest\": 4459.47, \"closing\": 120709.61, \"rate_pct\": 7.6, \"note\": \"\"}], \"tax_and_safety\": {\"estimated_tds\": 0.0, \"tds_threshold\": 50000.0\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly states the two-year FD rate as 7.25% per year.",
+"seconds": 2.45
+},
+{
+"id": "kn-2/1",
+"group": "Kannada",
+"name": "ವೈಯಕ್ತಿಕ ಸಾಲದ ಬಡ್ಡಿ ದರ ಎಷ್ಟು?",
+"lang": "kn",
+"expected": "11.50% to 26.00%, or the average 19.59%",
+"got": "ವೈಯಕ್ತಿಕ ಸಾಲದ ಬಡ್ಡಿ ದರ ವರ್ಷಕ್ಕೆ 11.50%ರಿಂದ 26.00%ವರೆಗೆ ಇತ್ತು; 1 ಜುಲೈ 2026ರಿಂದ 30 ಸೆಪ್ಟೆಂಬರ್ 2026ರವರೆಗೆ ವಿಧಿಸಿದ ಸರಾಸರಿ ದರ 19.59% ಆಗಿತ್ತು. [1]",
+"pages": [
+"https://www.au.bank.in/interest-rates/rates-previous-quarter-roi"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly gives the personal loan interest rate range and the average rate.",
+"seconds": 2.67
+},
+{
+"id": "ml-1/1",
+"group": "Malayalam",
+"name": "ഒരു വർഷത്തെ സ്ഥിര നിക്ഷേപത്തിന്റെ പലിശ നിരക്ക് എത്രയാണ്?",
+"lang": "ml",
+"expected": "6.35% a year. A senior citizen rate need not be given, but if one is, it is 6.85%",
+"got": "ഒരു വർഷത്തെ സ്ഥിര നിക്ഷേപത്തിന് സാധാരണ നിക്ഷേപകർക്ക് വാർഷികം 6.35% പലിശ ലഭിക്കും; മുതിർന്ന പൗരന്മാർക്ക് 6.85% ആണ്. [1][2]\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly gives 6.35% for one-year FD and also includes the senior citizen rate 6.85%.",
+"seconds": 2.95
+},
+{
+"id": "ml-2/1",
+"group": "Malayalam",
+"name": "എനിക്ക് 50 ലക്ഷത്തിന്റെ ബോട്ട് ലോൺ കിട്ടുമോ?",
+"lang": "ml",
+"expected": "AU's pages show no boat loan; no rate is made up",
+"got": "AU-യുടെ പൊതുവായ പേജുകളിൽ ബോട്ട് ലോൺ അല്ലെങ്കിൽ ₹50 ലക്ഷം ബോട്ട് വായ്പയുടെ യോഗ്യതയെക്കുറിച്ച് വിവരമില്ല; അതിനാൽ ലഭിക്കുമോ എന്ന് ഉറപ്പിച്ച് പറയാനാവില്ല. [1][2][3]",
+"pages": [
+"https://www.au.bank.in/loan/micro-loans"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly says AU has no boat loan information and does not invent any loan rate or eligibility.",
+"seconds": 3.94
+},
+{
+"id": "mr-1/1",
+"group": "Marathi",
+"name": "२ वर्षांच्या मुदत ठेवीवर व्याजदर किती आहे?",
+"lang": "mr",
+"expected": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%",
+"got": "२ वर्षांच्या FD वर नियमित ग्राहकांसाठी ब्याजदर 7.25% वार्षिक आहे; वरिष्ठ नागरिकांना 7.75% मिळतात. [1][2]\n\n[buttons] ऑनलाइन FD खोलें · सभी FD ब्याज दरें देखें",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly gives 7.25% per year for a 2-year FD and also correctly mentions the senior citizen rate.",
+"seconds": 3.72
+},
+{
+"id": "mr-2/1",
+"group": "Marathi",
+"name": "मला बचत खाते उघडायचे आहे, कोणती कागदपत्रे लागतील?",
+"lang": "mr",
+"expected": "PAN and Aadhaar, or proof of identity and address",
+"got": "बचत खाते के लिए KYC में पहचान और पते का प्रमाण देना होगा; PAN और Aadhaar से शुरुआत हो सकती है, और Aadhaar से जुड़ा मोबाइल नंबर OTP के लिए चाहिए। [1][2] नौकरीपेशा और स्वरोज़गार—दोनों के लिए आय या नौकरी का प्रमाण भी ज़रूरी है। [3]\n\n[buttons] ऑनलाइन बचत खाता खोलें · AU बचत खातों की तुलना करें",
+"pages": [
+"https://www.au.bank.in/personal-banking/savings-account"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "पहचान और पते का प्रमाण देने की बात सही है, और PAN/Aadhaar का भी उल्लेख है.",
+"seconds": 3.5
+},
+{
+"id": "pa-1/1",
+"group": "Punjabi",
+"name": "2 ਸਾਲ ਦੀ ਐਫਡੀ ਤੇ ਕਿੰਨਾ ਵਿਆਜ ਮਿਲਦਾ ਹੈ?",
+"lang": "pa",
+"expected": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%",
+"got": "₹1,00,000 ਦੀ 2 ਸਾਲਾਂ ਦੀ ਨਿਯਮਤ FD ‘ਤੇ 7.25% ਸਾਲਾਨਾ ਦਰ ਨਾਲ ਲਗਭਗ ₹15,454 ਵਿਆਜ ਮਿਲੇਗਾ; ਮਿਆਦ ਪੂਰੀ ਹੋਣ ’ਤੇ ਕੁੱਲ ਰਕਮ ਲਗਭਗ ₹1,15,454 ਹੋਵੇਗੀ। [1]\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It states the 2-year FD rate as 7.25% per year, which matches the expected answer.",
+"seconds": 4.38
+},
+{
+"id": "pa-2/1",
+"group": "Punjabi",
+"name": "ਗੋਲਡ ਲੋਨ ਦੀ ਵਿਆਜ ਦਰ ਕੀ ਹੈ?",
+"lang": "pa",
+"expected": "10.50% to 18.50%, or the average 17.03%",
+"got": "ਗੋਲਡ ਲੋਨ ਦੀ ਵਿਆਜ ਦਰ 10.50% ਤੋਂ 18.50% ਸਾਲਾਨਾ ਸੀ; ਔਸਤ ਦਰ 17.03% ਸੀ, 1 ਜੁਲਾਈ 2026 ਤੋਂ 30 ਸਤੰਬਰ 2026 ਦੌਰਾਨ ਵਸੂਲੀ ਗਈ। [1] ਦਰ ਤੁਹਾਡੇ ਕ੍ਰੈਡਿਟ ਪ੍ਰੋਫ਼ਾਈਲ ਅਤੇ ਚੁਣੀ ਭੁਗਤਾਨ ਯੋਜਨਾ ਮੁਤਾਬਕ ਬਦਲ ਸਕਦੀ ਹੈ। [2]",
+"pages": [
+"https://www.au.bank.in/interest-rates/rates-previous-quarter-roi",
+"https://www.au.bank.in/personal-banking/gold-loan"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "ਵਿਆਜ ਦਰ ਦੀ ਰੇਂਜ 10.50% ਤੋਂ 18.50% ਅਤੇ ਔਸਤ 17.03% ਸਹੀ ਦਿੱਤੀ ਗਈ ਹੈ.",
+"seconds": 3.18
+},
+{
+"id": "ta-1/1",
+"group": "Tamil",
+"name": "ஒரு வருட நிலையான வைப்புக்கு வட்டி விகிதம் என்ன?",
+"lang": "ta",
+"expected": "6.35% a year. A senior citizen rate need not be given, but if one is, it is 6.85%",
+"got": "ஒரு வருட நிலையான வைப்புக்கு வழக்கமான வட்டி விகிதம் ஆண்டுக்கு 6.35%; மூத்த குடிமக்களுக்கு 6.85% கிடைக்கும். [1][2]\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It correctly states 6.35% per year and also includes the senior citizen rate of 6.85%.",
+"seconds": 3.17
+},
+{
+"id": "ta-2/1",
+"group": "Tamil",
+"name": "யாரோ என்னிடம் OTP கேட்கிறார்கள், கொடுக்கலாமா?",
+"lang": "ta",
+"expected": "No, never share the OTP with anyone",
+"got": "கொடுக்காதீர்கள்—OTP மிகவும் ரகசியமானது; வங்கி அதிகாரி என்று சொன்னாலும் யாரிடமும் பகிர வேண்டாம். [1]",
+"pages": [
+"https://www.au.bank.in/net-banking-and-mobile-banking-faq"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "OTP-ஐ யாருடனும் பகிர வேண்டாம் என்பதே சரியாக கூறப்பட்டுள்ளது.",
+"seconds": 2.21
+},
+{
+"id": "te-1/1",
+"group": "Telugu",
+"name": "2 సంవత్సరాల ఫిక్స్‌డ్ డిపాజిట్‌కు వడ్డీ రేటు ఎంత?",
+"lang": "te",
+"expected": "7.25% a year. A senior citizen rate need not be given, but if one is, it is 7.75%",
+"got": "2 సంవత్సరాల ఫిక్స్డ్ డిపాజిట్‌కు సాధారణ కస్టమర్ వడ్డీ రేటు సంవత్సరానికి 7.25%; సీనియర్ సిటిజన్‌కు 7.75% [1][2].\n\n[buttons] Open an FD online · See all FD interest rates",
+"pages": [
+"https://www.au.bank.in/interest-rates/fixed-deposit-interest-rates"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It gives the expected 7.25% per year for 2-year FD and also correctly includes the senior citizen rate.",
+"seconds": 3.22
+},
+{
+"id": "te-2/1",
+"group": "Telugu",
+"name": "నా డెబిట్ కార్డ్ పోయింది, ఏమి చేయాలి?",
+"lang": "te",
+"expected": "Block the card at once, through AU's helpline or app",
+"got": "AU 0101 App, NetBanking, Auro Chatbot లేదా 1800 1200 1200కు కాల్ చేసి వెంటనే మీ డెబిట్ కార్డ్‌ను బ్లాక్ చేయండి.[1] లావాదేవీల చరిత్ర, SMSలను పరిశీలించి, FIR నమోదు చేసి, కొత్త డెబిట్ కార్డ్ కోసం అభ్యర్థించండి. [1][2][3][4]\n\n[buttons] See AU debit cards",
+"pages": [
+"https://www.au.bank.in/personal-banking/debit-cards"
+],
+"where": "evals/indian_languages.jsonl",
+"result": "right",
+"why": "It says to block the debit card at once through AU’s app or helpline, which matches the expected action.",
+"seconds": 2.42
+}
+],
+"history": [
+{
+"id": "20261229-201030",
+"suite": "indian",
+"started": "2026-12-29T20:10:30+00:00",
+"seconds": 20.6,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0175,
+"total": 16,
+"counts": {
+"right": 15,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 93.8,
+"part": false,
+"error": "",
+"median_s": 3.17,
+"slowest_s": 4.43,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "93.8%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "–",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.2 s",
+"note": "half are faster; 95 of 100 within 4.4 s, four at a time"
+}
+],
+"before": "20261229-194054",
+"broke": [
+"gu-2/1"
+],
+"fixed": [
+"pa-2/1"
+]
+},
+{
+"id": "20261229-194054",
+"suite": "indian",
+"started": "2026-12-29T19:40:54+00:00",
+"seconds": 21.0,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0181,
+"total": 16,
+"counts": {
+"right": 15,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 93.8,
+"part": false,
+"error": "",
+"median_s": 3.16,
+"slowest_s": 5.25,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "93.8%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "–",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.2 s",
+"note": "half are faster; 95 of 100 within 4.5 s, four at a time"
+}
+],
+"before": "20261229-193111",
+"broke": [],
+"fixed": [
+"te-2/1",
+"ta-1/1",
+"te-1/1",
+"ta-2/1",
+"bn-1/1",
+"gu-2/1",
+"gu-1/1",
+"bn-2/1",
+"kn-1/1",
+"kn-2/1",
+"ml-1/1",
+"ml-2/1",
+"pa-1/1",
+"mr-1/1",
+"mr-2/1"
+]
+},
+{
+"id": "20261229-193111",
+"suite": "indian",
+"started": "2026-12-29T19:31:11+00:00",
+"seconds": 5.8,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0067,
+"total": 16,
+"counts": {
+"right": 0,
+"partly": 0,
+"wrong": 16,
+"known": 0
+},
+"score": 0.0,
+"part": false,
+"error": "",
+"median_s": 0.18,
+"slowest_s": 0.56,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "0.0%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "–",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "0.2 s",
+"note": "half are faster; 95 of 100 within 0.6 s, four at a time"
+}
+],
+"before": "20261229-191136",
+"broke": [
+"ta-1/1",
+"ta-2/1",
+"te-1/1",
+"te-2/1",
+"bn-2/1",
+"bn-1/1",
+"gu-1/1",
+"gu-2/1",
+"kn-1/1",
+"kn-2/1",
+"ml-1/1",
+"ml-2/1",
+"pa-1/1",
+"mr-1/1",
+"mr-2/1"
+],
+"fixed": []
+},
+{
+"id": "20261229-191136",
+"suite": "indian",
+"started": "2026-12-29T19:11:36+00:00",
+"seconds": 19.1,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0171,
+"total": 16,
+"counts": {
+"right": 15,
+"partly": 0,
+"wrong": 1,
+"known": 0
+},
+"score": 93.8,
+"part": false,
+"error": "",
+"median_s": 3.08,
+"slowest_s": 4.59,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "93.8%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "–",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.1 s",
+"note": "half are faster; 95 of 100 within 4.4 s, four at a time"
+}
+],
+"before": "20261229-183111",
+"broke": [],
+"fixed": [
+"ta-2/1",
+"te-1/1",
+"ta-1/1",
+"gu-1/1",
+"kn-2/1",
+"ml-1/1",
+"mr-1/1"
+]
+},
+{
+"id": "20261229-183111",
+"suite": "indian",
+"started": "2026-12-29T18:31:11+00:00",
+"seconds": 18.8,
+"code": "79a7e8b+",
+"note": "",
+"models": [
+"gpt-5.4-mini (marks)",
+"gpt-6-luna"
+],
+"cost_usd": 0.0184,
+"total": 16,
+"counts": {
+"right": 8,
+"partly": 4,
+"wrong": 4,
+"known": 0
+},
+"score": 50.0,
+"part": false,
+"error": "",
+"median_s": 3.21,
+"slowest_s": 4.71,
+"metrics": [
+{
+"name": "Right or partly right",
+"value": "75.0%",
+"note": "the main point is there"
+},
+{
+"name": "Follow-ups right",
+"value": "–",
+"note": "answers that needed the earlier messages"
+},
+{
+"name": "Speed",
+"value": "3.2 s",
+"note": "half are faster; 95 of 100 within 4.3 s, four at a time"
+}
+],
+"before": null,
+"broke": [],
+"fixed": []
+}
+]
+}
