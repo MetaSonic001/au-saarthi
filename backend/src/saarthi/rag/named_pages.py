@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from saarthi.domain import Chunk, source_kind
 from saarthi.lang import content_terms
+from saarthi.rag.loan_rates import kinds_named
 
 _AU_RUN = re.compile(r"\bAU\s+((?:[A-Z][\w&⁺+-]*\s*){1,5})")
 _STOP = frozenset(
@@ -70,6 +71,20 @@ async def unknown(rt: Any, query: str, chunks: list[Chunk]) -> str:
             return m.group(0).strip()
     return ""
 
+
+async def unknown_loan(rt: Any, query: str, chunks: list[Chunk]) -> str:
+    """A word before "loan" that no page title and nothing found carries ("boat loan"), or "". It may only describe the loan
+    ("urgent loan"), so the model is told to judge."""
+    for kind in kinds_named(query):
+        words = stems(kind) - CATEGORY
+        if rt is not None and words and not await find(rt, words, 1) and not any(words <= stems(c.text) for c in chunks):
+            return kind
+    return ""
+
+
+UNKNOWN_LOAN_NOTE = """Nothing found on AU's website mentions "{name}". If "{name} loan" is a kind of loan or what the money is for, begin by saying
+that AU's website does not show a {name} loan, and never give the rate, fee or terms of another loan as if they were for it; you may name
+AU loans that could be asked about. If "{name}" only describes how they want a loan (urgent, cheap, small), ignore this note."""
 
 UNKNOWN_NOTE = """No page of AU's website names a product called "{name}". Begin by saying that AU's website does not show it. Then give what AU
 does publish for that kind of product. Never describe "{name}" or give it a rate."""

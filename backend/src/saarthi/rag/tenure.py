@@ -62,10 +62,29 @@ _AGE_AFTER = re.compile(
 )
 
 
+NUMBER_WORDS: dict[str, float] = {
+    **dict.fromkeys(("one", "ek", "एक"), 1), **dict.fromkeys(("dedh", "डेढ़"), 1.5), **dict.fromkeys(("two", "do", "दो"), 2),
+    **dict.fromkeys(("dhai", "ढाई"), 2.5), **dict.fromkeys(("three", "teen", "तीन"), 3), **dict.fromkeys(("four", "chaar", "char", "चार"), 4),
+    **dict.fromkeys(("five", "paanch", "panch", "पांच", "पाँच"), 5), **dict.fromkeys(("six", "chhe", "छह"), 6),
+    **dict.fromkeys(("ten", "das", "दस"), 10), **dict.fromkeys(("twelve", "barah", "बारह"), 12), **dict.fromkeys(("twenty", "bees", "बीस"), 20),
+}  # fmt: skip
+# "एक साल", "ek saal", "two years". Never "a year" ("7% a year") nor one month ("ek mahine mein"), which mostly say how often.
+_IN_WORDS = re.compile(rf"(?<![\w\u0900-\u097f])({'|'.join(NUMBER_WORDS)})[\s-]+(?={_Y_UNIT}(?![\w\u0900-\u097f])|{_M_UNIT}(?![\w\u0900-\u097f]))", re.I)
+
+
+def _in_digits(text: str) -> str:
+    def digit(m: re.Match[str]) -> str:
+        n, unit = NUMBER_WORDS[m[1].lower()], text[m.end() : m.end() + 1].lower()
+        return m[0] if n == 1 and unit in "mम" else f"{n:g} "
+
+    return _IN_WORDS.sub(digit, text)
+
+
 def _iter_tenures(text: str) -> list[tuple[float, int]]:
     """Extract (months, integer_days) tuples from duration expressions in text (handles compound & shorthand units)."""
     out: list[tuple[float, int]] = []
-    for m in _COMPOUND_RE.finditer(text or ""):
+    text = _in_digits(text or "")
+    for m in _COMPOUND_RE.finditer(text):
         prefix = text[max(0, m.start() - 10) : m.start()]
         if _CURRENCY_BEFORE.search(prefix):
             continue

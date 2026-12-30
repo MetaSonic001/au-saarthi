@@ -115,6 +115,7 @@ class Evidence:
     figures: dict[tuple[str, str], float]
     choosing: bool
     unknown: str = ""  # a product name of the customer's that no AU page has
+    unknown_loan: str = ""  # a kind of loan no AU page has
 
 
 _NO_SUBJECT = frozenset({"charges"})  # "what is the charge?" is asked about a product, and names none
@@ -566,6 +567,7 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
         had = {c.id for c in more}
         chunks = [*(RetrievedChunk(chunk=c, score=top, rerank_score=best) for c in more), *(c for c in chunks if c.chunk.id not in had)]
     unknown = await named_pages.unknown(shelf.rt, q.english, [c.chunk for c in chunks])
+    unknown_loan = "" if unknown else await named_pages.unknown_loan(shelf.rt, q.english, [c.chunk for c in chunks])
 
     rulings = shelf.rulings({s.id for s in products})
     if members:
@@ -591,7 +593,7 @@ async def evidence(q: Query, shelf: Shelf, retriever: Any, reader: Any, cfg: dic
         parts.append("BEHIND YOUR LAST ANSWER\n" + "\n".join(_kept(x, ledger) for x in q.earlier))
     parts.append("FROM AU'S PAGES\n" + "\n".join(_passage(rc.chunk, ledger, text, products, shelf) for rc in chunks))
     choosing = bool(members) and bool(_RECOMMEND.search(text))
-    return Evidence(ledger, "\n\n".join(parts), chunks, pages, products, rulings, figures, choosing, unknown)
+    return Evidence(ledger, "\n\n".join(parts), chunks, pages, products, rulings, figures, choosing, unknown, unknown_loan)
 
 
 async def _going_on(q: Query, retriever: Any) -> list[RetrievedChunk]:

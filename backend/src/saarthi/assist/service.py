@@ -398,6 +398,7 @@ class Assistant:
         )
         notes = [
             named_pages.UNKNOWN_NOTE.format(name=ev.unknown) if ev.unknown else "",
+            named_pages.UNKNOWN_LOAN_NOTE.format(name=ev.unknown_loan) if ev.unknown_loan else "",
             "UNDER 18: the customer is a minor and cannot take a loan or a card, so give no steps, page or button to apply for one: say which account AU has "
             "for their age instead."
             if sess.get("minor") and _BORROW.search(f"{q.question} {q.english}")

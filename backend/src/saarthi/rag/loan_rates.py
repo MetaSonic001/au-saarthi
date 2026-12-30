@@ -88,9 +88,14 @@ _NO_KIND = frozenset(
 )
 
 
+def kinds_named(question: str) -> list[str]:
+    """The word before each "loan" that may name a kind: "boat loan", "home loan"."""
+    return [m[1].lower() for m in _BEFORE_LOAN.finditer(question or "") if m[1].lower() not in _NO_KIND]
+
+
 def overview_asked(question: str) -> bool:
     q = question or ""
-    if any(m[1].lower() not in _NO_KIND for m in _BEFORE_LOAN.finditer(q)):
+    if kinds_named(q):
         return False
     return bool(_LOAN.search(q) and _RATE.search(q) and _GENERAL.search(q) and not _SPECIFIC.search(q))
 
